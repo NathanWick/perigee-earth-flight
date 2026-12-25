@@ -59,7 +59,7 @@ function lessonList(){
    {say:'Look around with {Right stick|the mouse|a drag}',done:b=>b.turned()>.9},
    {say:'Press {A|Space|Jump} to jump',done:()=>s.jump>.25},
    {say:'Crouch with {B|C|Crouch}. The same button stands you up',done:()=>s.ducking},
-   {say:'Run: {click L3|hold Shift|hold Sprint} while you walk',done:b=>b.moved()>4&&(pad.using?pad.running:Math.hypot(s.east||0,s.north||0)>5)},
+   {say:'Go faster: {click L3|hold Shift|hold Sprint} while you move',done:b=>b.moved()>4&&(pad.using?pad.running:(mobileDisplay||keys.ShiftLeft||keys.ShiftRight)&&Math.hypot(s.east||0,s.north||0)>5),tip:()=>pad.using||mobileDisplay?'':'You run by default. Tap Shift to walk, and again to run'},
    {say:'Fly: press {A twice|Space twice|Jump twice}',done:()=>s.wings},
    {say:'Hold {A|Space|Up} to climb',done:b=>s.wings&&b.climbed()>8,tip:()=>s.wings?'':'Press {A twice|Space twice|Jump twice} to fly again'},
    {say:'Land: press {A twice|0|Up twice} and glide down',done:()=>!s.wings&&!(s.jump>.1)},
