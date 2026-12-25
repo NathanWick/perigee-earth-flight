@@ -72,6 +72,7 @@ const act={
  dig:g=>[()=>g.env.trail.removing=true,()=>g.env.trail.beamMode='Dig',()=>g.env.lessons.mark('shape'),()=>g.env.trail.beamMode='Fill',()=>g.env.lessons.mark('shape'),()=>g.env.lessons.mark('undo')],
  mine:g=>[()=>g.env.trail.pickaxe=true,()=>g.env.lessons.mark('mine'),()=>g.env.lessons.mark('mine')],
  garden:g=>[()=>g.env.garden.walking=true,()=>g.env.lessons.mark('till'),()=>g.env.garden.sowing=true,()=>g.env.lessons.mark('plant'),()=>g.env.garden.walking=false],
+ fish:g=>[()=>g.env.trail.rod=true,()=>g.env.lessons.mark('cast'),()=>g.env.lessons.mark('hooked'),()=>g.env.lessons.mark('landed')],
  animals:g=>[()=>g.env.animal={select:'Adopt'},()=>g.env.lessons.mark('adopt'),()=>g.env.s.riding={}],
  drive:g=>[()=>g.env.s.rover={},()=>g.env.x=60,()=>g.env.s.rover=null],
  beam:g=>[()=>g.env.trail.beaming=true,()=>g.env.lessons.mark('beamhold'),()=>g.env.s.yaw+=2,()=>g.env.lessons.mark('hurl')],

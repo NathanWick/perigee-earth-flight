@@ -145,6 +145,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Drawing: `lodestone()` and `lode()` in source/toolkit.h, the beam in `draw` on the instruments layer.
 - Tests: `node source/test-lodestone.mjs`.
 
+## Fishing
+
+- `public/fishing.js` owns it: `bites` (one row for each kind: waters, warmth, rain, build), `chances(place)`, the fight (`tug`) and the steps from `ready` to `show`. `trail.js` only hands it the rod: belt number 19, `press` and `stopBeam` for holding and letting go (click, X, RT and the touch button alike), and `frame` from its own frame. The rod is a passing tool like the phone, so a save keeps the tool that was held before.
+- A fish is the animal it is anywhere. A wild one of a fitting kind within 16 m comes first (`pursue`), and is taken out with `defeat` like prey; if it gets away, `revive` puts it back. Otherwise `guestLook` gives an identity, and with it size, sex and age. The hour comes from `active` in lives.js, the depth from the rule in `suitable` (nature.h), the warmth from `worldClimate`, softened. `grounds` keeps the water of three reserves at the warmth their animals need: our choice.
+- Rain, dawn and dusk also shorten the wait. The zoo's pools give nothing (`zooWater`).
+- The engine draws what `angler()` says (32 numbers, listed at the top of `source/angling.h`): the bending rod in the hand, the line from its tip as the last frame saw it, float, ring and fish (`angling-catch.h`, which turns the drawn animal so that its mouth is on the hook). Friends don't see the rod yet.
+- The catch is goods: names in `makings.goods`, kept in the pack like the rest. An older page keeps names it doesn't know. Nothing else is saved.
+- `hands()` in camp.h sets `crowdLOD` to 0 while it draws: beside a crowd, thin parts of held things vanished.
+- Test: `node source/test-fishing.mjs`, and `node source/test-fishing-play.mjs` against a local game.
+
 ## The tool wheel
 
 - `public/tool-wheel.js` owns it: 12 fixed `places` in four groups. A place has `tool`, a number from `belt` in `public/trail.js`, or `modes`, each with its own `tool` and, for the laser and the torch, `set`, the word `trail.select(tool, set)` takes. A place with `tool:null` is drawn faded and can't be taken. A new tool gets its number in `belt` first, then a place here. Don't move places: players learn where they are.

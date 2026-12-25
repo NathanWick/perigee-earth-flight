@@ -2495,6 +2495,7 @@ bool firAt(int i,int j,Fir &p){
 #include "plumbing.h"
 #include "market.h"
 #include "field-station.h"
+#include "angling.h"
 #include "camp.h"
 #include "motorcar-view.h"
 #include "portrait.h"
@@ -3140,6 +3141,7 @@ void dolphin(float x,float y,float a,float t,U id){
 #include "wild-view.h"
 #include "recipe.h"
 #include "companions.h"
+#include "angling-catch.h"
 #include "content.h"
 #include "outposts.h"
 #include "shelters.h"
@@ -4273,7 +4275,7 @@ API(visualPass) int visualPass(int id){
     weather::rain();
    }
    winter::flurry();break;
-  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();boulders::hands=0;if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();}lamps::lenses();break;
+  case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();boulders::hands=0;if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();angling::draw();}lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
  return count;

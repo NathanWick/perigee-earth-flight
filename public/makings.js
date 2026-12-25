@@ -13,6 +13,8 @@ globalThis.makings=(()=>{
  // lies     its number among the things that wait on the ground to be walked
  //          over. Anything else goes straight into the pack
  // found    a lucky find: which kinds of digging turn it up
+ // cook     it can be cooked and eaten at a campfire. `mark` is the second
+ //          colour of its picture
  // kept     who keeps it, when that is not the pack itself (see `join`)
  const goods={
   log:{name:'Logs',worth:3,shelf:'Materials',always:true,lies:0},
@@ -37,7 +39,21 @@ globalThis.makings=(()=>{
   Amethyst:{name:'Amethyst',worth:31,shelf:'Rare gems',colour:'#a454ed',found:['crystal','rock']},
   Beryl:{name:'Beryl',worth:36,shelf:'Rare gems',colour:'#97e3cc',found:['crystal','rock']},
   Onyx:{name:'Onyx',worth:24,shelf:'Rare gems',colour:'#202036',found:['rock','crystal']},
-  Jasper:{name:'Jasper',worth:18,shelf:'Rare gems',colour:'#a7472f',found:['rock','river']}
+  Jasper:{name:'Jasper',worth:18,shelf:'Rare gems',colour:'#a7472f',found:['rock','river']},
+  Salmon:{name:'Salmon',one:'salmon',worth:14,shelf:'Fish',colour:'#e88a72',mark:'#9fb4bd',cook:true},
+  'Rainbow trout':{name:'Rainbow trout',one:'rainbow trout',worth:9,shelf:'Fish',colour:'#9fb08a',mark:'#e06a78',cook:true},
+  Koi:{name:'Koi',one:'koi',worth:16,shelf:'Fish',colour:'#f4efe6',mark:'#ee5a26',cook:true},
+  Catfish:{name:'Catfish',one:'catfish',worth:10,shelf:'Fish',colour:'#7d7466',mark:'#5a5247',cook:true},
+  Piranha:{name:'Piranha',one:'piranha',worth:8,shelf:'Fish',colour:'#7f93a0',mark:'#d8462f',cook:true},
+  'Electric eel':{name:'Electric eel',one:'electric eel',worth:22,shelf:'Fish',colour:'#5f5a45',mark:'#f0d24a',cook:true},
+  Clownfish:{name:'Clownfish',one:'clownfish',worth:7,shelf:'Fish',colour:'#ff7f22',mark:'#ffffff',cook:true},
+  'Blue tang':{name:'Blue tang',one:'blue tang',worth:10,shelf:'Fish',colour:'#2461e0',mark:'#ffd43a',cook:true},
+  Butterflyfish:{name:'Butterflyfish',one:'butterflyfish',worth:8,shelf:'Fish',colour:'#ffd95a',mark:'#2b2f3a',cook:true},
+  Lionfish:{name:'Lionfish',one:'lionfish',worth:18,shelf:'Fish',colour:'#a8392b',mark:'#f2dcc8',cook:true},
+  Pufferfish:{name:'Pufferfish',one:'pufferfish',worth:15,shelf:'Fish',colour:'#d8c07a',mark:'#7a6a3c',cook:true},
+  Barracuda:{name:'Barracuda',one:'barracuda',worth:17,shelf:'Fish',colour:'#a9bcc6',mark:'#5d7480',cook:true},
+  'Moray eel':{name:'Moray eel',one:'moray eel',worth:24,shelf:'Fish',colour:'#8a7a35',mark:'#4e4420',cook:true},
+  Swordfish:{name:'Swordfish',one:'swordfish',worth:60,shelf:'Fish',colour:'#4f6f8f',mark:'#c8d6df',cook:true}
  }
  // Lucky finds: one dig in so many turns one up. The order of the rows above
  // decides which, so a find never changes for a place already known.

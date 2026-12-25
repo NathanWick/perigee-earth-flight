@@ -40,6 +40,6 @@ assert.equal(draw(1280,720,{fly:1,lean:.3}).on===1,true,'glass is lost in slow f
 // The phone is a passing tool. A save keeps whatever was held before it.
 const trail=read('public/trail.js','utf8')
 assert(trail.includes('JSON.stringify(borrowed.includes(state.hand)?{...state,hand:previousHand}:state)'))
-assert(/borrowed=\[11,14,16,18\]/.test(trail),'so are the garden tools and the gravity beam')
+assert(/borrowed=\[11,14,16,18,19\]/.test(trail),'so are the garden tools, the gravity beam and the rod')
 assert(!/worldVault|localStorage/.test(read('public/pocket.js','utf8')),'photos must stay out of world saves')
 console.log('Phone glass, clear camera view, album, flight and photo without the hand passed')

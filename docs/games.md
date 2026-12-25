@@ -355,6 +355,7 @@ Writing one well:
 |---|---|
 | `animal` | `at`, `outcome` (`killed`, `hurt`, `injured`, `knocked`), `cause` (`rifle`, `blade`, `vehicle`), `by` (`player`, `other`), `pet`, `distance` in metres, `id`, `type`, `species`, and who it was: `sex`, `stage`, `mass` in kg, `antlers`, `points` (both antlers together), `horn` (0 to 1), `trophy` (0 to 100 against its own kind), `label` |
 | `call` | An animal called within earshot: `species`, `metres`, `x`, `y`, `alarm` |
+| `catch` | The player landed a fish: `species`, `kg`, `cm`, `water` (`river`, `pond`, `sea`, `cave`), `x`, `y` |
 | `track` | The player checked a print or a dropping: `species`, `kind` (`prints`, `droppings`), `hours` since it was left |
 | `travel` | `metres` since the last reading, `by` (`foot`, `animal`, `vehicle`, `wings`, `ship`) |
 | `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `pull` (how close something great is), `hush` and `after` from 0 to 1, `fuse` in seconds until something strikes (light ticks, then silence for the last three), `place` (any of `parts` in `public/music.js`, such as `titan` or `storm`), and `seconds` it lasts (3). The music follows it. See `public/moment.js` |

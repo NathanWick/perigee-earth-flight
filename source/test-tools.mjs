@@ -41,14 +41,15 @@ function hold(set,card,wide=640,high=440){
  assert(poses.every(Number.isFinite)&&palms.every(Number.isFinite))
  return {tools:Array.from({length:n},(_,i)=>poses[i*24+3]),poses,hands:palms[0]+palms[276],triangles:m.triangles()}
 }
-const held={Axe:c=>c[182]=1,Pickaxe:c=>c[248]=7,Fork:c=>c[248]=8,Staff:c=>c[248]=9,Sword:c=>c[248]=2,Bucket:c=>c[248]=3,Rifle:c=>c[248]=5,Laser:c=>c[248]=10,Sling:c=>c[248]=12,Hoe:c=>{c[248]=15;c[250]=-1},Lodestone:c=>c[248]=17}
+const held={Axe:c=>c[182]=1,Pickaxe:c=>c[248]=7,Fork:c=>c[248]=8,Staff:c=>c[248]=9,Sword:c=>c[248]=2,Bucket:c=>c[248]=3,Rifle:c=>c[248]=5,Laser:c=>c[248]=10,Sling:c=>c[248]=12,Hoe:c=>{c[248]=15;c[250]=-1},Lodestone:c=>c[248]=17,Rod:c=>c[248]=18}
 for(const [name,set] of Object.entries(held)){
  const engine=hold(set,0),card=hold(set,3)
  assert(!engine.tools.length&&!engine.hands,name+': without the card the engine draws it all')
  assert(card.tools.includes(kinds.indexOf(name)),name+' reaches the card')
  assert(card.hands>=1,name+' sits in a hand')
  if(process.env.SHOW)console.log(name,engine.triangles,card.triangles,card.tools,card.hands)
- assert(card.triangles<engine.triangles,name+' costs the engine less')
+ // The rod's thin part bends with the fish, so the engine always draws that.
+ assert(name==='Rod'||card.triangles<engine.triangles,name+' costs the engine less')
 }
 
 // One hand on the axe and the pickaxe, and every blow is the same. At a
