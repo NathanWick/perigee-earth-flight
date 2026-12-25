@@ -170,7 +170,9 @@ const pieces=(()=>{
  function draw(m,x,y){
   if(!m.pieceRows)return
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
-  const near=[...list.filter(q=>q.kind.id),...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<260**2).sort((a,b)=>a[0]-b[0]).slice(0,shown)
+  // Something big is seen from farther away, until it is about a pixel wide.
+  const seen=q=>q.more?Math.max(260,420*Math.max(q.more[0],q.more[1],q.more[2]))**2:260**2
+  const near=[...list.filter(q=>q.kind.id),...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<seen(a[1])).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
   near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style,...q.more||none],1+row*i))
  }

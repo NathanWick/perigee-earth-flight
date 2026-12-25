@@ -83,6 +83,7 @@ body.cinema-bars .cinemaBar{transform:none}
 .cinemaWords[data-tone=bad]{color:#ffc9bb}.cinemaWords[data-tone=good]{color:#c9ffe7}
 body.cinema-opening .cinemaWords{display:none}
 .cinemaBlack{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .9s}
+#cinema[data-cut=true] .cinemaBlack{opacity:1}
 body.cinema-opening #cinema[data-dark=true] .cinemaBlack{opacity:1;transition:none}
 .cinemaSkip{display:none;position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:calc(4.75vh - 18px);min-height:36px;padding:4px 14px;border:1px solid #ffffff55;border-radius:10px;background:#111c;color:#fff;font:600 13px Inter,sans-serif;pointer-events:auto}
 .cinemaSkip kbd{margin-left:8px}.cinemaSkip kbd:empty{display:none}
