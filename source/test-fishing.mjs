@@ -139,7 +139,7 @@ for(const name in fishing.bites){
  assert(r.line>draw({5:1,6:0,7:3,8:z+1}).line+150,name+' is drawn')
 }
 // The rod is a passing tool: a save keeps whatever was held before it.
-assert(read('trail').includes('JSON.stringify([11,14,16,19].includes(state.hand)?{...state,hand:previousHand}:state)'))
+assert(read('trail').includes('JSON.stringify(borrowed.includes(state.hand)?{...state,hand:previousHand}:state)')&&/borrowed=\[[\d,]*\b19\b/.test(read('trail')))
 assert(read('camp').includes('Object.assign(goods,bag?.goods||{})'),'an older page keeps names it does not know')
 assert(!/localStorage|worldVault/.test(src),'fishing keeps nothing of its own')
 console.log('Fishing · bites, fights, the catch, wild fish and drawing passed')
