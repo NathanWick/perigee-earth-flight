@@ -49,7 +49,7 @@ characters.add({
 
 Looks are 32 numbers per person, written by `pack` and read by `outfit()`. Add new fields to the end of both, with a default that leaves everyone else unchanged. A new haircut, hat or item needs its name in `characters.js` and its shape in `person-hair.h` or `person-gear.h`, in the same order.
 
-`face` picks one of twelve faces (`visages` in `characters.js`) and `body` a man's or a woman's build. Leave them out and the look decides, from hair, beard, build, skin and height; anyone under .74 of full height gets the child's face. Eyes without an `iris` get a natural colour that suits the skin.
+`face` picks one of twelve faces (`visages` in `characters.js`) and `body` a man's or a woman's build. Leave them out and the look decides, from hair, beard, build, skin and height; anyone under .74 of full height gets the child's face. `doll` is one more, not sculpted but round, with large dark eyes and a small smile (`dollFace` in `person.h`): use it with a `head` above 1.5, where the realistic faces look odd. Eyes without an `iris` get a natural colour that suits the skin.
 
 A model is built the first time somebody with that look comes near, in three levels of detail, and kept until 512 are held. Nothing about it may change from frame to frame except through the bones, the blink and the smile. Anything else that alters a shape or a colour belongs in `Wear`, which is the key.
 
