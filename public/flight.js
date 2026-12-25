@@ -306,6 +306,8 @@ function plasma(p,pen=ctx,masked=false){
 function flightView(){
  if(globalThis.godMode?.camera)return godMode.camera
  if(globalThis.questFilm?.pose)return questFilm.pose
+ const vantageView=globalThis.vantage?.view
+ if(vantageView)return vantageView
  const survey=typeof earthChart!=='undefined'&&earthChart.camera
  if(survey)return survey
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}
@@ -333,7 +335,7 @@ function baseView(){
   if(s.walk&&s.scoped&&!s.trip)p.fov/=typeof giants==='undefined'?6:giants.magnification()
   else if(s.walk&&typeof fieldcraft!=='undefined'){
    fieldcraft.buildView?.(p,innerWidth/innerHeight)
-   if(p.buildThird!=null)p.fov=1.235*(p.buildThird?1:(s.lens||1)*(p.buildLens||1))
+   if(p.buildThird!=null)p.fov=1.235*(p.buildThird?1:(s.lens||1)*(p.buildLens||1))*(globalThis.vantage?.lens??1)
   }
   return globalThis.fieldItems?.camera(p)??p
  }

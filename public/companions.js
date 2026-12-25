@@ -746,6 +746,7 @@ const companions=(()=>{
     if(r.house!=null||r.journey)push(r,-1)
    }
    park.populate(x,y,clock,push)
+   globalThis.games?.populate(x,y,push,150)
    if(herd.inZoo)herd.exhibit(x,y,clock,push)
    else if(herd.marching)herd.parade(x,y,clock,push)
    config[130]=labels.length

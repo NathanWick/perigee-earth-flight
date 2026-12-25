@@ -443,7 +443,10 @@ function fieldStorage(env){
 }
 if(typeof document!=='undefined'){
  globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''
- globalThis.devWorld=!globalThis.fieldSession&&new URLSearchParams(location.search).get('dev')==='1'
+ // A simulation of a real event has a world of its own too. What a storm
+ // tears down there never touches a save.
+ globalThis.simWorld=!globalThis.fieldSession&&new URLSearchParams(location.search).get('sim')||''
+ globalThis.devWorld=!globalThis.fieldSession&&(new URLSearchParams(location.search).get('dev')==='1'||!!globalThis.simWorld)
  globalThis.worldVault=openWorldVault(globalThis.fieldSession||globalThis.devWorld?fieldStorage(globalThis):globalThis)
  ;(async()=>{
   let slow,failed=false

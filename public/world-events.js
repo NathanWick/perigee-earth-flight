@@ -376,8 +376,8 @@ globalThis.worldEvents=(()=>{
  // A called storm is there to live through. The funnel slows down after its
  // first minute, so it keeps circling within sight of the place it hit.
  const stormLife=q=>haboobPath.remaining(q.power,q.startDistance??700)
- const funnelWay=(q,t)=>(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
- const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,600,22][q.kind]
+ const funnelWay=(q,t)=>q.pace?q.pace*t:(4+q.power)*(Math.min(t,60)+.2*Math.max(0,t-60))
+ const lasts=q=>q.kind===1&&!q.fragment&&!q.wild&&solid()?blastModel.life(q):q.kind===8?stormLife(q):q.kind===2&&q.leave!=null?blastModel.life(q):[0,28,plumeLife,18,0,28,q.life||600,22][q.kind]
  const finished=q=>q.gone||(q.kind===4?q.time>1&&!q.fire?.live.length:q.time>lasts(q))
  const over=q=>parts(q).every(finished)
  // The first shot owns the shared clock. Hand it on when that shot is
@@ -426,6 +426,23 @@ globalThis.worldEvents=(()=>{
    queued=q;arrival(true)
   }
   show()
+  return true
+ }
+ // A disaster that a simulation asks for: which one, where, how strong, and
+ // for a tornado also which way it goes, how fast, how wide and how long it
+ // lasts. The rest is the same event a player can call.
+ function stage({kind,x,y,power:strong=3,heading=0,pace=0,wide=1,life=0}){
+  const i=names.findIndex(n=>n.toLowerCase()===kind)
+  if(i<0||s.trip)return false
+  const kept=[selected,power,speed,harm,realEntry]
+  ;[selected,power,speed,harm,realEntry]=[i,strong,1,false,true]
+  const q=prepareShot(x,y,()=>{})
+  ;[selected,power,speed,harm,realEntry]=kept
+  if(!q)return false
+  q.staged=true
+  if(event)stop()
+  queued=q;arrival(true)
+  if(q.kind===6){Object.assign(q,{heading:heading+Math.PI,pace,wide,life});q.time=-.05}
   return true
  }
  // Call off the newest shot still in the air, or a passing storm. Ground
@@ -828,7 +845,7 @@ globalThis.worldEvents=(()=>{
   }
   for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!m.startSurge(x,y,power,speed))return false
-  if(kind===6)s.eventStorm={power,u:x,v:y}
+  if(kind===6)s.eventStorm={power,u:x,v:y,wide:q.wide||1}
   if(kind===8){
    const [a,b]=alpine.local(s)
    q.startDistance=distance(a,b,q)
@@ -1020,6 +1037,8 @@ globalThis.worldEvents=(()=>{
  // as the mesh, including shoulder offset and the moving dust front.
  function guide(p){
   if(hidden||paused||p.mirror||(p.body||0)!==(globalThis.groundId||0)||p.h>1200||globalThis.godMode?.active)return
+  // A simulation shows what happens. It doesn't put a label on it.
+  if(event?.staged)return
   const q=event&&subject(),storm=alpine.stormTarget
   if(!q&&!storm||alpine.belowRock(s))return // Nothing out there is in sight from a cave.
   let x,y,z,label
@@ -1612,7 +1631,7 @@ globalThis.worldEvents=(()=>{
   const depth=H/(p.fov*k),margin=q.r*(t<0?.28:1.4)
   return {canvas,inverse:1/Math.max(.1,depth*.34,depth-margin)}
  }
- return {blasts,shrouds,aircraft,jolt,get soft(){return softFlash||!!reduced?.matches},
+ return {stage,stop,blasts,shrouds,aircraft,jolt,get soft(){return softFlash||!!reduced?.matches},
   // World-clock seconds since the first strike landed and until the last
   // one has cleared.
   get timing(){

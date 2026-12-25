@@ -572,10 +572,10 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const storm=typeof alpine!=='undefined'&&alpine.funnel
   if(storm&&(now>=stormCheck||now+.3<stormCheck)){
    stormCheck=now+.26
-   const [x,y,grade]=storm
+   const [x,y,grade,wide=1]=storm
    // At the skirt wind is weaker than static friction. Avoid waking
    // every body on the map or disturbing unrelated saved builds.
-   nearby(x,y,9+8*grade,true)
+   nearby(x,y,(9+8*grade)*wide,true)
   }
   if(!active.size){lag=0;return}
   lag+=elapsed

@@ -4,7 +4,7 @@ globalThis.worlds=(()=>{
  const vault=worldVault,by=id=>document.getElementById(id)
  let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode
  let lastError='',lastSolo
- const title=()=>{by('worldLabel').textContent=globalThis.devWorld?'Dev · Temporary':vault.current.name}
+ const title=()=>{by('worldLabel').textContent=globalThis.simWorld?'Simulation · Temporary':globalThis.devWorld?'Dev · Temporary':vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
  const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching&&!globalThis.voyage?.waiting
@@ -264,11 +264,11 @@ globalThis.worlds=(()=>{
  by('worldRevert').onclick=()=>confirmChange('revert','Replace newer progress with your save from '+when(vault.current.checkpointAt)+'?','Restore')
  by('worldDev').onclick=()=>run(async()=>{
   if(!globalThis.devWorld)await save()
-  const url=new URL(location.href);url.searchParams.set('dev','1');url.searchParams.delete('sandbox')
+  const url=new URL(location.href);url.searchParams.set('dev','1');url.searchParams.delete('sandbox');url.searchParams.delete('sim')
   switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  })
  by('exitDev').onclick=()=>{
-  const url=new URL(location.href);url.searchParams.delete('dev');switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
+  const url=new URL(location.href);url.searchParams.delete('dev');url.searchParams.delete('sim');switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  }
  by('worldConfirm').onclick=()=>run(async()=>{
   if(mode==='delete'){await vault.remove(deleting.id,deleting.revision);await show();status('World deleted.');return}

@@ -71,6 +71,7 @@ globalThis.twisterPass=(gl,small)=>{
   uniform vec4 phase;   // sway one, sway two, turn, climb
   uniform vec3 cut;     // depth of the axis, funnel radius, haze share
   uniform float steps;
+  uniform float breadth; // everything below is measured in breadths
   const float TAU=6.2831853;
   vec2 axis(float u){
    return vec2(u*(13.+8.*sin(u*6.+phase.x)),u*8.*cos(phase.y+u*4.));
@@ -88,7 +89,7 @@ globalThis.twisterPass=(gl,small)=>{
    float skirt=foot*1.9+7.+15.*f,lift=9.+17.*f;
    float deck=95.+125.*f,top=H*1.75;
    // Clip to the cylinder that holds the whole storm.
-   vec3 eye=-base;
+   vec3 eye=-base/breadth;
    float reach=deck*1.08+18.;
    float a=dot(ray.xy,ray.xy),b=dot(eye.xy,ray.xy),c=dot(eye.xy,eye.xy)-reach*reach;
    float disc=b*b-a*c;
@@ -98,7 +99,7 @@ globalThis.twisterPass=(gl,small)=>{
    float t0=(-b-disc)/a,t1=(-b+disc)/a;
    float z0=(-5.-eye.z)/ray.z,z1=(top-eye.z)/ray.z;
    if(abs(ray.z)>1e-5){t0=max(t0,min(z0,z1));t1=min(t1,max(z0,z1));}
-   t0=max(t0,1.);
+   t0=max(t0,1./breadth);
    if(t1<=t0)discard;
    float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    // Seen from above, the cloud thins out so the turning funnel shows.
@@ -121,11 +122,12 @@ globalThis.twisterPass=(gl,small)=>{
     float gap=min(toCore,min(toSkirt,toDeck));
     // Fine steps belong to the wall. Dust and cloud take longer ones,
     // but never step across the funnel standing inside them.
-    float fold=max(.5+.0024*t,R*.21);
+    float fold=max(.5/breadth+.0024*t,R*.21);
     float stride=gap>0.?max(gap*.62,.9+R*.05):toCore<0.?min(fold,9.):
      clamp(toCore*.62,fold,p.z>H*.8?deck*.17:skirt*.2);
     float at=t+stride*(i<1.?jitter:.5);
     if(gap<stride){
+     float metres=at*breadth;
      float around=atan(q.y,q.x)/TAU;
      // Coordinates turn with the wind and wind upward around the axis.
      float turn=2.*around-phase.z;
@@ -149,7 +151,7 @@ globalThis.twisterPass=(gl,small)=>{
      float roof=smoothstep(H*(.97+.16*wide-.22*(puff-.45)),H*(1.14+.1*wide),p.z)*smoothstep(1.72,1.12,u)*smoothstep(1.,.12,rim);
      float sigma=(core*5./(R+2.)+cloud*(4.6+2.*f)/skirt+roof*.03*lid)*ground;
      // Leave a few metres of sight to anyone standing in it.
-     sigma*=.12+.88*smoothstep(2.,34.,at);
+     sigma*=.12+.88*smoothstep(2.,34.,metres);
      if(sigma>.0002){
       // Sun on the outside of the wall, dark in its folds and underneath.
       vec3 n=vec3(q/max(r,.01),.18);
@@ -169,11 +171,13 @@ globalThis.twisterPass=(gl,small)=>{
       col=mix(col,mix(vec3(.20,.17,.11),vec3(.44,.47,.26),lit),.62*load.y*smoothstep(.62,.04,u)*(.45+.55*band));
       col=mix(col,soot*(.55+.8*lit),load.z*(.42+.5*band)*smoothstep(1.05,.5,u));
       col=mix(col,mix(vec3(.23,.26,.31)+.26*lit,haze*.8,.35+.4*smoothstep(.2,1.,wide)),smoothstep(.74,1.04,u)*(1.-over));
+      // A wide one is so thick with earth that little light comes through.
+      col*=1.-.5*smoothstep(1.,8.,breadth)*smoothstep(1.1,.6,u);
       // Far off, a funnel is a dark shape against a paler sky.
-      col*=1.-.52*smoothstep(110.,560.,at)*(1.-.45*smoothstep(.75,1.15,u));
+      col*=1.-.52*smoothstep(110.,560.,metres)*(1.-.45*smoothstep(.75,1.15,u));
       col=mix(col,haze,cut.z)*ambient+vec3(.38,.5,.69)*shape.w*(.25+.75*smoothstep(.1,.95,u));
       // Hand over to the next depth once the ray passes its border.
-      float z=at*facing;
+      float z=metres*facing;
       int next=z<cut.x-cut.y?0:z<cut.x?1:2;
       if(next>slot){
        if(slot==0)front=sum;else near=sum;
@@ -231,9 +235,9 @@ globalThis.twisterPass=(gl,small)=>{
  }
  const wrap=(t,rate)=>{const v=t*rate;return v-Math.floor(v)}
  function draw(v,{axes,lens,sun,ambient,w,h,target,level}){
-  const [,bx,by,bz,height,span,force,time]=v
-  const girth=span*(1.5+6*force*force),mid=span*(1.5+6*force*force+4+3.2)
-  const box=bounds(v,axes,lens,95+125*force+45,height*1.75)
+  const [,bx,by,bz,height,span,force,time]=v,wide=v[21]||1
+  const girth=wide*span*(1.5+6*force*force),mid=wide*span*(1.5+6*force*force+4+3.2)
+  const box=bounds(v,axes,lens,(95+125*force+45)*wide,height*1.75*wide)
   if(!box)return false
   noise??=makeNoise(NOISE)
   // About a third of the size, and never more than a fixed number of
@@ -256,21 +260,23 @@ globalThis.twisterPass=(gl,small)=>{
   gl.activeTexture(gl.TEXTURE0+NOISE);gl.bindTexture(gl.TEXTURE_3D,noise)
   gl.activeTexture(gl.TEXTURE0+LAYERS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,null)
   // Depth of the axis on screen, and where its near side begins.
-  const axisDepth=axes[6]*bx+axes[7]*by+axes[8]*(bz+Math.min(height,Math.max(0,-bz)))
+  const axisDepth=axes[6]*bx+axes[7]*by+axes[8]*(bz+Math.min(height*wide,Math.max(0,-bz)))
   // Far away, the depth of the dust no longer tells. One layer does.
-  const skirt=girth*1.9+7+15*force,near=axisDepth-mid*.6,single=axisDepth>5*skirt+60
+  const skirt=girth*1.9+(7+15*force)*wide,near=axisDepth-mid*.6,single=axisDepth>5*skirt+60
   const {p,at}=march
   gl.useProgram(p)
   gl.uniform1i(at.noise,NOISE)
   gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens)
   gl.uniform3f(at.base,bx,by,bz);gl.uniform3f(at.sun,sun[0],sun[1],sun[2]);gl.uniform3fv(at.ambient,ambient)
-  gl.uniform3f(at.dust,v[8],v[9],v[10]);gl.uniform3f(at.haze,v[16],v[17],v[18])
+  // A wide one has dug below the grass, so its dust is dark soil.
+  const dug=Math.min(.9,(wide-1)/5),soil=[.25,.215,.18].map((c,i)=>v[8+i]+(c-v[8+i])*dug)
+  gl.uniform3f(at.dust,...soil);gl.uniform3f(at.haze,v[16],v[17],v[18])
   gl.uniform4f(at.shape,height,span,force,v[20]||0)
-  gl.uniform4f(at.load,v[11],v[12],v[13],v[14]/Math.max(.01,v[13]))
+  gl.uniform4f(at.load,v[11],v[12]/wide,v[13],v[14]/Math.max(.01,v[13]))
   const TAU=2*Math.PI
   gl.uniform4f(at.phase,wrap(time,.47/TAU)*TAU,wrap(time,.36/TAU)*TAU,wrap(time,2*1.76/TAU),wrap(time,.045))
   gl.uniform3f(at.cut,single?1e9:axisDepth,mid,.34*v[19])
-  gl.uniform1f(at.steps,low?32:48)
+  gl.uniform1f(at.steps,low?32:48);gl.uniform1f(at.breadth,wide)
   gl.drawArrays(gl.TRIANGLES,0,3)
   gl.bindFramebuffer(gl.FRAMEBUFFER,target)
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)

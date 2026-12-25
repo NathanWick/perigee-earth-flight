@@ -70,11 +70,11 @@ globalThis.weatherAudio=(()=>{
   const k=lift(0,.6,open)
   return {level:buried?lift(.004,.5,open):.27+.55*k+.18*open,hz:(buried?420:980)*(16000/(buried?420:980))**k}
  }
- // Storm winds, by distance. The funnel is [x, y, grade], the dust front
+ // Storm winds, by distance. The funnel is [x, y, grade, breadth], the dust front
  // [metres ahead, grade], negative once it has passed.
  function gale(x,y,funnel,dust){
   if(funnel){
-   const d=Math.hypot(x-funnel[0],y-funnel[1]),power=.55+.09*funnel[2]
+   const d=Math.hypot(x-funnel[0],y-funnel[1])/(funnel[3]||1),power=.55+.09*funnel[2]
    return {roar:power/(1+(d/130)**1.4),hiss:power/(1+(d/60)**2),wind:lift(900,60,d)}
   }
   if(dust){

@@ -87,6 +87,7 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
   if(msg.author!==undefined&&typeof msg.author!=='string'||String(msg.author||'').length>40)problems.push('author: must be text of at most 40 characters')
   if(msg.about!==undefined&&typeof msg.about!=='string'||String(msg.about||'').length>400)problems.push('about: must be text of at most 400 characters')
   if(typeof game.name==='string'&&line(game.name,30).length<3)problems.push('game.name: needs at least 3 characters')
+  if(game.event!==undefined)problems.push('game.event: real events are kept at /simulations and come with the world. Leave it out to share this as a game')
   wordsIn({game,author,about},'',problems)
   return {game,author:author||'Anonymous',about,problems:problems.map(p=>p.replace(/^\./,''))}
  }

@@ -1574,6 +1574,17 @@ const trail=(()=>{
   return {id:'ranger.'+goal,name:g.title,goal:task,target}
  }
  // Leave the rangers and sentinels in place while a film visits the village.
+ // People of a game walk, stand and fall like everybody else.
+ function troupe(x,y,count){
+  for(const o of globalThis.games?.people(x,y)||[]){
+   if(count>=64)break
+   if(actorKeys)actorKeys[count]=0
+   if(phases)phases[count]=o.phase
+   if(wears)wears[count]=o.look
+   scene.set([4,o.x,o.y,o.z,o.a,o.gait,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
+  }
+  return count
+ }
  function stand(x,y){
   let count=0
   actorKeys?.fill(0)
@@ -1585,6 +1596,7 @@ const trail=(()=>{
    if(wears)wears[count]=item.look||0
    scene.set([o.kind,o.x,o.y,o.z-(o.sunk||0)+(o.windHeight||0),o.renderYaw??item.renderYaw??0,0,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
+  count=troupe(x,y,count)
   m.targetRanger?.(-1)
   c[247]=count
  }
@@ -2629,6 +2641,7 @@ const trail=(()=>{
    if(count<64&&wears)wears[count]=characters.find(o.id)?.look||0
    if(count<64)scene.set([o.kind,o.x,o.y,o.z,o.a,-1.54,o.x-Math.fround(o.x),o.y-Math.fround(o.y)],count++*8)
   }
+  count=troupe(x,y,count)
   m.targetRanger?.(on&&nearest&&(typeof earthBoot==='undefined'||earthBoot.state.highlight!==false)?rangerSlot:-1)
   c[247]=count
   const prompt=on&&state.hand<=1&&!punch&&foxInReach()!=null

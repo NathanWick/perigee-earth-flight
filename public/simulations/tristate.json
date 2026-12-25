@@ -1,0 +1,1781 @@
+{
+ "name": "The Tri-State Tornado",
+ "note": "A farm in Illinois, minutes before the deadliest tornado in American history",
+ "icon": "storm",
+ "solo": true,
+ "intro": "An ordinary Wednesday on the farm.",
+ "event": {
+  "name": "The Tri-State Tornado",
+  "date": "1925-03-18T20:31Z",
+  "at": [37.738,-89.42],
+  "place": "Near Murphysboro, Illinois",
+  "weather": "thunderstorm",
+  "about": "On 18 March 1925 one tornado crossed Missouri, Illinois and Indiana in three and a half hours. This is a farm on its path between Gorham and Murphysboro, minutes before it arrives. The place, the hour, the direction and the speed are real. The farm and its family are invented.",
+  "sources": [
+   {
+    "name": "National Weather Service, Paducah",
+    "link": "https://www.weather.gov/pah/1925tornado"
+   },
+   {
+    "name": "Wikipedia, Tri-State tornado",
+    "link": "https://en.wikipedia.org/wiki/Tri-State_Tornado"
+   }
+  ],
+  "facts": [
+   "695 people died, more than in any other tornado in the history of the United States.",
+   "Between Gorham and Murphysboro it moved at up to 73 miles an hour, faster than any car on the roads there.",
+   "It was about three quarters of a mile wide. People saw no funnel, only a boiling black cloud on the ground.",
+   "The forecast that morning was for rain and strong shifting winds. Nobody was warned.",
+   "No photograph of the tornado itself is known."
+  ]
+ },
+ "cinema": {
+  "bars": true,
+  "lens": 48,
+  "shots": [
+   {
+    "from": [95,-70,34],
+    "to": [60,-48,20],
+    "look": [-5,20,4],
+    "seconds": 7,
+    "title": "Near Murphysboro, Illinois",
+    "text": "18 March 1925, 2:31 in the afternoon"
+   },
+   {
+    "from": [13,17,1.5],
+    "to": [8,15,1.6],
+    "look": "ruth",
+    "seconds": 6,
+    "title": "",
+    "text": "The paper said rain, and strong shifting winds.\nForecasters do not use the word tornado."
+   },
+   {
+    "from": [41,51,1.1],
+    "to": [38,53,1.3],
+    "look": "ada",
+    "seconds": 6,
+    "title": "",
+    "text": "West of here a town called Gorham is already gone.\nThe telephone lines went with it, so nobody knows."
+   }
+  ]
+ },
+ "minutes": 6,
+ "vars": {
+  "t": 0,
+  "warned": 0,
+  "saved": 0,
+  "loose": 0,
+  "led": 0,
+  "below": 0,
+  "caught": 0,
+  "over": 0,
+  "watch": 0
+ },
+ "physics": {
+  "pace": 0.62,
+  "jump": 0.8
+ },
+ "scene": {
+  "most": 100,
+  "models": {
+   "house": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [6.4,7.4,3.1],
+      "at": [0,0,1.75],
+      "color": "#c9c3b4"
+     },
+     {
+      "shape": "box",
+      "size": [6.6,7.6,0.4],
+      "at": [0,0,0.2],
+      "color": "#77736b"
+     },
+     {
+      "shape": "box",
+      "size": [8.1,4.316106403010388,0.14],
+      "at": [0,1.65,4.4],
+      "color": "#4a4642",
+      "turn": [0,0,33.69006752597979]
+     },
+     {
+      "shape": "box",
+      "size": [8.1,4.316106403010388,0.14],
+      "at": [0,-1.65,4.4],
+      "color": "#4a4642",
+      "turn": [0,0,-33.69006752597979]
+     },
+     {
+      "shape": "box",
+      "size": [0.1,1.05,2.1],
+      "at": [3.23,0,1.45],
+      "color": "#5b3b28"
+     },
+     {
+      "shape": "box",
+      "size": [0.08,0.95,1.15],
+      "at": [3.22,-2.2,1.95],
+      "color": "#2c3b45",
+      "shine": 0.8
+     },
+     {
+      "shape": "box",
+      "size": [0.08,0.95,1.15],
+      "at": [3.22,2.2,1.95],
+      "color": "#2c3b45",
+      "shine": 0.8
+     },
+     {
+      "shape": "box",
+      "size": [2.2,6.4,0.16],
+      "at": [4.2,0,0.42],
+      "color": "#8d8578"
+     },
+     {
+      "shape": "box",
+      "size": [2.3,6.6,0.12],
+      "at": [4.25,0,2.95],
+      "color": "#4a4642"
+     },
+     {
+      "shape": "box",
+      "size": [0.14,0.14,2.5],
+      "at": [5.15,-2.9,1.7],
+      "color": "#d8d2c3"
+     },
+     {
+      "shape": "box",
+      "size": [0.14,0.14,2.5],
+      "at": [5.15,2.9,1.7],
+      "color": "#d8d2c3"
+     },
+     {
+      "shape": "box",
+      "size": [0.14,0.14,2.5],
+      "at": [5.15,0,1.7],
+      "color": "#d8d2c3"
+     },
+     {
+      "shape": "box",
+      "size": [0.7,0.7,2],
+      "at": [-1.6,-1.4,5.3],
+      "color": "#7b4438"
+     }
+    ]
+   },
+   "barn": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [9,8,4.2],
+      "at": [0,0,2.1],
+      "color": "#7c2f25"
+     },
+     {
+      "shape": "box",
+      "size": [9.7,5.35,0.14],
+      "at": [0,2.0,5.7],
+      "color": "#4a4642",
+      "turn": [0,0,36.86989764584402]
+     },
+     {
+      "shape": "box",
+      "size": [9.7,5.35,0.14],
+      "at": [0,-2.0,5.7],
+      "color": "#4a4642",
+      "turn": [0,0,-36.86989764584402]
+     },
+     {
+      "shape": "box",
+      "size": [8.9,4.2,1.7],
+      "at": [0,0,4.9],
+      "color": "#7c2f25"
+     },
+     {
+      "shape": "box",
+      "size": [0.1,3,3.1],
+      "at": [4.53,0,1.55],
+      "color": "#5d221b"
+     },
+     {
+      "shape": "box",
+      "size": [0.12,0.18,3.1],
+      "at": [4.6,0,1.55],
+      "color": "#d9d2c4"
+     },
+     {
+      "shape": "box",
+      "size": [0.12,3.2,0.18],
+      "at": [4.6,0,3.15],
+      "color": "#d9d2c4"
+     },
+     {
+      "shape": "box",
+      "size": [0.12,1.1,1.1],
+      "at": [4.53,0,4.9],
+      "color": "#2a1f1a"
+     }
+    ]
+   },
+   "ruin": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [6.6,7.6,0.4],
+      "at": [0,0,0.2],
+      "color": "#77736b"
+     },
+     {
+      "shape": "box",
+      "size": [0.2,3.4,1.1],
+      "at": [3.1,-1.9,0.9],
+      "color": "#c9c3b4"
+     },
+     {
+      "shape": "box",
+      "size": [2.6,0.2,0.8],
+      "at": [-1.6,3.7,0.8],
+      "color": "#c9c3b4"
+     },
+     {
+      "shape": "box",
+      "size": [4.8,0.3,0.1],
+      "at": [0.4,0.8,0.55],
+      "color": "#8d8578",
+      "turn": [24,4,0]
+     },
+     {
+      "shape": "box",
+      "size": [3.9,0.3,0.1],
+      "at": [-0.8,-1,0.62],
+      "color": "#6d655b",
+      "turn": [-41,-5,8]
+     },
+     {
+      "shape": "box",
+      "size": [4.2,0.3,0.1],
+      "at": [1.2,-0.4,0.7],
+      "color": "#8d8578",
+      "turn": [70,7,0]
+     },
+     {
+      "shape": "box",
+      "size": [0.7,0.7,1.3],
+      "at": [-1.6,-1.4,1],
+      "color": "#7b4438"
+     }
+    ]
+   },
+   "barnruin": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [9,8,0.25],
+      "at": [0,0,0.1],
+      "color": "#6b6459"
+     },
+     {
+      "shape": "box",
+      "size": [5.6,0.3,0.14],
+      "at": [0.6,1.4,0.5],
+      "color": "#7c2f25",
+      "turn": [31,5,0]
+     },
+     {
+      "shape": "box",
+      "size": [6.3,0.3,0.14],
+      "at": [-1,-1.2,0.6],
+      "color": "#7c2f25",
+      "turn": [-22,-4,10]
+     },
+     {
+      "shape": "box",
+      "size": [4.6,0.3,0.14],
+      "at": [1.8,-2.2,0.5],
+      "color": "#6d655b",
+      "turn": [80,6,0]
+     },
+     {
+      "shape": "box",
+      "size": [0.3,0.3,2.2],
+      "at": [-4,3.6,1.1],
+      "color": "#6d655b",
+      "turn": [0,14,8]
+     },
+     {
+      "shape": "box",
+      "size": [0.3,0.3,1.3],
+      "at": [4,-3.6,0.6],
+      "color": "#6d655b"
+     }
+    ]
+   },
+   "cellar": {
+    "parts": [
+     {
+      "shape": "ball",
+      "size": [6.4,5,3.4],
+      "at": [-2.3,0,-0.15],
+      "color": "#55603a",
+      "shine": 0
+     },
+     {
+      "shape": "box",
+      "size": [1.9,0.28,0.34],
+      "at": [1,1.05,0.42],
+      "color": "#6d655b",
+      "turn": [0,-24,0]
+     },
+     {
+      "shape": "box",
+      "size": [1.9,0.28,0.34],
+      "at": [1,-1.05,0.42],
+      "color": "#6d655b",
+      "turn": [0,-24,0]
+     },
+     {
+      "shape": "box",
+      "size": [1.75,1.9,0.05],
+      "at": [1,0,0.32],
+      "color": "#14100d",
+      "turn": [0,-24,0]
+     },
+     {
+      "shape": "box",
+      "size": [1.7,0.95,0.09],
+      "at": [0.95,1.78,0.5],
+      "color": "#8d8578",
+      "turn": [0,-20,-38]
+     },
+     {
+      "shape": "box",
+      "size": [1.7,0.95,0.09],
+      "at": [0.95,-1.78,0.5],
+      "color": "#8d8578",
+      "turn": [0,-20,38]
+     },
+     {
+      "shape": "tube",
+      "size": [0.22,0.22,1],
+      "at": [-2.6,0,1.9],
+      "color": "#4d4d4d"
+     }
+    ]
+   },
+   "windpump": {
+    "parts": [
+     {
+      "shape": "tube",
+      "size": [0.16,0.16,11],
+      "at": [0.75,0.75,5.4],
+      "color": "#8b8f92",
+      "turn": [0,-4,4],
+      "metal": 0.5
+     },
+     {
+      "shape": "tube",
+      "size": [0.16,0.16,11],
+      "at": [0.75,-0.75,5.4],
+      "color": "#8b8f92",
+      "turn": [0,-4,-4],
+      "metal": 0.5
+     },
+     {
+      "shape": "tube",
+      "size": [0.16,0.16,11],
+      "at": [-0.75,0.75,5.4],
+      "color": "#8b8f92",
+      "turn": [0,4,4],
+      "metal": 0.5
+     },
+     {
+      "shape": "tube",
+      "size": [0.16,0.16,11],
+      "at": [-0.75,-0.75,5.4],
+      "color": "#8b8f92",
+      "turn": [0,4,-4],
+      "metal": 0.5
+     },
+     {
+      "shape": "box",
+      "size": [1.5,0.06,0.06],
+      "at": [0,0.8,3],
+      "color": "#8b8f92"
+     },
+     {
+      "shape": "box",
+      "size": [1.5,0.06,0.06],
+      "at": [0,-0.8,3],
+      "color": "#8b8f92"
+     },
+     {
+      "shape": "box",
+      "size": [0.06,1.5,0.06],
+      "at": [0.6,0,6],
+      "color": "#8b8f92"
+     },
+     {
+      "shape": "box",
+      "size": [0.06,1.5,0.06],
+      "at": [-0.6,0,6],
+      "color": "#8b8f92"
+     },
+     {
+      "shape": "ring",
+      "size": [2.9,2.9,0.1],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,90,0],
+      "thick": 0.06,
+      "metal": 0.5
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,0]
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,30]
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,60]
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,90]
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,120]
+     },
+     {
+      "shape": "box",
+      "size": [0.05,2.8,0.3],
+      "at": [0.55,0,11.2],
+      "color": "#a9adb0",
+      "turn": [0,0,150]
+     },
+     {
+      "shape": "box",
+      "size": [2.2,0.05,0.9],
+      "at": [-1.3,0,11.2],
+      "color": "#7a3b30"
+     }
+    ]
+   },
+   "fence": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [0.12,0.12,1.25],
+      "at": [0,-1.9,0.6],
+      "color": "#6d655b"
+     },
+     {
+      "shape": "box",
+      "size": [0.05,4,0.13],
+      "at": [0.07,0,0.45],
+      "color": "#8d8578"
+     },
+     {
+      "shape": "box",
+      "size": [0.05,4,0.13],
+      "at": [0.07,0,0.95],
+      "color": "#8d8578"
+     }
+    ]
+   },
+   "line": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [0.12,0.12,2.1],
+      "at": [0,-2.6,1.05],
+      "color": "#6d655b"
+     },
+     {
+      "shape": "box",
+      "size": [0.12,0.12,2.1],
+      "at": [0,2.6,1.05],
+      "color": "#6d655b"
+     },
+     {
+      "shape": "box",
+      "size": [0.02,5.2,0.02],
+      "at": [0,0,1.95],
+      "color": "#d9d4c8"
+     },
+     {
+      "shape": "box",
+      "size": [0.02,1.5,1.1],
+      "at": [0,-1.3,1.4],
+      "color": "#ece8dd"
+     },
+     {
+      "shape": "box",
+      "size": [0.02,1.1,0.85],
+      "at": [0,0.35,1.52],
+      "color": "#8fa3b5"
+     },
+     {
+      "shape": "box",
+      "size": [0.02,0.8,0.95],
+      "at": [0,1.6,1.47],
+      "color": "#e4dccb"
+     }
+    ]
+   },
+   "plank": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [2.6,0.28,0.07],
+      "at": [0,0,0],
+      "color": "#8d8578"
+     }
+    ]
+   },
+   "tin": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [1.9,1.1,0.05],
+      "at": [0,0,0],
+      "color": "#5a5651"
+     }
+    ]
+   },
+   "bale": {
+    "parts": [
+     {
+      "shape": "box",
+      "size": [1.1,0.6,0.5],
+      "at": [0,0,0],
+      "color": "#b79a55"
+     }
+    ]
+   }
+  },
+  "people": {
+   "mother": {
+    "skin": "#e2ab88",
+    "hair": "#5a3a26",
+    "coat": "#5f7f8f",
+    "lining": "#e9e2d2",
+    "shirt": "#e9e2d2",
+    "trousers": "#4d5f6b",
+    "boots": "#33251d",
+    "trim": "#c9b48a",
+    "cut": "bun",
+    "build": 0.35,
+    "height": 0.95,
+    "gear": "none",
+    "body": "woman",
+    "hem": 0.6,
+    "smile": 0.2
+   },
+   "father": {
+    "skin": "#d69c77",
+    "hair": "#4a3527",
+    "coat": "#3f5270",
+    "lining": "#c9b999",
+    "shirt": "#d9cfb8",
+    "trousers": "#3a4a63",
+    "boots": "#2f221b",
+    "trim": "#8a6a3c",
+    "cut": "short",
+    "hat": "brim",
+    "beard": 0.35,
+    "build": 0.6,
+    "height": 1.04,
+    "gear": "none",
+    "body": "man",
+    "face": "weathered",
+    "smile": 0.1
+   },
+   "girl": {
+    "skin": "#e8b592",
+    "hair": "#8a5a33",
+    "coat": "#a8524a",
+    "lining": "#efe6d4",
+    "shirt": "#efe6d4",
+    "trousers": "#6f5b49",
+    "boots": "#33251d",
+    "trim": "#efe6d4",
+    "cut": "braids",
+    "build": 0.25,
+    "height": 0.72,
+    "gear": "none",
+    "body": "woman",
+    "face": "young"
+   },
+   "boy": {
+    "skin": "#e8b592",
+    "hair": "#6b4527",
+    "coat": "#6e7f4f",
+    "lining": "#efe6d4",
+    "shirt": "#d8cfb9",
+    "trousers": "#5b4a3a",
+    "boots": "#33251d",
+    "trim": "#c9b48a",
+    "cut": "short",
+    "hat": "cap",
+    "build": 0.3,
+    "height": 0.6,
+    "gear": "none",
+    "body": "man",
+    "face": "young"
+   }
+  },
+  "player": {
+   "carried": true,
+   "tags": [
+    "family"
+   ]
+  },
+  "kinds": {
+   "house": {
+    "name": "House",
+    "look": "house",
+    "r": 4,
+    "kg": 9000,
+    "fixed": true,
+    "grip": 25
+   },
+   "barn": {
+    "name": "Barn",
+    "look": "barn",
+    "r": 4.6,
+    "kg": 9000,
+    "fixed": true,
+    "grip": 21
+   },
+   "ruin": {
+    "name": "What is left of the house",
+    "look": "ruin",
+    "r": 1.2,
+    "fixed": true,
+    "grip": 200,
+    "solid": false
+   },
+   "barnruin": {
+    "name": "What is left of the barn",
+    "look": "barnruin",
+    "r": 1.2,
+    "fixed": true,
+    "grip": 200,
+    "solid": false
+   },
+   "windpump": {
+    "name": "Wind pump",
+    "look": "windpump",
+    "r": 0.8,
+    "kg": 300,
+    "fixed": true,
+    "grip": 27
+   },
+   "fence": {
+    "name": "Fence",
+    "look": "fence",
+    "r": 0.5,
+    "kg": 30,
+    "fixed": true,
+    "grip": 24,
+    "solid": false
+   },
+   "washing": {
+    "name": "Washing line",
+    "look": "line",
+    "r": 0.5,
+    "kg": 25,
+    "fixed": true,
+    "grip": 17,
+    "solid": false
+   },
+   "bale": {
+    "name": "Hay bale",
+    "look": "bale",
+    "r": 0.45,
+    "kg": 28,
+    "weight": 1,
+    "grip": 16,
+    "rests": 0.55
+   },
+   "plank": {
+    "name": "Plank",
+    "look": "plank",
+    "r": 0.5,
+    "kg": 9,
+    "weight": 1,
+    "grip": 12,
+    "rests": 0.12,
+    "life": 160,
+    "solid": false
+   },
+   "sheet": {
+    "name": "Roofing",
+    "look": "tin",
+    "r": 0.7,
+    "kg": 11,
+    "weight": 1,
+    "grip": 9,
+    "rests": 0.1,
+    "life": 160,
+    "solid": false
+   },
+   "cellar": {
+    "name": "Storm cellar",
+    "look": "cellar",
+    "r": 1.5,
+    "fixed": true,
+    "grip": 200,
+    "holds": 12,
+    "inside": true
+   },
+   "far": {
+    "name": "Far pasture",
+    "look": "plank",
+    "size": 0.05,
+    "r": 0.3,
+    "fixed": true,
+    "grip": 200,
+    "solid": false
+   },
+   "ruth": {
+    "name": "Ruth",
+    "look": "mother",
+    "tags": [
+     "family"
+    ],
+    "carried": true,
+    "speed": 3.6
+   },
+   "will": {
+    "name": "Will",
+    "look": "boy",
+    "tags": [
+     "family"
+    ],
+    "carried": true,
+    "speed": 3.3,
+    "mind": [
+     {
+      "seek": "ruth",
+      "stop": 1.6,
+      "speed": 1.5
+     }
+    ]
+   },
+   "walter": {
+    "name": "Walter",
+    "look": "father",
+    "tags": [
+     "family"
+    ],
+    "carried": true,
+    "speed": 4.6
+   },
+   "ada": {
+    "name": "Ada",
+    "look": "girl",
+    "tags": [
+     "family"
+    ],
+    "carried": true,
+    "speed": 4.2
+   },
+   "biscuit": {
+    "name": "Biscuit",
+    "look": "Border collie",
+    "tags": [
+     "pet"
+    ],
+    "carried": true,
+    "speed": 5.5,
+    "mind": [
+     {
+      "seek": "ada",
+      "stop": 1.4,
+      "speed": 4.8
+     },
+     {
+      "seek": "cellar"
+     }
+    ]
+   },
+   "tansy": {
+    "name": "Tansy",
+    "look": "Tabby cat",
+    "tags": [
+     "pet"
+    ],
+    "carried": true,
+    "speed": 4.5
+   },
+   "clover": {
+    "name": "Clover",
+    "look": "Holstein cow",
+    "tags": [
+     "stock"
+    ],
+    "team": "tied",
+    "speed": 6
+   },
+   "duke": {
+    "name": "Duke",
+    "look": "Wild horse",
+    "tags": [
+     "stock"
+    ],
+    "team": "tied",
+    "speed": 11
+   }
+  },
+  "rules": []
+ },
+ "narrator": {
+  "field": {
+   "face": "flat",
+   "facing": 249,
+   "radius": 170
+  },
+  "controls": {
+   "side": true,
+   "forward": true,
+   "turn": true,
+   "tilt": true,
+   "run": true,
+   "jump": true
+  },
+  "setup": {
+   "start": [
+    {
+     "kind": "house",
+     "at": [-11,5,0],
+     "turn": 0
+    },
+    {
+     "kind": "barn",
+     "at": [-34,34,0],
+     "turn": 62
+    },
+    {
+     "kind": "windpump",
+     "at": [-20,-6,0]
+    },
+    {
+     "kind": "cellar",
+     "at": [9,-3,0]
+    },
+    {
+     "kind": "washing",
+     "at": [-3,17,0],
+     "turn": 70
+    },
+    {
+     "kind": "fence",
+     "at": [4,30,0],
+     "grid": [9,1],
+     "gap": 4
+    },
+    {
+     "kind": "fence",
+     "at": [24,46,0],
+     "turn": 90,
+     "grid": [1,7],
+     "gap": 4
+    },
+    {
+     "kind": "fence",
+     "at": [24,30,0],
+     "grid": [1,1]
+    },
+    {
+     "kind": "bale",
+     "at": [-25,26,0.4],
+     "grid": [3,2],
+     "gap": 1.4
+    },
+    {
+     "kind": "far",
+     "at": [190,-120,0],
+     "name": "pasture"
+    },
+    {
+     "kind": "ruth",
+     "at": [0,15,0],
+     "turn": -40
+    },
+    {
+     "kind": "will",
+     "at": [2,13.5,0],
+     "turn": -60
+    },
+    {
+     "kind": "walter",
+     "at": [-21,30,0],
+     "turn": -30
+    },
+    {
+     "kind": "ada",
+     "at": [36,60,0],
+     "turn": 10
+    },
+    {
+     "kind": "biscuit",
+     "at": [37.4,59,0]
+    },
+    {
+     "kind": "tansy",
+     "at": [-5,8,0],
+     "turn": 20
+    },
+    {
+     "kind": "clover",
+     "at": [14,40,0],
+     "turn": -70
+    },
+    {
+     "kind": "duke",
+     "at": [-18.5,31,0],
+     "turn": 150
+    }
+   ]
+  }
+ },
+ "sections": {
+  "yard": {
+   "acts": [
+    {
+     "id": "enter",
+     "name": "Go down into the cellar",
+     "near": "cellar",
+     "within": 2.6,
+     "if": {
+      "warned": 1
+     }
+    },
+    {
+     "id": "call",
+     "name": "Come with me, {other}",
+     "near": [
+      "ada",
+      "tansy"
+     ],
+     "within": 3.4,
+     "if": {
+      "warned": 1
+     }
+    },
+    {
+     "id": "free",
+     "name": "Let {other} go",
+     "near": "stock",
+     "within": 3.6,
+     "when": {
+      "otherTeam": "tied"
+     },
+     "wait": 0.5
+    }
+   ],
+   "guide": [
+    {
+     "to": "ada",
+     "if": {
+      "warned": 1,
+      "led": 0
+     },
+     "say": "Ada",
+     "close": 4
+    },
+    {
+     "to": "tansy",
+     "if": {
+      "warned": 1
+     },
+     "say": "Tansy",
+     "close": 4,
+     "within": 30
+    },
+    {
+     "to": "cellar",
+     "if": {
+      "warned": 1
+     },
+     "say": "Cellar",
+     "close": 4
+    }
+   ]
+  },
+  "below": {
+   "view": {
+    "from": "seat",
+    "on": "cellar",
+    "at": [0,1.55,0.75]
+   }
+  },
+  "after": {}
+ },
+ "begin": "yard",
+ "show": [
+  [
+   "In the cellar",
+   "{saved}"
+  ]
+ ],
+ "rules": [
+  {
+   "on": "beat",
+   "every": {
+    "seconds": 1
+   },
+   "add": {
+    "t": 1
+   },
+   "more": true
+  },
+  {
+   "on": "touch",
+   "when": {
+    "who": [
+     "ruth",
+     "will",
+     "walter",
+     "ada",
+     "pet"
+    ],
+    "what": "cellar"
+   },
+   "if": {
+    "over": 0,
+    "warned": 1
+   },
+   "do": [
+    {
+     "take": "who",
+     "for": "what"
+    }
+   ]
+  },
+  {
+   "on": "taken",
+   "when": {
+    "who": "cellar",
+    "what": [
+     "ruth",
+     "will",
+     "walter",
+     "ada",
+     "pet"
+    ]
+   },
+   "add": {
+    "saved": 1
+   },
+   "more": true
+  },
+  {
+   "on": "taken",
+   "when": {
+    "who": "cellar",
+    "what": "ada"
+   },
+   "set": {
+    "led": 4
+   },
+   "say": "Ada: Is Biscuit in? Biscuit!"
+  },
+  {
+   "on": "act",
+   "when": {
+    "value": "enter"
+   },
+   "set": {
+    "below": 1
+   },
+   "do": [
+    {
+     "take": "who",
+     "for": "what"
+    }
+   ],
+   "go": "below"
+  },
+  {
+   "on": "act",
+   "when": {
+    "value": "call",
+    "what": "ada"
+   },
+   "set": {
+    "led": 1
+   },
+   "say": "Ada: It is coming across the field!",
+   "do": [
+    {
+     "change": "what",
+     "to": {
+      "mind": [
+       {
+        "seek": "player",
+        "stop": 1.8,
+        "speed": 5
+       },
+       {
+        "seek": "cellar",
+        "speed": 4.6
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "act",
+   "when": {
+    "value": "call"
+   },
+   "do": [
+    {
+     "change": "what",
+     "to": {
+      "mind": [
+       {
+        "seek": "player",
+        "stop": 1.4,
+        "speed": 4.6
+       },
+       {
+        "seek": "cellar",
+        "speed": 4.4
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "act",
+   "when": {
+    "value": "free"
+   },
+   "say": "{other} is loose, and runs from the noise.",
+   "tone": "good",
+   "add": {
+    "loose": 1
+   },
+   "do": [
+    {
+     "change": "what",
+     "to": {
+      "team": "loose",
+      "mind": [
+       {
+        "seek": "far"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 1
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "do": [
+    {
+     "strike": "tornado",
+     "at": [14,3900],
+     "heading": 69,
+     "power": 5,
+     "pace": 32.6,
+     "wide": 12,
+     "life": 330
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 14
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Will: Mama, why is it green over there?"
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 24
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Ruth: That is no rain cloud. Walter? Walter!"
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 33
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Walter: Get to the cellar! All of you, now!",
+   "tone": "bad",
+   "set": {
+    "warned": 1
+   },
+   "do": [
+    {
+     "all": "ruth",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "speed": 3.6
+       }
+      ]
+     }
+    },
+    {
+     "all": "will",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "speed": 3.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 38
+    },
+    "led": 0
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Ruth: Where is Ada? She went out past the fence with the dog!"
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 52
+    },
+    "led": 0
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Walter: I will get her!",
+   "set": {
+    "led": 2
+   },
+   "do": [
+    {
+     "all": "walter",
+     "to": {
+      "mind": [
+       {
+        "seek": "ada",
+        "speed": 6
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 52
+    },
+    "led": 1
+   },
+   "wait": 3600,
+   "more": true,
+   "do": [
+    {
+     "all": "walter",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "speed": 4.6
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "touch",
+   "when": {
+    "who": "walter",
+    "what": "ada"
+   },
+   "if": {
+    "led": 2
+   },
+   "set": {
+    "led": 3
+   },
+   "say": "Walter: Run, Ada! Do not look back!",
+   "do": [
+    {
+     "change": "what",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "speed": 5
+       }
+      ]
+     }
+    },
+    {
+     "change": "who",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "speed": 4.9
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 80
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "It is not a funnel. It is the whole sky, on the ground."
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 90
+    },
+    "below": 0
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "There is no more time. Get below!",
+   "tone": "bad"
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "player"
+   },
+   "if": {
+    "over": 0
+   },
+   "set": {
+    "caught": 1
+   }
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "barn"
+   },
+   "do": [
+    {
+     "spawn": "plank",
+     "at": "who",
+     "count": 12,
+     "spread": 3.5,
+     "speed": [4,14],
+     "up": 3
+    },
+    {
+     "spawn": "sheet",
+     "at": "who",
+     "count": 8,
+     "spread": 3,
+     "speed": [4,16],
+     "up": 5
+    },
+    {
+     "change": "who",
+     "to": {
+      "kind": "barnruin"
+     }
+    }
+   ]
+  },
+  {
+   "on": "lifted",
+   "when": {
+    "who": "house"
+   },
+   "do": [
+    {
+     "spawn": "plank",
+     "at": "who",
+     "count": 12,
+     "spread": 3.5,
+     "speed": [4,14],
+     "up": 3
+    },
+    {
+     "spawn": "sheet",
+     "at": "who",
+     "count": 6,
+     "spread": 3,
+     "speed": [4,16],
+     "up": 5
+    },
+    {
+     "change": "who",
+     "to": {
+      "kind": "ruin"
+     }
+    }
+   ]
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 142
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "The roar moves on to the east. Murphysboro is next.",
+   "set": {
+    "over": 1
+   }
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 151
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "do": [
+    {
+     "drop": "cellar"
+    },
+    {
+     "all": "ruth",
+     "to": {
+      "mind": [
+       {
+        "go": "home",
+        "speed": 1.2
+       }
+      ]
+     }
+    },
+    {
+     "all": "will",
+     "to": {
+      "mind": [
+       {
+        "seek": "ruth",
+        "stop": 1.2,
+        "speed": 1.4
+       }
+      ]
+     }
+    },
+    {
+     "all": "walter",
+     "to": {
+      "mind": [
+       {
+        "seek": "ruin",
+        "stop": 5,
+        "speed": 1.3
+       }
+      ]
+     }
+    },
+    {
+     "all": "ada",
+     "to": {
+      "mind": [
+       {
+        "seek": "ruth",
+        "stop": 1.6,
+        "speed": 1.3
+       }
+      ]
+     }
+    },
+    {
+     "all": "biscuit",
+     "to": {
+      "mind": [
+       {
+        "seek": "ada",
+        "stop": 1.2,
+        "speed": 2
+       }
+      ]
+     }
+    },
+    {
+     "all": "tansy",
+     "to": {
+      "mind": [
+       {
+        "seek": "cellar",
+        "stop": 3,
+        "speed": 1
+       }
+      ]
+     }
+    }
+   ],
+   "go": "after"
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 160
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Ruth: Count again. Say your names."
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 170
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "695 people died that day, in three states, in about three and a half hours."
+  },
+  {
+   "on": "beat",
+   "if": {
+    "t": {
+     "min": 180
+    }
+   },
+   "wait": 3600,
+   "more": true,
+   "say": "Murphysboro lost 234. It was a few miles away, and nobody had warned it either."
+  }
+ ],
+ "modes": [
+  {
+   "id": "walk",
+   "name": "Be there",
+   "note": "You are the eldest child. Bring everyone into the storm cellar",
+   "rules": [
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 6
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "You are the eldest, home for the day. Have a look around."
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 44
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "The cow and the horse are tied. Let them go, and they can run."
+    }
+   ]
+  },
+  {
+   "id": "watch",
+   "name": "Watch as a camera",
+   "note": "Fly anywhere. Nobody sees you, and it happens as it did",
+   "set": {
+    "watch": 1,
+    "below": 1
+   },
+   "camera": {
+    "at": [14,-16,3.2],
+    "reach": 700,
+    "high": 260,
+    "seats": [
+     {
+      "name": "On the porch",
+      "on": "house",
+      "at": [1.4,5.6,1.9]
+     },
+     {
+      "name": "Beside Ada",
+      "on": "ada",
+      "at": [1.1,-2.2,0.7]
+     },
+     {
+      "name": "Behind Walter",
+      "on": "walter",
+      "at": [0.7,-2.6,1]
+     },
+     {
+      "name": "On the wind pump",
+      "on": "windpump",
+      "at": [0,1.6,12.4]
+     },
+     {
+      "name": "In the cellar door",
+      "on": "cellar",
+      "at": [0,1.55,0.75]
+     }
+    ]
+   },
+   "rules": [
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 35
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "do": [
+      {
+       "all": "tansy",
+       "to": {
+        "mind": [
+         {
+          "seek": "cellar",
+          "speed": 4
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "on": "beat",
+     "if": {
+      "t": {
+       "min": 40
+      }
+     },
+     "wait": 3600,
+     "more": true,
+     "say": "Walter: Go on, Duke! Run! Run!",
+     "add": {
+      "loose": 2
+     },
+     "do": [
+      {
+       "all": "stock",
+       "to": {
+        "team": "loose",
+        "mind": [
+         {
+          "seek": "far"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "end": [
+  {
+   "if": {
+    "caught": 1
+   }
+  },
+  {
+   "if": {
+    "t": {
+     "min": 190
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "if": {
+    "caught": 1
+   },
+   "title": "The storm reached you first",
+   "text": "It crossed a mile of open field in under a minute. Most people on its path had no more time than you did.",
+   "tone": "bad"
+  },
+  {
+   "if": {
+    "watch": 1
+   },
+   "title": "18 March 1925",
+   "text": "The farm is gone and the family is alive. Along 219 miles, 695 people were not. About 15,000 homes were destroyed."
+  },
+  {
+   "if": {
+    "saved": 6,
+    "loose": 2
+   },
+   "title": "Everyone answered",
+   "text": "Four of your family, a dog and a cat came out of the cellar, and the animals outran it. 695 people that day had no such luck.",
+   "tone": "good"
+  },
+  {
+   "title": "Your family answered",
+   "text": "In the cellar: {saved} of 6. Let loose in time: {loose} of 2. Along the path, 695 people died and about 15,000 homes were destroyed."
+  }
+ ]
+}
