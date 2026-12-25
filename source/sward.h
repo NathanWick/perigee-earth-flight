@@ -64,7 +64,7 @@ bool repaint;
 // over it all day: x, y, radius, how much (0 to 1). Whoever it is sets it again
 // when it changes (public/scenes.js).
 constexpr int lawnsMost=64;
-float lawns[lawnsMost*4];int lawnCount;U lawnStamp;
+float lawns[lawnsMost*4];int lawnCount=0;U lawnStamp;
 API(lawnRows) float* lawnRows(){return lawns;}
 API(lawnSet) int lawnSet(int n){lawnCount=n<0?0:n>lawnsMost?lawnsMost:n;++lawnStamp;return lawnCount;}
 float cropped(float x,float y){

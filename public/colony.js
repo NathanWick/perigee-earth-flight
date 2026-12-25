@@ -258,7 +258,7 @@ globalThis.colony=(()=>{
     const [,b]=ends(p),side=[a[0]+(a[1]-b[1])*.25/p.l*1.4,a[1]+(b[0]-a[0])*.25/p.l*1.4]
     return [go(side),{do:'cut',piece:p.id,secs:120+7000*p.r+(heavy?120:0),face:a.slice(0,2),chop:heavy?round(most):0},go(goal,{piece:p.id,laden:1}),{do:dam?'place':'roof',piece:p.id,slot,secs:q.crafts.place.seconds,face:dam?[columns[slot].x,columns[slot].y]:bank}]
    }
-   let i=S.trees.findIndex((t,i)=>t.down<0&&!t.gone&&busy(i)<2)
+   let i=S.trees.findIndex((t,i)=>t.down<0&&!t.gone&&busy(i)<1)
    if(i<0){if(!pick())return [{do:'idle',secs:600}];i=S.trees.length-1}
    const t=S.trees[i],a=roll()*TAU,r=t.h*.022+.42
    return [go([t.x+r*Math.cos(a),t.y+r*Math.sin(a)]),{do:'gnaw',tree:i,secs:600,face:[t.x,t.y]}]

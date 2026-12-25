@@ -74,6 +74,11 @@ globalThis.makings=(()=>{
   egg:{cooked:'eggDish'},
   animal:{plucked:'feathers',laid:'egg',skinned:'hide',dehorned:'horns',prepared:'meal',mounted:'head'}
  }
+ // What to go and look for when something is missing, and what to do there: a
+ // kind of thing that stands about in the world, by what is done to it.
+ const sought={tree:['felled','Fell a tree'],bush:['broken','Clear a bush'],rock:['broken','Break a rock']}
+ // Ground that is found as ore, in a deposit or a rock of its own.
+ const ores=['Copper','Iron','Quartz']
  // Two loose things bound together on a table. The second is the handle.
  const bindings=[
   ['head','stick','trophyStaff'],['pebble','stick','hatchet'],['feathers','stick','fan'],
@@ -119,9 +124,36 @@ globalThis.makings=(()=>{
   {key:'pick',name:'Wooden pickaxe',needs:{log:3},shelf:'Tools',gives:'pick',says:'Use slot 6 at ore'},
   {key:'sword',name:'Hardwood sword',needs:{log:3},shelf:'Tools',gives:'sword',says:'Stronger strikes'}
  ]
+ // Tools of the hand come in grades and wear with every blow that lands. A tool
+ // joins with a row here, and tool-care.js does the rest.
+ // pace     strokes in the same time, 1 as today
+ // force    how much harder each blow lands
+ // lasts    blows until it is worn out
+ // costs    what the grade takes out of the pack, once
+ // mend     what a repair takes when it is worn out, less when it is not
+ // colour   of its metal. `gem` is cut stone instead
+ // like     shares grade and wear with another tool
+ const care={
+  grades:[
+   {key:'standard',name:'Standard',pace:1,force:1,lasts:600,mend:{log:2}},
+   {key:'copper',name:'Copper',pace:1.12,force:1.25,lasts:1200,costs:{log:1,copper:5,coins:20},mend:{copper:2},colour:[.78,.42,.22]},
+   {key:'iron',name:'Iron',pace:1.25,force:1.5,lasts:2500,costs:{log:1,iron:6,coins:80},mend:{iron:3},colour:[.60,.68,.78]},
+   {key:'diamond',name:'Diamond',pace:1.5,force:2,lasts:8000,costs:{iron:4,Diamond:3,coins:200},mend:{Diamond:1},colour:[.52,.86,.96],gem:true}
+  ],
+  tools:{
+   pick:{name:'Pickaxe',says:'Digs and mines faster'},
+   axe:{name:'Axe',says:'Cuts faster and deeper'},
+   sword:{name:'Sword',says:'Hits harder, the longsword too'},
+   longsword:{like:'sword'}
+  }
+ }
+ for(const [tool,t] of Object.entries(care.tools))if(!t.like){
+  for(const g of care.grades)if(g.costs)recipes.push({key:tool+g.name,name:g.name+' '+t.name.toLowerCase(),needs:g.costs,shelf:'Upgrades',care:{tool,grade:g.key},says:t.says})
+  recipes.push({key:tool+'Repair',name:'Repair '+t.name.toLowerCase(),get needs(){return globalThis.toolCare?.repair(tool)||{}},shelf:'Upgrades',care:{tool,mend:true},says:'As good as new'})
+ }
  // Built in the world rather than carried. The first way that can be paid is used.
  const campfire=[{log:2,kindling:1},{log:3}]
- const one=k=>goods[k].one||k
+ const one=k=>goods[k]?.one||k
  // "3 logs + 1 iron"
  const price=needs=>Object.entries(needs).map(([k,n])=>n+' '+(k==='log'&&n!==1?'logs':one(k))).join(' + ')
  // What a kind turns into: a list of [good, how many]. `long` is in metres.
@@ -129,6 +161,22 @@ globalThis.makings=(()=>{
   [k,typeof n==='number'?n:Math.max(n.least||0,Math.floor(long/n.per))]).filter(([,n])=>n>0)
  for(const [kind,ways] of Object.entries(becomes))for(const list of Object.values(ways))
   if(typeof list==='object')for(const k in list)if(!goods[k])throw Error(kind+' turns into '+k+', which no pack can hold')
+ // Every way to come by a good, read from the lists above, so that a new yield
+ // or recipe is found without another word:
+ //  {kind,says}  a thing in the world       {ore}     its number in `ores`
+ //  {ground}     names of ground to dig     {found}   lucky finds
+ //  {recipe}     it is made
+ function sources(k){
+  const out=[]
+  for(const [kind,[done,says]] of Object.entries(sought))if(becomes[kind][done][k])out.push({kind,says})
+  const dug=Object.keys(ground).filter(n=>ground[n]===k),plain=dug.filter(n=>!ores.includes(n))
+  for(const n of dug)if(ores.includes(n))out.push({ore:ores.indexOf(n)})
+  // Loose rocks are easier to come by than bare rock to dig.
+  if(plain.length&&!out.length)out.push({ground:plain})
+  if(goods[k].found)out.push({found:goods[k].found})
+  for(const recipe of recipes)if(recipe.gives?.[k])out.push({recipe})
+  return out
+ }
  // Something another part of the game keeps, such as a harvest, joins the pack
  // with a row of the same shape and `kept`: how it counts, takes and adds, and
  // whether there is room for more now. From then on it can be a price, be made
@@ -186,7 +234,7 @@ globalThis.makings=(()=>{
  const holder=(has={},most={})=>({has,most,count:k=>has[k]||0,take(k,n){has[k]-=n},add(k,n){has[k]=(has[k]||0)+n},room:k=>(most[k]??Infinity)-(has[k]||0)})
  // Run once everything has joined.
  function check(){
-  for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
+  for(const r of recipes)for(const k in {...r.care?.mend?{}:r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k]&&k!=='coins')throw Error(r.key+' takes '+k+', which no pack can hold')
  }
- return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,deal,holder,join,check}
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,care,one,price,from,sources,deal,holder,join,check}
 })()

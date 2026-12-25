@@ -7,9 +7,11 @@ The world runs by itself. A game sits on top of it. It may put its own things in
 | `public/signals.js` | The world reports plain facts: an animal was killed, 5 m were walked. It never knows who listens. | It only reports |
 | `public/game-cast.js` | `createCast` moves a game's own actors and reports what happens to them. Knows nothing about scores. | Only its own actors, which leave with the game |
 | `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card, the screen and the Games dial. | No |
+| `public/directors.js` | Plays rules in the open world while no game runs, from `public/director-list.js`. | Only its own things |
+| `public/happenings.js` | Events with a name, shown with the storms and floods. | No |
 | `public/game-list.js` | Every game, as data. | `wild` sets how many animals there are while it runs, `charisma` how they take to the player |
 
-With no game running, nobody listens, facts are not even worked out and no timer runs. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
+With nobody listening to a signal, its facts are not even worked out. The rules of the open world listen to very few. Never put points, timers or goals in physics, animal, vehicle or terrain code. If a game needs to know something new, add a signal.
 
 ## A game
 
@@ -63,7 +65,7 @@ medals:[150,500,1000],
 nudge:{after:50,say:['The arrow points to the nearest buck']}
 ```
 
-**`guide`** is the arrow. `to` names kinds, tags, named places or the exact name of wild animals that the narrator brought. The nearest one that fits `when` gets an arrow with a distance, beside the middle of the picture while it is out of view and over the thing itself once it is in view. It stays with one until another is clearly nearer. Rows are tried from the top and the first that finds something is shown. `more:true` lets the rows below be shown as well. `if` tests the game's numbers, so the way can change as the game goes on: `{to:'camp',when:{friendly:true,room:false}}` leads home once the player can carry no more. `count` shows several, `within` limits how far away they may be, `near` measures from a named place, `close` hides the arrow that near (5 m). `edge:true` is a small arrow without words, only for what is out of view: a warning. `tone:'bad'` is red. A mode's rows come before the game's.
+**`guide`** is the arrow, drawn by `public/way-arrow.js`, which anything else that leads somewhere uses too. `to` names kinds, tags, named places or the exact name of wild animals that the narrator brought. The nearest one that fits `when` gets an arrow with a distance, beside the middle of the picture while it is out of view and over the thing itself once it is in view. It stays with one until another is clearly nearer. Rows are tried from the top and the first that finds something is shown. `more:true` lets the rows below be shown as well. `if` tests the game's numbers, so the way can change as the game goes on: `{to:'camp',when:{friendly:true,room:false}}` leads home once the player can carry no more. `count` shows several, `within` limits how far away they may be, `near` measures from a named place, `close` hides the arrow that near (5 m). `edge:true` is a small arrow without words, only for what is out of view: a warning. `tone:'bad'` is red. A mode's rows come before the game's.
 
 **`chain`**: points that follow each other within `seconds` count double, then three times, up to `most`. A loss or a rule with `tone:'bad'` ends it. Don't use it where the score counts something, such as wolves.
 
@@ -259,6 +261,13 @@ narrator:{
 
 **A place the land has.** `{find:'water',name:'pond',within:280,reach:28}` in a layout names the nearest natural pond within that many metres. Rows can then say `near:'pond'`, with the `ring` measured from the shore, and a `guide` row can lead there. `reached` is told once, when the player comes within `reach` metres of the shore. There may be no pond (none is near, a shared world, another planet), so a row beside one takes `otherwise:[near, far]`, the ring around the usual middle in that case, and a `guide` row to it is passed over. `around.sites` in games.js is where another sort of place would be added.
 
+**`watch`** is a list of invisible things that wait, like dominoes. Nothing meets them and nobody sees them. Each has a `name` and one of these:
+
+- `at:[right, ahead]` with a radius `r` (3 m). It reports `wet` and `dry` when water comes and goes, and `reached` when the player, a thing of the game or an animal the narrator brought comes inside. It looks while the player is within `within` metres (2,000). The first look only learns how things stand, so a pond is no news.
+- `date:'1941-12-07T17:48Z'`, once, or `hour:7.5`, every day by the sun where the player is. It reports `due`. Whoever comes later still finds it going on for `lasts` minutes (60 for a date, 5 for an hour), and `late` says how many have passed.
+
+Its name is `value` in the report, and also a place: `near:'riverbed'`.
+
 **`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
 **`controls`** is what the player can do meanwhile. Without it everything works as always. With it, whatever is not listed is off, on the keyboard, the mouse, the controller and the touch screen alike:
@@ -274,6 +283,40 @@ A mode may have a `narrator` of its own. Its rows are added to those of the game
 ## Games from anyone
 
 The public list at `/games` takes games from anybody, and from any AI agent, over a small API. [Making and sharing games](games-api.md) is what they read. The server puts the sections above into `/games/guide.md`, so keep them right for a reader who has never seen this repository. `worker/public-games.js` is the API, `worker/games-page.js` the page and `public/game-portal.js` what opens a game in the world.
+
+## One thing sets off another
+
+Everything that happens is a signal, so a chain needs no code. One to many is a longer `do`. Many to one is a number for each that `if` looks at:
+
+```js
+{on:'reached',when:{value:'plateA'},set:{a:1},more:true},
+{on:'reached',when:{value:'plateB'},set:{b:1},more:true},
+{on:'reached',if:{a:1,b:1,open:0},set:{open:1},do:[{setup:'gate'},{event:'The gate opens'}]}
+```
+
+`{event:'The dam breaks',what,why,at,r,seconds,tone}` gives what happens a name. It then stands with the storms and floods: under the map, on the maps, in Running events and on the diagnostics tool. `seconds` (20) is how long, `over:true` ends it early. The same name again renews it. It changes nothing in the land. Every world event and every named event reports `event` when it begins and ends, so it can set off the next one.
+
+A chain always ends: named events follow each other at most 6 deep and 8 at a time, a layout that is laid again takes the old one away, and things are limited as in every scene.
+
+## Rules outside a game
+
+A director is a record that plays in the open world while no game runs. It has the words of a game: `id`, `name`, `note`, `vars`, `rules`, `narrator` with `watch` and `setup`, and `scene` with `kinds`, `models` and `most` (40 at most). It has no clock, score, controls, `keep`, `field`, sections or deals.
+
+```js
+{id:'domino',name:'Domino',note:'Water sets a dragon free',
+ narrator:{watch:[{name:'riverbed',at:[1520,-340],r:4}],
+  setup:{launch:[{animal:'Dragon',near:'riverbed',ring:[60,120]}]}},
+ rules:[{on:'wet',when:{value:'riverbed'},say:'Something wakes',
+  do:[{setup:'launch'},{event:'The dragon wakes',at:'riverbed',seconds:90,tone:'bad'}]}]}
+```
+
+- `at` in `watch` is in metres east and north, as the world counts them. Rows in `setup` need `near`.
+- `say` is a short notice. Notices wait for each other.
+- `always:true` keeps the rules awake during a game. Things of the open world are away while a game runs.
+- Add it to `public/director-list.js`. `gameCheck.director(record,species)` checks it, in the browser, in the test and on the server. A record that is refused is left out, with the reasons in the console. `directors.play([...])` tries one in a running game.
+- What happened is kept in memory only. After a reload a date or a domino can go off again. Keeping it needs Nathan's yes, because it goes into saves.
+- With a `scene` it does not run in shared worlds, because friends could not see its things. `Dragon` and `Unicorn` only come while the mystical pack is switched on.
+- Something far away is not followed: nothing waits farther than `within` from the player, and groups that travel far do not exist yet.
 
 ## A game from a note
 
@@ -315,6 +358,11 @@ Writing one well:
 | `mood` | Told by a game, not the world: how the moment feels. `from` (any name), `danger`, `pull` (how close something great is), `hush` and `after` from 0 to 1, `fuse` in seconds until something strikes (light ticks, then silence for the last three), `place` (any of `parts` in `public/music.js`, such as `titan` or `storm`), and `seconds` it lasts (3). The music follows it. See `public/moment.js` |
 | `drama` | Something big just happened, and one deep sound answers it: `what` (`omen` it is on its way, `blow` it struck, `arrival` something huge is here, `turn` it goes against you, `over` you came through), `power` from 0 to 1, `from`. The world tells these itself for blasts, storms, quakes, hunts, crashes and Titans. A game may report its own, for a boss or a last life |
 | `vehicle` | `outcome` (`wrecked` once, when a crash ends it; `flooded` when water stops its motor), `kind` (`buggy`, `roadster`, `tractor`…), `driver` (`player`, `other`) |
+| `first` | The player sees a kind of animal for the first time in this world: `species`, `at`, `metres`. The save knows which were seen |
+| `saw` | One notices another, told when it begins: `who`, `what`, `name`, `other`, `outcome` (`chases`, `flees`), `distance` between them, `metres` from the player. Wild animals beside the player decide it themselves. What frightened one may be missing. Things of a game notice whatever their `mind` seeks or flees, within `within`, also through walls |
+| `wet`, `dry` | Water reaches a thing of a game, the player or something in `watch`, or leaves it: `depth` in metres |
+| `due` | A time in `watch` has come: `value`, `late` in minutes |
+| `event` | A world event or a named one: `outcome` (`began`, `ended`), `name`, `metres`, and as `value` its sort: `floods`, `channels`, `inlets`, `rivers`, `tunnels`, `waves`, `strikes`, `storm`, `quake`, `wildfire`, `clouds`, `timber`, `crossroads` or `stories` (named ones) |
 | `fell`, `trim`, `mine`, `shape`, `undo`, `place`, `fit`, `square`, `door`, `roof`, `open`, `till`, `plant`, `adopt`, `photo`, `god` | What the lessons also watch. A plain detail arrives as `value` |
 
 Who an animal is comes from `animalTraits` in `signals.js`, which asks `wildTraits.of` and falls back to a stand-in. Animals lost to hunger, predators, meteors or blasts are not reported yet.
@@ -337,4 +385,4 @@ They keep their own code and saves. The castle battle board is turn-based on its
 
 ## Check
 
-`node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
+`node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.

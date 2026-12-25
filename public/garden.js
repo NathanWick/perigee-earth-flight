@@ -821,6 +821,12 @@ globalThis.garden=(()=>{
    model.basket[i]--;globalThis.worlds?.auto?.();return true
   },
   room:()=>!room&&!!model,
+  near(i){
+   if(room||!model)return
+   const [x,y]=alpine.local(s),far=p=>Math.hypot(p.x-x,p.y-y)
+   const p=model.plots.filter(p=>p.type===i&&!p.picked&&p.g>=1).reduce((a,b)=>!a||far(b)<far(a)?b:a,null)
+   return p?[p.x,p.y]:undefined
+  },
   add(i,n){model.basket[i]+=n;globalThis.worlds?.auto?.();return true}
  })
  function navigate(edge,x=0,y=0,dt=0){

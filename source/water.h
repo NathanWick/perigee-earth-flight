@@ -6,7 +6,7 @@ constexpr int D=196;
 // double in width. All share one falloff, so a join never shows a fade.
 // Borders sit on the widest cell, 4 m, where every level has a vertex.
 constexpr int inner=64,middle=112,outer=192;
-struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;float soil;};
+struct Node{int i,j; U stamp;float edge,z,bed,warp;bool wide;V current;U excluded;bool regional,local;float soil;float ink;}; // Ink: a pond's own colour, packed, or none.
 Node cache[3][D][D];
 struct Point{V p; U color;bool water;float z,bed;Node *bank;};
 // A wet/dry edge ends where the bed meets the water plane. In particular
@@ -153,10 +153,14 @@ bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regi
   z+=flow.lift;
  }
  float warp=fresh?4.4f*(noise(.025f*x,.025f*y)-.5f):a.warp;
- a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional,false,soil};
+ a={int(x),int(y),bedRev,edge,z,flow.depth>=0?flow.depth:basinDepth(x,y,edge,soil<.12f),warp,wide,{},excluded,regional,false,soil,fresh?0:a.ink};
+ // A pond lies still and has a colour of its own.
+ if(fresh)if(auto p=ponds::at(x,y))if(p->n)if(const float d=ponds::edge(*p,x,y);d<6)
+  a.ink=float(pack(ponds::tint(*p,x,y,mn(-.1f,d),noise(.13f*x,.13f*y),0))&0xffffff);
+ if(a.ink>0)a.local=!a.wide;
  if(flow.depth>0){
   a.current=runoff::current(x,y,z);
-  a.local=!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
+  a.local=a.local||!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);
  }
  if(flow.depth>=0){
   if(index>=0){
@@ -309,6 +313,7 @@ void draw(){
    float alpha=f*sm(0,.015f,bedDepth)*sat(.59f+sm(.1f,5,bedDepth)*.52f+reflect+foam);
    V tint=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,bedDepth))*(1+.104f*wave);
    tint=mix(tint,rgb(0x076383),.40f*sm(.24f,2.6f,bedDepth));
+   if(a.ink>0){const U k=U(a.ink);tint=V{float(k&255),float(k>>8&255),float(k>>16&255)}*(1+.05f*wave);}
    tint=mix(tint,Z>=z?mix(rgb(0x91c7df),haze,wet):rgb(0x7cd6dc),reflect);
    tint=mix(tint,rgb(0xf2fffb),foam);
    p.color=(pack(tint)&0xffffff)|(U(10+40*alpha)<<24);

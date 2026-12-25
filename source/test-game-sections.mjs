@@ -101,7 +101,7 @@ const env={s,species,ac:null,audio:false,room:null,started:true,paused:false,pan
 G.physicalBodies=env.physicalBodies
 G.gameScreen={dress:v=>shown.dress=v,offer:l=>shown.acts=l.map(a=>a.name),bars(){},press(){},ask(q,done){shown.ask=q;shown.done=done},key:()=>true,clear(){shown.cleared=true;shown.ask=null}}
 const rules=[];G.wildRules={set:(...a)=>rules.push(a),charisma(){},reset:()=>rules.push('reset'),rally(){}};G.gameBlasts={add(){shown.blasts=(shown.blasts||0)+1},clear(){}}
-const code=['signals','game-list','game-cast','games'].map(file).join('\n').replaceAll('globalThis.','G.').replace(/^const /gm,'var ')
+const code=['signals','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.').replace(/^const /gm,'var ')
 const {signals,games}=Function('W','with(W){'+code+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy({...env,G},{has:(t,k)=>k in t||k==='signals',get:(t,k)=>k==='signals'?G.signals:k in env?env[k]:t[k]}))
 const beat=(n=1)=>{for(let i=0;i<n;i++){clock+=200;for(let k=0;k<12;k++)games.frame(1/60);games.step()}}
 const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=>c.value===v)),key=k=>{assert(games.key(k,false),k);beat()}

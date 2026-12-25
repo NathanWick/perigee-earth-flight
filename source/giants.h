@@ -84,6 +84,7 @@ int facets(V p,int n){
 }
 V basalt=rgb(0x383436),slate=rgb(0x71675b),sand=rgb(0xcebb95),deep=rgb(0x16282b),teal=rgb(0x3a5a52);
 void beam(V a,V b,float r,float t,V col,int sides=6){
+ if(imprint::walking&&r<14)return; // pipes and rails are stepped over
  rod(a,b,k*r,k*t,col,facets((a+b)*.5f,sides));
 }
 void stone(V p,float a,float b,float h,V c,int n=6){
@@ -128,6 +129,7 @@ void shine(int a){
  for(int i=a;i<count;i++)verts[i].c=(verts[i].c&0xffffff)|0x40000000;
 }
 void jewel(V a,V size,V color,int n=6){
+ if(imprint::walking)return;
  int from=count;float old=fade;fade*=.19f;
  oval(a,size,color,n);shine(from);fade=old;
 }
@@ -139,7 +141,7 @@ void spire(V a,V b,float r,V col){
 // optical depth, so the rim of each one fades away completely.
 struct Puff {V p;float r,thick;V col;};
 Puff puffs[260];int puffed=0;
-void puff(V p,float r,float thick,V col){if(gpu&&puffed<260&&thick>.02f)puffs[puffed++]={p,r,thick,col};}
+void puff(V p,float r,float thick,V col){if(gpu&&!imprint::walking&&puffed<260&&thick>.02f)puffs[puffed++]={p,r,thick,col};}
 // Shear the pad in the two axes of its locked bearing. The ankle and
 // shin stay connected, while the sole spans a real area on the hillside.
 struct Sole {
