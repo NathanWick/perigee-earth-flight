@@ -1842,7 +1842,7 @@ const giants=(()=>{
   if(i===4){
    if(trail.chase)notify('Pet chase · X or click to shoot · hold C to aim')
    else if(prior===4)locate()
-   else notify('Longshot · 5 to locate · hold C or right click to aim · Aim at the glowing jewel')
+   else if(!globalThis.games?.active)notify('Longshot · 5 to locate · hold C or right click to aim · Aim at the glowing jewel')
   }else releaseAim()
  }
  function releaseAim(){aiming.clear();scope=s.scoped=false}
@@ -1887,6 +1887,7 @@ const giants=(()=>{
   const pick=m.scopePick(),hit=Math.abs(pick)>near.length?0:pick,o=hit?near[Math.abs(hit)-1]:target()
   const {x,y,z}=camera
   trail.reportShot?.(x,y,z,ship)
+  if(!ship)globalThis.signals?.report('shot',{by:'player',at:[x,y,z]})
   // A guardian takes the shot when the sight rests on it and nobody
   // stands in between. Anything else is up to the round in flight.
   if(!ship&&typeof trail.shoot==='function'&&(!hit||trail.inFront?.(o.d-15))){

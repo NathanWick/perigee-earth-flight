@@ -10,8 +10,23 @@ const sightings=new Set()
 let scanMask=0
 const extraSightings=new Set(),crewSightings=new Set()
 function logged(i){return i<27?!!((scanMask|journalMask)&(1<<i)):extraSightings.has(i)||crewSightings.has(i)}
-function sight(i){
- if(!sightings.has(i)){sightings.add(i);if(i<27)scanMask|=1<<i;else extraSightings.add(i)}
+// `recalled` is one that a saved world already knew, so it is no news. The
+// others wait in `newSights` until the player is really there to be told.
+let newSights=[]
+function sight(i,recalled=false){
+ if(sightings.has(i))return
+ sightings.add(i);if(i<27)scanMask|=1<<i;else extraSightings.add(i)
+ if(!recalled&&species[i]&&newSights.length<20)newSights.push(i)
+}
+function tellSights(){
+ for(const i of newSights.splice(0))globalThis.signals?.report('first',()=>({who:['player'],what:['animal',species[i]],by:'player',species:species[i],type:i,...nearestAnimal(i)}))
+}
+// Where the closest one of a kind stands, among those beside the player.
+function nearestAnimal(type){
+ if(typeof trail==='undefined'||typeof alpine==='undefined')return {}
+ const [x,y]=alpine.local(s);let best=null,metres=Infinity
+ for(const o of trail.nearby?.()||[])if(o.type===type){const d=Math.hypot(o.x-x,o.y-y);if(d<metres){best=o;metres=d}}
+ return best?{at:[best.x,best.y,best.z||0],metres:Math.round(metres),id:best.id}:{}
 }
 const hides=[
  [],[],['#483020','#966139',1.63],['#af3917','#ef8337',.73],['#52555a','#aeb4ad',.94],['#482a19','#815238',1.47],['#8c7360','#e6d7bd',.42],['#70391e','#bc7441',1.53],['#897c6b','#e6dfcb',.93],['#392820','#6d4934',.86]

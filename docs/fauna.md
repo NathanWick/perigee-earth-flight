@@ -1,5 +1,7 @@
 # Animals: how they look and move
 
+> New animals are records in the database, not code: see [casts.md](casts.md). This guide is for the ones already built in.
+
 Every animal that isn't a bird is one file in `source/fauna/`, named after its entry in `public/wild.js`. The shared body is `source/fauna.h`. Birds are drawn by `source/birds.h` and its neighbours.
 
 Nathan's words for the style: "keep them cute but realistic. artistically realistic". Real anatomy, proportions, markings and gaits. Slightly larger eyes, a slightly larger head and soft rounded shapes. Never a cartoon, never a toy made of balls and pipes.
