@@ -67,7 +67,7 @@ Do not write a collision rule for a kind. List its shapes, and every mover meets
 
 ## Flows
 
-A solid stops you, a flow carries you. A tornado, a haboob, a blast, a river and a flood are flows. Each says one thing: which way it goes at a place, and how fast. `source/flows.h` does the rest, as one flow meeting one body. Nothing counts drops or grains.
+A solid stops you, a flow carries you. A tornado, a haboob, a hurricane, a blast, a river, a flood, an avalanche and a mudslide are flows. Each says one thing: which way it goes at a place, and how fast. `source/flows.h` does the rest, as one flow meeting one body. Nothing counts drops or grains.
 
 - `alpine.flow(x, y, z, {tall, mass, grip})` returns the air, the water, how much of the body is under water, and `go`, the speed at which it is carried. Without a `grip` it takes a speed `u, v` and `dt` and gives the change of speed instead, for things that fly or roll by themselves. It returns nothing where all is still.
 - A body needs only its weight. A light one is carried, a heavy one stands, and `grip` is how well it holds on: about .6 on foot, .05 when afloat or in the air.

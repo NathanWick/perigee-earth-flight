@@ -4,7 +4,7 @@ import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
 const text=n=>read('public/'+n+'.js','utf8')
-const make=Function('globalThis','skyTime','skyRules',text('climate')+'\n'+text('layers')+'\n'+text('atmosphere')+'\nreturn globalThis.atmosphere')
+const make=Function('globalThis','skyTime','skyRules',text('climate')+'\n'+text('matter')+'\n'+text('layers')+'\n'+text('atmosphere')+'\nreturn globalThis.atmosphere')
 const files=new Map(),world=()=>({localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}})
 const sky={utc:Date.UTC(2025,0,1),speed:1},rules={calm:true}
 let air=make(world(),sky,rules)
@@ -25,8 +25,8 @@ step(1760);assert.equal(air.drifting,0);assert.equal(air.timing,null)
  air.emit('smoke',0,0,10,400,5)
  const plume=()=>air.state().clouds.at(-1)
  let r=plume().r,fields=Object.keys(plume()).length
- for(let k=0;k<17;k++){step(100);assert(plume().r>r+50,'smoke widens until its end');r=plume().r}
- assert(r>5000&&Math.hypot(plume().x,plume().y)<r,'it still hangs over the place it came from')
+ for(let k=0;k<17;k++){step(100);assert(plume().r>r+15,'smoke widens until its end');r=plume().r}
+ assert(r>4000&&r<13*400&&Math.hypot(plume().x,plume().y)<r,'it still hangs over the place it came from')
  assert.equal(Object.keys(plume()).length,fields)
  step(200);assert.equal(air.drifting,0)
  // Wide smoke covers more of the view with fewer, denser cards.

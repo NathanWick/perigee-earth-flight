@@ -40,8 +40,8 @@ globalThis.slides=(()=>{
   if(!m?.slideNews)return
   const v=read(m,m.slideNews(),80)
   for(let i=0;i<80&&v[i];i+=20){
-   const [number,serial,kind,power,x,y,cx,cy,moving,age,volume,peak,pace,top,depth,reach,rest,cell,tiles,sunk]=v.subarray(i,i+20)
-   list.push({number,serial,material:materials[kind],power,x,y,cx,cy,moving:!!moving,age,volume,peak,pace,top,depth,reach,rest,cell,tiles,sunk,story:stories.get(serial)})
+   const [number,serial,kind,power,x,y,cx,cy,moving,age,volume,peak,pace,top,depth,reach,rest,cell,tiles,settles]=v.subarray(i,i+20)
+   list.push({number,serial,material:materials[kind],power,x,y,cx,cy,moving:!!moving,age,volume,peak,pace,top,depth,reach,rest,cell,tiles,settles,story:stories.get(serial)})
   }
   for(const id of stories.keys())if(!list.some(q=>q.serial===id))stories.delete(id)
  }
@@ -136,15 +136,15 @@ globalThis.slides=(()=>{
   if(!puffs.length||typeof document==='undefined'||p.mirror&&!p.godSurvey||!p.basis||(p.body||0)!==(globalThis.groundId||0)||p.h>9000)return
   art??=sprites()
   const [x,y]=alpine.local(p),z=(p.anchor??alpine.height(p))+p.h,out=[]
-  const gas=globalThis.matter?.gas
+  const {gas}=matter
   for(const q of puffs){
    const at=pointInView(p,q.x-x,q.y-y,q.z-z)
    if(!at)continue
-   const f=q.age/q.life,wide=q.r*(gas?gas.wider(f):1+2.6*Math.sqrt(f)),d=Math.hypot(q.x-x,q.y-y,q.z-z)
+   const f=q.age/q.life,wide=q.r*gas.wider(f),d=Math.hypot(q.x-x,q.y-y,q.z-z)
    const r=wide*at[2]
    if(r<.5||at[0]+r<0||at[0]-r>W||at[1]+r<0||at[1]-r>H)continue
    // Air that is full of it hides the view, but never all of it at once.
-   const alpha=(.2+.55*q.force)*Math.min(1,q.age*3)*(1-f)**1.3*ramp(1,16,d)
+   const alpha=(.2+.55*q.force)*Math.min(1,q.age*3)*gas.veil(gas.depth(1,f))*ramp(1,16,d)
    if(alpha<.01)continue
    out.push([H/(p.fov*at[2]),at[0]/W,at[1]/H,r/W,r/H,alpha,art[q.material][q.spin>3.5?1:0],false])
   }
@@ -176,10 +176,9 @@ globalThis.slides=(()=>{
    const row=rows[q.material],s=q.story
    return {id:q.serial,name:row.name,what:q.moving?row.what:row.lies,cast:s?.cast,cause:s?.cause,x:q.cx,y:q.cy,r:Math.max(12,.5*Math.sqrt(q.tiles)*8*q.cell),
     color:row.hue,volume:q.volume,peak:q.peak,moving:q.moving,speed:q.pace,top:q.top,depth:q.depth,cell:q.cell,age:q.age/(s?.speed||1),
-    left:q.moving?null:Math.max(0,q.depth/settles[q.material])/(s?.speed||1),dir:q.moving?[q.cx-q.x,q.cy-q.y]:null}
+    left:q.moving?null:Math.max(0,q.settles)/(s?.speed||1),dir:q.moving?[q.cx-q.x,q.cy-q.y]:null}
   })
  }
- const settles={snow:.011,mud:.008,rock:.004}
  function timing(){
   if(!list.length)return null
   const r=report()

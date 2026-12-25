@@ -213,6 +213,34 @@ function onFoot(q){
  return !q.rover&&!q.riding&&!q.wings&&!q.swim&&!q.falling&&!q.climb&&!q.trip&&!q.exitHop&&!q.skydive&&!q.scramble
 }
 const follows=gap=>gap>=0&&gap<.02
+// The picture is drawn for this very moment. Between two ticks the last one
+// is carried on by `lead` of a tick, instead of being shown late. A fast step
+// near something solid is carried on less, so the eye cannot reach into it.
+const lead=(step,reach)=>step>reach?reach/step:1
+// Boots that are set down on planned treads keep to the ticks, and so does a
+// climb. The change takes ten ticks, too slow and too small to be seen.
+const leadStep=.1
+// Turning by key or stick is no guess. The part of it that falls after the
+// last tick is done at once, and the next tick turns by what is left of it.
+const turning=new WeakMap()
+function turnFrame(s){
+ let a=turning.get(s)
+ if(!a){a={early:0,yaw:0,pitch:0};turning.set(s,a)}
+ return a
+}
+function turnTime(s,dt){return Math.max(0,dt-turnFrame(s).early)}
+function turnAhead(s,c){
+ const a=turnFrame(s),dt=s.accumulator-a.early
+ if(!(dt>1e-9)||s.trip||s.homing)return
+ if(s.walk){
+  if(s.rover||s.climb||s.skydive||s.exitHop)return
+  if(c.look||c.vertical)lookAround(s,dt,c)
+ }else{
+  if(s.landed||s.auto||s.launch||s.coast||s.scenic||s.duskCruise||s.pod||!hullFrames.get(s)?.whole)return
+  if(c.turn||c.pitch)steerMount(s,c.turn*dt*2.43||0,c.pitch*dt*1.65||0)
+ }
+ a.early=s.accumulator
+}
 function walkStep(s,input){
  let a=footFrames.get(s)
  if(!a){a={};footFrames.set(s,a)}
@@ -243,7 +271,8 @@ function walkStep(s,input){
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  // In low gravity the eye also rises and sinks with each floating stride.
  a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI/2):0,1-Math.exp(-DT*14))
- a.du=s.yaw-yaw;a.dv=s.tilt-tilt
+ const turned=turnFrame(s)
+ a.du=s.yaw-yaw-turned.yaw;a.dv=s.tilt-tilt-turned.pitch
  a.endLat=s.lat;a.endLon=s.lon;a.t=s.time
  // Track the change in support in world metres, including the first
  // step off plain terrain. A drop can transfer floor height into jump
@@ -280,6 +309,10 @@ function walkStep(s,input){
  a.speed=(speed+rate*slope*DT)*decay
  if(Math.abs(a.lag)<.00001&&Math.abs(a.speed)<.0002)a.lag=a.speed=0
  a.floor=floor;a.feet=s.feet;a.body=s.body
+ a.leap=Number.isFinite(rise)&&Math.abs(rise+s.jump-up)>=1.47
+ // How the floor moved in this tick, where that joins up with the jump. Over
+ // open ground in the air there is no floor to follow, only the climb.
+ a.air=!Number.isFinite(rise);a.rise=!s.rover&&!a.air&&!a.leap?rise:0
  a.offset=!s.rover&&Number.isFinite(rise)&&Math.abs(rise+s.jump-up)<1.47?rise+old:0
  // No need to scan the same patch of level ground on every 120 Hz
  // tick. Always sample a real rise and recheck an active contact.
@@ -298,6 +331,9 @@ function walkStep(s,input){
   a.steps=alpine.footfalls(s,set?alpine.landedAt(s,set):continuous?a.steps:null,floor,DT)
   if(a.steps)a.steps.hang=floor-a.steps.line
  }else a.steps=null
+ const kept=!!(s.scramble||climb||a.tread||a.steps?.active)
+ a.ahead0=continuous&&a.ahead!=null?a.ahead:kept?0:1
+ a.ahead=kept?Math.max(0,a.ahead0-leadStep):Math.min(1,a.ahead0+leadStep)
 }
 // The knees give as the boots land, then straighten. A small hop barely
 // shows and a long fall sinks deep. Only the lens moves, never the aim.
@@ -311,22 +347,28 @@ function walkingView(s){
  const a=footFrames.get(s)
  if(!a||a.t!==s.time||a.endLat!==s.lat||a.endLon!==s.lon||s.climb||s.trip||s.body!==a.body||
     Math.abs(s.lon-a.lon)>.001||Math.abs(s.lat-a.lat)>.001)return view(s)
- const f=sat(s.accumulator/DT)
- // Interpolate only keyboard / stick rotation. Raw mouse input since the
- // tick is applied immediately, including on displays above 120 Hz.
+ const flying=s.jump>0||a.height>0,floor=flying?a.rise:0,rise=a.air?s.jv*DT:s.jump-a.height+floor
+ const reach=.12+.25*Math.max(0,s.jump||0),step=Math.hypot((s.lat-a.lat)*R,(s.lon-a.lon)*R*Math.cos(s.lat),rise)
+ const f=sat(s.accumulator/DT)+(a.leap?0:lead(step,reach)*mix(a.ahead0,a.ahead,sat(s.accumulator/DT)))
+ // A fall ends on the ground, not a little below it. Wheels rise and fall in
+ // steps, so a vehicle's height is only blended.
+ const v=s.rover?Math.min(1,f):f<=1||rise>=0||!flying?f:s.jump<=0?1:Math.min(f,1-s.jump/rise),on=Math.max(0,v-1)
+ // Turning by key, stick or mouse is already whole in s.
  const q=a.preview??=Object.create(s)
  q.lat=mix(a.lat,s.lat,f);q.lon=mix(a.lon,s.lon,f)
  q.yaw=s.yaw-a.du*(1-f);q.tilt=s.tilt-a.dv*(1-f)
- q.jump=mix(a.height,s.jump,f);q.crouch=mix(a.crouch,s.crouch||0,f)
+ q.jump=on?s.jump+rise*on:mix(a.height,s.jump,v);q.crouch=mix(a.crouch,s.crouch||0,f)
+ if(on&&a.air&&s.feet==null&&typeof alpine!=='undefined'&&alpine.height)q.jump+=alpine.height(s)-alpine.height(q)
+ if(flying)q.jump=Math.max(0,q.jump)
  q.time=s.time-(1-f)*DT
  if(s.rover&&s.third&&a.slope&&a.slope.every(Number.isFinite)){
-  q.rover=Object.create(s.rover,{pitch:{value:mix(a.slope0[0],a.slope[0],f)},roll:{value:mix(a.slope0[1],a.slope[1],f)}})
+  q.rover=Object.create(s.rover,{pitch:{value:mix(a.slope0[0],a.slope[0],v)},roll:{value:mix(a.slope0[1],a.slope[1],v)}})
  }else delete q.rover
  const p=view(q)
  // The interpolated chart position can straddle the cell boundary even
  // when neither endpoint had an explicit floor.
- if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-mix(a.offset,a.lag,f)
- if(s.rover&&a.heave)p.h-=a.heave*(1-f)
+ if(Number.isFinite(a.floor)&&s.feet===a.feet)p.h+=a.floor-walkFloor(p)-(on?a.lag+(a.lag-a.offset+floor)*on:mix(a.offset,a.lag,v))
+ if(s.rover&&a.heave)p.h-=a.heave*(1-v)
  if(a.tread&&s.feet===a.feet)p.tread=a.tread
  else if(a.steps?.active&&s.feet===a.feet){
   const {pos,was,line}=a.steps
@@ -393,8 +435,9 @@ function framePace(){
 const glide=framePace()
 // The picture falls between two fixed ticks. Anything that moves by ticks
 // can be drawn there: `note` what one tick changed, then `at` takes back the
-// part of it that has not happened yet. Changes made outside a tick, such as
-// a mouse turn, are kept whole. A jump to another place is never blended.
+// part of it that has not happened yet, or above 1 carries it on. Changes made
+// outside a tick, such as a mouse turn, are kept whole. A jump to another
+// place is never blended.
 const between={
  note(row,keys,a,b){for(const k of keys){const d=b[k]-a[k];row[k]=Number.isFinite(d)?d:0}return row},
  at(q,row,keys,f){for(const k of keys)if(row[k])q[k]-=row[k]*(1-f);return q}
@@ -442,23 +485,29 @@ function cameraArm(down=14,up=5){
 }
 const hullKeys=['lat','lon','h','yaw','pitch','bank','thrust','lookTilt'],turnKeys=['pitch','bank','yaw']
 const hullFrames=new WeakMap()
+// The height of a ship counts from the ground straight below it, so between two
+// places the ground has its share in it.
+function shipGround(s){return solid(s.body)&&s.h<3500&&typeof alpine!=='undefined'&&alpine.height?.(s)||0}
 function hullBefore(s){
  let a=hullFrames.get(s)
  if(!a){a={from:{},turn:{},step:{},swing:{},go:[0,0,0]};hullFrames.set(s,a)}
  for(const k of hullKeys)a.from[k]=s[k]
- a.pos=s.pos;a.body=s.body
+ a.pos=s.pos;a.body=s.body;a.ground0=shipGround(s)
  a.posed=!!s.attitude
  if(a.posed)for(const k of turnKeys)a.turn[k]=s.attitude[k]
  return a
 }
 function hullAfter(s,a){
  between.note(a.step,hullKeys,a.from,s)
+ const turned=turnFrame(s)
+ a.step.yaw-=turned.yaw;a.step.pitch-=turned.pitch
  a.step.yaw=Math.atan2(Math.sin(a.step.yaw),Math.cos(a.step.yaw))
  a.posed=a.posed&&!!s.attitude
  if(a.posed){
   between.note(a.swing,turnKeys,a.turn,s.attitude)
   a.swing.yaw=Math.atan2(Math.sin(a.swing.yaw),Math.cos(a.swing.yaw))
  }
+ a.climb=a.step.h+shipGround(s)-a.ground0
  a.go=add(s.pos,a.pos,-1);a.t=s.time;a.end=s.pos
  a.whole=s.body===a.body&&!s.landed&&length3(a.go)<=length3(s.vel)*DT*3+.5&&Math.abs(a.step.lon)<1
 }
@@ -466,7 +515,8 @@ function hullAfter(s,a){
 function flyingView(s){
  const a=hullFrames.get(s)
  if(!a?.whole||a.t!==s.time||a.end!==s.pos||s.landed||s.trip||s.body!==a.body)return s
- const f=sat(s.accumulator/DT),q=between.at({...s,actor:s},a.step,hullKeys,f)
+ const f=sat(s.accumulator/DT)+lead(length3(a.go),.25*Math.max(0,s.h)),q=between.at({...s,actor:s},a.step,hullKeys,f)
+ if(f>1)q.h=Math.max(Math.min(s.h,.7),s.h+a.climb*(f-1)+shipGround(s)-shipGround(q))
  q.pos=add(s.pos,a.go,f-1)
  if(a.posed&&s.attitude)q.attitude=between.at({...s.attitude},a.swing,turnKeys,f)
  return q
@@ -474,6 +524,7 @@ function flyingView(s){
 function step(s,dt,input){
  s.accumulator+=dt
  while(s.accumulator+1e-12>=DT){
+  Object.assign(turnFrame(s),{yaw:0,pitch:0})
   const hull=s.walk||s.trip||s.accumulator>=2*DT?null:hullBefore(s)
   if(s.walk&&!s.homing&&!s.trip){
    walkStep(s,input);if(s.edge||s.tip)heating(s,DT,0,0,0)
@@ -487,17 +538,21 @@ function step(s,dt,input){
   if(!s.walk)vectorDrive(s,input,DT)
   if(hull)hullAfter(s,hull)
   s.accumulator-=DT
+  turnFrame(s).early=0
  }
+ turnAhead(s,input)
 }
 // Direct flight in the local tangent frame. The pilot owns the heading.
 // Integrate a damped velocity, transporting it around the planet after each step.
 function skyPitch(h){return .54*smooth(18000,470000,h)+(Math.PI/2-.54)*smooth(480000,5600000,h)}
 function steerMount(q,yaw,pitch){
  if(q.lookTilt){q.pitch+=q.lookTilt;q.lookTilt=0}
+ const turned=turnFrame(q),from=q.pitch
  q.yaw+=yaw
  if(pitch)q.aimed=true
  const room=smooth(200,20000,q.h)
  q.pitch=Math.min(mix(1.29,Math.PI/2,room),Math.max(-mix(1.38,Math.PI/2,room),q.pitch+pitch))
+ turned.yaw+=yaw;turned.pitch+=q.pitch-from
  q.turnPulse=Math.max(-1,Math.min(1,(q.turnPulse||0)+yaw*2.4))
  const frame=enu(unit(q.pos))
  q.nose=fromBasis(frame,[Math.sin(q.yaw),Math.cos(q.yaw),0])
@@ -648,7 +703,8 @@ function mountStep(q,dt,input){
  }
  q.levelFlight=!!input.level&&q.h<10000
  const turn=input.turn||0
- steerMount(q,turn*dt*2.43,(input.pitch||0)*dt*1.65)
+ const part=turnTime(q,dt)
+ steerMount(q,turn*part*2.43,(input.pitch||0)*part*1.65)
  const f=input.forward||0,x=input.side||0,u=input.lift||0
  const mag=Math.max(1,Math.hypot(f,x,u))
  const h=q.h,old=unit(q.pos),east=cross(q.nose,old)

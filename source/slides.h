@@ -504,7 +504,7 @@ API(slideStep) int slideStep(float seconds){
 }
 // Twenty numbers for each slide: number, serial, material, power, start x, y,
 // middle x, y, moving 0 or 1, age, volume, peak volume, mean and top speed,
-// depth, reach, seconds at rest, cell size, tiles, sunk in water.
+// depth, reach, seconds at rest, cell size, tiles, seconds until it has settled away.
 float news[limit*20];
 API(slideNews) float* slideNews(){
  memset(news,0,sizeof news);
@@ -512,7 +512,7 @@ API(slideNews) float* slideNews(){
   auto &s=list[id];
   if(!s.on)continue;
   int used=0;for(int k=0;k<tiles;k++)used+=pool[k].id==id;
-  const float row[20]={float(id+1),float(s.serial),float(s.material),float(s.power),float(s.x),float(s.y),s.cx,s.cy,float(!s.resting),s.age,s.volume,s.peak,s.front,s.speed,s.deep,s.reach,s.rest,s.dx,float(used),s.lost};
+  const float row[20]={float(id+1),float(s.serial),float(s.material),float(s.power),float(s.x),float(s.y),s.cx,s.cy,float(!s.resting),s.age,s.volume,s.peak,s.front,s.speed,s.deep,s.reach,s.rest,s.dx,float(used),s.deep/table[s.material].settle};
   memcpy(news+20*n++,row,sizeof row);
  }
  return news;

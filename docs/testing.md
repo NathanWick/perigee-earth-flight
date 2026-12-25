@@ -107,6 +107,8 @@ Build 214 reached +0.2 dBFS and -8.3 LUFS in the pile-up, and -10.0 LUFS for one
 
 `node source/test-notice.mjs` checks the shared rule for how often things are updated, that held animals and people stand where a fresh drawing would put them, and that none jumps. `node source/bench-notice.mjs` times the wildlife pass with and without it.
 
+`node source/test-slides.mjs` runs snow, mud and rock down a real hillside: they go downhill, dig and pile up, carry bodies, come to rest, stay off builds and are undone. `node source/test-hurricane.mjs` checks the calm eye, the wall, the edge and the end of a hurricane, in the engine and on the page.
+
 `node source/test-flows.mjs` checks that wind and water carry everybody by weight, that a haboob passes and ends, and that a swimmer goes with the stream.
 
 `node source/test-solids.mjs` checks that walkers and vehicles measure the same distance to every shape, that corners slide and insides let go, and that every limb of every Titan is solid. It also limits the time a step may take.
@@ -287,7 +289,7 @@ The game models water locally in metre cells and carries changes farther downstr
 
 | Command | What should stay true |
 | --- | --- |
-| `node source/test-glide.mjs` | After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
+| `node source/test-glide.mjs` | Turns, steps and jumps show in the first picture after the press at 50 to 240 Hz, and a view never swings back or below the ground. After a hitch the view moves at most about twice its speed and no time is lost. The ship moves evenly at six display cadences. A jump counts shortly before landing and shortly after an edge, and never twice in the air. The third-person arm closes in and eases out without a jump. |
 | `node source/test-animal-map.mjs` | The maps show the animals that are really there: beside the player on their own spot, herds farther off once, and pens. One kind close together shares a picture, and pictures and names never cover each other. |
 | `node source/test-felling.mjs` | Actual axe strikes remove trunk collision only at the final hit. The cut matches the preview. The stump remains round and selectable during a full orbit, and replay preserves the log length. |
 | `node source/test-stumps.mjs` | Stationary stump geometry survives local and background falls, nearby construction, reload and chipping in both mesh submission modes. Removal clears it. |
