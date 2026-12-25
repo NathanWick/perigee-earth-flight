@@ -65,7 +65,7 @@ globalThis.gameCheck=(()=>{
  // kinds and the things of a cast say it in the same words (afloat.js, decks.js).
  const vessel=bad=>{
   const {num,flag,list,shape}=values(bad),spot=list(num(-250,250),3,3)
-  return {floats:num(.02,12),aboard:flag,steer:shape({speed:num(.5,40),turn:num(2,180),at:spot}),berths:list(list(num(-360,360),4,2),60,1),holds:num(0,60)}
+  return {floats:num(.02,12),aboard:flag,steer:shape({speed:num(.5,40),turn:num(2,180),at:spot}),berths:list(list(num(-360,360),4,2),60,1),holds:num(0,60),berth:num(1,60)}
  }
  const vesselFits=(d,solid,bad,at)=>{
   if(d.aboard&&!solid)bad(at,'aboard needs a model, because its solids are the floors and walls')
@@ -207,12 +207,12 @@ globalThis.gameCheck=(()=>{
   const verbs={
    setup:{setup:(v,at)=>{if(!setups.has(v))bad(at,'no setup "'+v+'"')},after:num(0,600,true)},
    spawn:{spawn:kind,count:num(0,12,true),at:place,ring,steep:num(.02,2),up,spread:num(0,60),speed:span(0,300),flat:flag,aim:one(['ray','player','near','ahead']),after:num(0,600,true),keep:list(one(['motion','team','credit']),3),team,by:team,any:tag},
-   harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side},drop:{drop:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v))bad(at,'must be who, what or something of this game')}},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
+   harm:{harm:side,by:amount},remove:{remove:side},take:{take:side,for:side,berth:num(1,60,true)},drop:{drop:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v))bad(at,'must be who, what or something of this game')}},deliver:{deliver:side},push:{push:side,by:num(-many,many,true)},
    deal:{deal:(v,at)=>{if(!has(deals,v))bad(at,'no deal "'+v+'"')},from:one(['who','what','player']),with:one(['who','what','player']),times:num(1,100,true)},
    change:{change:side,to:turn},all:{all:tag,to:turn},
    urge:{urge:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&find(species,v)<0)bad(at,'nobody is called "'+v+'"')},to:wish,for:num(1,3600,true)},
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
-   strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(1,12),fall:num(3,60),high:num(20,2000),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
+   strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(1,12),fall:num(3,60),high:num(20,2000),reach:num(100,900),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
    calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
    dim:{dim:num(0,1,true),over:num(0,30,true),after:num(0,600,true),tint:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}},
    burn:{burn:num(0,1),over:num(1,900,true)},
@@ -222,7 +222,7 @@ globalThis.gameCheck=(()=>{
    cut:{cut:text(20),at:list(num(-4000,4000),2,2),title:text(60,true),text:text(200,true),after:num(0,600,true)},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   // What only some of the forces know.
-  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano']}
+  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano'],reach:['tsunami']}
   const force=(v,at)=>{
    for(const [k,list] of Object.entries(only))if(has(v,k)&&!list.includes(v.strike))bad(at+'.'+k,'is only for '+list.join(', '))
    if(has(v,'toward')&&has(v,'heading'))bad(at,'needs either toward or heading')
@@ -266,7 +266,7 @@ globalThis.gameCheck=(()=>{
   const physics=shape({gravity:num(.05,4),pace:num(.2,3),jump:num(0,3),top:num(.5,40),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),world:one(['all','ground','none'])})
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
-  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-4000,4000),3,2),near:place,ring,arc:list(num(-360,360),2,2),otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place,aboard:(v,at)=>{if(!Object.entries(kinds).some(([k,d])=>d?.aboard&&d.holds&&(k===v||d.tags?.includes?.(v))))bad(at,'no kind "'+v+'" with aboard and holds')}}
+  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-4000,4000),3,2),near:place,ring,arc:list(num(-360,360),2,2),otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place,berth:num(1,60),aboard:(v,at)=>{if(!Object.entries(kinds).some(([k,d])=>d?.aboard&&d.holds&&(k===v||d.tags?.includes?.(v))))bad(at,'no kind "'+v+'" with aboard and holds')}}
   // ---- Models: what a game's own things look like, as simple solids.
   const solid=solidRule(bad)
   const model=shape({parts:list(solid,24,1)},['parts'])
@@ -284,9 +284,10 @@ globalThis.gameCheck=(()=>{
    if(has(v,'rack')&&has(v,'grid')||plain(v)&&Array.isArray(v.grid)&&v.grid[0]*v.grid[1]>40)bad(at,'a pattern has at most 40 pieces')
   }
   const layout=list((v,at)=>{if(plain(v)&&has(v,'find'))return site(v,at);shape(fields)(v,at);if(lone(v,at))return;if(plain(v)&&['at','ring','aboard'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of at, ring or aboard')
-   if(plain(v)&&has(v,'aboard')&&!has(v,'kind'))bad(at,'only a kind can start aboard')},40)
+   if(plain(v)&&has(v,'aboard')&&!has(v,'kind'))bad(at,'only a kind can start aboard')
+   if(plain(v)&&has(v,'berth')&&!has(v,'aboard'))bad(at,'berth is a place aboard, so it needs aboard')},40)
   const target=(v,at)=>{
-   const {at:spot,name:_,aboard,rack,grid,gap,rise,...rest}=fields
+   const {at:spot,name:_,aboard,berth,rack,grid,gap,rise,...rest}=fields
    shape({...rest,after:num(3,600,true),hidden:flag},['count'])(v,at)
    if(lone(v,at))return bad(at,'only things of the world are kept up. Lay this one in setup')
    if(plain(v)&&!has(v,'ring')&&!has(v,'near'))bad(at,'needs ring or near')

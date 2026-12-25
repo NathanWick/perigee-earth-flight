@@ -64,9 +64,9 @@ globalThis.mounts=(()=>{
   const keys=pads?pad.legend('Y off · A jump · ← camera'+(more?' · RT next spot':'')):
    typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
   if(m.reins){
-   const w=words()
+   const w=words(),off=globalThis.games?.offKey?.()||(pads?'Y':'E')
    // A kind without fists only names what it has.
-   if(!w.hammer)return notify(m.name+' · '+(pads?pad.legend(`L ${w.move} · Y off`):typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move}`:`WASD ${w.move} · V camera · E off`))
+   if(!w.hammer)return notify(m.name+' · '+(pads?pad.legend(`L ${w.move}`)+' · '+(off==='Y'?pad.legend('Y'):off)+' off':typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move}`:`WASD ${w.move} · V camera · ${off} off`))
    return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp} · Y off`):
     typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · E off`))
   }

@@ -5,7 +5,7 @@ import {readFileSync as read} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash} from 'node:crypto'
 import {publicGames,limits,wordsIn} from '../worker/public-games.js'
-import {gamesPage,guide} from '../worker/games-page.js'
+import {inside,gamesPage,guide} from '../worker/games-page.js'
 import {species} from '../worker/species.js'
 const names=species(read('public/wild.js','utf8')),sample=read('examples/balloon-game.json','utf8'),balloon=JSON.parse(sample)
 const tables=read('drizzle/0004_fix_requests.sql','utf8')+'\n--> statement-breakpoint\n'+read('drizzle/0007_public_games.sql','utf8')
@@ -120,6 +120,10 @@ console.log('The public API of games passed')
  assert(!/<!--/.test(text),'every placeholder is filled')
  for(const part of ['## The API','### Rules','**Models.**','## The narrator','## Signals','Grey wolf'])assert(text.includes(part),part)
  for(const part of ['Nathan','FIX_','api/fix','signals?.report'])assert(!text.includes(part),'not for the public: '+part)
+ // Every part of the reference is either in it or known to be for the engine.
+ const all=[...read('docs/games.md','utf8').matchAll(/^## (.+)$/gm)].map(q=>q[1].trim());for(const n of inside)assert(all.includes(n),n)
+ for(const n of all)assert.equal(text.includes('\n## '+n+'\n'),!inside.includes(n),n)
+ const heads=[...text.matchAll(/^#+ (.+)$/gm)].map(q=>q[1].trim().toLowerCase().replace(/[^\w\- ]/g,'').replace(/ /g,'-'));for(const [,to] of text.matchAll(/\]\(#([^)]+)\)/g))assert(heads.includes(to),'a link that leads nowhere: '+to)
  const json=/```json\n(\{\n "id"[\s\S]*?)\n```/.exec(text)[1]
  assert.deepEqual(JSON.parse(json),balloon)
  const page=gamesPage(read('source/games-page.html','utf8'))

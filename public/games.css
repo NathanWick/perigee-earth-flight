@@ -27,6 +27,9 @@ body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameCard,#gameCard[data-vei
 @media(max-width:670px){#gameCard{min-width:170px;font-size:13px;padding:8px 11px}}
 /* On a phone held sideways the middle belongs to the view. */
 @media(max-height:480px){#gameCard{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(240px,34vw);font-size:13px;padding:7px 11px}#gameCard dl{margin-top:3px}}
+/* How it ended, and the way home, belong in the middle there too: the corner
+   is the map's and that of the buttons of whatever is being steered. */
+@media(max-height:480px){#gameCard[data-state=over]{left:50%;top:max(74px,calc(env(safe-area-inset-top) + 74px));transform:translateX(-50%);max-width:min(300px,34vw)}}
 #gameCard[data-small] footer{display:none}
 #gameCard{transition:opacity .5s}
 #gameCard[data-quiet]{opacity:0;pointer-events:none;transition:none}

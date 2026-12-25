@@ -107,7 +107,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  // `s` and the other globals change during play, as in the game.
  const code=['signals','game-check','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.')
  const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
- const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;games.step()}}
+ const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;for(let k=0;k<4;k++)games.frame(.25);games.step()}}
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
  const before=JSON.stringify(world.s)
  games.open()
@@ -116,8 +116,8 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  env.dial.items[0].children[4].children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
- beat(10);assert.equal(games.active.vars.score,120);assert.equal(games.active.left,290)
- world.paused=true;beat(50);assert.equal(games.active.left,290,'a pause stops the clock');world.paused=false
+ beat(10);assert.equal(games.active.vars.score,120);assert.equal(+games.active.left.toFixed(6),290)
+ world.paused=true;beat(50);assert.equal(+games.active.left.toFixed(6),290,'a pause stops the clock');world.paused=false
  games.open();assert.deepEqual(env.dial.items.map(i=>i.name).slice(0,2),['Leave game','Start over'])
  env.dial.items[0].choose()
  assert(!games.active&&nodes.gameCard.hidden&&!signals.live('animal')&&!env.timers,'leaving clears everything')

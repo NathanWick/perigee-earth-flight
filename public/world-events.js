@@ -448,7 +448,7 @@ globalThis.worldEvents=(()=>{
  // still going on. The answer is a handle on it. A bomb with a height, `high`,
  // waits there for `fuse` seconds, on a tower or in the air, and no aircraft
  // comes. `kilotons` gives it any size between those of the menu.
- function stage({kind,x,y,power:strong=3,heading,pace:along=0,wide=1,life=0,fall=12,high=0,fuse=0,kilotons=0,clock=null}){
+ function stage({kind,x,y,power:strong=3,heading,pace:along=0,wide=1,life=0,reach=0,fall=12,high=0,fuse=0,kilotons=0,clock=null}){
   const i=names.findIndex(n=>n.toLowerCase()===kind)
   if(i<0||s.trip)return null
   const sized=i===1&&kilotons>0&&ofYield(kilotons)
@@ -480,8 +480,9 @@ globalThis.worldEvents=(()=>{
   if(stormy(q))q.clock=clock
   if(q.kind===6)Object.assign(q,{pace:along,wide,life})
   if(q.kind===12||q.kind===5)q.life=life
+  if(q.kind===5)q.reach=reach
   const there=()=>sites().includes(q)
-  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(48*(2+q.power),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
+  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(Math.max(q.reach||0,48*(2+q.power)),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
    get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
    stop(){if(there())dropCast(q.cast)}}
  }
@@ -889,8 +890,10 @@ globalThis.worldEvents=(()=>{
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
-  for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
-  if(kind===5&&!m.startSurge(x,y,power,speed))return false
+  // A second wave in the same water joins the first (2). Elsewhere it takes over.
+  const surge=kind===5?m.startSurge(x,y,power,speed,q.reach||0):0
+  for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q)&&surge!==2)p.gone=p.passed=true
+  if(kind===5&&!surge)return false
   if(kind===5&&q.life)m.feedSurge?.(q.life)
   if(kind===6)s.eventStorm={power,u:x,v:y,wide:q.wide||1}
   if(kind===12){

@@ -42,4 +42,16 @@ for(const [x,y] of [[907,-2932],[3600,-140],[2200,0]]){
  assert(high>5&&reach>=90,'a wave that rolls out: '+high+' m, '+reach+' m')
  assert.equal(m.waterDepth(x,y),before);assert.equal(m.waterWork(),0)
 }
+// A wave that begins in one that is on its way joins it, whether it is fed or
+// not, and one far off takes over. With a reach it runs past the usual edge.
+{
+ const wave=(...a)=>{const r=m.startSurge(...a);return r},level=d=>Math.abs(m.waterMotion?new Float32Array(m.memory.buffer,m.waterMotion(x+d,y,0),4)[2]:0)
+ const go=t=>{for(let i=0;i<t*10;i++)m.flowStep(.1)}
+ const push=n=>{m.resetWorld();m.liveFlow(1);let sum=0;assert.equal(wave(x,y,3,1),1);m.feedSurge(60);go(5);if(n>1){assert.equal(wave(x-40,y,3,1),2,'it joins');m.feedSurge(60)}for(let i=0;i<20;i++){go(1);sum+=Math.abs(top(120))}return sum}
+ assert(push(2)>push(1),'two waves are more than one')
+ assert.equal(wave(x+5000,y,3,1),1,'one far off takes over')
+ const far=reach=>{m.resetWorld();m.liveFlow(1);assert.equal(wave(x,y,5,1,reach),1);m.feedSurge(60);let high=0,fast=0;for(let i=0;i<50;i++){go(1);high=Math.max(high,Math.abs(top(420)));fast=Math.max(fast,level(200))}return [high,fast]}
+ const [none,slow]=far(0),[high,fast]=far(800);assert.equal(none,0);assert(high>.02&&fast>slow,'with reach it gets farther and faster: '+[high,slow,fast])
+ go(120);assert.equal(top(420),0,'and comes to rest')
+}
 console.log('Wet impact, finite-speed surge, volume balance, dry high ground, accelerated playback and rest passed')
