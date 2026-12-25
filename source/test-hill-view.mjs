@@ -15,7 +15,9 @@ function start(x,y,yaw){
  parkour.stop(s);g.at(x,y);Object.assign(s,{yaw,tilt:.2,feet:undefined,body:0})
 }
 const at=(list,f)=>list.sort((a,b)=>a-b)[Math.floor(f*(list.length-1))]
-for(const [name,input] of [['walk',{forward:1}],['run',{forward:1,boost:true,jog:true}],['sprint',{forward:1,boost:true,quick:true}]]){
+// The limits are what a view that only blends reached while hills still took
+// speed (build 409).
+for(const [name,input,even] of [['walk',{forward:1},.16],['run',{forward:1,boost:true,jog:true},1.59],['sprint',{forward:1,boost:true,quick:true},2.5]]){
  const led=[],late=[]
  for(const [x,y,yaw] of hills){
   start(x,y,yaw);let was=g.local(),now=was,seen=[null,null],pace=[null,null]
@@ -34,7 +36,7 @@ for(const [name,input] of [['walk',{forward:1}],['run',{forward:1,boost:true,jog
  }
  const a=at(led,.99),b=at(late,.99)
  console.log(name+' uphill: speed changes between two pictures up to '+a.toFixed(2)+' m/s, blended '+b.toFixed(2))
- assert(a<b*1.12+.03,name+': the view is rougher on hills, '+a+' for '+b)
+ assert(a<even,name+': the view is rougher on hills, '+a+' and not '+even)
 }
 // At the fastest sprint on foot the height stays calm too. It once left the
 // soft lens at 18 m/s and came back below it, on every hill.

@@ -28,6 +28,8 @@ body:has(:is(#padWheel:not([hidden]),dialog[open])) #gameCard,#gameCard[data-vei
 /* On a phone held sideways the middle belongs to the view. */
 @media(max-height:480px){#gameCard{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(240px,34vw);font-size:13px;padding:7px 11px}#gameCard dl{margin-top:3px}}
 #gameCard[data-small] footer{display:none}
+#gameCard{transition:opacity .5s}
+#gameCard[data-quiet]{opacity:0;pointer-events:none;transition:none}
 /* The screen a game brings along (game-screen.js). A game may set its three
    colours: --game-color for what is lit, --game-paper and --game-ink. */
 #gameScreen{position:fixed;inset:0;z-index:5;pointer-events:none;font:600 15px/1.35 Inter,sans-serif;color:var(--game-ink,#eafaff)}
@@ -67,7 +69,7 @@ body.game-map .gameBars{top:200px}
    titles while it opens. Nothing of the frame can be clicked but Skip. */
 #cinema{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden;color:#fff;visibility:hidden}
 body.cinema #cinema{visibility:visible}
-.cinemaBar{position:absolute;left:0;right:0;top:0;height:9.5vh;background:#000;transform:translateY(-100%);transition:transform 1.1s ease-out}
+.cinemaBar{z-index:1;position:absolute;left:0;right:0;top:0;height:9.5vh;background:#000;transform:translateY(-100%);transition:transform 1.1s ease-out}
 .cinemaBar+.cinemaBar{top:auto;bottom:0;transform:translateY(100%)}
 body.cinema-bars .cinemaBar{transform:none}
 .cinemaTitle{position:absolute;left:max(6vw,env(safe-area-inset-left));bottom:calc(9.5vh + 4vh);max-width:min(680px,84vw);opacity:0;text-shadow:0 1px 3px #000c,0 0 26px #000a}
@@ -83,7 +85,7 @@ body.cinema-opening .cinemaWords{display:none}
 .cinemaBlack{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .9s}
 #cinema[data-cut=true] .cinemaBlack{opacity:1}
 body.cinema-opening #cinema[data-dark=true] .cinemaBlack{opacity:1;transition:none}
-.cinemaSkip{display:none;position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:calc(4.75vh - 18px);min-height:36px;padding:4px 14px;border:1px solid #ffffff55;border-radius:10px;background:#111c;color:#fff;font:600 13px Inter,sans-serif;pointer-events:auto}
+.cinemaSkip{z-index:1;display:none;position:absolute;right:max(4vw,env(safe-area-inset-right));bottom:calc(4.75vh - 18px);min-height:36px;padding:4px 14px;border:1px solid #ffffff55;border-radius:10px;background:#111c;color:#fff;font:600 13px Inter,sans-serif;pointer-events:auto}
 .cinemaSkip kbd{margin-left:8px}.cinemaSkip kbd:empty{display:none}
 body.cinema-opening .cinemaSkip{display:block}
 body.cinema-opening :is(#hud,#padHints,#gameScreen,#gameCard){visibility:hidden}
@@ -166,6 +168,8 @@ body.cinema-bars .gameDock[data-dock^=bottom]{bottom:calc(9.5vh + 12px)}
 /* A game with its own controls needs no second ones under them. */
 body.game-stick:not(.gamepad) #hud #stick{visibility:hidden}
 body.game-buttons.game-nojump:not(.gamepad) #hud #jump{visibility:hidden}
+/* Seated, or held still by a game: nothing to walk, crouch or jump with. */
+body.game-still:not(.gamepad) #hud :is(#walkControls>*,#trayCrouch){visibility:hidden}
 @media(pointer:coarse){.gameDock[data-dock="top right"]{top:max(66px,calc(env(safe-area-inset-top) + 66px))}}
 /* card:false leaves the card only the words, and on touch the way out. */
 body.game-nocard #gameCard[data-state=play] :is(.gameTop,dl){display:none}

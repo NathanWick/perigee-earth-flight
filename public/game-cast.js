@@ -207,6 +207,9 @@ const narration=(game,mode)=>{
 //  walk(from,x,y,r) the floor an animal steps onto there, or null (optional)
 //  fits(x,y,z,r)    whether something may be put down there (optional)
 //  depth(x,y), date()  water there, and {utc,hour} of the world (optional)
+//  view()           where the player looks: {eye,way,cos,clear(a,b)} (optional)
+//  face(p)          turns the player's view to a place (optional)
+//  sound(name,p)    a sound from there, by the names in game-check.js (optional)
 //  event(o)         puts a named event on the maps (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p,way), calm()  a disaster of the world, in a simulation (optional)
@@ -219,7 +222,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
  let value=n=>n,hears=new Set(),soaked=0
- let touching=new Map(),dealt=new Map(),clock=0,lag=0,ids=plan.first||0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
+ let touching=new Map(),dealt=new Map(),clock=0,lag=0,gazed=0,ids=plan.first||0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
  // The same seed plays the same way, so a test or a replay can repeat it.
  const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
  const between=a=>Array.isArray(a)?a[0]+(a[1]-a[0])*roll():a??0
@@ -332,13 +335,15 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  }
  const spot=(name,f,who,what)=>name==='who'?who?.p:name==='what'?what?.p:name==='home'?who?.home:name==='player'?you.p:
   places.has(name)?places.get(name):f.at||you.p
+ const bearing=deg=>{const t=deg*Math.PI/180,f=frame.way(Math.sin(t),Math.cos(t));return Math.atan2(f[1],f[0])}
  // Somewhere around a place. Whatever walks or rests there needs open ground,
  // so a trunk, a rock or a house is tried past.
  function ring(o,centre){
   const def=kinds[o.spawn||o.kind]||{}
   let p,best,flat=Infinity
   for(let i=0;i<(o.steep?40:12);i++){
-   const a=Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
+   // `arc` is part of the ring, in degrees to the right of ahead.
+   const a=o.arc?bearing(between(o.arc)):Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
    p=[x,y,z+between(o.up)]
    if(!o.up&&world.fits&&!world.fits(x,y,z,def.r??.5))continue
    // `steep` asks for a way there that can be walked: so much up or down a metre.
@@ -424,12 +429,47 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   },
   calm(){world.calm?.()},
   // The picture goes dark or white, and clears again.
-  dim(o,f,value){world.dim?.(value(o.dim),value(o.over??.5),o.tint)},
+  dim(o,f,value){
+   const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   // Fire goes through the fallen houses of the scene's town.
   burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Later that day, in a simulation.
   cut(o,f,value){
    const go=()=>{const at=o.at&&frame.way(...o.at);world.cut?.(o,at&&[frame.o[0]+at[0],frame.o[1]+at[1]],frame.a)||refuse('no other time')}
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
+  // Something that is already there turns up somewhere else. `hidden` never
+  // moves it while the player sees it, and only to where they don't look.
+  // `away` names a thing that has to stay on the other side, such as a way out.
+  bring(o,f,value){
+   const go=()=>{
+    const {who,what}=f.actors||{},eyes=o.hidden&&world.view?.(),exit=o.away&&whereIs(o.away)
+    for(const a of actors.filter(a=>!a.gone&&!a.holder&&a.tags.includes(o.bring))){
+     if(eyes&&a.seen)continue
+     const from=spot(o.at||'player',f,who,what);if(!from)return refuse('no place')
+     let p=null
+     for(let i=0;i<40&&!p;i++){
+      p=o.ring?ring({...o,kind:a.kind},from):[from[0],from[1],world.floor(from[0],from[1],from[2]+1)]
+      if(eyes&&inView(eyes,[p[0],p[1],p[2]+(a.def.hover||a.r)],a.def.sight||60))p=null
+      else if(exit&&Math.hypot(p[0]-exit[0],p[1]-exit[1])<Math.hypot(from[0]-exit[0],from[1]-exit[1]))p=null
+     }
+     if(!p){refuse('always in sight');continue}
+     a.p=[p[0],p[1],p[2]+(a.def.hover||a.r*(a.def.rests??1))];a.old=[...a.p];a.v=[0,0,0];a.asleep=false;a.course=null
+     const d=[you.p[0]-a.p[0],you.p[1]-a.p[1]],l=Math.hypot(...d)||1;a.axes=[[d[0]/l,d[1]/l,0],[d[1]/l,-d[0]/l,0],[0,0,1]]
+     tell('placed',fact(a,null,{again:true,metres:Math.round(l)}))
+    }
+   }
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
+  // The player's eyes go to something, whatever they were looking at.
+  look(o,f){const {who,what}=f.actors||{},a=o.look==='who'?who:o.look==='what'?what:whereIs(o.look,true),p=a&&(a.p||a);if(p)world.face?.([p[0],p[1],p[2]+(o.up||0)])},
+  voice(o,f,value){
+   const go=()=>{
+    const {who,what}=f.actors||{},own=kinds[o.at]||actors.some(a=>a.tags.includes(o.at)),from=own?whereIs(o.at):spot(o.at||'here',f,who,what)
+    if(from)world.sound?.(o.voice,o.ring?ring({ring:o.ring,up:1},from):from)
+   }
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   change(o,f){const a=f.actors?.[o.change];if(a)turn(a,o.to)},
@@ -529,6 +569,23 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const last=(a.known||=new Map()).get(o.id);a.known.set(o.id,clock)
   if(last===undefined||clock-last>6)tell('saw',fact(a,o,{outcome:afraid?'flees':'chases',distance:Math.round(size(o.p.map((q,i)=>q-a.p[i]))),metres:Math.round(size(you.p.map((q,i)=>q-a.p[i])))}))
  }
+ // Whether the player sees a thing: in the picture, near enough to be made
+ // out, and nothing in between. Head or middle is enough.
+ function inView(q,p,far,tall=0){
+  const d=p.map((n,i)=>n-q.eye[i]),l=size(d)
+  if(l>far||l>1&&dot(d,q.way)/l<q.cos)return false
+  return q.clear(q.eye,p)||tall>0&&q.clear(q.eye,[p[0],p[1],p[2]+tall])
+ }
+ // Told when it begins, four times a second while it lasts, and at the end.
+ function gaze(){
+  const q=you.holder?null:world.view()
+  for(const a of actors){
+   if(!a.def.sight||a.gone)continue
+   const on=!!q&&!a.holder&&inView(q,a.p,a.def.sight,.8*(a.def.hover||0)),was=!!a.seen;a.seen=on
+   if(on||was)tell('gaze',fact(you,a,{by:'player',outcome:on?was?'holds':'began':'ended',seconds:on?.25:0,metres:Math.round(size(a.p.map((n,i)=>n-you.p[i])))}))
+  }
+ }
+ const watched=Object.values(kinds).some(d=>d.sight)
  // Water reaches a thing, or leaves it. Four looks a second.
  function soak(){
   for(const a of [you,...actors]){
@@ -609,7 +666,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.turn){turnBack(a,row);continue}
    if(row.steer){if(steered(a,row,dt))return;continue}
    if(row.go==='on'){keepOn(a,row,dt);return}
-   if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
+   if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen)continue
    // `about`: whatever its own drives say.
    const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!afoot(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
@@ -846,6 +903,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   narrator.mind()
   if(world.wind)swept()
   if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
+  if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
