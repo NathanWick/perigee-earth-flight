@@ -47,4 +47,12 @@ assert(runs[0].clouds.length>0,'wet ground gives a cloud')
 assert(runs[0].clouds.every(c=>c.hour>=3&&c.mass<=water.cloud*water.gives),'hours later, and smaller than the rain was')
 assert(runs[0].last<10,'and it comes to an end')
 for(const r of runs)assert(Math.abs(r.rain/runs[0].rain-1)<.001,'watched or skipped '+r.rain)
+// Giving: never more than there is or than fits, and nothing unaccounted for.
+{
+ const {pass}=world().matter
+ for(const [a,h,r,k] of [[5,3,99,.6],[5,30,1,.5],[5,30,99,0],[-1,3,9,1],[5,30,0,1]]){
+  const q=pass(a,h,r,k);assert(q.given>=0&&q.given<=h&&q.got<=r+1e-9&&Math.abs(q.given-q.got-q.lost)<1e-9)
+ }
+ assert.deepEqual(pass(5,3),{given:3,got:3,lost:0})
+}
 console.log('Snow, water, wet ground, vapour and smoke turn into each other by one table')

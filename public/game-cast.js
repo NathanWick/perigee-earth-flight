@@ -168,7 +168,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
  let value=n=>n
- let touching=new Map(),clock=0,lag=0,ids=0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
+ let touching=new Map(),dealt=new Map(),clock=0,lag=0,ids=0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
  // The same seed plays the same way, so a test or a replay can repeat it.
  const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
  const between=a=>Array.isArray(a)?a[0]+(a[1]-a[0])*roll():a??0
@@ -322,7 +322,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  doing.deal=(o,f,value)=>{
   const role=k=>k==='player'?you:f.actors?.[k],a=role(o.from||'who'),b=role(o.with||'what')
   if(!a||!b||a===b)return
-  const q=makings.deal(scene.deals[o.deal],a.purse,b.purse,value(o.times??1),value)
+  const row=scene.deals[o.deal]
+  if(!makings.pace(row,dealt,o.deal+' '+a.id+' '+b.id,clock))return
+  const q=makings.deal(row,a.purse,b.purse,value(o.times??1),value)
   if(!q.ok)return tell('refused',fact(a,b,{value:o.deal,why:q.why,good:named(q.good,2)}))
   tell('dealt',fact(a,b,{value:o.deal,gave:listed(q.gives.who),got:listed(q.gets.who),coins:(q.gets.who.coins||0)-(q.gives.who.coins||0)}))
  }

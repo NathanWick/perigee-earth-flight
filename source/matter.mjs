@@ -23,6 +23,13 @@ constexpr float soaked=${f(water.soaked)};
 float slow(float t){
  return t<${f(water.mild)}?mix(1,${f(water.cold)},sm(${f(water.mild)},${f(water.freezes)},t)):mix(1,${f(water.hot)},sm(${f(water.mild)},${f(water.warmest)},t));
 }
+// What one gives another: what is asked for, what the giver has, what still
+// fits, and the share that arrives. The rest is lost to nowhere.
+struct Passed {float given,got,lost;};
+Passed pass(float amount,float has,float room=1e30f,float keeps=1){
+ const float given=mx(0,mn(mn(amount,has),keeps>0?room/keeps:1e30f));
+ return {given,given*keeps,given*(1-keeps)};
+}
 }
 `
 const path='source/matter.h'

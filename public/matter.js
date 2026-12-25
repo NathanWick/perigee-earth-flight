@@ -68,5 +68,14 @@ globalThis.matter=(()=>{
   // ground send up, up to `power`, the strength of the whole fire.
   burn:(area,power)=>Math.min(power,.2+area/10240)
  }
- return {gas,soils,water,change}
+ // What one gives another, when it flows and is not counted: `amount` is what
+ // is asked for, `has` what the giver holds, `room` what still fits, and
+ // `keeps` the share that arrives. The rest is lost to nowhere. Goods that are
+ // counted follow the same rule in `deal` in makings.js, and the engine has
+ // this one as matter::pass.
+ function pass(amount,has,room=Infinity,keeps=1){
+  const given=Math.max(0,Math.min(amount,has,keeps>0?room/keeps:Infinity))
+  return {given,got:given*keeps,lost:given*(1-keeps)}
+ }
+ return {gas,soils,water,change,pass}
 })()

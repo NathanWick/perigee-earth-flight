@@ -144,43 +144,76 @@ globalThis.makings=(()=>{
  //  sale   {who:{gives:{coins:5}},what:{gives:{bread:1},left:{crumbs:1}}}
  //  meal   {who:{gives:{hay:1}},what:{gets:{strength:3},left:{dung:1}}}
  //  theft  {part:true,what:{gives:{coins:10}}}
+ // `lost` is how much of what a side gives goes nowhere: the other side does
+ // not get it, and nobody else does. With `gets` that is what is missing there.
+ //  drain  {part:true,every:1,what:{gives:{life:3},lost:{life:1}}}
  // It happens whole or not at all. `part` takes what there is instead.
+ // `every` is how many seconds one such exchange takes while the two stay
+ // together. `pace` says how many are due. Counted goods change hands in whole
+ // pieces. A `fine` row is for what flows, such as life, water or heat: it can
+ // be split as small as you like, and with `part` both sides shrink alike.
  // A holder answers count(k), take(k,n), add(k,n) and room(k), the most that
  // still fits. Nobody here knows whether it is a pack, a market or a wolf.
  function deal(row,who,what,times=1,value=n=>n){
-  const at={who,what},gives={},gets={},sum=list=>{
+  if(row.fine&&row.part)times*=reach(row,{who,what},times,value)
+  const at={who,what},gives={},gets={},lost={},sum=list=>{
    const out={}
-   for(const [k,v] of Object.entries(list||{})){const n=Math.round(value(v)*times);if(!Number.isSafeInteger(n)||n<0)return null;if(n)out[k]=n}
+   for(const [k,v] of Object.entries(list||{})){const n=row.fine?value(v)*times:Math.round(value(v)*times);if(!(row.fine?Number.isFinite(n):Number.isSafeInteger(n))||n<0)return null;if(n)out[k]=n}
    return out
   }
   for(const side of ['who','what']){
-   const list=sum(row[side]?.gives)
-   if(!list)return {ok:false,why:'amount'}
+   const list=sum(row[side]?.gives),loss=lost[side]=sum(row[side]?.lost)
+   if(!list||!loss)return {ok:false,why:'amount'}
    for(const k in list){
     const has=at[side].count(k)
-    if(has>=list[k])continue
+    if(has>=list[k]*(row.fine?1-1e-9:1))continue
     if(!row.part)return {ok:false,why:'short',side,good:k}
+    // Less is taken, and the same share of it is lost.
+    if(loss[k])loss[k]=Math.min(has,Math.ceil(loss[k]*has/list[k]))
     if(has>0)list[k]=has;else delete list[k]
    }
    gives[side]=list
   }
   if(row.part&&!Object.keys(gives.who).length&&!Object.keys(gives.what).length)return {ok:false,why:'nothing'}
   for(const [side,other] of [['who','what'],['what','who']]){
-   const list=row[side]?.gets?sum(row[side].gets):{...gives[other]},rest=sum(row[side]?.left)
+   const plain=!row[side]?.gets,list=plain?{...gives[other]}:sum(row[side].gets),rest=sum(row[side]?.left)
    if(!list||!rest)return {ok:false,why:'amount'}
+   if(plain)for(const k in lost[other])if(!((list[k]-=lost[other][k])>0))delete list[k]
    for(const k in rest)list[k]=(list[k]||0)+rest[k]
    for(const k in list){
     const room=at[side].room(k)+(gives[side][k]||0)
-    if(list[k]<=room)continue
+    if(list[k]<=room*(row.fine?1+1e-9:1))continue
     // A thief with full pockets leaves the rest where it was.
-    if(row.part&&room>0&&gives[other][k]===list[k]){gives[other][k]=list[k]=room;continue}
+    if(row.part&&room>0&&gives[other][k]-(plain&&lost[other][k]||0)===list[k]){gives[other][k]-=list[k]-room;list[k]=room;continue}
     return {ok:false,why:'full',side,good:k}
    }
    gets[side]=list
   }
   for(const side in gives)for(const k in gives[side])at[side].take(k,gives[side][k])
   for(const side in gets)for(const k in gets[side])at[side].add(k,gets[side][k])
-  return {ok:true,gives,gets}
+  return {ok:true,gives,gets,lost}
+ }
+ // The share of a fine row that both sides can manage.
+ function reach(row,at,times,value){
+  let share=1
+  for(const [side,other] of [['who','what'],['what','who']]){
+   const {gives={},gets,left={}}=row[side]||{},from=row[other]||{},comes={...gets||from.gives}
+   if(!gets)for(const k in from.lost)comes[k]-=from.lost[k]
+   for(const k in left)comes[k]=(comes[k]||0)+left[k]
+   for(const k in gives){const n=value(gives[k])*times;if(n>0)share=Math.min(share,at[side].count(k)/n)}
+   for(const k in comes){const n=(value(comes[k])-value(gives[k]||0))*times;if(n>0)share=Math.min(share,at[side].room(k)/n)}
+  }
+  return Math.max(0,share)
+ }
+ // How often a row with `every` is due between two that stay together. `book`
+ // is a Map of the caller's, `key` names the pair. The first time counts, and
+ // whoever was apart for longer than one turn starts anew.
+ function pace(row,book,key,now){
+  if(!row.every)return 1
+  const last=book.get(key)??-Infinity,gap=now-last
+  if(row.fine){book.set(key,now);return gap<=Math.max(1,row.every)?gap/row.every:0}
+  if(gap<row.every-1e-6)return 0
+  book.set(key,now);return 1
  }
  // The plainest holder: a list of amounts, and how much of each fits.
  const holder=(has={},most={})=>({has,most,count:k=>has[k]||0,take(k,n){has[k]-=n},add(k,n){has[k]=(has[k]||0)+n},room:k=>(most[k]??Infinity)-(has[k]||0)})
@@ -188,5 +221,5 @@ globalThis.makings=(()=>{
  function check(){
   for(const r of recipes)for(const k in {...r.needs,...typeof r.gives==='object'?r.gives:{}})if(!goods[k])throw Error(r.key+' takes '+k+', which no pack can hold')
  }
- return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,deal,holder,join,check}
+ return {goods,finds,ground,becomes,bindings,builds,recipes,campfire,one,price,from,deal,pace,holder,join,check}
 })()
