@@ -280,6 +280,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
  // all the small ones in it. Halve only what a shore really reaches.
  // Farther off, small faces that differ from a large one by less than a
  // fraction of a pixel say no more than it does: open water, an even beach.
+ // Along its edges a neighbour may keep small faces: hold closer there.
  const float away=root(sq(mx(0,ab(x0+.5f*span-X)-.5f*span))+sq(mx(0,ab(y0+.5f*span-Y)-.5f*span))+h*h),slack=.001f*away;
  auto plain=[&](int i,int j,int size){
   if(keep||away<160)return false;
@@ -287,7 +288,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
   for(int v=0;v<=size;v++)for(int u=0;u<=size;u++){
    const auto &p=part[j+v][i+u],&side=u>=v?b:c;
    const float f=mn(u,v)/size,g=ab(u-v)/size,l=1-f-g;
-   if(ab(l*a.local.z+f*e.local.z+g*side.local.z-p.local.z)>slack||ab(l*a.cover+f*e.cover+g*side.cover-p.cover)>.05f)return false;
+   if(ab(l*a.local.z+f*e.local.z+g*side.local.z-p.local.z)>(u%size&&v%size?slack:.3f*slack)||ab(l*a.cover+f*e.cover+g*side.cover-p.cover)>.05f)return false;
    const float rim=l*a.edge+f*e.edge+g*side.edge;
    if(ab(rim-p.edge)>.4f+slack&&!(rim<-5&&p.edge<-5)&&!(rim>9&&p.edge>9))return false;
    const V tint=a.col*l+e.col*f+side.col*g-p.col;
