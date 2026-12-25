@@ -5,6 +5,9 @@ import {readFileSync as read} from 'node:fs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
+// How far the haze lets one see: horizonRange() in earth.cpp. The air is
+// clear above 2,800 m, and the land then ends at twice the distance.
+const reach=z=>{const k=Math.min(1,Math.max(0,(z-1200)/1600));return 9000*(1+k*k*(3-2*k))}
 const w=480,h=270,fov=1.17
 const pixels=new Uint32Array(m.memory.buffer,m.framebuffer(),w*h)
 for(const [height,pitch,yaw,range,east,night] of [
@@ -29,7 +32,7 @@ for(const [height,pitch,yaw,range,east,night] of [
   const k=j*w+i
   // Intersect the camera ray with the reference plane. Allow for hills
   // above that plane before checking the horizon against the backdrop.
-  const radius=height/-dz*Math.max(Math.hypot(dx,dy)/9000,Math.hypot(dx/east,dy)*horizon[3])
+  const radius=height/-dz*Math.max(Math.hypot(dx,dy)/reach(height),Math.hypot(dx/east,dy)*horizon[3])
   if(radius<.6){
    if(pixels[k]!==pixels[k-w])changed++
    continue
