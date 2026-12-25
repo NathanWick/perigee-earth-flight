@@ -47,6 +47,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `hunts` | The groups it eats. Never a species |
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
+| `floats`, `aboard`, `steer`, `holds`, `berths` | It floats with that draft in metres, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
 | `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |

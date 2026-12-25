@@ -378,6 +378,8 @@ struct RainView{
 RainView rainView;
 bool chip;
 API(rainChip) void rainChip(int on){chip=on;rainView.on=0;}
+bool roofed; // the eye is below the deck of a ship: the rain goes on, unseen
+API(rainRoof) void rainRoof(int on){roofed=on;}
 API(rainChipView) RainView* rainChipView(){return &rainView;}
 API(roofMap) float* roofMap(int far){return far?farRoofs.z:nearRoofs.z;}
 template<class Map> void under(const Map &r,int n,float *at,float *rows){
@@ -407,6 +409,7 @@ void rain(){
  float approach=params[16]==2?sm(165,15,params[22]):0;
  float f=force(),t=now(),gust=(.65f+f*5.7f)*(.95f+.27f*sin1(1.7f*t));
  rideRain(t,f,gust);
+ if(roofed)return;
  if(chip&&gpu){describeRain(yellow?3:hail?2:flakes?1:0,approach,gust);return;}
  const V tone=yellow?rgb(0xffe730):hail?rgb(0xe5f9ff):rgb(0xacbbd1);
  for(const Shell &s:shells){

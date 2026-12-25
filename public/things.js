@@ -158,6 +158,7 @@ globalThis.things=(()=>{
   const [x,y]=from,now=performance.now()
   if(!around_||now-around_.now>250||Math.hypot(x-around_.x,y-around_.y)>1)around_={x,y,now,list:standing(x,y,Math.hypot(...off)+2)}
   k=clearance(from,off,k,around_.list)
+  if(globalThis.decks?.on)k=decks.lens(from,off,k)
   // The lens stays on this side of a hull: below it with whoever is below.
   if(hanging.length){
    const length=Math.hypot(...off),inside=d=>hanging.some(o=>physicalBodies.point(o,...from.map((n,i)=>n+off[i]*d/length),.22)?.gap<0)
@@ -193,7 +194,7 @@ globalThis.things=(()=>{
  function hosts(any){
   const list=[],[x,y]=alpine.local(s)
   for(const [kind,k] of kinds){
-   if(k.hosts)for(const o of k.hosts())list.push(Object.assign(o,{kind}))
+   if(k.hosts)for(const o of k.hosts(any))list.push(Object.assign(o,{kind}))
    else if(any&&k.near)for(const o of k.near(x,y,9))if(o.h>.46&&!o.bone)list.push(Object.assign(o,{kind,reach:6,name:o.name||names[kind]||kind}))
   }
   return list
@@ -523,7 +524,10 @@ globalThis.things=(()=>{
   read:()=>({name:'City dragon',kg:38000,material:'flesh',alive:true})})
  // What a running game has put here (game-cast.js). Cars, loose parts and
  // cameras meet it like anything else. It is gone when the game ends.
- define('actor',{loose:(...line)=>globalThis.games?.loose?.(...line)||[],meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
+ define('actor',{loose:(...line)=>globalThis.games?.loose?.(...line)||[],meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],
+  // Whatever a game or a cast lets the player steer (afloat.js, decks.js).
+  hosts:any=>globalThis.games?.hosts?.(any)||[],seats:o=>games.seats(o),reins:o=>games.reins(o),
+  read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
  return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clear,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()
