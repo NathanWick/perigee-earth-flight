@@ -80,20 +80,28 @@ void shores(double west,double south){
   const auto *p=ponds::square(int(fl(cx/ponds::step)),int(fl(cy/ponds::step)));
   if(!p||ab(p->x-float(west)-side/2)>side/2+1.3f*p->r+1||ab(p->y-float(south)-side/2)>side/2+1.3f*p->r+1)continue;
   const U id=seed(p->i,p->j);const float snow=winterCover(p->x,p->y);
-  const int stands=2+int(3*rand1(id+31)),pads=int(p->r*1.6f);
-  for(int n=0;n<stands*26;n++){
-   const U h=hash(id+7*n);const int s=n%stands;
-   const float a=TAU*(s+.6f*rand1(id+40+s))/stands+(.16f+.2f*rand1(id+50+s))*(rand1(h)+rand1(h+1)-1)*2;
-   // Walk out from the middle to the waterline, then half a metre either way.
-   float r=p->r;for(int q=0;q<3;q++)r-=ponds::edge(*p,p->x+r*cos1(a),p->y+r*sin1(a));
-   r+=1.3f*rand1(h+2)-.95f;
-   const float x=p->x+r*cos1(a),y=p->y+r*sin1(a);
+  // A round pond has one middle, a broken one has several.
+  const int middles=mx(1,p->n),stands=p->reeds<.1f?0:2+int(3*rand1(id+31)+3*p->reeds*(p->n>0)),pads=p->reeds<.1f?0:int(p->r*(1+1.2f*p->reeds));
+  auto middle=[&](int k){return p->n?p->b[k%middles]:ponds::Basin{0,0,p->r,false};};
+  // Walk out from a middle to the waterline.
+  auto rim=[&](const ponds::Basin &b,float a){
+   float r=p->n?.5f*b.r:p->r;
+   for(int q=0;q<(p->n?7:3);q++)r-=ponds::edge(*p,p->x+b.x+r*cos1(a),p->y+b.y+r*sin1(a));
+   return r;
+  };
+  for(int n=0;n<stands*(p->n&&p->reeds>.6f?44:26);n++){
+   const U h=hash(id+7*n);const int s=n%stands;const auto b=middle(s);
+   const float a=TAU*(s+.6f*rand1(id+40+s))/stands+(.16f+(p->n?.15f+.6f*p->reeds:.2f)*rand1(id+50+s))*(rand1(h)+rand1(h+1)-1)*2;
+   // Half a metre either way of it, and farther out where the water is shallow.
+   const float r=rim(b,a)+1.3f*rand1(h+2)-.95f-(p->n?2.2f*mx(0,p->reeds-.6f)*sq(rand1(h+5)):0);
+   const float x=p->x+b.x+r*cos1(a),y=p->y+b.y+r*sin1(a);
+   if(p->n&&ab(ponds::edge(*p,x,y))>3)continue;
    if(modified(fl(x),fl(y))||sculpt::worked(fl(x),fl(y))||tracks::hit(x,y))continue;
    if(auto q=put(x,y,west,south,terrainZ(x,y)-.04f,.55f+.5f*rand1(h+3),TAU*rand1(h+4),1,Reeds,h))q->snow=.6f*snow;
   }
   for(int n=0;n<pads;n++){
-   const U h=hash(id+7*n+3001);const float a=TAU*rand1(id+61)+1.5f*(rand1(h)+rand1(h+1)-1),r=p->r*(.5f+.36f*rand1(h+2));
-   const float x=p->x+r*cos1(a),y=p->y+r*sin1(a);
+   const U h=hash(id+7*n+3001);const auto b=middle(n%3);const float a=TAU*rand1(id+61+(p->n?n%3:0))+1.5f*(rand1(h)+rand1(h+1)-1),r=b.r*(.5f+.36f*rand1(h+2));
+   const float x=p->x+b.x+r*cos1(a),y=p->y+b.y+r*sin1(a);
    if(ponds::edge(*p,x,y)>-1.4f||snow>.3f)continue;
    const float deep=waterDepth(x,y);
    if(deep>.3f)put(x,y,west,south,terrainZ(x,y)+deep+.01f,.8f+.6f*rand1(h+3),TAU*rand1(h+4),1,Lily,h);

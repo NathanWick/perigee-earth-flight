@@ -17,8 +17,8 @@ API(waysideFit) float fit(float x,float y,float half,float slope){
  if(home.kind&&sq(home.x)+sq(home.y)<sq(150+reach))return no;
  // A pond was chosen by the ground close about it. Leave that as it is.
  why=3;
- for(int j=int(fl((y-reach-70)/ponds::step));j<=int(fl((y+reach+70)/ponds::step))&&ponds::on;j++)for(int i=int(fl((x-reach-70)/ponds::step));i<=int(fl((x+reach+70)/ponds::step));i++)
-  if(auto p=ponds::square(i,j))if(mx(ab(p->x-x),ab(p->y-y))<reach+58)return no;
+ for(int j=int(fl((y-reach-ponds::margin)/ponds::step));j<=int(fl((y+reach+ponds::margin)/ponds::step))&&ponds::on;j++)for(int i=int(fl((x-reach-ponds::margin)/ponds::step));i<=int(fl((x+reach+ponds::margin)/ponds::step));i++)
+  if(auto p=ponds::square(i,j))if(mx(ab(p->x-x),ab(p->y-y))<reach+p->reach-4)return no;
  why=4;if(highways::size&&!far(highways::nearest(x,y).distance,12))return no;
  if(!far(district::survey(x,y).road,8))return no;
  why=5;if(!far(shoreDistance(x,y),6))return no;

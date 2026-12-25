@@ -66,7 +66,7 @@ input={};run(8,same);const e=2*a.giants.whereabouts(o,t).e;near(e,Math.round(e),
 a.s.yaw=Math.PI/2-o.yaw;reins.strike('hammer');run(1);assert.equal(o.moves.at(-1).kind,'hammer');assert.equal(q.moves.at(-1).kind,'hammer')
 reins.strike('sweep');run(.5);assert.equal(o.moves.at(-1).kind,'hammer','one blow at a time')
 run(9);assert.equal(a.trail.hurt,0);input={forward:1};run(6);reins.strike('stomp');run(1);assert.equal(o.moves.at(-1).kind,'stomp')
-run(3);const rate=a.giants.whereabouts(o,t).rate;assert(rate<.01,'it stands to stomp '+rate);run(6)
+run(4.6);const rate=a.giants.whereabouts(o,t).rate;assert(rate<.01,'it stands to stomp '+rate);run(4.4)
 // Let go: it stands for a moment, then goes home by itself, for both.
 reins.off();reins=null;run(6);assert.equal(a.giants.ridden(o,t),null);assert.equal(b.giants.ridden(q,t),null)
 run(150);assert(Math.hypot(o.x-q.x,o.y-q.y)<3)

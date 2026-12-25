@@ -34,7 +34,7 @@ globalThis.mounts=(()=>{
   if(animal){companions.ride(animal);return !!s.riding}
   const m={kind:o.kind,o,name:o.name,seat:0,from:null},list=seats(m)
   if(!list.length)return false
-  s.climb={mount:m,hand:true,eye:1.72,yaw:0}
+  m.stood=s.climb;s.climb={mount:m,hand:true,eye:1.72,yaw:0}
   Object.assign(s,{wings:false,gliding:false,falling:false,scoped:false,ducking:false,crouch:0,skid:0,jump:0,jv:0,east:0,north:0,v:0,dive:0})
   s.feet=at0[2]
   move(m,list[0]);m.face=list[0].yaw
@@ -87,6 +87,8 @@ globalThis.mounts=(()=>{
   const z=s.feet+(m.reins?.rise||0),o=m.o,mesh=alpine.hydro()
   if(m.reins){m.reins.off();s.third=m.third}
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=0;s.jv=jump?jumpSpeed:0
+  // Something as big as a hill is a place to stand on, even without its reins.
+  if(!jump&&m.reins?.perch?.(m.stood)){s.feet=z;if(typeof trail!=='undefined')trail.refreshBelt?.();return true}
   if(!jump&&o.r<4&&z-(o.z??z)<4.5&&mesh?.footing){
    const [x,y]=alpine.local(s),base=o.z??z
    for(const a of [1.57,-1.57,3.14,0,.8,-.8,2.4,-2.4]){
