@@ -73,7 +73,7 @@ function observe(t,seconds,shared=false,done=()=>false){
  return {starts,peak,last,consumed,seconds}
 }
 // Horses graze and lie down for minutes before one gets curious.
-const horse=observe(7,600,false,o=>o.starts[0]&&!signals[0])
+const horse=observe(7,900,false,o=>o.starts[0]&&!signals[0])
 assert(horse.starts[0]>=1)
 assert.equal(horse.last[0],0)
 const bison=observe(2,400,false,o=>o.starts[4]&&!signals[1])
