@@ -9,7 +9,7 @@ globalThis.castCheck=(()=>{
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
  const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore']
- const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -94,7 +94,7 @@ globalThis.castCheck=(()=>{
    for(const [k,v] of Object.entries(t)){
     if(['is','of','abstract','about','id'].includes(k))continue
     if(layers.includes(k)&&plain(v)){out[k]={...out[k]};for(const [n,q] of Object.entries(v)){if(q===false)delete out[k][n];else out[k][n]=plain(q)&&plain(out[k][n])?{...out[k][n],...q}:q}}
-    else if(k==='body'&&plain(v)&&plain(out.body))out.body={...out.body,...v}
+    else if((k==='body'||k==='screen')&&plain(v)&&plain(out[k]))out[k]={...out[k],...v}
     else out[k]=v
    }
   }
@@ -185,6 +185,12 @@ globalThis.castCheck=(()=>{
    if(why)return bad(at+'.is',why)
    if(['ability','place','change'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
    const all=whole(things,t)
+   if(things.has(t.is)&&(things.get(t.is).kind==='display')!==(t.kind==='display'))return bad(at+'.is','a thing of the screen builds on another one, and nothing else does')
+   if(t.kind==='display'){
+    if(has(roots,t.is))return bad(at+'.is','a thing of the screen builds on another one, or on nothing')
+    if(!all.screen)return t.abstract||bad(at+'.screen','is missing. It says how the thing looks on the screen (games.md)')
+    return globalThis.gameCheck?.checkScreen?.(all.screen,at+'.screen',bad)
+   }
    if(t.group!==undefined&&!has(groups,t.group))bad(at+'.group','must be one of '+Object.keys(groups).join(', '))
    if(t.hunts!==undefined&&(!Array.isArray(t.hunts)||t.hunts.length>8||t.hunts.some(g=>!has(groups,g))))bad(at+'.hunts','must be a list from '+Object.keys(groups).join(', '))
    num(t.size,.05,12,at+'.size');num(t.kg,.01,1e6,at+'.kg');num(t.hp,1,1e5,at+'.hp');num(t.speed,0,40,at+'.speed');num(t.turn,.1,60,at+'.turn');num(t.hover,0,60,at+'.hover')
@@ -254,8 +260,9 @@ globalThis.castCheck=(()=>{
  function complete(cast){
   const things=index(cast),out=new Map()
   for(const t of things.values()){
-   if(!formOf(t.kind).shape||t.abstract)continue
+   if(!formOf(t.kind).shape&&!formOf(t.kind).screen||t.abstract)continue
    const o=whole(things,t)
+   if(o.screen){out.set(t.id,{...o,skills:[],crafts:{}});continue}
    if(o.model)o.model={parts:built(things,o.model)}
    o.crafts=Object.fromEntries(Object.entries(o.abilities||{}).filter(([k])=>has(castSkills.crafts,k)).map(([k,own])=>[k,Object.fromEntries(Object.entries(castSkills.crafts[k].settings).map(([n,s])=>[n,own?.[n]??s.def]))]))
    o.skills=[...Object.entries(o.abilities||{}).filter(([k])=>!has(castSkills.crafts,k)).map(([k,own])=>({id:k,...castSkills.fit(ability(things,k),own===true?{}:own)})),...(o.habits||[]).map((h,i)=>({id:'habit'+i,...castSkills.fit(h)}))]
@@ -266,7 +273,7 @@ globalThis.castCheck=(()=>{
  // Rows for the tables, one for each thing, and one for each shared part.
  function rows(cast){
   const things=index(cast)
-  return {things:cast.things.map(t=>{const o=formOf(t.kind).shape?whole(things,t):t;return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
+  return {things:cast.things.map(t=>{const o=formOf(t.kind).shape||formOf(t.kind).screen?whole(things,t):t;return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
    uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k)),...(t.family||[]).map(f=>f.who)])].map(part=>({whole:t.id,part})))}
  }
  // A record with what its own types give it, but without the types everything is built on.

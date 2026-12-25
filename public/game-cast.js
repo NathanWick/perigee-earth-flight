@@ -236,11 +236,19 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    p:[...o.p],v:[...o.v||[0,0,0]],axes:heading(o.turn||0),w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
    home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
+  if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
   if(def.nature)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
   actors.push(a);made++;peak=Math.max(peak,actors.length)
   return a
  }
+ // Things of the screen: a stick, a button, a meter. They are actors like all
+ // others, so rules bring, change, harm and remove them. Only, they are held
+ // by the glass and not by the world, so nothing meets, sees or moves them.
+ // `set` is where a control stands and `push` what a hand does to it, from
+ // -1 to 1, right and up.
+ const glass={id:-3,def:{inside:true},p:[0,0,0],held:[],guest:false}
+ const control=tag=>actors.find(a=>a.def.screen&&!a.gone&&a.tags.includes(tag))
  // A character from a cast (cast-check.js) also has a nature of its own and
  // skills. Nothing else here is different for it.
  function enliven(a){castMind.born(a,roll);a.skills=(a.def.skills||[]).map(k=>({...k,ready:clock+roll()*Math.min(4,k.every)}))}
@@ -252,6 +260,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
   Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
   if(def.nature)enliven(a);else a.skills=a.wits=undefined
+  a.holder=def.screen?glass:a.holder===glass?null:a.holder
+  if(def.screen){a.push||=[0,0];a.set||=[0,0]}
   a.p[2]=foot+(def.hover||0)
   // What a storm made of a thing that stood fast lies on the ground.
   if(def.fixed){a.v=[0,0,0];a.w=[0,0,0];if(torn)a.p[2]=world.floor(a.p[0],a.p[1],a.p[2])+(def.hover||0)}
@@ -367,7 +377,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const p=o.ring?ring(o,at):at.map((q,j)=>q+out[j]*(o.spread||0)+(j===2&&!Array.isArray(o.up)?o.up||0:0))
    const speed=between(o.speed),w=parent?cross(parent.w,out.map(q=>q*(o.spread||0))):[0,0,0]
    const to=o.aim==='player'?you.p.map((q,j)=>q-p[j]):null
-   const way=o.aim==='ray'&&ray?ray:o.aim==='near'?frame.way(0,-1):to?to.map(q=>q/(size(to)||1)):o.ring?some().map((q,j)=>j===2?q*.3:q):out
+   const way=o.aim==='ray'&&ray?ray:o.aim==='near'||o.aim==='ahead'?frame.way(0,o.aim==='near'?-1:1):to?to.map(q=>q/(size(to)||1)):o.ring?some().map((q,j)=>j===2?q*.3:q):out
    const vel=way.map((q,j)=>q*speed+(parent?parent.v[j]+w[j]:0))
    make(o.spawn,{p,v:vel,depth,from,team,by,home:at})
   }
@@ -563,6 +573,23 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   c.step=Math.max(0,c.step-speed*dt);a.v[0]=v[0];a.v[1]=v[1];if(!a.def.hover)a.v[2]=v[2]
   a.want='on'
  }
+ // It goes where the hand on a control points, at its own speed. With
+ // `to:'place'` the control is a map of the field, from its left edge to its
+ // right one. It never leaves the field.
+ function steered(a,row,dt){
+  const c=control(row.steer);if(!c)return false
+  const most=value(row.speed??a.def.speed??3),[right,ahead]=frame.of(a.p),w=field?.width?field.width/2-a.r:Infinity
+  let x=c.set[0]*most,y=c.set[1]*most
+  if(row.to==='place'){const gap=c.set[c.def.screen.way==='up'?1:0]*w-right;x=Math.max(-most,Math.min(most,gap/dt));y=0}
+  if(field?.width){
+   x=Math.max(Math.min(0,(-w-right)/dt),Math.min(Math.max(0,(w-right)/dt),x))
+   y=Math.max(Math.min(0,(-(field.behind||0)-ahead)/dt),Math.min(Math.max(0,(field.ahead-ahead)/dt),y))
+  }else if(field?.radius){const [e,n]=[right+x*dt,ahead+y*dt],l=Math.hypot(e,n);if(l>field.radius&&l>Math.hypot(right,ahead))x=y=0}
+  const v=frame.way(x,y),go=Math.hypot(x,y);a.want='steer'
+  if(afoot(a)){if(go>.05){a.aim=Math.atan2(v[1],v[0]);a.haste=go}return true}
+  a.v[0]=v[0];a.v[1]=v[1]
+  return true
+ }
  function think(a,dt){
   a.aim=undefined
   const full=a.held.length>=(a.def.holds||0)
@@ -570,6 +597,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const row of a.urges?.length?[...a.urges.map(u=>u.row),...a.mind||[]]:a.mind){
    if(row.match){hearsay(a,row);continue}
    if(row.turn){turnBack(a,row);continue}
+   if(row.steer){if(steered(a,row,dt))return;continue}
    if(row.go==='on'){keepOn(a,row,dt);return}
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full)continue
    // `about`: whatever its own drives say.
@@ -632,7 +660,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.v[2]=0;facing(a,dt)
  }
  function facing(a,dt){
-  const go=Math.hypot(a.v[0],a.v[1]),f=a.def.faces==='near'?frame.way(0,-1):go>.3?[a.v[0]/go,a.v[1]/go,0]:a.face
+  const go=Math.hypot(a.v[0],a.v[1]),f=a.def.faces?frame.way(0,a.def.faces==='near'?-1:1):go>.3?[a.v[0]/go,a.v[1]/go,0]:a.face
   if(!f)return
   if(!legs(a)){a.axes=[f,[f[1],-f[0],0],[0,0,1]];return}
   // Nothing with legs turns on the spot in one frame.
@@ -810,6 +838,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
+   if(a.def.screen){
+    a.old=a.p=[...you.p]
+    if(a.age>a.ends)end(a,a.by,'time')
+    else if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
+    continue
+   }
    if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
@@ -834,7 +868,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function within(tags,far,look,fits){
   let best=null,score=Infinity
   for(const a of actors){
-   if(a.gone||a.holder?.guest||!a.tags.some(t=>tags.includes(t)))continue
+   if(a.gone||a.def.screen||a.holder?.guest||!a.tags.some(t=>tags.includes(t)))continue
    const dx=a.p[0]-you.p[0],dy=a.p[1]-you.p[1],d=Math.hypot(dx,dy),gap=Math.max(0,d-a.r)
    if(gap>far||Math.abs(a.p[2]-you.p[2])>far+a.r+2)continue
    const n=gap+.9*(1-(dx*Math.sin(look)+dy*Math.cos(look))/(d||1))
@@ -904,6 +938,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,whereIs,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {begin,field,frame,control,whereIs,within,about,leave:()=>narrator.leave(),narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
