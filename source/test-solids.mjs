@@ -24,7 +24,8 @@ things.place(m,X,Y)
 let asked=0
 for(let i=0;i<9000;i++){
  const x=X-9+18*((i*.6180339)%1),y=Y-5+19*((i*.7548777)%1),z=Z+9*((i*.5698403)%1),w=.3
- const list=things.around(x,y,12),engine=!!m.solidHit(x,y,z,w,2)
+ const list=things.around(x,y,12),hit=m.solidHit(x,y,z,w,2),engine=!!hit
+ if(hit===2)continue // A stone up the slope. The page's list has no stones.
  // A walker is 1.55 m tall. Ask for each height with a flat little disc.
  const page=[0,.25,.5,.75,1,1.25,1.55].some(h=>list.some(o=>physicalBodies.point(o,x,y,z+h,.001)?.gap<w-.001))
  const close=list.some(o=>[.06,-.06].some(e=>[0,.4,.8,1.2,1.55].some(h=>{const g=physicalBodies.point(o,x,y,z+h+e,.001);return g&&Math.abs(g.gap-w)<.12||!!g!==!!physicalBodies.point(o,x,y,z+h-e,.001)})))
