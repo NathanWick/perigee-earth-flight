@@ -204,6 +204,7 @@ const games=globalThis.games=(()=>{
   for(const [k,own] of Object.entries(scene.kinds||{})){
    // A look that a cast has brings the whole character (cast-book.js).
    const theirs=book&&!Object.hasOwn(models,own.look)&&looks[own.look]===undefined,d=theirs&&castBook.kind(book,own.look,own)||(theirs&&gameCheck.find(species,own.look)<0?{...own,look:'crate'}:own)
+   if(d.screen){kinds[k]=d;continue}
    if(d.parts)models[own.look]=carve(d.parts)
    // A person of this game: a look, on two legs.
    if(Object.hasOwn(scene.people||{},d.look)){
@@ -265,6 +266,8 @@ const games=globalThis.games=(()=>{
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
   if(game.world?.animals===false)globalThis.wildRules?.set('*',{count:0})
   if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
+  if(game.world?.hour!=null&&typeof skyRules!=='undefined')skyRules.show(game.world.hour)
+  if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
   apply();cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
@@ -272,7 +275,7 @@ const games=globalThis.games=(()=>{
   carry(run.open(),{});cast?.settle()
   then=performance.now();if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
-  draw();return true
+  display();draw();return true
  }
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
@@ -335,6 +338,7 @@ const games=globalThis.games=(()=>{
    if(o.ask){ask(o.ask);continue}
    if(!o.text&&!o.sound){flash(o,fact);continue}
    // One note, or a short tune with rests.
+   if(typeof o.sound==='string'){globalThis.gameSounds?.play(o.sound);continue}
    if(o.sound){[o.sound].flat().forEach((n,i)=>n&&ring(n,.16,.06,i*.12));continue}
    tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
   }
@@ -366,19 +370,38 @@ const games=globalThis.games=(()=>{
  // moment the game is over, and so do the place and the tool in hand.
  let hold=null
  const afoot=()=>s.walk&&!s.rover&&!s.riding&&!s.wings&&!s.climb&&!s.skydive&&!s.swim
+ // In the air on the suit, where the controls leave room for it.
+ const aloft=()=>s.walk&&s.wings&&!s.rover&&!s.riding&&!s.climb&&!s.skydive&&!s.swim
  const held=()=>run&&!run.over?hold:null
  const near=(n,[a,b])=>Math.max(a,Math.min(b,n)),bend=n=>Math.atan2(Math.sin(n),Math.cos(n))
  const allows=what=>{const h=held();return !h?.controls||h.busy||!!h.controls[what]}
  // Only moving, aiming and shooting: no vehicles, building or travel.
  const penned=()=>{const h=held();return !!h?.controls&&!h.controls.roam}
+ // The suit doesn't fly in a game or a simulation, unless the game is made
+ // for it (`fly`) or the player wants it. The world outside is never asked.
+ const flightSetting='gameFlight',flightSwitch=$('gameFlight')
+ let flying=globalThis.playerSettings?.get(flightSetting)==='on'
+ const mayFly=()=>flying||!(globalThis.simWorld||run&&!run.over)||!!run?.game.fly
+ const flightWords='Flying in games · '
+ function showFlight(){if(flightSwitch){flightSwitch.setAttribute('aria-pressed',String(flying));flightSwitch.textContent=flightWords+(flying?'On':'Off')}}
+ function toggleFlight(){flying=!flying;globalThis.playerSettings?.set(flightSetting,flying?'on':'off');showFlight()}
+ if(flightSwitch)flightSwitch.onclick=toggleFlight
+ showFlight()
+ // Whoever is in the air when flight ends comes down gently.
+ function ground(q,input){
+  if(!q.wings||q.riding||q.plunge||mayFly())return input
+  if(q.swim)q.wings=q.gliding=false
+  else q.gliding=q.landLatch=true
+  return {...input,lift:0}
+ }
  function settleIn({field,controls},game={},mode={},from=null){
   hold=null
   if(mode.camera)controls={turn:true,tilt:true}
   if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view&&!from)return
-  const spot=field?.face&&hillside(field)
+  const seat=mode.view||game.view,spot=field?.face&&(field.face==='woods'?woods():hillside(field,seat?.from==='seat'?Math.min(24,Math.max(0,-(seat.at?.[1]||0))):0))
   if(!spot&&field?.facing!=null)s.yaw=field.facing*Math.PI/180
   hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},far:!!from,back:from||(spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null)}
-  if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face==='flat'?0:-spot.pitch}
+  if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face!=='uphill'?0:-spot.pitch}
   hold.yaw=s.yaw
  }
  function move(x,y){const [a,b]=alpine.local(s);chartMove(s,x-a,y-b);s.v=s.east=s.north=s.jump=s.jv=0;s.walkOrbit=s.orbitReturn=0}
@@ -412,11 +435,93 @@ const games=globalThis.games=(()=>{
  }
  function rein(q,input){
   const c=held()?.controls
+  if(q===s)input=handled(input)
   if(q===s&&run?.mode?.camera&&globalThis.vantage?.roaming)vantage.steer(input)
   if(q===s&&(held()&&run.asking||run&&!run.over&&globalThis.vantage?.opening||run?.mode?.camera))return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
-  if(q!==s||!c||c.roam)return input
-  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
+  if(q!==s)return input
+  input=ground(q,input)
+  if(!c||c.roam)return input
+  return {...input,side:c.side?input.side:0,forward:c.forward?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
  }
+ // ---- Things of the screen --------------------------------------------------
+ // A stick or a slider and the player's own keys are one input. Whichever is
+ // moved, the other shows it, so nobody needs a mouse for it or a keyboard.
+ // How far a key has moved a slider that stays where it is put, each second.
+ const creep=1.1,unit=n=>Math.max(-1,Math.min(1,n||0)),controls=()=>run&&!run.over&&cast?cast.actors.filter(a=>a.def.screen&&!a.gone&&onView(a)):[]
+ const onView=a=>(!a.def.screen.sections||a.def.screen.sections.includes(run.part))&&run.all(a.def.screen.if,run.vars)
+ const goes=q=>q.input||(q.form==='stick'?'walk':q.way==='up'?'forward':'side')
+ function handled(input){
+  let out=input
+  for(const a of controls()){
+   const q=a.def.screen;if(q.form!=='stick'&&q.form!=='slider')continue
+   const by=goes(q),up=q.way==='up'
+   if(a.hand){
+    // A slider that stays is a setting. Moving it is not walking.
+    if(by==='none'||q.stays)continue
+    const v=up?a.hand[1]:a.hand[0]
+    out=by==='walk'?{...out,side:a.hand[0],forward:a.hand[1]}:{...out,[by]:v}
+    if(Math.hypot(...a.hand)>.92)out.boost=true
+   }else a.keys=by==='none'?null:by==='walk'?[unit(input.side),unit(input.forward)]:up?[0,unit(input[by])]:[unit(input[by]),0]
+  }
+  return out
+ }
+ // Each frame: where every control stands now, and what that means.
+ function handle(dt){
+  for(const a of controls()){
+   const q=a.def.screen
+   if(a.down&&q.again)touchOn(a)
+   if(q.form!=='stick'&&q.form!=='slider')continue
+   // One that stays begins where its number does.
+   const [lo,hi]=q.range||[-1,1],rest=q.form!=='slider'?0:q.stays&&q.sets&&q.rest==null?unit(2*(run.vars[q.sets]-lo)/(hi-lo||1)-1):q.rest||0,home=q.way==='up'?[0,rest]:[rest,0],was=a.set
+   if(a.hand)a.set=a.hand
+   else if(q.stays)a.set=(a.kept||home).map((n,i)=>Math.max(-1,Math.min(1,n+(a.keys?.[i]||0)*creep*dt)))
+   else a.set=a.keys&&Math.hypot(...a.keys)>.02?a.keys:home
+   a.kept=a.set
+   if(a.set===was)continue
+   globalThis.gameDisplay?.move(a.id,a.set)
+   const v=q.form==='stick'?Math.hypot(...a.set):q.way==='up'?a.set[1]:a.set[0]
+   if(q.sets){run.vars[q.sets]=+(lo+(hi-lo)*(v+1)/2).toFixed(3)}
+   // Told when it really moved, ten times a second at most, and where it ends.
+   const far=a.told?Math.hypot(a.set[0]-a.told[0],a.set[1]-a.told[1]):Math.hypot(a.set[0]-home[0],a.set[1]-home[1])
+   if(far>.001)a.stir=true
+  }
+  for(const a of controls())if(a.stir&&cast.clock>=(a.next||0)){
+   const q=a.def.screen,[x,y]=a.told=[...a.set];a.stir=false;a.next=cast.clock+.1
+   heard('moved',cast.about(a,{value:+(q.form==='stick'?Math.min(1,Math.hypot(x,y)):q.way==='up'?y:x).toFixed(3),across:+x.toFixed(3),up:+y.toFixed(3)}));if(!run||run.over)return
+  }
+ }
+ // A press is the act of that thing, whoever's finger, key or button it was.
+ const pressable=a=>a.def.screen.form==='button'||!!a.def.screen.press
+ function touchOn(a){
+  const now=cast.clock,q=a.def.screen;if(!run||run.over||run.asking||resting()||a.gone||now<(a.wait??-1))return false
+  a.wait=now+(q.again??.12);globalThis.gameDisplay?.flash(a.id)
+  const {ray,p}=reachOut();heard('act',cast.about(a,{value:a.kind,ray,at:p}));cast?.settle();return true
+ }
+ const hands={
+  press(id,down){const a=cast?.actors.find(a=>a.id===id);if(!a)return;a.down=down;if(down)touchOn(a)},
+  drag(id,at){const a=cast?.actors.find(a=>a.id===id);if(!a)return
+   // A tap can be over before the next frame. A slider that stays keeps it.
+   if(!at&&a.hand)a.kept=a.hand
+   a.hand=at}}
+ // What each of them reads now. The words are filled like all others.
+ function display(){
+  if(!globalThis.gameDisplay)return
+  const list=run.asking?[]:controls().map(a=>{
+   const q=a.def.screen,o={id:a.id,name:a.def.name||a.kind,spec:q,pictures:run.game.scene.pictures,press:pressable(a),label:q.label&&run.fill(q.label)}
+   if(q.form==='meter'){
+    const of=q.of&&cast.whereIs(q.of,true),v=q.of?of?.hp??0:run.value(q.value)||0,most=q.of?of?.def.hp||100:run.value(q.most)||100
+    o.part=v/most;o.number=q.of?Math.round(100*Math.max(0,o.part))+'%':q.way==='round'?words(v):''
+   }
+   if(q.form==='board')Object.assign(o,{title:q.title&&run.fill(q.title),text:q.text&&run.fill(q.text),rows:q.rows?.map(([n,t])=>[run.fill(n),run.fill(t)])})
+   if(q.form==='picture')o.count=q.count==null?1:Math.max(0,Math.min(40,Math.round(run.value(q.count)||0)))
+   if(a.set)o.set=a.set
+   const i=offers.findIndex(f=>f.thing===a);if(i>=0)o.key=keyName(i)
+   return o
+  })
+  globalThis.gameDisplay.show(list,hands,card.hidden||getComputedStyle(card).visibility==='hidden'?null:frameOf)
+ }
+ // With a control to take hold of and no view to turn, the mouse is free.
+ const freeHand=()=>{const c=held()?.controls;return !!c&&(!c.turn||hold.view?.from==='above')&&(!c.tilt||!!hold.view?.tilt)&&controls().some(a=>['stick','slider'].includes(a.def.screen.form)||pressable(a))}
  // The edge of the field holds the player, like a rail and not like a wall.
  function pen(q){
   const h=held()
@@ -440,7 +545,7 @@ const games=globalThis.games=(()=>{
  // body turns to where it walks instead.
  function film(q,{view}){
   if(!afoot())return
-  if(view.from==='seat')return
+  if(view.from==='seat'){if(view.tilt)q.tilt=-view.tilt*Math.PI/180;return}
   q.third=view.from!=='eyes'
   if(q.third)q.walkDistance=view.distance??(view.from==='above'?11:4)
   if(view.tilt)q.tilt=-view.tilt*Math.PI/180
@@ -453,7 +558,7 @@ const games=globalThis.games=(()=>{
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
  let told=0
- let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
+ let counted='',fresh=0,laws=null,roused=false,cleared=false,merry=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
  function apply(){
@@ -467,7 +572,7 @@ const games=globalThis.games=(()=>{
    hold.view=view;hold.yaw=s.yaw
    if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
   }
-  offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use})
+  offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump})
  }
  function enter(){
   apply()
@@ -485,24 +590,34 @@ const games=globalThis.games=(()=>{
   if(!run||run.over||run.asking||!penned())return screen()?.offer([])
   if(run.mode?.camera)return screen()?.offer(run.mode.camera.seats?[{name:'Change view',key:typeof pad!=='undefined'&&pad.using?pad.legend('X'):'E'}]:[],reseat)
   const look=facingNow()
+  // The buttons that stand on the screen come first, so their keys never change
+  // with what is near.
+  for(const a of controls())if(pressable(a)&&offers.length<4)offers.push({a:{id:a.kind},o:null,name:a.def.name,thing:a})
   for(const a of run.acts){
    if(offers.length===4)break
    const o=a.near?cast?.within([a.near].flat(),a.within??2,look,f=>run.all(a.when,f)):null
    if(a.near&&!o)continue
    offers.push({a,o,name:run.fill(a.name,o?cast.about(o):{})})
   }
-  const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'}
-  screen()?.offer(offers.map((q,i)=>({name:q.name,key:typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)})),i=>perform(i))
+  const ours=offers.map((q,i)=>i).filter(i=>!offers[i].thing)
+  screen()?.offer(ours.map(i=>({name:offers[i].name,key:keyName(i)})),k=>perform(ours[k]))
+ }
+ const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'},keyName=i=>typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)
+ // From the player's hand, the way they look.
+ function reachOut(){
+  const a=facingNow(),lift=hold?.view?.from==='above'?0:-s.tilt,ray=[Math.sin(a)*Math.cos(lift),Math.cos(a)*Math.cos(lift),Math.sin(lift)]
+  return {ray,p:cast?cast.you.p.map((n,j)=>n+ray[j]*.8+(j===2?.4:0)):[0,0,0]}
  }
  function perform(i){
   offer()
   const q=offers[i],now=cast?cast.clock:performance.now()/1000
   if(!q)return false
+  if(q.thing){touchOn(q.thing);return true}
   if(now<(waits.get(q.a.id)??-1))return true
   waits.set(q.a.id,now+(q.a.wait??.25))
-  const a=facingNow(),lift=hold?.view?.from==='above'?0:-s.tilt,ray=[Math.sin(a)*Math.cos(lift),Math.cos(a)*Math.cos(lift),Math.sin(lift)]
-  screen()?.press(i)
-  if(cast){const p=cast.you.p;heard('act',cast.about(q.o,{value:q.a.id,ray,at:q.o?[...q.o.p]:p.map((n,j)=>n+ray[j]*.8+(j===2?.4:0))}));cast?.settle()}
+  const {ray,p}=reachOut()
+  screen()?.press(offers.slice(0,i).filter(o=>!o.thing).length)
+  if(cast){heard('act',cast.about(q.o,{value:q.a.id,ray,at:q.o?[...q.o.p]:p}));cast?.settle()}
   else heard('act',{value:q.a.id,by:'player'})
   if(run&&!run.over)offer()
   return true
@@ -514,11 +629,15 @@ const games=globalThis.games=(()=>{
   if(run.asking)return code!=='Escape'&&!!screen()?.key(code)
   if(run.mode?.camera&&!globalThis.vantage?.opening&&(code==='KeyE'||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
-  if(!penned()||!run.acts.length)return false
+  if(!penned()||!run.acts.length&&!controls().some(pressable))return false
   const i=keys.indexOf(code)
+  // Held down, a button that may repeat does.
+  if(offers[i]?.thing){if(!again){perform(i);down(offers[i]?.thing,()=>keyed.has(code));keyed.add(code)}return true}
   return i>=0&&i<Math.max(1,offers.length)&&(again||perform(i),true)
  }
- function padded(pressed){
+ const keyed=new Set(),down=(a,still)=>{if(a){a.down=true;a.still=still}}
+ globalThis.addEventListener?.('keyup',e=>{keyed.delete(e.code);for(const a of cast?.actors||[])if(a.still&&!a.still())a.down=a.still=null})
+ function padded(pressed,btn=pressed){
   if(!held())return false
   if(run.asking){
    const name={0:'Enter',12:'ArrowUp',13:'ArrowDown'},k=Object.keys(name).find(k=>pressed[k]);if(k)screen()?.key(name[k])
@@ -527,13 +646,15 @@ const games=globalThis.games=(()=>{
   if(globalThis.vantage?.opening){if(pressed[0]||pressed[1])vantage.skip();return true}
   if(run.mode?.camera&&(pressed[2]||pressed[3])){reseat();return true}
   const i=buttons().findIndex(b=>pressed[b])
-  if(i>=0&&offers[i]){perform(i);pressed[buttons()[i]]=false}
+  for(const a of cast?.actors||[])if(a.padKey!=null&&!btn[a.padKey]){a.down=false;a.padKey=null}
+  if(i>=0&&offers[i]){const a=offers[i].thing;perform(i);if(a&&!a.gone){a.down=true;a.padKey=buttons()[i]}pressed[buttons()[i]]=false}
   return false
  }
  const primary=()=>held()&&!run.asking&&offers.length?perform(0):false
  // An open slope that climbs away from the player, looked for close by, so
- // that a field with ranks in it can be seen from its foot.
- function hillside(f){
+ // that a field with ranks in it can be seen from its foot. `back` is how far
+ // behind the start a camera hangs: a tree there would hide the whole game.
+ function hillside(f,back=0){
   const m=alpine.hydro(),[x0,y0]=alpine.local(s),cell=8,known=new Map(),flat=f.face==='flat',most=flat?420:280,reach=flat?40:Infinity,w=Math.min(reach,f.width/2||f.radius),far=Math.min(reach,f.ahead||f.radius)
   const land=(x,y)=>{
    const i=Math.round((x-x0)/cell),j=Math.round((y-y0)/cell),k=i*1000+j
@@ -550,6 +671,7 @@ const games=globalThis.games=(()=>{
     for(const yaw of ways){
      const sn=Math.sin(yaw),cs=Math.cos(yaw)
      let blocked=0,cells=0,lean=0,hidden=0,sight=-9
+     if(back)for(let g=2-back;g<6;g+=cell)for(const e of [-w,-w/2,0,w/2,w])blocked+=3*land(x+sn*g+cs*e,y+cs*g-sn*e)[1]
      for(let g=6;g<=far;g+=cell){
       const mid=land(x+sn*g,y+cs*g)[0],rise=(mid+1.4-z-1.7)/g
       if(rise<sight-.01)hidden++
@@ -566,16 +688,53 @@ const games=globalThis.games=(()=>{
   games.site=best
   return best
  }
+ // Where trees stand close together on ground that is easy to walk, looked for
+ // around the player from near to far.
+ function woods(){
+  const m=alpine.hydro(),[x0,y0]=alpine.local(s);let best=null
+  for(let r=0;r<=900;r+=60){
+   for(let k=0,n=Math.max(1,Math.round(r/14));k<n;k++){
+    const a=2*Math.PI*k/n,x=x0+r*Math.sin(a),y=y0+r*Math.cos(a);let trees=0,bad=0,low=Infinity,high=-Infinity
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+     const u=x+i*20,v=y+j*20,z=m.elevation(u,v)
+     trees+=m.treeNear?.(u,v,4)?1:0;bad+=m.waterDepth?.(u,v)>.1?1:0;low=Math.min(low,z);high=Math.max(high,z)
+    }
+    const score=trees-.4*(high-low)-3*bad-r/150
+    if(!best||score>best.score)best={score,x,y,yaw:s.yaw,pitch:0,trees,d:r}
+   }
+   if(best.score>30)break
+  }
+  // A few steps aside, so that nobody starts inside a trunk.
+  for(let i=0;i<60;i++){
+   const a=i*2.4,x=best.x+.7*i*Math.sin(a),y=best.y+.7*i*Math.cos(a),z=m.elevation(x,y)
+   if(!m.treeNear?.(x,y,3)&&!m.solidHit?.(x,y,z,1,2)&&!(m.waterDepth?.(x,y)>.1)){best.x=x;best.y=y;break}
+  }
+  games.site=best;return best
+ }
  const barred='Not during this game'
  // Keys that still work when a game holds the controls. The rest wait.
  const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
- const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))
- const bars=action=>penned()&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
+ const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))&&!(code==='Digit0'&&mayFly()&&allows('jump'))
+ const bars=action=>action==='wings'&&!s.riding&&!mayFly()?'Off in games':penned()&&!(action==='wings'&&allows('jump'))&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.
  const voices=new Map()
  const around={
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  // The player's eyes. About as wide as the picture.
+  view(){
+   const [x,y]=alpine.local(s),lift=-s.tilt,c=Math.cos(lift),m=alpine.hydro()
+   return {eye:[x,y,alpine.height(s)+(s.jump||0)+1.6],way:[Math.sin(s.yaw)*c,Math.cos(s.yaw)*c,Math.sin(lift)],cos:.68,clear(a,b){
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3)
+    for(let i=1;i<n;i++)if(m.elevation(...[0,1].map(k=>a[k]+(b[k]-a[k])*i/n))>a[2]+(b[2]-a[2])*i/n)return false
+    return things.clear(a,b)
+   }}
+  },
+  face(p){
+   const [x,y]=alpine.local(s),e=p[0]-x,n=p[1]-y,z=p[2]-alpine.height(s)-(s.jump||0)-1.6
+   s.yaw=Math.atan2(e,n);s.tilt=-Math.max(-1,Math.min(1,Math.atan2(z,Math.hypot(e,n)||.01)));if(hold)hold.yaw=s.yaw
+  },
+  sound:(name,p)=>globalThis.gameSounds?.play(name,p),
   // Only a storm that is near enough moves a game's things. The wide wind of
   // a hurricane takes only what says how hard it holds on.
   wind(p,r,grip){
@@ -656,7 +815,7 @@ const games=globalThis.games=(()=>{
   if(resting()||run?.asking)return
   globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
-  if(cast)try{if(!run.over)cast.advance(dt)}
+  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt)}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
   if(fallen[0]?.age>20)fallen.shift()
@@ -753,7 +912,11 @@ const games=globalThis.games=(()=>{
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
-  laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameBlasts?.clear()
+  // The light, the clear head and the holiday come back at once.
+  if(typeof skyRules!=='undefined')skyRules.show?.(null)
+  if(merry){festive=true;merry=false}
+  globalThis.nerves?.clear()
+  laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameDisplay?.clear();globalThis.gameBlasts?.clear()
  }
  const resting=()=>!started||paused||document.hidden
  function step(){
@@ -761,7 +924,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),dt=Math.min(1,(now-then)/1000);then=now
   veil()
   if(world()!==home)return stop()
-  if(!run.over&&hold&&(hold.left||penned()&&!afoot())){hold.left=true;stop();return notify('You left the game')}
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft())){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    told+=dt
    // Time spent behind a menu doesn't count as shown.
@@ -770,7 +933,7 @@ const games=globalThis.games=(()=>{
    return draw()
   }
   if(resting())return
-  if(run.asking)return draw()
+  if(run.asking){display();return draw()}
   if(globalThis.vantage?.opening)return draw()
   told+=dt;signals.sample(dt);if(!run)return
   if(run.over)return
@@ -778,9 +941,13 @@ const games=globalThis.games=(()=>{
   if(run.over)return finish()
   if(cast)leads=cast.leads(run.guide,run.all,leads).map(t=>({...t,say:t.row.say,close:t.row.close,edge:t.row.edge,color:tones[t.row.tone||'']}))
   offer()
+  const dread=run.own('nerves')
+  if(dread){const n=Math.max(0,Math.min(1,run.value(dread.value)/run.value(dread.most)));globalThis.nerves?.set(n);if(n>.05)signals.report('mood',()=>({from:'game',danger:.95*n,seconds:1}))}
+  if(document.pointerLockElement&&freeHand())document.exitPointerLock?.()
   const bars=run.own('screen')?.bars
   if(bars)screen()?.bars(bars.map(b=>({name:run.fill(b.name),part:run.value(b.value)/run.value(b.most),text:words(run.value(b.value)),color:b.color})))
   frameOf=card.getBoundingClientRect?.()||null
+  display()
   // The last seconds can be heard.
   if(run.left>5)beeped=6
   else if(Math.ceil(run.left)<beeped){beeped=Math.ceil(run.left);chime(beeped>1?600:900)}
@@ -798,6 +965,12 @@ const games=globalThis.games=(()=>{
   const key=typeof pad!=='undefined'&&pad.using?pad.legend('LB + RB'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Tab'
   const hint=!key||over&&run.game.event?'':over?'Play again: '+key+' › Games':'Leave: '+key+' › Games'
   const next=run.next,lines=over?[]:[...run.lines,...next?[[next[0]+' at',words(next[1])]]:[]],tone=over?over.tone:note?said.tone:''
+  // A quiet card leaves the picture alone until there is something new on it.
+  // Touch keeps it, since the way out is on it.
+  const quiet=!over&&key?run.own('screen')?.quiet:null
+  if(lines.join()!==counted){counted=lines.join();fresh=performance.now()}
+  if(note)fresh=performance.now()
+  card.toggleAttribute('data-quiet',quiet!=null&&performance.now()-fresh>=1000*quiet)
   const stamp=[over?.title,run.clock(),lines.join(),note,tone,hint].join('|')
   if(stamp===shown)return
   shown=stamp
@@ -831,7 +1004,8 @@ const games=globalThis.games=(()=>{
     const why=blocked(g)
     return {name:g.name,note:why||(best.has(g.id)?'Best today '+best.get(g.id):made.includes(g)?(makers.has(g.id)?'By '+makers.get(g.id):'Made for you')+' · '+g.note:g.note),disabled:!!why,art:art(g.icon),examples:[],
      children:why?null:g.modes.map(m=>({name:m.name,note:m.note,art:art(g.icon),choose:act(()=>start(g.id,m.id))}))}
-   }),...globalThis.builds?[builds.option()]:[]]})
+   }),...globalThis.builds?[builds.option()]:[],
+   {name:flightWords+(flying?'On':'Off'),note:flying?'The suit flies in every game and simulation':'The suit stays on the ground in games and simulations',art:art('wings'),examples:[],choose:()=>{toggleFlight();open()}}]})
  }
  // ---- Drawn over the picture ------------------------------------------------
  const tones={good:'#a8ffd8',bad:'#ff9c8a','':'#ffe39a'}
@@ -868,6 +1042,7 @@ const games=globalThis.games=(()=>{
  const under=(u,v,room)=>wayArrow.under(frameOf,u,v,room)
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
+  globalThis.nerves?.draw(ctx,W,H,dpr)
   floats=floats.filter(f=>now-f.born<f.ms)
   for(const f of floats){
    const k=(now-f.born)/f.ms,at=f.at?.length>2&&spot(f.at,1.2)||[W/2,f.big?H*(f.low?.31:.25):H*.42],size=(f.big?26:17+5*Math.min(3,(f.times||1)-1))*dpr*(1+.5*Math.max(0,1-k*8))
@@ -902,5 +1077,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

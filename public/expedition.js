@@ -59,6 +59,9 @@ function wings(){
  if(s.rover)return notify("Exit the truck first")
  if(s.riding&&!s.riding.air)return notify('Dismount first or ride a flying animal')
  if(!s.walk||s.trip||!solid(s.body)||s.climb||s.exitHop){notify('Start personal flight on foot');return}
+ // Landing is always fine. Taking off, or up again, is a game's to allow.
+ if(!s.riding&&(!s.wings||s.gliding)&&globalThis.games?.mayFly===false)
+  return notify('Flying is off in games · '+(mobileDisplay?'Menu':pad.using?pad.legend('LB + RB'):'Tab')+' › Games turns it on')
  if(panel)openPanel('')
  if(s.plunge)s.wings=s.plunge=false
  if(s.swim){
@@ -188,7 +191,7 @@ function craftOnFoot(p){
  ctx.restore()
 }
 function tag(x,y,text,color){
- if(x<0||y<0||x>W||y>H||globalThis.clearHands?.on)return
+ if(x<0||y<0||x>W||y>H||globalThis.clearHands?.on||globalThis.gameScreen?.plain)return
  ctx.save();ctx.translate(x,y);ctx.scale(dpr,dpr)
  ctx.font='12px Mono,monospace';ctx.textAlign='center';const width=ctx.measureText(text).width+18
  ctx.fillStyle='#051221cb';ctx.beginPath();ctx.roundRect(-width/2,-22,width,22,6);ctx.fill()

@@ -120,6 +120,41 @@ const gameList=(()=>{
    {on:'ended',when:{who:'glim'},if:{glims:0},add:{wave:1,fresh:.5},set:{pace:'$fresh'},do:[{setup:'start',after:3}]}
   ]
  }
+ // The same rows, played from above with a cannon. The slider, the button, the
+ // lives and the score are things of the game too, and stand on the screen.
+ const row={hover:1.7,ghost:true},ship=['......a......','.....aaa.....','.....aaa.....','.aaaaaaaaaaa.','aaaaaaaaaaaaa','aabaaabaaabaa','aaaaaaaaaaaaa']
+ const arcade={
+  models:{cannon:{parts:[{shape:'box',at:[0,0,-.35],size:[2,3.4,.9],color:'#37c98f'},{shape:'box',at:[.1,0,.3],size:[1.3,2,.6],color:'#83f6c4'},{shape:'tube',at:[1.1,0,.35],size:[.5,.5,1.8],turn:[0,-90,0],color:'#e8fff5'}]}},
+  pictures:{
+   ship:{size:[13,7],parts:[{shape:'pixels',rows:ship,colors:{a:'#83f6c4',b:'#0b1d29'}}]},
+   bolt:{size:[10,10],parts:[{shape:'pixels',rows:['...aa.','..aa..','.aaaa.','...aa.','..aa..','.aa...'],colors:{a:'#ffda84'}}]},
+   track:{size:[60,10],parts:[{shape:'box',at:[30,5],size:[59,9],round:4.5,color:'#07131fd8',edge:'#83f6c4',wide:.5},{shape:'line',points:[[7,5],[53,5]],color:'#83f6c455',wide:.5},
+    ...[12,21,30,39,48].map(x=>({shape:'ball',at:[x,5],size:1.1,color:'#83f6c4'})),{shape:'shape',points:[[2.4,5],[4.4,3.4],[4.4,6.6]],color:'#83f6c4'},{shape:'shape',points:[[57.6,5],[55.6,3.4],[55.6,6.6]],color:'#83f6c4'}]}},
+  kinds:{
+   ...Object.fromEntries(['bell','walker','lantern'].map(k=>[k,{...slope.kinds[k],passes:['glim']}])),
+   cannon:{name:'Cannon',look:'cannon',r:1.5,kg:900,by:'player',speed:19,mind:[{steer:'slider'}],faces:'ahead',...row,hover:1},
+   wall:{name:'Wall',look:'crate',r:1.3,rests:.8,kg:900,hp:6,fixed:true},
+   sting:{name:'Spark',look:'bolt',size:.4,r:.4,kg:1,life:9,bound:false,paint:0xff6a4d,passes:['glim','sting','player'],...row},
+   bolt:{name:'Bolt',look:'bolt',size:.4,r:.55,kg:2,life:1.3,damage:1,bound:false,paint:0x8ef3ff,passes:['player','bolt','cannon'],...row},
+   slider:{name:'Steering',screen:{form:'slider',dock:'bottom',size:[56,10],picture:'track',knob:'ship'}},
+   fire:{name:'Fire',screen:{form:'button',dock:'bottom right',size:16,picture:'bolt',color:'#ffda84',again:.34}},
+   board:{name:'Score board',screen:{form:'board',dock:'top',letters:'arcade',rows:[['Score','{score}'],['Round','{wave}'],['Left','{glims}']]}},
+   lives:{name:'Lives',screen:{form:'picture',dock:'top left',picture:'ship',size:[7,4],count:'$lives'}},
+   alarm:{name:'Alarm',life:2.2,screen:{form:'board',dock:'middle',letters:'arcade',color:'#ff8f7a',title:'Hit!',text:'{lives} left'}}
+  },
+  tally:{glims:'glim'},
+  rules:[
+   {on:'act',when:{value:'fire'},sound:1040,do:[{spawn:'bolt',any:'cannon',aim:'ahead',speed:48,keep:['credit']}]},
+   {on:'beat',every:{seconds:1.4},do:[{spawn:'sting',any:'glim',aim:'near',speed:12}]},
+   {on:'touch',when:{who:'bolt',what:'glim'},do:[{harm:'what',by:'damage'},{remove:'who'}]},
+   {on:'touch',when:{who:['bolt','sting'],what:'wall'},do:[{harm:'what',by:1},{remove:'who'}]},
+   {on:'touch',when:{who:'bolt',what:'sting'},do:[{remove:'who'},{remove:'what'}]},
+   {on:'touch',when:{who:'sting',what:'cannon'},do:[{remove:'who'},{spawn:'alarm'}],more:true},
+   {on:'touch',when:{who:'glim',what:'wall'},do:[{remove:'what'}]},
+   {on:'ended',when:{who:'glim'},add:{pace:'$haste'},sound:300,more:true},
+   {on:'ended',when:{who:'glim'},if:{glims:0},add:{wave:1,fresh:.5},set:{pace:'$fresh'},do:[{setup:'rows',after:2}]}
+  ]
+ }
  // Gates to run through, each somewhere new.
  const gate={name:'Gate',tags:['gate'],look:'camp',rests:0,fixed:true,solid:false,worth:100,paint:0xffc93c}
  const course={kinds:{gate:{...gate,r:3.4},wide:{...gate,size:2,r:7}},rules:[]}
@@ -388,7 +423,123 @@ const gameList=(()=>{
   ],
   end:[{if:{bunker:{max:0}}},{if:{health:{max:0}}},{if:{wave:{above:'$last'}}}],
   results:[{if:{bunker:{max:0}},title:'The bunker fell',text:'Score {score}, wave {wave}'},{if:{health:{max:0}},title:'You were hit too often',text:'Score {score}, wave {wave}'},{title:'The tin army gives up',tone:'good',text:'Score {score}. The bunker stands at {bunker}%'}]}
+ // ---- Mister Withy ---------------------------------------------------------
+ // A wood at night, eight torn pages, and somebody made of branches who only
+ // moves while nobody looks. How he behaves is all in the rows below: where he
+ // turns up, how close, and when he stops pretending.
+ // A thin rod from one place to another: [forward, right, up].
+ const rod=(a,b,wide,color,top=.75)=>{
+  const d=b.map((n,i)=>n-a[i]),l=Math.hypot(...d),r=n=>Math.round(n*1000)/1000,deg=n=>Math.round(n*180/Math.PI)
+  return {shape:'tube',at:a.map((n,i)=>r((n+b[i])/2)),size:[wide,wide,r(l)],top,turn:[deg(Math.atan2(-d[1],-d[0])),deg(Math.acos(d[2]/l))],color,shine:.05}
+ }
+ const bark='#6b5a4b',dark='#2c241e',bone='#d8cfb8',both=f=>[-1,1].flatMap(f)
+ const withyModel=[
+  ...both(k=>[rod([-.04,.2*k,-1.6],[0,.12*k,.15],.09,bark,1.4),rod([0,.3*k,1.05],[.05,.52*k,.1],.1,bark),rod([.05,.52*k,.1],[.2,.5*k,-.85],.075,bark),
+   ...[-.09,0,.09].map(n=>rod([.2,.5*k,-.82],[.27,(.5+n)*k,-1.2],.03,dark,.2)),rod([0,.1*k,1.62],[-.12,.42*k,2.25],.06,dark,.2)]),
+  tube([.5,.34,1.15],[0,0,.55],dark,{top:1.25}),box([.1,.5,1.5],[-.2,0,.1],dark,{turn:[0,7]}),box([.07,.3,1.2],[-.27,.2,-.3],bark,{turn:[8,10,6]}),
+  tube([.12,.12,.35],[0,0,1.25],bark),ball([.26,.34,.6],[.06,0,1.5],'#a7a08e',{glow:true}),...both(k=>[ball([.1,.1,.15],[.155,.075*k,1.55],'#050505')]),box([.05,.025,.2],[.165,0,1.34],'#1a1310'),
+  rod([-.02,0,1.7],[-.2,-.08,2.5],.055,dark,.2)]
+ const wood='#5d4a38',grey='#77766f',old='#8a7a5e'
+ const sheet=(at,turn=[0,0,0])=>box([.03,.34,.44],at,'#fff3cf',{glow:true,turn})
+ // Places a page can hang. Each is a landmark of its own to find the way by.
+ const haunts={
+  stump:['Hollow stump',[tube([1.5,1.5,1],[0,0,.5],wood,{top:.8}),tube([.9,.9,.1],[0,0,1],'#17110c'),rod([.5,.5,.6],[1,1,0],.3,wood),rod([-.5,.4,.6],[-1.1,.8,0],.3,wood),rod([0,-.6,.6],[.2,-1.2,0],.3,wood)],[.72,0,.62]],
+  stones:['Standing stones',[[0,0,2.5,8],[1.5,1.1,1.7,-12],[-1.3,1.2,1.9,6],[-1.1,-1.3,1.5,-9],[1.3,-1.2,2.1,11]].map(([x,y,h,t])=>box([.42,.8,h],[x,y,h/2-.1],grey,{turn:[t*4,t]})),[.32,0,1.3]],
+  cart:['Broken cart',[box([2.4,1.3,.14],[0,0,.75],wood,{turn:[0,14]}),box([2.4,.1,.5],[0,.65,1],old,{turn:[0,14]}),box([2.4,.1,.5],[0,-.65,1],old,{turn:[0,14]}),tube([1.1,1.1,.12],[-.7,.85,.5],dark,{turn:[0,0,90]}),tube([1.1,1.1,.12],[1.1,-1.3,.07],dark),rod([1.1,.4,.9],[2.6,.5,.1],.1,wood)],[1.3,0,1.2]],
+  well:['Dry well',[tube([1.7,1.7,.9],[0,0,.45],grey),tube([1.35,1.35,.06],[0,0,.9],'#040404'),...both(k=>[box([.14,.14,2.3],[0,.85*k,1.15],wood)]),box([1.4,2.3,.12],[.3,0,2.45],dark,{turn:[0,-28]}),box([1.4,2.3,.12],[-.55,0,2.4],dark,{turn:[0,32]}),rod([0,0,2.2],[0,.03,1.2],.03,old)],[.88,0,.6]],
+  scarecrow:['Scarecrow',[tube([.14,.14,2.6],[0,0,1.3],wood),rod([0,-1,1.85],[0,1,1.95],.1,wood),box([.3,.62,.95],[0,0,1.5],'#4b4a40'),...both(k=>[box([.12,.5,.5],[0,.62*k,1.72],'#4b4a40',{turn:[0,0,8*k]})]),ball([.38,.38,.46],[.02,0,2.35],'#a08a5f'),tube([.85,.85,.05],[0,0,2.52],dark),tube([.45,.45,.35],[0,0,2.7],dark,{top:.7})],[.2,0,1.55]],
+  tent:['Empty tent',[box([2.6,1.7,.05],[0,.55,.75],'#5b6350',{turn:[0,0,-58]}),box([2.6,1.7,.05],[0,-.55,.75],'#525a48',{turn:[0,0,58]}),tube([.07,.07,1.6],[1.3,0,.8],old),tube([.07,.07,1.6],[-1.3,0,.8],old),box([1.7,.7,.12],[0,0,.08],'#6b4038')],[1.4,0,1.1]],
+  signpost:['Signpost',[box([.18,.18,2.6],[0,0,1.3],wood),box([.08,1.3,.28],[.1,.4,2.3],old,{turn:[0,0,7]}),box([.08,1.1,.26],[.1,-.35,1.95],old,{turn:[0,0,-11]}),tube([.7,.7,.3],[0,0,.1],grey,{top:.6})],[.13,0,1.35]],
+  chair:['Lone chair',[box([.55,.55,.07],[0,0,.55],wood),box([.07,.55,.8],[-.25,0,.98],wood),...[[.22,.22],[.22,-.22],[-.22,.22],[-.22,-.22]].map(([x,y])=>box([.06,.06,.55],[x,y,.27],wood)),ball([.2,.24,.36],[-.05,0,.78],bone)],[-.19,0,1.2]]}
+ const pillar=k=>[box([.8,.8,2.9],[0,2*k,1.45],grey),box([1,1,.2],[0,2*k,3],'#5f5e58'),ball(.36,[0,2*k,3.35],'#ffb45a',{glow:true})]
+ const leafOf=(k,open)=>[-.3,-.75,-1.2,-1.65].map(y=>open?tube([.07,.07,2.5],[(1.65+y)*.95+.1,1.6*k,1.35],dark):tube([.07,.07,2.5],[0,-y*k,1.35],dark)).concat([.5,2.2].map(z=>open?box([1.5,.08,.1],[.8,1.6*k,z],dark):box([.08,1.6,.1],[0,.9*k,z],dark)))
+ const gateOf=open=>({parts:[...both(pillar),...both(k=>leafOf(k,open))]})
+ const landmark={rests:0,fixed:true,solid:false},spotsOf=Object.entries(haunts)
+ const player='player'
+ const tale=[
+  'Page 1: “We found a figure of bent twigs by the gate. My brother gave it a name. We should not have.”',
+  'Page 2: “It stands in another place each morning. Nobody has ever seen it walk.”',
+  'Page 3: “Don’t look at it for long. Your head fills with noise.” Something is coming. RUN',
+  'Page 4: “It is taller than last week. It has a face now. I know whose coat that is.”',
+  'Page 5: “When it runs, it does not make a sound.” RUN',
+  'Page 6: “My brother went out to give it back its name. Now there are two voices in the wood.”',
+  'Page 7: “It never wanted us. It wanted to be looked for.” RUN',
+  'Page 8: “If you are reading this, he has let you.” The gate is open. RUN BACK TO THE GATE']
+ // He comes from behind, and for a while he doesn't stop.
+ const rush=[{bring:'withy',at:player,ring:[15,19],hidden:true},{urge:'withy',to:{seek:player,speed:'$rage',stop:.1},for:13},{voice:'growl',at:'withy'}]
+ const lurk=(low,high,ring,wait)=>({on:'beat',every:{seconds:wait},if:{score:{min:low,max:high},hunt:0},more:true,do:[{bring:'withy',at:player,ring,hidden:true},{voice:'snap',at:'withy',after:.4}]})
+ const walking={side:true,forward:true,turn:true,tilt:true,run:true}
+ const dim={bare:true,color:'#a9a28c',paper:'#0b0d0ce6',ink:'#e6e0cc'}
+ const withy={id:'withy',name:'Mister Withy',note:'Eight pages in a dark wood. You are not alone',icon:'eyes',equip:3,solo:true,
+  intro:'The gate has shut behind you. Find 8 torn pages. If you see him, look away. If he runs, run',
+  world:{weather:false,animals:false,hour:0,festive:false},
+  view:{from:'eyes'},physics:{top:5.8},nerves:{value:'$dread',most:100},
+  screen:{...dim,quiet:4},
+  scene:{
+   models:{withyM:{parts:withyModel},shutM:gateOf(false),openM:gateOf(true),...Object.fromEntries(spotsOf.flatMap(([k,[,parts,at]])=>[[k+'M',{parts}],[k+'P',{parts:[...parts,sheet(at)]}]]))},
+   kinds:{
+    withy:{name:'Mister Withy',look:'withyM',r:.55,kg:90,hover:1.6,speed:1,turn:30,ghost:true,sight:46,passes:['still'],
+     mind:[{seek:player,speed:'$creep',if:'unseen',stop:2.4},{seek:player,speed:0,stop:.5}]},
+    shut:{name:'Gate',tags:['still','gate'],look:'shutM',r:2.2,...landmark},open:{name:'Open gate',tags:['still','gate'],look:'openM',r:2.2,...landmark},
+    ...Object.fromEntries(spotsOf.flatMap(([k,[name]])=>[[k,{name,tags:['still','page'],look:k+'P',r:1.2,...landmark}],[k+'Bare',{name,tags:['still'],look:k+'M',r:1.2,...landmark}]]))},
+   rules:[]},
+  narrator:{field:{radius:92,face:'woods'},controls:walking,
+   setup:{start:[{kind:'shut',name:'gate',ring:[5,8],arc:[160,200],steep:.3},...spotsOf.map(([k],i)=>({kind:k,ring:i%2?[56,76]:[34,52],arc:[i*45-14,i*45+14],steep:.35}))],
+    him:[{kind:'withy',near:player,ring:[34,42]}]}},
+  vars:{score:0,dread:0,hunt:0,caught:0,won:0,creep:0,rage:4.8,far:2,mid:5,close:9,arrow:1},
+  modes:[
+   {id:'dusk',name:'With a guide',note:'An arrow leads to the next page',set:{arrow:1}},
+   {id:'night',name:'Alone',note:'No arrow, and he is quicker',set:{arrow:0,rage:5.2,far:3,mid:7,close:12}}],
+  show:[['Pages','{score} of 8']],
+  begin:'search',
+  sections:{
+   search:{
+    guide:[{to:'page',if:{arrow:1,hunt:0},say:'Page',close:4}],
+    acts:[{id:'take',name:'Take the page',near:'page',within:1.8,wait:.6}],
+    rules:[
+     {on:'gaze',when:{outcome:'began'},if:{hunt:0},wait:7,sound:'sting',more:true},
+     {on:'gaze',when:{outcome:['began','holds'],metres:{max:10}},if:{hunt:0},add:{dread:'$close'}},
+     {on:'gaze',when:{outcome:['began','holds'],metres:{max:20}},if:{hunt:0},add:{dread:'$mid'}},
+     {on:'gaze',when:{outcome:['began','holds']},if:{hunt:0},add:{dread:'$far'}},
+     {on:'act',when:{value:'take'},sound:'paper',more:true},
+     ...spotsOf.map(([k])=>({on:'act',when:{value:'take',what:k},more:true,do:[{change:'what',to:{kind:k+'Bare'}}]})),
+     ...tale.map((say,i)=>({on:'act',when:{value:'take'},if:{score:i},add:{score:1},say,...[
+      {set:{creep:.5},do:[{setup:'him'},{voice:'creak',at:'gate',after:2}]},{set:{creep:.8}},{set:{creep:1.1,hunt:13,dread:45},do:rush},{set:{creep:1.4}},
+      {set:{creep:1.7,hunt:13,dread:50},do:rush},{set:{creep:2.1}},{set:{creep:2.5,hunt:13,dread:55},do:rush},
+      {set:{hunt:99,dread:60},do:[{all:'gate',to:{kind:'open'}},{bring:'withy',at:player,ring:[18,23],hidden:true,away:'gate'},{urge:'withy',to:{seek:player,speed:'$rage',stop:.1}},{voice:'gate',at:'gate'},{voice:'growl',at:'withy',after:1}],go:'flee'}][i]})),
+     {on:'beat',every:{seconds:1},if:{hunt:{min:2}},add:{hunt:-1},more:true},
+     {on:'beat',wait:2,if:{hunt:1},set:{hunt:0},sound:'creak',say:'Silence. He let you go',more:true,do:[{bring:'withy',at:player,ring:[45,60],hidden:true}]},
+     lurk(1,2,[22,32],19),lurk(3,4,[15,23],15),lurk(5,7,[9,16],11),
+     {on:'beat',every:{seconds:23},if:{score:{min:2}},more:true,do:[{voice:'whisper',at:player,ring:[6,14]}]},
+     {on:'beat',every:{seconds:17},if:{hunt:0},more:true,do:[{voice:'rustle',at:player,ring:[12,24]}]},
+     {on:'beat',every:{seconds:9},if:{score:{min:3}},more:true,do:[{voice:'breath',at:'withy'}]},
+     {on:'beat',every:{seconds:1},if:{dread:{min:7},hunt:0},add:{dread:-7},more:true}
+    ]},
+   flee:{
+    show:[['Gate','OPEN']],
+    guide:[{to:'gate',say:'Gate',close:3}],
+    rules:[
+     {on:'beat',every:{seconds:1},add:{rage:.03},more:true},
+     {on:'beat',every:{seconds:6},more:true,do:[{voice:'breath',at:'withy'}]},
+     {on:['touch','stay'],when:{who:player,what:'open'},if:{caught:0},add:{won:1},sound:'gate'}]},
+   caught:{
+    screen:{...dim,quiet:0},guide:[{to:'gate',if:{caught:0},say:'Gate'}],
+    controls:{tilt:true},
+    rules:[{on:'beat',every:{seconds:.2},add:{caught:1}}]}
+  },
+  rules:[
+   {on:['touch','stay'],when:{who:'withy',what:player},if:{caught:0,won:0},set:{caught:1},more:true},
+   {on:'beat',wait:.2,if:{dread:{min:100},caught:0,won:0},set:{caught:1},more:true},
+   {on:'beat',wait:1,if:{caught:1},set:{caught:2,dread:100},sound:'shriek',go:'caught',
+    do:[{urge:'withy',to:{seek:player,speed:0,stop:.1}},{bring:'withy',at:player,ring:[1.3,1.4]},{look:'withy',up:1.35}]}
+  ],
+  end:[{if:{won:{min:1}}},{if:{caught:{min:13}}}],
+  results:[
+   {if:{won:{min:1}},title:'You got away',tone:'good',text:'All 8 pages, and the gate is shut again. He is on the other side. Probably'},
+   {title:'He has you',tone:'bad',text:'Mister Withy keeps the {score} pages you found. Don’t look at him for so long, and run when he runs'}]}
+
  return [
+  withy,
   farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',
@@ -475,6 +626,28 @@ const gameList=(()=>{
    ],
    end:[{if:{shields:{max:0}}},{if:{wave:{above:'$last'}}}],
    results:[{if:{shields:{max:0}},title:'The hill is theirs',text:'Score {score}, round {wave}'},{title:'You held the hill',tone:'good',text:'All {last} rounds, score {score}'}]},
+  {id:'cannon',name:'Glim cannon',note:'Slide the cannon and shoot the rows',icon:'march',equip:-1,solo:true,scene:arcade,
+   intro:'Drag the slider to move the cannon. Hold the button to fire',chain:{seconds:1.2,most:4},
+   view:{from:'seat',on:'cannon',at:[0,-15,15],tilt:-30},
+   screen:{bare:true,card:false,color:'#83f6c4',paper:'#07131fd8',ink:'#eafff6'},world:{weather:false,animals:false},
+   narrator:{
+    field:{width:44,ahead:50,behind:0,face:'flat'},controls:{},
+    setup:{
+     start:[{kind:'cannon',at:[0,4]},{kind:'slider'},{kind:'fire'},{kind:'board'},{kind:'lives'},
+      {kind:'wall',grid:[4,1],gap:10,at:[0,10]},
+      {kind:'bell',grid:[8,1],gap:3.8,at:[0,45],move:[1,0,0]},{kind:'walker',grid:[8,1],gap:3.8,at:[0,40.5],move:[1,0,0]},{kind:'lantern',grid:[8,2],gap:3.8,at:[0,31.5],move:[1,0,0]}],
+     rows:[{kind:'bell',grid:[8,1],gap:3.8,at:[0,45],move:[1,0,0]},{kind:'walker',grid:[8,1],gap:3.8,at:[0,40.5],move:[1,0,0]},{kind:'lantern',grid:[8,2],gap:3.8,at:[0,31.5],move:[1,0,0]}]}},
+   vars:{score:0,wave:1,last:3,glims:0,lives:3,pace:3,fresh:3,haste:.12},
+   modes:[{id:'three',name:'3 rounds',note:'Each round is faster',set:{last:3},medals:[1000,2500,4500]},{id:'endless',name:'No end',note:'See how many rounds you last',set:{last:999},medals:[2000,6000,12000]}],
+   show:[['Score','{score}'],['Lives','{lives}'],['Round','{wave}']],
+   rules:[
+    {on:'ended',when:{who:'glim',by:'player'},add:{score:'worth'}},
+    {on:'touch',when:{who:'sting',what:'cannon'},add:{lives:-1},tone:'bad',sound:[220,0,160]},
+    {on:'touch',when:{who:'glim',what:'cannon'},set:{lives:0}},
+    {on:'edge',when:{who:'glim',value:'near'},set:{lives:0}}
+   ],
+   end:[{if:{lives:{max:0}}},{if:{wave:{above:'$last'}}}],
+   results:[{if:{lives:{max:0}},title:'The rows got through',text:'Score {score}, round {wave}'},{title:'All rows are down',tone:'good',text:'All {last} rounds, score {score}'}]},
   {id:'raid',name:'Wolf raid',note:'Keep the wolves off your camp',icon:'camp',equip:4,solo:true,scene:raid,
    intro:'Wolves come from every side. The red arrows show those nearest to your camp',
    guide:[{to:'wolf',near:'camp',count:3,edge:true,tone:'bad',more:true},{to:'wolf',near:'camp',say:'Wolf',tone:'bad'}],
