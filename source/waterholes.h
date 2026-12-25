@@ -331,7 +331,8 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
      o.desire=0;o.progressAt=T;o.until=mx(o.until,T+9);return true;
     }
    }
-   if(d<.28f){
+   // A nudge from the side doesn't end a drink.
+   if(d<(o.action==Drink?.5f:.28f)){
     if(o.action!=Drink)o.until=mx(o.until,T+34);
     o.look=o.toward;o.desire=0;o.action=Drink;
     if(waterDepth(o.x+cos1(o.look)*reachTo,o.y+sin1(o.look)*reachTo)>.025f)return true;

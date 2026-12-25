@@ -118,6 +118,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
 - Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
 
+## One decision model
+
+- Every wild animal decides in `chooseGoal` in `source/minds.h`. Facts become needs from 0 to 1, `drives::weigh` in `source/drives.h` turns each into a weight, and from the strongest down the first drive that finds something to do decides. weight = base + (1 - base) * need^rise. A full need outweighs everything, so a starving animal walks past a lion. A new behaviour is a way to act inside one of the drives, never an `if` ahead of them.
+- `source/natures.mjs` holds what each kind is like: base and rise of its drives, hours until hunger and thirst are full, and the range of six sides of its nature (bold, fierce, curious, playful, social, patient). Each animal has its own place in the range (`drives::nature`). Run it after a change, then rebuild the engine. It writes `source/natures.h` and `public/natures.js`. No kind has code of its own.
+- An animal keeps to its drive (`Agent::drive`) unless something else weighs .06 more. `wildMotives.of(id)` shows the weights, the drive it follows, and `threat`, whom it feared in the last 12 seconds.
+- `urges.add(who, to, seconds, {rank, owner})` in `public/urges.js` puts something into the list of an animal, a pet or a herd, and returns the undo. `to` is `{go: 'home'}`, `{go: {x, y}}` or `{stay: true}`. The rank is weighed like any other need, so danger may still interrupt. Never saved. Wild animals ignore it in shared rooms. `things.home(kind, o)` says where the home of anything is.
+- The page has the same rule in `public/decide.js`: `decide.pick` for people (`live()` in trail.js, docs/characters.md) and the weights of cars (`wants` in routines.js), `decide.penned` for exhibits (sanctuary.js, commons.js) and `decide.slot` for farm herds and Critterton. Penned animals follow the clock, so everyone sees the same. A place only lists where one eats, drinks, rests, looks out and plays. People and cars have their rows in `others` in natures.mjs.
+- `public/wayfinder.js` is the one way round obstacles for pets, herds and zoo animals (`begin`, `walk`).
+- Run `node source/test-natures.mjs`, `node source/test-urges.mjs` and `node source/test-wild-social.mjs` (not part of `npm test`).
+
 ## Rocks, planks and the walk to the zoo
 
 - `boulder` in `source/solids.h` is the one rule for stones: `refuses` (`solidStep`) and `solidHit` turn a walker away from a stone that rises more than `stepUp(w)` above its feet, 54 cm or more for wide bodies. Lower ones are part of the ground (`rockTread`). Whoever is inside one can always walk out.

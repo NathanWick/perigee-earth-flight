@@ -111,23 +111,25 @@ globalThis.wildMotives=(()=>{
   for(let i=0;i<11;i++){
    const [,weight,u,v,kind]=f.slice(6+5*i,11+5*i)
    if(weight<.1&&i!==now)continue
-   const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
+   const known=kind>=0,track=kind>=2000?species[kind-2000]:'',prey=i===2&&kind>=1000&&!track?species[kind-1000]:'',food=i===2&&known&&kind<1000?meal(type,kind):'',spot=known?' · '+where(u,v):''
    let text=names[i]
    if(i===0)text=action===4?'Run for safety':action===5?'Hide':'Watch for danger'
    if(i===1)text=known&&kind===1?'Drink rain water':(action===18?'Drink':'Find water')+(known?kind===1?'':spot:' · none known')
    if(i===2)text=action===16?'Eat '+prey+' · here':action===8?'Chase '+prey+spot:action===7?'Stalk '+prey+spot:
     prey?'Hunt '+prey+spot:track?'Track '+track+spot:food?'Eat '+food+spot:'Look for '+(lifeProfiles[type]?.eats?.[0]||'food')
    if(i===3)text=(action===0&&i===now?'Rest in shelter':'Go to shelter')+spot
-   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
+   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text=['Gather','','Go there','Go home','Wait here'][known?kind:0]+(kind===4?'':spot)
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
    if(i===9)text=action===13?'Say hello':'Look around'
    if(i===10)text=action===15&&i===now?'Fight a rival for a mate':'Court a female'
    missions.push({kind:names[i].toLowerCase(),text,weight:Math.min(1,Math.max(0,weight)),strength:strength(weight),now:i===now,x:known?u:undefined,y:known?v:undefined,color:colors[i],prey,food:food||(track?track+' tracks':'')})
   }
   missions.sort((a,b)=>b.weight-a.weight||b.now-a.now)
+  // Whom it fled from in the last few seconds: a kind, or a person.
+  const fear=f[10],threat=fear>=1000?species[fear-1000]:fear===500?'person':''
   const first=missions.find(q=>q.now),moving=speed>.12
   const label=first?.prey||first?.food&&first.food[0].toUpperCase()+first.food.slice(1)||{water:'Water',food:'Food',shelter:'Shelter',gathering:'Gathering'}[first?.kind]
-  return {missions,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
+  return {missions,threat,action,yaw,speed,heading:moving?'Heading '+way(Math.cos(yaw),Math.sin(yaw))+' · '+speed.toFixed(1)+' m/s':'Standing, facing '+way(Math.cos(yaw),Math.sin(yaw)),
    target:first&&first.x!==undefined&&Math.hypot(first.x-x,first.y-y)>1.5?{x:first.x,y:first.y,color:first.color,label:label||'Heading here'}:null}
  }
  // Why one animal is where it is, in words, for the diagnostics tool and for

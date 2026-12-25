@@ -40,7 +40,7 @@ characters.add({
 ## Add an ability
 
 1. Add a trait to `ordinary` with a value that suits anybody. If most people should have the ability, it is on by default.
-2. Write the rule beside the others in `trail.js`, as a function that takes the person and reads `traitsOf(o)`. `live()` lists the rules in order. The first one that acts has the turn.
+2. Write the rule beside the others in `trail.js`, as a function that takes the person and reads `traitsOf(o)`. Add a line for it to the list in `live()`: its name, which drive it serves (`source/natures.mjs`), how much it presses from 0 to 1, and the rule. The strongest one that has something to do gets the turn (`public/decide.js`).
 3. Never compare a name, id, `kind` or position. If the rule needs something new about a person, that is another trait.
 4. Move people through `m.solidStep`, so walls, trees, timber and steps work everywhere.
 5. Test two people from different places in `source/test-characters.mjs`, one of them added by the test.
@@ -63,7 +63,8 @@ The choice stays on the device (`perigee.pilotLook`), never in a save. In a room
 
 - Co-op players are drawn from `crew` in `people.h`, from an explorer outfit, or from a worn look. They share models with everyone here, but are moved by a person.
 - The three quest givers' quests are numbered by `job` in saves. The quests themselves are in `public/jobs.js`.
-- Animals decide for themselves in `source/minds.h`. They have their own shared system.
+- Wild animals decide in `source/minds.h`, in the engine. It is the same model with the same rows (`source/natures.mjs`), so a drive means the same for a hare and for a villager.
+- `urges.add(id,{go:'home'},60)` puts a priority into anybody's list (`public/urges.js`).
 
 ## Trees and things
 

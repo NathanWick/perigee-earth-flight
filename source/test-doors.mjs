@@ -8,7 +8,7 @@ const s={walk:true,body:0,time:0,yaw:0,tilt:.05,jump:0,x:0,y:0,feet:0}
 const posts=[]
 Object.assign(globalThis,{s,peers:new Map(),alpine:{local:q=>[q.x??q.lon,q.y??q.lat],hydro:()=>m,elevation:()=>0},
  things:{define(){},swingTime:kg=>.3+kg/200,ease:t=>t},liveWorld:{on(){},post:a=>posts.push(a)}})
-const source=['kinds','makings','wild','lives','habitat','joinery','metro','aiming','farmland','townland','characters','townsfolk','tamarack','commons','village-doors'].map(file).join('\n;')
+const source=['kinds','makings','wild','lives','natures','decide','habitat','joinery','metro','aiming','farmland','townland','characters','townsfolk','tamarack','commons','village-doors'].map(file).join('\n;')
 const {civic,villageDoors}=Function('$',source+';return {civic,villageDoors}')(()=>({}))
 civic.install(m,[])
 const door=i=>{const p=m.doorAt(i);if(!p)return;const [x,y,z,half,tall,state,swing,there,ax,ay,leaves,hang]=new Float32Array(m.memory.buffer,p,12);return {i,x,y,z,half,tall,state,swing,there,ax,ay,leaves,slides:hang>2}}
