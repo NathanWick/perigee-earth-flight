@@ -137,6 +137,14 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `Growth` puts pines or hanging hair on a skin. It is left out on the plain renderer and far away.
 - Speed close up, in the cloud: `KIND=0 node source/bench-giants.mjs`. Rerun `source/test-solids.mjs` when a limb changes.
 
+## Titans · the one that flies
+
+- Umbra (kind 5): `public/titan-wings.js` moves and colors it, `source/titan-wings.h` turns the pose into joints (`Rig`) and draws them. The page asks the same `Rig` for the head, jewel, seat, wing tips and feet (`wingPose`, `wingPlaces`), so nothing is worked out twice.
+- It is on its `round`, a closed loop over the highest land nearby with one swoop, or on a `trip` that an event began: `look` lands in front of somebody (`perch` finds flat, dry ground) or passes low when there is none, `hunt` dives with its talons and may correct its aim once (want `hammer`), `ride` is flown by `helm`, ten steps a second from each order. The way back meets the round at the place where it would be by then anyway.
+- `shape` 0 to 4 and 6 to 11 are eased so that a change of mind never jerks. Lean, climb and effort come from where it was and will be a second from now.
+- Ride orders use want 10 like the others. `other` holds 12 bits heading, 4 bits speed, 65536 for letting go and 131072 times 0, 1 or 2 for down, level and up. z is its height.
+- The skin of its wings lets everything pass. Arms, legs, neck, tail and body are solid.
+
 ## Titans · the worm
 
 - Undertow (kind 4) has no legs, so it lives in files of its own: `public/titan-worm.js` moves it and colors its skin, `source/titan-worm.h` draws it, and `public/titan-kinds.js` says what a mover has to offer.
