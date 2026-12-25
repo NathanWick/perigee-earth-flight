@@ -609,6 +609,8 @@ function run(q,dt,c){
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
  let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*mountPace(q):3.2)*gait*(1-.5*low)*(q.riding?1:globalThis.games?.laws?.pace??1)
+ // The most a game allows on foot, however fast the player likes to sprint.
+ if(!q.riding)limit=Math.min(limit,globalThis.games?.laws?.top??Infinity)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  // Held back, a stick pushed halfway still goes as fast as the step allows.
  const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))

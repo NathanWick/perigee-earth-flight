@@ -36,6 +36,9 @@ const skyRules=(()=>{
   fair=!!on
   try{(globalThis.worldVault||localStorage).setItem('perigee.fairClouds',fair?'on':'off')}catch{}
  }
+ // The hour a game shows (games.js). Only the light follows it: the clock,
+ // the calendar and the save go on as they were.
+ let hour=null
  const saved='perigee.sky.v1',defaults={dayLock:true,calm:false},rules={...defaults}
  function reset(){
   let v={}
@@ -56,17 +59,19 @@ const skyRules=(()=>{
   else try{(globalThis.worldVault||localStorage).setItem(saved,JSON.stringify(rules))}catch{}
  }
  reset()
- return {set,reset,apply,clouds,get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
+ return {set,reset,apply,clouds,show(h){hour=Number.isFinite(h)?h:null},get hour(){return hour},get fair(){return fair},get dayLock(){return rules.dayLock},get calm(){return rules.calm}}
 })()
 function daylight(q){
  const frame=clockSky(q)
- if(!skyRules.dayLock)return frame
+ const shown=skyRules.hour??null
+ if(shown===null&&!skyRules.dayLock)return frame
  // Keep local lighting, the planetary terminator, the mirror and the
  // apparent sun aligned. The clock and all non-solar objects still run.
- const sun=fromBasis(enu(unit(q.pos)),unit([-.42,-.44,.79]))
+ const turn=((shown??0)-12)*Math.PI/12,way=shown===null?[-.42,-.44,.79]:[-Math.sin(turn),-.45,Math.cos(turn)]
+ const sun=fromBasis(enu(unit(q.pos)),unit(way))
  const targets=frame.targets?.slice()
  if(targets)targets[9]=frame.toSky(sun)
- return {...frame,sun,targets}
+ return {...frame,sun,targets,hour:shown??frame.hour}
 }
 function clockSky(q){
  if(typeof skyTime!=='undefined'&&skyTime.available&&(q.body===0||q.body===1))return skyTime.frame(q)

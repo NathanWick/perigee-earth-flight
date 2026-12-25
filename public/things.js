@@ -119,6 +119,21 @@ globalThis.things=(()=>{
   }
   return null
  }
+ // Whether a straight line of sight is free of trunks, posts, rocks and walls.
+ // The land itself is for whoever asks: it knows how far apart to look.
+ function clear(a,b,skip=['actor']){
+  const d=b.map((n,i)=>n-a[i]),flat=Math.hypot(d[0],d[1])
+  if(flat<.1)return true
+  const u=d[0]/flat,v=d[1]/flat,mid=[0,1].map(i=>(a[i]+b[i])/2),reach=flat/2+1
+  for(const o of standing(...mid,reach).concat(around(...mid,reach,['item',...skip]))){
+   if(skip.includes(o.kind))continue
+   const dx=o.x-a[0],dy=o.y-a[1],along=dx*u+dy*v,aside=Math.abs(dx*v-dy*u)
+   if(along<=o.r||along>=flat||aside>=.9*o.r)continue
+   const z=a[2]+d[2]*along/flat
+   if(z>o.z&&z<o.z+o.h)return false
+  }
+  return true
+ }
  // How far back a lens may stand along `off`, as a share of it, so that no
  // trunk, post or rock cuts through the picture. It comes closer while the line
  // of sight nears an outline, not when it touches, so a turn never jumps.
@@ -514,5 +529,5 @@ globalThis.things=(()=>{
   hosts:any=>globalThis.games?.hosts?.(any)||[],seats:o=>games.seats(o),reins:o=>games.reins(o),
   read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clear,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

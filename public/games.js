@@ -262,6 +262,8 @@ const games=globalThis.games=(()=>{
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
   if(game.world?.animals===false)globalThis.wildRules?.set('*',{count:0})
   if(game.world?.weather===false&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
+  if(game.world?.hour!=null&&typeof skyRules!=='undefined')skyRules.show(game.world.hour)
+  if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
   apply();cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
@@ -320,6 +322,7 @@ const games=globalThis.games=(()=>{
    if(o.ask){ask(o.ask);continue}
    if(!o.text&&!o.sound){flash(o,fact);continue}
    // One note, or a short tune with rests.
+   if(typeof o.sound==='string'){globalThis.gameSounds?.play(o.sound);continue}
    if(o.sound){[o.sound].flat().forEach((n,i)=>n&&ring(n,.16,.06,i*.12));continue}
    tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
   }
@@ -379,10 +382,10 @@ const games=globalThis.games=(()=>{
   hold=null
   if(mode.camera)controls={turn:true,tilt:true}
   if(!field&&!controls&&!game.sections&&!game.acts&&!mode.acts&&!game.view)return
-  const seat=mode.view||game.view,spot=field?.face&&hillside(field,seat?.from==='seat'?Math.min(24,Math.max(0,-(seat.at?.[1]||0))):0)
+  const seat=mode.view||game.view,spot=field?.face&&(field.face==='woods'?woods():hillside(field,seat?.from==='seat'?Math.min(24,Math.max(0,-(seat.at?.[1]||0))):0))
   if(!spot&&field?.facing!=null)s.yaw=field.facing*Math.PI/180
   hold={field,controls,base:controls,camera:{third:s.third,far:s.walkDistance,tilt:s.tilt},back:spot?{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}:null}
-  if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face==='flat'?0:-spot.pitch}
+  if(spot){move(spot.x,spot.y);s.yaw=spot.yaw;s.tilt=field.face!=='uphill'?0:-spot.pitch}
   hold.yaw=s.yaw
  }
  function move(x,y){const [a,b]=alpine.local(s);chartMove(s,x-a,y-b);s.v=s.east=s.north=s.jump=s.jv=0;s.walkOrbit=s.orbitReturn=0}
@@ -541,7 +544,7 @@ const games=globalThis.games=(()=>{
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
  let struckBy=false,told=0
- let laws=null,roused=false,cleared=false,pulled=null,offers=[],waits=new Map()
+ let counted='',fresh=0,laws=null,roused=false,cleared=false,merry=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
  function apply(){
@@ -675,6 +678,29 @@ const games=globalThis.games=(()=>{
   games.site=best
   return best
  }
+ // Where trees stand close together on ground that is easy to walk, looked for
+ // around the player from near to far.
+ function woods(){
+  const m=alpine.hydro(),[x0,y0]=alpine.local(s);let best=null
+  for(let r=0;r<=900;r+=60){
+   for(let k=0,n=Math.max(1,Math.round(r/14));k<n;k++){
+    const a=2*Math.PI*k/n,x=x0+r*Math.sin(a),y=y0+r*Math.cos(a);let trees=0,bad=0,low=Infinity,high=-Infinity
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+     const u=x+i*20,v=y+j*20,z=m.elevation(u,v)
+     trees+=m.treeNear?.(u,v,4)?1:0;bad+=m.waterDepth?.(u,v)>.1?1:0;low=Math.min(low,z);high=Math.max(high,z)
+    }
+    const score=trees-.4*(high-low)-3*bad-r/150
+    if(!best||score>best.score)best={score,x,y,yaw:s.yaw,pitch:0,trees,d:r}
+   }
+   if(best.score>30)break
+  }
+  // A few steps aside, so that nobody starts inside a trunk.
+  for(let i=0;i<60;i++){
+   const a=i*2.4,x=best.x+.7*i*Math.sin(a),y=best.y+.7*i*Math.cos(a),z=m.elevation(x,y)
+   if(!m.treeNear?.(x,y,3)&&!m.solidHit?.(x,y,z,1,2)&&!(m.waterDepth?.(x,y)>.1)){best.x=x;best.y=y;break}
+  }
+  games.site=best;return best
+ }
  const barred='Not during this game'
  // Keys that still work when a game holds the controls. The rest wait.
  const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
@@ -691,6 +717,20 @@ const games=globalThis.games=(()=>{
    struckBy=worldEvents.stage({kind:o.strike,x,y,power:o.power,heading:(o.heading||0)*Math.PI/180,pace:o.pace,wide:o.wide,life:o.life,clock:(from=>()=>told-from)(told)});return struckBy
   },
   calm(){if(struckBy)worldEvents.stop();struckBy=false},
+  // The player's eyes. About as wide as the picture.
+  view(){
+   const [x,y]=alpine.local(s),lift=-s.tilt,c=Math.cos(lift),m=alpine.hydro()
+   return {eye:[x,y,alpine.height(s)+(s.jump||0)+1.6],way:[Math.sin(s.yaw)*c,Math.cos(s.yaw)*c,Math.sin(lift)],cos:.68,clear(a,b){
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3)
+    for(let i=1;i<n;i++)if(m.elevation(...[0,1].map(k=>a[k]+(b[k]-a[k])*i/n))>a[2]+(b[2]-a[2])*i/n)return false
+    return things.clear(a,b)
+   }}
+  },
+  face(p){
+   const [x,y]=alpine.local(s),e=p[0]-x,n=p[1]-y,z=p[2]-alpine.height(s)-(s.jump||0)-1.6
+   s.yaw=Math.atan2(e,n);s.tilt=-Math.max(-1,Math.min(1,Math.atan2(z,Math.hypot(e,n)||.01)));if(hold)hold.yaw=s.yaw
+  },
+  sound:(name,p)=>globalThis.gameSounds?.play(name,p),
   // Only a storm that is near enough moves a game's things.
   wind(p,r){
    const q=struckBy&&alpine.funnel;if(!q||Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3])return null
@@ -930,6 +970,10 @@ const games=globalThis.games=(()=>{
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
+  // The light, the clear head and the holiday come back at once.
+  if(typeof skyRules!=='undefined')skyRules.show?.(null)
+  if(merry){festive=true;merry=false}
+  globalThis.nerves?.clear()
   laws=null;cleared=false;offers=[];waits=new Map();over&&run.game.cinema?screen()?.offer([]):screen()?.clear();globalThis.gameDisplay?.clear();globalThis.gameBlasts?.clear()
  }
  const resting=()=>!started||paused||document.hidden
@@ -955,6 +999,8 @@ const games=globalThis.games=(()=>{
   if(run.over)return finish()
   if(cast)leads=cast.leads(run.guide,run.all,leads).map(t=>({...t,say:t.row.say,close:t.row.close,edge:t.row.edge,color:tones[t.row.tone||'']}))
   offer()
+  const dread=run.own('nerves')
+  if(dread){const n=Math.max(0,Math.min(1,run.value(dread.value)/run.value(dread.most)));globalThis.nerves?.set(n);if(n>.05)signals.report('mood',()=>({from:'game',danger:.95*n,seconds:1}))}
   if(document.pointerLockElement&&freeHand())document.exitPointerLock?.()
   const bars=run.own('screen')?.bars
   if(bars)screen()?.bars(bars.map(b=>({name:run.fill(b.name),part:run.value(b.value)/run.value(b.most),text:words(run.value(b.value)),color:b.color})))
@@ -977,6 +1023,12 @@ const games=globalThis.games=(()=>{
   const key=typeof pad!=='undefined'&&pad.using?pad.legend('LB + RB'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'':'Tab'
   const hint=!key||over&&run.game.event?'':over?'Play again: '+key+' › Games':'Leave: '+key+' › Games'
   const next=run.next,lines=over?[]:[...run.lines,...next?[[next[0]+' at',words(next[1])]]:[]],tone=over?over.tone:note?said.tone:''
+  // A quiet card leaves the picture alone until there is something new on it.
+  // Touch keeps it, since the way out is on it.
+  const quiet=!over&&key?run.own('screen')?.quiet:null
+  if(lines.join()!==counted){counted=lines.join();fresh=performance.now()}
+  if(note)fresh=performance.now()
+  card.toggleAttribute('data-quiet',quiet!=null&&performance.now()-fresh>=1000*quiet)
   const stamp=[over?.title,run.clock(),lines.join(),note,tone,hint].join('|')
   if(stamp===shown)return
   shown=stamp
@@ -1047,6 +1099,7 @@ const games=globalThis.games=(()=>{
  const under=(u,v,room)=>wayArrow.under(frameOf,u,v,room)
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
+  globalThis.nerves?.draw(ctx,W,H,dpr)
   floats=floats.filter(f=>now-f.born<f.ms)
   for(const f of floats){
    const k=(now-f.born)/f.ms,at=f.at?.length>2&&spot(f.at,1.2)||[W/2,f.big?H*(f.low?.31:.25):H*.42],size=(f.big?26:17+5*Math.min(3,(f.times||1)-1))*dpr*(1+.5*Math.max(0,1-k*8))

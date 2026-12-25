@@ -47,7 +47,7 @@ A rule waits `on` one signal. Rules are tried from the top and the first that fi
 - `say` is shown on the card. `{name}` is a field or a number of the game, `{gain}` is the change in score and `{left}` the time left.
 - `'$name'` reads one of the game's numbers wherever a number is expected.
 
-- `wait:.24` lets a rule answer only so often, in seconds. `sound:440` plays a short note and `sound:[523,659,0,784]` a tune of up to 12, where 0 is a rest.
+- `wait:.24` lets a rule answer only so often, in seconds. `sound:440` plays a short note and `sound:[523,659,0,784]` a tune of up to 12, where 0 is a rest. `sound:'snap'` plays one of the sounds listed under [Being watched](#being-watched-hunted-and-afraid).
 - `do` is a list of things to do to actors. See below.
 - `on` may be a list of signals.
 
@@ -115,7 +115,7 @@ kinds:{mill:{name:'Windmill',look:'windmill',r:1,fixed:true}}
 - The forward side goes first when the thing moves with `faces` or a `mind`. The middle of a `fixed` thing is on the ground, so build it upwards from 0. Anything else rests with its middle `r` above the ground, or `hover` metres above it.
 - The 512 nearest parts are drawn, so a crowd should have simple models. A name can't be one of the looks above or an animal.
 
-**Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
+**Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`, `seen`, `unseen`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
 
 **Steering.** `{steer:'slider'}` goes where a stick or a slider of the screen points, at the thing's own `speed`, and never out of the field. With `to:'place'` the slider is a map of the field: its left end is the left edge. See "Things that stand on the screen".
 
@@ -141,6 +141,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `edge` | One reached the edge of the narrator's field |
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
+| `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
@@ -158,7 +159,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
 
@@ -235,7 +236,7 @@ sections:{
 
 **`ask`** in a rule opens a talk box with 1 to 8 choices. The game and its clock hold still until one is chosen, and the answer is reported as `chosen`. A choice with an `if` is only offered when it holds, and at least one must have none.
 
-**`screen`**: `bare:true` puts the world's own readouts away, and `world:['map','tools','readouts']` keeps some of them. `bars` are up to four meters. `color`, `paper` and `ink` dress the buttons, bars and the talk box.
+**`screen`**: `bare:true` puts the world's own readouts away, and `world:['map','tools','readouts']` keeps some of them. `bars` are up to four meters. `quiet:4` fades the card out 4 seconds after the last thing that was new on it, and 0 keeps it away. On a touch screen it stays, because the way out is on it. `color`, `paper` and `ink` dress the buttons, bars and the talk box.
 
 `card:false` takes the clock, the title and the numbers off the usual card, for a game with a board of its own. What a rule says still shows there, and so does the way out on a phone.
 
@@ -311,6 +312,43 @@ world:{weather:false,animals:false}
 
 `world:{weather:false}` clears the sky and `world:{animals:false}` sends the wild animals away while the game runs. Friends' worlds and saves never see any of it.
 
+`world:{hour:0}` shows any hour, 0 to 23.99, and `world:{festive:false}` puts the holiday decorations out of the light. Only the light follows the hour. The clock, the calendar, the animals' day and the save go on as they were, and the real light is back when the game ends. `physics.top` is the most the player can do on foot, in metres a second, however fast they like to sprint. Set it in every game where something chases the player, or the chase means something else to everybody.
+
+## Being watched, hunted and afraid
+
+Everything here is for any game, and optional. Mister Withy (`withy` in `public/game-list.js`) uses all of it.
+
+```js
+world:{weather:false,animals:false,hour:0,festive:false},
+physics:{top:5.8},
+nerves:{value:'$dread',most:100},
+scene:{kinds:{
+ ghost:{name:'Ghost',look:'ghostM',hover:1.6,ghost:true,sight:46,
+  mind:[{seek:'player',speed:2,if:'unseen'},{seek:'player',speed:0}]}}},
+rules:[
+ {on:'gaze',when:{outcome:'began'},wait:7,sound:'sting',more:true},
+ {on:'gaze',when:{outcome:['began','holds'],metres:{max:20}},add:{dread:4}},
+ {on:'beat',every:{seconds:20},do:[{bring:'ghost',at:'player',ring:[12,20],hidden:true},{voice:'snap',at:'ghost',after:.4}]}]
+```
+
+- **`sight`** on a kind is how many metres away the player can still make it out. Such a thing is checked four times a second: is it in the picture, near enough, and free of trunks, rocks, walls and hills? That reports `gaze`. Rules on `gaze` need at least one kind with `sight`. A game without one pays nothing.
+- **`if:'seen'`** and **`if:'unseen'`** in a `mind` make one that only moves while nobody looks, or only hides while somebody does.
+- **`bring`** puts something that is already there somewhere else, on open ground, facing the player. With `hidden:true` it never moves while it is seen, and only to where the player isn't looking. `away:'gate'` keeps it off the side where the gate is, so that a way out is never blocked. It reports `placed` with `again:true`.
+- **`look`** turns the player's eyes to something, `up` metres above its middle. Keep it for one moment of the game, such as the end.
+- **`voice`** plays a sound from where something is: fainter and duller far away, and from the right side. With a `ring` it comes from somewhere around `at`, where nobody stands.
+- **`nerves`** ties the player's fear to one number. From 0 to `most` the heartbeat gets faster, the edges of the picture close in and it breaks up into static. The music follows. It is over at once when the game is. The static never flashes.
+- **`arc:[80,100]`** beside a `ring` keeps a row to a part of the ring, in degrees to the right of ahead. Eight rows with an arc of their own are eight places all around, and never two together.
+- **`field.face:'woods'`** looks for dense, walkable forest within 900 m and starts the game there.
+
+The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate` and `paper`. A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+
+What made Mister Withy work, for the next one of its kind:
+
+- Say in one sentence what to find and what to do about the danger. An easy mode with an arrow and a hard one without it.
+- Give every place a shape of its own, so that a player can find the way back.
+- Let the danger come from being seen first, and run later, for a few seconds that are clearly announced. Between chases it has to be quiet.
+- A little slower than the player's `top` is a chase that can be won. The same speed leaves no room for one wrong step.
+
 ## Who gives what to whom
 
 A sale, a wage, a meal, a theft and a full tank are one thing: two meet, each gives something, each gets something, and something may be left over. `makings.deal` in `public/makings.js` is the only code for it. Everything else is a row:
@@ -367,7 +405,7 @@ narrator:{
 
 Its name is `value` in the report, and also a place: `near:'riverbed'`.
 
-**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. With a `seat` view that hangs behind the start, the ground under the camera is kept open too, so no tree stands in the picture. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
+**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'woods'` looks for dense forest. `face:'flat'` looks for level, open ground within 420 m, away from houses. With a `seat` view that hangs behind the start, the ground under the camera is kept open too, so no tree stands in the picture. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
 **`controls`** is what the player can do meanwhile. Without it everything works as always. With it, whatever is not listed is off, on the keyboard, the mouse, the controller and the touch screen alike:
 
@@ -465,7 +503,7 @@ Writing one well:
 - Say in the answer what you assumed, and what you left out. If the idea needs something no field can do, build the part that works, name the missing part and hand that to the project as ordinary work. Never pretend with a rule that does something else.
 - `my camp`, `my house` and the like: a game can't see what a player built. Place a `camp` in front of the player and say so.
 - A game can hold the player to a field and to a few controls. See `field` and `controls`.
-- A game can clear the weather, but not choose it, and it can't change the hour or the land. Animals that live in water can't be actors yet.
+- A game can clear the weather, but not choose it. It can show any hour (`world.hour`), but it can't change the land. Animals that live in water can't be actors yet.
 - Every game needs a way to lose or a clock, a number that moves within the first 20 seconds, and a last result without `if`.
 - Something that attacks a fixed thing needs `hp` on that thing, `solid:false` on it so a crowd can gather, a `stay` rule that harms it, and `stop` in the mind of the attackers.
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
