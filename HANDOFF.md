@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## Input delay
+
+- A press acts in the frame that reads it, and the picture of that frame shows it. All that is left is the wait for the next picture of the screen, then the browser, the graphics chip and the screen itself.
+- Physics runs in ticks of 1/120 s. The view used to be blended between the last two, which showed everything one tick (8.3 ms) late. `walkingView` and `flyingView` now carry the last tick on to this very moment. `lead` holds a fast step back near something solid, and a fall ends on the ground. Heights count from the ground below, so what is carried on is the climb (`a.rise`, `a.climb`), never the height itself. A vehicle rises and falls in steps, so its height is only blended.
+- Turning by key or stick isn't guessed. `turnAhead` does the part of a turn that falls after the last tick, and the next tick does what is left (`turnTime`). A view that is guessed swings back when the stick is let go.
+- On planned treads and in a climb the view keeps to the ticks, because the boots must stand exactly on the edge. `a.ahead` changes over within ten ticks.
+- Look-ahead work (`surveyAhead` in alpine.js) runs after the frame through `surveyLater`: a browser shows a picture only when the frame's work is over. Don't add spare work inside the frame.
+- Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
+- Measure: `node source/bench-input.mjs [another build's public folder]`. Test: `node source/test-glide.mjs`.
+
 ## Animals on the maps
 
 - `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
@@ -36,6 +46,15 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Animals notice what is near themselves (`close`), not what is near the home of their herd.
 - `m.wildPlight(id)` returns why one animal is where it is. `wildMotives.plight(id)` puts it in words, and `wildMotives.meant(p, n)` picks the animal pointed at or the nearest. The Diagnostics tool shows it, and every note sent from the game carries it as `animals` in its details.
 - Test with `node source/test-still-herds.mjs` and `node source/test-motives.mjs`.
+
+## Animals take their time
+
+- `source/bouts.h` holds how long a land animal keeps at one thing (`rest`, `graze`, `draught`, `leg`) and what it does next when it needs nothing (`next`). Both the close simulation and `away.h` use it. Needs, danger and company are decided in `minds.h` and may end a bout early. Birds and swimmers keep their own shorter rhythm at the end of `chooseGoal`.
+- Two rules with one limit make an animal shuffle back and forth. So a herd member walks back at 1.4 times the comfortable distance and stops well inside it, and makes room for a neighbour once (`roomAt`), not again and again.
+- Only a walker turns to pass a neighbour. One that stands would turn on the spot for as long as somebody is in front of it.
+- `route` in `source/nature.h` takes several minutes a round on land. At one a minute the meeting place of a herd ran ahead of it.
+- One that gets no nearer to its home for 9 seconds camps where it is for a few minutes (`campUntil`).
+- Test with `node source/test-calm-animals.mjs [minutes] [place...]`.
 
 ## Rocks, planks and the walk to the zoo
 

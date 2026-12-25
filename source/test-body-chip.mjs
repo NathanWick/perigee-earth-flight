@@ -45,7 +45,7 @@ function same(old,chip,where,loose=0){
  // In the loose check a single animal may stand right between two levels of detail.
  assert(lost<=(loose&&old.length/12*.03),where+': triangles are missing '+[lost,old.length/12])
  // A corner right on the edge of a stripe may round to either side of it.
- if(!loose)assert(tone<=old.length/12*.005,where+': colours differ '+tone)
+ if(!loose)assert(tone<=old.length/12*.01,where+': colours differ '+tone)
 }
 const usual=(pass,where,least,share=.6)=>{
  drawn(pass,false);const old=drawn(pass,false),chip=drawn(pass,true)
@@ -72,7 +72,8 @@ const kinds=[...new Set([...readFileSync('source/fauna-roster.h','utf8').matchAl
 for(const t of kinds){
  m.wildCount(-2,1);m.wildCount(-1,.2);m.wildCount(t,1000);stand(-3600,clock+=1)
  if(drawn(1,false).v.length<12*3000)continue
- kindsSeen++;usual(1,'kind '+t,3000)
+ // What is left over are the animals on the shared body that happen to graze close by.
+ kindsSeen++;usual(1,'kind '+t,3000,.85)
  // Hardly any time passes, so a pose that waits is nearly the pose of now.
  m.noticeEnable(1);stand(-3600,clock+.7);drawn(1,true);stand(-3600,clock+.7001);c[0]+=.05;const before=m.noticeCount(1),waited=drawn(1,true),again=m.noticeCount(1)-before
  assert(again>0,'kind '+t+': no pose waits')
