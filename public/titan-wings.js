@@ -169,7 +169,7 @@
   return round(o,G).at(t)
  }
  // On its feet: from just after it touches down until it jumps off.
- const perched=(e,p,t)=>{if(e.stay)p.stand=ease(e.down-.4,e.down+2.4,t)*(1-ease(e.off-.5,e.off+1.1,t));return p}
+ const perched=(e,p,t)=>{if(e.stay)p.stand=ease(e.down-.4,e.down+2.4,t)*(1-ease(e.off-.5,e.off+1.1,t));if(e.stood)p.stand=Math.max(p.stand,e.stood*(1-ease(e.at+.2,e.at+1.8,t)));return p}
  // Free to do something else at t? Its way home can always be cut short.
  const free=(o,t)=>{const e=o.trip;return !e||t<e.at||(e.helm?t>=(e.over??e.said+HOLD+16):t>e.off+4)}
  const ridden=(o,t)=>{const e=o.trip;return e?.helm&&t>=e.at&&t<(e.over??e.said+HOLD+1)?e.who:null}
@@ -180,7 +180,7 @@
   const from=living(o,t,G),k=o.k,spot=z<G.terrain(x,y)+60&&perch(o,from,x,y,G)
   if(!spot)return pass(o,t,[x,y,z+(z>G.terrain(x,y)+60?-260:560)*k],who,'pass',G)
   const law=byPace(spot.line.length,from.v,PACE*1.15,9,8.5),there=flight(from,spot,spot.line,law,G,k,430),e={kind:'look',who,at:t,there,to:{x:spot.x,y:spot.y,z:spot.z,b:spot.b},stay:STAY,down:t+law.span,off:t+law.span+STAY,target:[x,y,z]}
-  e.back=homeward(o,{...e.to,v:0},e.off,G);o.trip=e
+  e.back=homeward(o,{...e.to,v:0},e.off,G);e.stood=from.stand;o.trip=e
  }
  // One long run over a place. `hunt` has its talons out.
  function pass(o,t,at,who,kind,G){
@@ -188,7 +188,7 @@
   const best=run(from,to.x,to.y,k,hunt?1900:900),law=byPace(best.line.length,Math.max(40,from.v),hunt?168:PACE*1.1,hunt?196:PACE,4)
   to.b=best.b;to.v=hunt?196:PACE
   const e={kind,who,at:t,there:flight(from,to,best.line,law,G,k,hunt?560:420),to,stay:0,strike:t+law.span,off:t+law.span,down:Infinity,target:at}
-  e.back=homeward(o,{...to},e.off,G);o.trip=e
+  e.back=homeward(o,{...to},e.off,G);e.stood=from.stand;o.trip=e
  }
 
  // How it holds itself at t, for the engine and for whatever has to be met.
@@ -200,7 +200,7 @@
   else{const a=living(o,t-1,G),b=living(o,t+1,G);w=wrap(b.b-a.b)/2;vz=(b.z-a.z)/2}
   const stand=p.stand||0,air=1-stand,v=Math.max(p.v,1)
   // What is about to happen: a landing, a leap, a strike.
-  const landing=e&&!e.helm&&e.stay?ease(e.down-7,e.down-1.5,t)*(1-ease(e.down+.5,e.down+3,t)):p.down?1-stand:0,leap=e&&!e.helm&&e.stay?ease(e.off-1,e.off+.3,t)*(1-ease(e.off+5,e.off+10,t)):0
+  const landing=e&&!e.helm&&e.stay?ease(e.down-7,e.down-1.5,t)*(1-ease(e.down+.5,e.down+3,t)):p.down?1-stand:0,leap=e?.stood?1-ease(e.at+4,e.at+9,t):e&&!e.helm&&e.stay?ease(e.off-1,e.off+.3,t)*(1-ease(e.off+5,e.off+10,t)):0
   const hit=e?.kind==='hunt'?e.strike:e?.dive,claws=hit!=null?ease(hit-5,hit-1.2,t)*(1-ease(hit+.8,hit+3.5,t)):0,stoop=hit!=null?ease(hit-7,hit-4,t)*(1-ease(hit-1.6,hit-.2,t)):0
   const slowly=1-ease(35,75,v),effort=air*sat(Math.max(.16+(vz+3)/34,slowly,landing*.95,leap)*(1-.95*stoop))
   const beat=TAU*t/BEAT+o.seed,down=Math.sin(beat),late=Math.sin(beat-.95),calm=Math.sin(t*.37+o.seed)
@@ -219,7 +219,7 @@
   // Its eyes. In the air it looks where it goes, or at its prey.
   let aim=null
   if(o.hp){
-   if(e?.kind==='look'&&t>e.at+2&&t<e.off-1||hit!=null&&t<hit+.5&&!e.helm)aim=G.whereIs(e.who)||e.target
+   if(e?.kind==='look'&&t>e.at+2&&t<e.off-1||hit!=null&&t<hit-1.8&&!e.helm)aim=G.whereIs(e.who)||e.target
    else if(!e?.helm&&G.camera&&o.d<2600*k)aim=[G.camera.x,G.camera.y,G.camera.z]
   }
   let turn=clamp(w*3,-.5,.5)*air,nod=clamp(vz/v*.7,-.6,.4)*air
@@ -317,7 +317,7 @@
    const a=me.ship?me.eye:me.ground;if(len(a[0]-e.target[0],a[1]-e.target[1],a[2]-e.target[2])>25&&t-(o.shifted||0)>3){o.shifted=t;G.post(o,'hammer',a)}
    return
   }
-  if(!free(o,t)||G.driven===o)return
+  if(G.driven===o||!free(o,t)&&!(mine&&e.kind!=='hunt'&&ridden(o,t)==null))return
   const d=len(o.x-me.x,o.y-me.y)
   if(mine){if(d<7000&&t-(o.struck||-1e9)>6)G.ask(o,'hunt',me.ship?me.eye:me.ground);return}
   // Curious once in a while about somebody on the ground.
@@ -340,7 +340,8 @@
    }
    return
   }
-  if(!free(o,t)||kind!=='look'&&kind!=='hunt'||t<o.last&&0)return
+  // Somebody who shot it is worth breaking off a visit for.
+  if(kind!=='look'&&kind!=='hunt'||!free(o,t)&&!(kind==='hunt'&&o.trip.kind!=='hunt'&&ridden(o,t)==null))return
   const from=living(o,t,G);if(len(x-from.x,y-from.y)>9000*o.k)return
   if(kind==='look'){if(t<o.wrath)return;o.visited=t;visit(o,t,at,event.author,G)}
   else{o.struck=t;pass(o,t,at,event.author,'hunt',G);o.struck=o.trip.strike}
@@ -424,7 +425,7 @@
       float d=dot(face,solarRay),root=smoothstep(.62,.95,u),rib=abs(fract(u*5.+.5)-.5);
       vec3 skin=mix(mix(wine,vec3(.40,.13,.07),v),slate*1.25,.75*root+.25*(1.-v));
       skin*=.72+.28*smoothstep(0.,.10,rib);
-      float vein=titanCrease(vec3(u*46.,v*7.+2.2*titanNoise(vec3(u*20.,v*5.,3.)),1.));vein=smoothstep(.80,.97,vein);
+      float vein=titanCrease(vec3(u*74.,v*9.+1.6*titanNoise(vec3(u*30.,v*8.,3.)),1.));vein=smoothstep(.86,.98,vein)*(1.-.45*v);
       vec3 through=mix(vec3(1.05,.34,.07),vec3(1.1,.62,.22),v)*(1.-.55*root);
       float back=max(0.,-d);
       return skin*beam*(.30+.80*max(0.,d)+.10*max(0.,face.z))*(1.-.35*vein)+through*beam*(.10+.72*back)*step(0.,-d)*(1.-.62*vein);
