@@ -19,6 +19,9 @@ struct Hand {
 void aim(Hand &h,V f,V n,int side){
  h.f=norm(f)*k;h.n=norm(n-h.f*(dot(n,h.f)/(k*k)))*k;h.t=cross(h.f,h.n)*(-side/k);
 }
+// Along the wrist, across the hand and up out of the back of it. A hand that
+// opens grows, and its skin with it.
+Frame handFrame(const Hand &h){const float s=h.size/1.46f;return {h.t*s,h.n*s,h.f*-s};}
 Hand handOf(const Stance &s,const Reach &r,int side,float size){
  Hand h;h.at=r.c;h.size=size;
  V arm=norm(r.c-r.b),in=axisY*(-.86f*side)-axisX*.42f;
@@ -143,7 +146,7 @@ void hardDigit(const Bones &b,const HandLook &o,bool thumb){
 void palmistry(const Hand &h,const HandLook &o,int kind){
  const bool rock=o.make==CLIFF||o.make==PAW;const V top=h(50,0,35),x=norm(h.f)*k,y=norm(h.t)*k,z=norm(h.n)*k;
  const V flat=rock?mix(o.coat.dark,o.coat.main,.92f):o.coat.main*.92f;
- auto on=[&](float a,float b,V &p){float g=imprint::at(kind,a,-b);if(g<-900)return false;p=top+x*a+y*b+z*(g+.09f);return true;};
+ auto on=[&](float a,float b,V &p){float g=imprint::skinAt(kind,a,-b);if(g<-900)return false;p=top+x*a+y*b+z*(g+.03f);return true;};
  auto line=[&](float a,float b,float c,float d,float e,float f,float w,V col,int steps){
   V last;bool had=false;
   for(int i=0;i<=steps;i++){

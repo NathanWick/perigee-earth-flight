@@ -1653,7 +1653,8 @@ const giants=(()=>{
    // Right up to the edge, where it starts to fall away.
    const toe=at(Math.max(e,.7/o.k));if(toe>here-.9)return true
    for(let q=5;q<=15;q+=2.5)if(at(q)>here-6)return next>here-16
-   return false
+   // A plate that lies lower, but flat, is a step down and not the rim.
+   const low=at(6);return next>here-11&&low>here-11&&Math.abs(low-next)<.8&&Math.abs(at(9)-low)<.8
   }
   const steps=Math.ceil(d/2),u=da/steps,v=db/steps
   for(let i=0;i<steps;i++){
@@ -1665,6 +1666,18 @@ const giants=(()=>{
     if(open(p,q)){r.a+=p;r.b+=q;done=true;break}
    }
    if(!done)return
+  }
+ }
+ // The highest skin around a place on the hand. What lies within `full` metres
+ // counts whole, farther places up to `reach` less and less, and a wall not at all.
+ function crest(o,a,b,skin,full,reach){
+  let top=skin
+  for(let r=full;;r=Math.min(reach,r+.3)){
+   for(let i=0;i<8;i++){
+    const c=under(o,a+r/o.k*Math.cos(i*Math.PI/4),b+r/o.k*Math.sin(i*Math.PI/4))-1.4*(r-full)/o.k
+    if(c>top&&c<skin+1.3/o.k)top=c
+   }
+   if(r>=reach-1e-6)return top
   }
  }
  function ride(dt,input){
@@ -1699,10 +1712,11 @@ const giants=(()=>{
    // Knees take the edge off a joint. Going up they never sink into it.
    const skin=under(o,r.a,r.b)
    if(skin>-900){
-    // A stride spans a joint: the way ahead and behind counts as well.
-    let sum=2*skin,n=2;for(const [u,q] of [[2,0],[-2,0],[0,2],[0,-2]]){const c=under(o,r.a+u*pace(o),r.b+q*pace(o));if(c>-900&&Math.abs(c-skin)<4){sum+=c;n++}}
-    const way=Math.max(skin-.1/o.k,Math.min(skin+.3/o.k,sum/n))
-    r.floor=r.floor==null?way:Math.max(skin-.45/o.k,mix(r.floor,way,1-Math.exp(-dt*(way>r.floor?15:9))))
+    // Never in the skin, always on it: as high as the highest place under
+    // either boot. A rise ahead lifts the body before it gets there, so it goes
+    // over a joint in one soft line, and it comes down softly behind it.
+    const foot=crest(o,r.a,r.b,skin,.2,.2),way=crest(o,r.a,r.b,skin,.2,mix(.3,1.1,smooth(.5,6,s.v||0)))
+    r.floor=r.floor==null?foot:Math.max(foot,mix(r.floor,way,1-Math.exp(-dt*(way>r.floor?15:9))))
    }
    // Off the fingertips and onto the grass.
    if(down&&(skin<-900||level(r.a,r.b,skin)>.02)){
@@ -1711,7 +1725,7 @@ const giants=(()=>{
   }
   // Boots go as fast as it gets on, so a rim doesn't leave it running in place.
   s.v=dt>0?Math.min(speed,Math.hypot(r.a-was[0],r.b-was[1])/dt)*o.k:0;s.stride+=footCadence(s)*dt
-  const at=spot(r.a,r.b,r.floor+r.up);place(at[0],at[1]);s.feet=at[2]+(small(o)?.02:.16)
+  const at=spot(r.a,r.b,r.floor+r.up);place(at[0],at[1]);s.feet=at[2]+(small(o)?.02:.05)
   // Standing in the palm, or lingering anywhere on the hand, is a yes. After a
   // ride there is time to get off first.
   if(down&&q.rise===Infinity&&t<q.off-.6){
@@ -1842,7 +1856,7 @@ const giants=(()=>{
    const to=skin<0?r.far:skin
    // Down a ledge it goes as fast as anybody lets themselves slide.
    if(to<r.far-1/o.k){r.sink=Math.min(26/o.k,r.sink+9.81/o.k*dt);r.far=Math.max(to,r.far-r.sink*dt)}
-   else{r.sink=0;const up=mix(r.far,to,1-Math.exp(-dt*(to>r.far?15:9)));r.far=to-r.far>3/o.k?Math.min(up,r.far+30/o.k*dt):Math.max(to-.4/o.k,up)}
+   else{r.sink=0;const up=mix(r.far,to,1-Math.exp(-dt*(to>r.far?15:9)));r.far=to-r.far>3/o.k?Math.min(up,r.far+30/o.k*dt):Math.max(to-.05/o.k,up)}
   }
   // On a wall the body hangs in front of it, clear of whatever bulges out above.
   let clear=0;const steep=smooth(.75,.3,D[2])
