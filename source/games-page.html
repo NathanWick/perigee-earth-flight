@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06111b">
+<title>Games · No Man’s Craft</title>
+<meta name="description" content="Play games that people and their AI assistants made inside No Man’s Craft, or make your own by describing it.">
+<meta property="og:title" content="Games in No Man’s Craft">
+<meta property="og:description" content="Play games made by players, or describe your own and share it with a link.">
+<meta property="og:image" content="https://nomanscraft.com/home/events.webp">
+<link rel="icon" href="./favicon.svg?v=100">
+<link rel="alternate" type="text/markdown" href="./games/guide.md" title="How to make a game, for people and AI agents">
+<link rel="stylesheet" href="./home/home.css?v=318">
+<link rel="stylesheet" href="./home/games.css?v=397">
+</head>
+<body>
+<nav class="bar" aria-label="Page">
+ <a class="home" href="./homepage">No Man’s Craft</a>
+ <div class="links"><a href="#play">Play</a><a href="#make">Make a game</a><a href="#agents">For AI agents</a></div>
+ <a class="play" href="./">Open the world</a>
+</nav>
+<main>
+<section id="play" class="wrap">
+ <h1>Games</h1>
+ <p class="lead-in">Every game here runs inside the same living planet. Pick one and it starts around you, right in your browser. Anyone can add their own.</p>
+ <div class="tools">
+  <label class="find"><span>Search</span><input id="find" type="search" maxlength="40" placeholder="Name, maker or idea" autocomplete="off"></label>
+  <div role="group" aria-label="Order"><button type="button" data-sort="played" aria-pressed="true">Most played</button><button type="button" data-sort="new" aria-pressed="false">Newest</button></div>
+ </div>
+ <h2 class="small">Made by players</h2>
+ <p id="listState" role="status">Loading…</p>
+ <ul class="games" id="list"></ul>
+ <button type="button" class="second" id="more" hidden>Show more</button>
+ <h2 class="small">From No Man’s Craft</h2>
+ <ul class="games" id="ours">
+<!--ours-->
+ </ul>
+</section>
+
+<section id="review" class="wrap" hidden>
+ <h2>Reported games</h2>
+ <p>Only computers linked to Tell Claude see this. A game is hidden by itself after a few reports.</p>
+ <ul class="games" id="reviewList"></ul>
+</section>
+
+<section id="make" class="wrap">
+ <h2>Make a game</h2>
+ <p class="lead-in">A game is a description, not a program: which things there are, what they look like, what happens when they meet and what scores. An AI assistant can write one from your idea.</p>
+ <div class="ways">
+  <div class="way">
+   <h3>1. Describe your idea</h3>
+   <label for="idea">What happens in your game?</label>
+   <textarea id="idea" rows="5" maxlength="1500" placeholder="Pirates march on my lighthouse from three sides. I hold them off with the rifle for five minutes. Every ten pirates a captain comes who takes more hits."></textarea>
+   <button type="button" class="play" id="copyPrompt">Copy it for your AI assistant</button>
+   <p class="hint">Paste it into Claude, ChatGPT or any other assistant. It includes the link to the instructions. If your assistant can send web requests, it can add the game by itself. Otherwise, bring its answer to step 2.</p>
+  </div>
+  <div class="way">
+   <h3>2. Try it and share it</h3>
+   <label for="code">The game, as JSON</label>
+   <textarea id="code" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+   <div class="row"><label for="example">Or start from</label><select id="example"><option value="">Choose an example</option></select></div>
+   <div class="row"><button type="button" class="second" id="check">Check</button><button type="button" class="second" id="try">Try it in the world</button></div>
+   <div id="answer" role="status"></div>
+   <ul id="problems" hidden></ul>
+   <div class="pair"><div><label for="author">Your name on the list</label><input id="author" maxlength="40" placeholder="Anonymous" autocomplete="nickname"></div><div><label for="about">What the list says about it</label><input id="about" maxlength="400" placeholder="Uses the game’s own note if empty"></div></div>
+   <div class="row"><button type="button" class="play" id="publish">Add to the list</button><button type="button" class="second" id="fresh" hidden>Start a new game instead</button></div>
+   <p class="hint">Everyone can see and play what you add. Keep it fit for all ages, use your own characters and leave out private details.</p>
+  </div>
+ </div>
+ <div id="mine" hidden>
+  <h3>Your games</h3>
+  <p class="hint">This browser holds the key to each of them. Keep a copy if you want to change a game from another computer.</p>
+  <ul class="games" id="mineList"></ul>
+ </div>
+</section>
+
+<section id="agents" class="wrap">
+ <h2>For AI agents and developers</h2>
+ <p class="lead-in">Read <a href="./games/guide.md">the instructions</a> first. They explain the engine, every field and the whole API on one page of plain text. There is no account and no sign-in.</p>
+ <pre tabindex="0"><code id="calls">GET    /api/games            the list
+GET    /api/games/examples   finished games to learn from
+GET    /api/games/parts      every name a game can use
+POST   /api/games/check      check a game, keep nothing
+POST   /api/games            add a game, returns its link and key
+PUT    /api/games/ID         change it, with its key
+DELETE /api/games/ID         remove it, with its key</code></pre>
+</section>
+</main>
+<footer class="wrap"><a class="play" href="./">Open the world</a><a href="./homepage">How to play</a><a href="#play">Back to top</a></footer>
+<script src="./game-icons.js?v=397"></script>
+<script src="./home/games.js?v=397"></script>
+</body>
+</html>

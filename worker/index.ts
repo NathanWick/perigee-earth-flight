@@ -13,6 +13,13 @@ import { fixes } from './fixes.js'
 import fixTables from '../drizzle/0004_fix_requests.sql?raw'
 import gameTable from '../drizzle/0006_made_games.sql?raw'
 import { species } from './species.js'
+import { publicGames } from './public-games.js'
+import publicTables from '../drizzle/0007_public_games.sql?raw'
+import { gamesPage, guide as gameGuide } from './games-page.js'
+import gamesShell from '../source/games-page.html?raw'
+import gamesApi from '../docs/games-api.md?raw'
+import gameFields from '../docs/games.md?raw'
+import gameSample from '../examples/balloon-game.json?raw'
 import wild from '../public/wild.js?raw'
 const animals=species(wild)
 export default {
@@ -36,6 +43,13 @@ export default {
   if(path==='/api/play')return plays(request,env.DB,[playerTables,playTable])
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
+  if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,fixTables+'\n--> statement-breakpoint\n'+publicTables,animals,gameSample)
+  if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
+  if(path==='/games')return new Response(gamesPage(gamesShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
+  if(path==='/games/guide.md'||path==='/games/guide')return new Response(gameGuide(gamesApi,gameFields,gameSample,animals,new URL(request.url).origin),{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
+  // The short address of one game opens it in the world.
+  const shared=/^\/games\/([a-z0-9]{8})\/?$/.exec(path)
+  if(shared)return Response.redirect(new URL('/?game='+shared[1],request.url).href,302)
   // The shell loads its files relative to the page, so keep one level.
   if(path==='/world/')return Response.redirect(new URL('/world',request.url).href,308)
   if(path==='/homepage/')return Response.redirect(new URL('/homepage',request.url).href,308)
