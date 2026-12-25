@@ -6,6 +6,7 @@ The world runs by itself. A game sits on top of it. It may put its own things in
 |---|---|---|
 | `public/signals.js` | The world reports plain facts: an animal was killed, 5 m were walked. It never knows who listens. | It only reports |
 | `public/game-cast.js` | `createCast` moves a game's own actors and reports what happens to them. Knows nothing about scores. | Only its own actors, which leave with the game |
+| `public/game-display.js` | Draws a game's things of the screen: sticks, sliders, buttons, meters, boards, pictures. | No |
 | `public/games.js` | `gameRun` plays the rules of one game. `games` connects it to the clock, the card, the screen and the Games dial. | No |
 | `public/directors.js` | Plays rules in the open world while no game runs, from `public/director-list.js`. | Only its own things |
 | `public/happenings.js` | Events with a name, shown with the storms and floods. | No |
@@ -116,6 +117,8 @@ kinds:{mill:{name:'Windmill',look:'windmill',r:1,fixed:true}}
 
 **Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
 
+**Steering.** `{steer:'slider'}` goes where a stick or a slider of the screen points, at the thing's own `speed`, and never out of the field. With `to:'place'` the slider is a map of the field: its left end is the left edge. See "Things that stand on the screen".
+
 **Neighbours.** Three more wishes make ranks march, and nobody writes their path:
 
 ```js
@@ -139,7 +142,8 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
-| `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for |
+| `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
+| `moved` | A stick or a slider was moved, at most ten times a second. `value` is how far, from -1 to 1, with `across` and `up` |
 | `chosen` | The player answered a question. `value` is the answer |
 | `entered` | A section opened, the first one too. `value` is its name |
 | `landed` | A kind with `breaks:true` met the ground or a solid |
@@ -153,7 +157,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player` or `near` (straight at the player's end of the field). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{urge:'wolf',to:{seek:'camp'},for:60}` and `{blast:'who',size,harm,push,spares,after}`. `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
 
@@ -199,7 +203,66 @@ sections:{
 
 **`screen`**: `bare:true` puts the world's own readouts away, and `world:['map','tools','readouts']` keeps some of them. `bars` are up to four meters. `color`, `paper` and `ink` dress the buttons, bars and the talk box.
 
+`card:false` takes the clock, the title and the numbers off the usual card, for a game with a board of its own. What a rule says still shows there, and so does the way out on a phone.
+
 **`view`**: `from` is `above`, `behind` or `eyes`, `distance` 2 to 30 metres, `tilt` the angle of the picture, down below 0. From above the picture never turns and the player walks up, down, left and right in it.
+
+## Things that stand on the screen
+
+A joystick, a slider, a button, a meter, a score board, a row of lives. Each is a thing of the game like any other: a kind in `scene.kinds`, brought by the narrator or by a rule, that can be pressed, changed, harmed and removed, and can set off anything else. It only stands on the screen and not in the world. It stays in its spot while the player moves, lies on top of the picture, and no physics touches it. A kind is one of these when it has `screen`. It then needs no `look`, `r` or `kg`.
+
+```js
+scene:{
+ pictures:{ship:{size:[7,4],parts:[{shape:'pixels',rows:['...a...','..aaa..','aaaaaaa','a.a.a.a'],colors:{a:'#83f6c4'}}]}},
+ kinds:{
+  cannon:{name:'Cannon',look:'crate',r:1.5,speed:19,ghost:true,hover:1,by:'player',mind:[{steer:'slider'}],faces:'ahead'},
+  bolt:{name:'Bolt',look:'bolt',r:.5,life:1.3,passes:['cannon']},
+  slider:{name:'Steering',screen:{form:'slider',dock:'bottom',size:[56,10],knob:'ship'}},
+  fire:{name:'Fire',screen:{form:'button',dock:'bottom right',label:'Fire',again:.3}},
+  board:{name:'Score board',screen:{form:'board',dock:'top',letters:'arcade',rows:[['Score','{score}'],['Time','{left}']]}},
+  lives:{name:'Lives',screen:{form:'picture',dock:'top left',picture:'ship',size:7,count:'$lives'}},
+  ark:{name:'Ark',screen:{form:'meter',dock:'left',way:'up',label:'Aboard',value:'$aboard',most:20,steps:20}}},
+ rules:[{on:'act',when:{value:'fire'},do:[{spawn:'bolt',any:'cannon',aim:'ahead',speed:48,keep:['credit']}]}]},
+narrator:{field:{width:44,ahead:50,behind:0,face:'flat'},controls:{},
+ setup:{start:[{kind:'cannon',at:[0,4]},{kind:'slider'},{kind:'fire'},{kind:'board'},{kind:'lives'},{kind:'ark'}]}}
+```
+
+The built-in game `cannon` is built like this. `GET /api/games/examples` has all of it.
+
+**Bringing it.** A row in a layout is only `{kind:'board'}`, without `at` or `ring`. `spawn` in a rule brings one later, `remove` takes it away, `life` lets it go by itself after some seconds, and `change` or `grows` turn it into another, such as a green lamp into a red one. `sections:['farm']` shows it only in those parts of the game, and `if:{keys:{min:1}}` only while that holds.
+
+**Where it is.** These are words and shares of the screen, never metres.
+
+- `dock`: `top left`, `top`, `top right`, `left`, `middle`, `right`, `bottom left`, `bottom` or `bottom right`. Things in one dock line up, the first one nearest to the edge. The middle ones make way for those beside them, and `left` and `right` for the corners, also on a phone held sideways.
+- `size`: a number or `[wide, high]`, in hundredths of the shorter side of the screen. 100 is as wide as a phone held upright, so what stands side by side should not add up to more than 90.
+- `shift:[right, up]` moves it from its spot, in the same measure. `layer` from 0 to 9 says what lies on top.
+
+**Forms.**
+
+| `form` | What it is | Its own fields |
+|---|---|---|
+| `stick` | A joystick, pushed any way | `knob` |
+| `slider` | A knob on a track. `way` is `across` or `up` | `knob`, `sets`, `range`, `stays`, `rest` |
+| `button` | Something to press | `again:.3` presses again so often while it is held |
+| `meter` | How full, how far, how healthy. `way` is `across`, `up` or `round` | `value` and `most`, or `of`. `steps` cuts it into so many pieces |
+| `board` | A score board, a sign, a box of words | `title`, `text`, `rows:[[label, text]]` |
+| `picture` | Only a picture | `count:'$lives'` shows it so many times |
+
+`of:'camp'` on a meter shows the health of that thing. `press:true` makes a meter, a board or a picture a button too. All may have a `label`. Words take `{score}`, `{left}` and the other numbers of the game.
+
+**Controls.** A press reports `act`, with `value` = its kind and `what` = the thing. So a rule can fire a gun, open a gate, start a storm or go to a shop. A stick or slider reports `moved`, and does its work in three ways that can be combined:
+
+- It is the player's own input. A stick goes in as walking, a slider as `side`, or as `forward` when its `way` is `up`. `input` says otherwise: `walk`, `side`, `forward` or `none`. What the player's body does with it is up to `controls`: with `controls:{}` it stands still. The keys A, D, W and S, the left stick of a controller and the knob on the screen are one and the same. Whoever moves one sees the others move, so a game made for a thumb plays with keys as it is. On a phone it takes the place of the usual stick.
+- It steers a thing: `mind:[{steer:'slider'}]` on that thing.
+- It sets a number: `sets:'power'` with `range:[10,40]`. `stays:true` leaves the knob where it is put, and then it begins where the number is.
+
+Buttons answer to E, R, F and G and to the buttons of a controller, in the order they were brought, before the `acts`. Four have a key, more can only be tapped. A game with buttons needs `controls` without `roam`. On a computer the mouse is free to take hold of things while the player can't look around: without `turn` and `tilt` in the `controls`, or with a fixed `view`. Otherwise the keys do it.
+
+**How it looks.** `color`, `paper` and `ink` colour one thing, or all of them if they stand in the game's `screen`. `round` is how round its corners are, `clear:true` leaves out the ground behind it, and `letters` is `plain`, `arcade` or `serif`. `picture` is what a button shows, and what lies behind a track, a stick or a board. `knob` is what is dragged. Each is a name from `scene.pictures`, a picture written in place, or one of the game's icons.
+
+**Pictures** are flat and made of shapes, up to 40 of 40 parts each: `{size:[w,h],parts:[…]}`, measured from the upper left corner, in any unit. `box` and `ball` have `at` (their middle), `size`, `turn`, and a box `round`. `line` and `shape` have `points`. `pixels` has `rows` of letters and `colors` for them, a dot is empty, and `size` is one pixel. `edge` and `wide` draw an outline.
+
+A look can also be shared by many games. In a cast it is a record of kind `display` with the same `screen` ([casts.md](casts.md)). A game names it in `look` and adds what it shows: `{name:'Fuel',look:'copperDial',screen:{value:'$fuel',most:50}}`.
 
 ## Physics and the world around
 
@@ -270,7 +333,7 @@ narrator:{
 
 Its name is `value` in the report, and also a place: `near:'riverbed'`.
 
-**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
+**`field`** is how far the game reaches: `{width:46,ahead:66,behind:0}` in front of where the player starts, or `{radius:60}`. The player stops at its edge as at a rail. `face:'uphill'` first looks for an open slope within 280 m and starts the game at its foot, facing up. `face:'flat'` looks for level, open ground within 420 m, away from houses. With a `seat` view that hangs behind the start, the ground under the camera is kept open too, so no tree stands in the picture. `games.site` shows what it chose. An actor that reaches an edge reports `edge`, with `left`, `right`, `near` or `far` as `value`.
 
 **`controls`** is what the player can do meanwhile. Without it everything works as always. With it, whatever is not listed is off, on the keyboard, the mouse, the controller and the touch screen alike:
 
@@ -278,7 +341,9 @@ Its name is `value` in the report, and also a place: `near:'riverbed'`.
 controls:{side:true,run:true,tilt:[-30,50],use:true}
 ```
 
-`side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, flight, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
+`side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
+
+**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games, on the Games dial or in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
 
 A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
 
@@ -419,4 +484,4 @@ They keep their own code and saves. The castle battle board is turn-based on its
 
 ## Check
 
-`node source/test-simulations.mjs` checks every simulation, plays the first one without a world, with and without the player's help, and reads the tables back. `node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.
+`node source/test-simulations.mjs` checks every simulation, plays the first one without a world, with and without the player's help, and reads the tables back. `node source/test-directors.mjs` checks the rules of the open world, everything in `watch`, who noticed whom, named events and circles of them, and lets real water set off a domino. `node source/test-game-display.mjs` checks the things of the screen: what is refused, sticks, sliders, buttons and what they steer. `node source/test-game-display-play.mjs` plays them in a running game with a mouse, keys and two thumbs. `node source/test-game-cast.mjs` plays the actors without a world. `node source/test-made-games.mjs` checks what the game check accepts and refuses, plays the wolf raid and sends a game through the server. `node source/test-games.mjs` checks that every game is data, ends and only names things that exist, then plays the rules, the card and the real rifle. In the game, open the quick wheel › Games, start one, pause, leave it and start it again with a controller.

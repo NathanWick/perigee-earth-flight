@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="./phone.css?v=369"><link rel="stylesheet" href="./event-viewer.css?v=417"><link rel="stylesheet" href="./pocket.css?v=238">
 <link rel="stylesheet" href="./quest-film.css?v=238">
 <link rel="stylesheet" href="./lessons.css?v=248">
-<link rel="stylesheet" href="./games.css?v=423">
+<link rel="stylesheet" href="./games.css?v=436">
 <link rel="stylesheet" href="./instruments.css?v=195">
 <link rel="stylesheet" href="./button-labels.css?v=267">
 <link rel="stylesheet" href="./phone-screen.css?v=404">
@@ -636,6 +636,25 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="436">
+   <h3>A simulation of a real atomic test</h3>
+   <p>Nevada, 17 March 1953, minutes before dawn. Crouch in a trench with the soldiers two miles away, decide where the mannequins in a test house go, or fly a camera anywhere while the count runs down. The house falls the way it really did, and an hour later you see in daylight what is left. Open it from the Simulations page.</p>
+   <p>Simulations now show the sun and the night as they were, also if you play with endless day.</p>
+  </article>
+  <article data-release="429">
+   <h3>Games get their own controls, meters and score boards</h3>
+   <p>A game can now put things on the screen itself: a joystick, a slider, buttons, meters, boards and pictures, in its own look. They stay where they are when you walk, and lie on top of everything. The new game Glim cannon shows it: drag the slider to move the cannon and hold the button to fire. Keys and a controller work too.</p>
+   <p>If you make games, or an AI makes them for you: each of these is a record like any other character or object. It can be pressed, call other things into the world, change with the score, or be broken off and come back. The guide at nomanscraft.com/games/guide.md explains it under Things that stand on the screen.</p>
+  </article>
+  <article data-release="428">
+   <h3>Games are played on the ground</h3>
+   <p>The suit no longer flies in games and simulations, so nobody can float over a chase or a storm. Want it back? Choose Games on the quick wheel, then Flying in games, or find the same switch in Settings beside Flight sprint. Your choice is remembered.</p>
+   <p>Outside games you fly as always, and flying animals still carry you. A game made for flying can keep the suit on with <code>fly:true</code>.</p>
+  </article>
+  <article data-release="427">
+   <h3>Bare trees without the grain</h3>
+   <p>Twigs of birches, oaks and bushes used to break into specks once their leaves were down. They are now whole branches that reach out from the crown, close up and far away.</p>
+  </article>
   <article data-release="426">
    <h3>Send feedback from inside the game</h3>
    <p>Tell the maker of the game what you like, what is broken or what is missing. Choose Send feedback on the quick wheel or in the menu, then speak or type. A picture of the game and the place you are at go along, so you don’t have to describe them.</p>
@@ -3358,6 +3377,7 @@
   <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
  </div>
  <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
+ <button id="gameFlight" aria-pressed="false" title="Whether the suit can fly in games and simulations">Flying in games · Off</button>
  <button data-icon="sound" data-act="sound" id="menuSound" data-setting-group="Sound">Sound</button>
  <div class="rangeSetting" style="grid-column:1/-1">
   <label data-icon="sound" for="musicVolume">Music volume <output id="musicRead" for="musicVolume"></output></label>
@@ -3481,17 +3501,17 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./texture-pack.js?v=334"></script>
 <script src="./rocks.js?v=372"></script>
 <script src="./tools.js?v=407"></script>
-<script src="./trees.js?v=417"></script>
+<script src="./trees.js?v=427"></script>
 <script src="./plants.js?v=347"></script>
 <script src="./collapse.js?v=403"></script>
 <script src="./enhanced.js?v=418"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=403"></script><script src="./breeze.js?v=417"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=423"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=436"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=412"></script><script src="./moment.js?v=411"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=423"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=411"></script><script src="./music.js?v=411"></script>
 <script src="./instruments.js?v=414"></script>
-<script src="./flight.js?v=423"></script>
+<script src="./flight.js?v=429"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=424"></script>
 <script src="./lives.js?v=420"></script><script src="./natures.js?v=422"></script><script src="./decide.js?v=422"></script>
@@ -3499,7 +3519,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=417"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=411"></script>
+<script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=428"></script>
 <script src="./forge.js?v=419"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=390"></script><script src="./ship-trips.js?v=286"></script>
@@ -3529,12 +3549,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=419"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=423"></script>
-<script src="./controller.js?v=426"></script>
+<script src="./controller.js?v=429"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=417"></script><script src="./characters.js?v=423"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=423"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=421"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=417"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=417"></script><script src="./flood.js?v=411"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=423"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=417"></script><script src="./characters.js?v=423"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=423"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=421"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=417"></script><script src="./phone-screen.js?v=404"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=417"></script><script src="./flood.js?v=428"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=423"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=417"></script>
 <script src="./submarine.js?v=377"></script>
-<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=417"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=414"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
+<script src="./bodies.js?v=334"></script><script src="./pieces.js?v=436"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=414"></script><script src="./parkour.js?v=405"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=179"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./happenings.js?v=417"></script><script src="./event-watch.js?v=417"></script>
@@ -3549,14 +3569,14 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./action-dial.js?v=220"></script>
 <script src="./garden.js?v=419"></script>
 <script src="./play-controls.js?v=176"></script>
-<script src="./shockwave.js?v=367"></script>
+<script src="./shockwave.js?v=436"></script>
 <script src="./slides.js?v=417"></script>
 <script src="./wildfire.js?v=414"></script>
-<script src="./world-events.js?v=423"></script>
+<script src="./world-events.js?v=436"></script>
 <script src="./god.js?v=417"></script><script src="./creature-speeds.js?v=417"></script>
 <script src="./quest-film.js?v=417"></script>
 <script src="./lessons.js?v=414"></script>
-<script src="./game-check.js?v=423"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=419"></script><script src="./cast-check.js?v=422"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=411"></script><script src="./game-blasts.js?v=411"></script><script src="./game-list.js?v=411"></script><script src="./game-icons.js?v=411"></script><script src="./game-cast.js?v=423"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=423"></script><script src="./games.js?v=424"></script><script src="./cast-book.js?v=425"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=423"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
+<script src="./game-check.js?v=436"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=419"></script><script src="./cast-check.js?v=429"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=429"></script><script src="./game-display.js?v=429"></script><script src="./game-blasts.js?v=436"></script><script src="./game-list.js?v=429"></script><script src="./game-icons.js?v=428"></script><script src="./game-cast.js?v=436"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=436"></script><script src="./games.js?v=436"></script><script src="./cast-book.js?v=429"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=423"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
 <script src="./builds.js?v=411"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=417"></script><script src="./recipe-pin.js?v=407"></script>
