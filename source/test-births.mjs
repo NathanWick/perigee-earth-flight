@@ -8,7 +8,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const removed=new Set(),reborn=[]
 const s={body:0,walk:true,time:0},trail={nearby:()=>[],reborn:id=>reborn.push(id)}
 const companions={eraseAnimal(id){removed.add(id);m.eraseAnimal(id)},restoreAnimals(back){m.clearErased();for(const id of [...removed])if(back(id))removed.delete(id);else m.eraseAnimal(id)}}
-const make=Function('s','trail','alpine','companions',['wild','lives','kinds','things','wild-rules','wildlife-clock'].map(read).join('\n')+';return [wildlifeClock,species,lifeProfiles,wildMotives]')
+const make=Function('s','trail','alpine','companions',['wild','lives','matter','kinds','things','wild-rules','wildlife-clock'].map(read).join('\n')+';return [wildlifeClock,species,lifeProfiles,wildMotives]')
 const [clock,species,profiles,motives]=make(s,trail,{hydro:()=>m},companions)
 const id=n=>species.indexOf(n)
 let time=10

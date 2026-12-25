@@ -13,13 +13,14 @@ const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.add(q);r
  async batch(list){db.exec('BEGIN');try{const out=[];for(const q of list)out.push(await q.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}}
 let now=Date.UTC(2027,0,1,8)
 const call=api=>async(method,path='',body,{key,ip='10.0.0.1',base=DB}={})=>{
- const at=api===casts?'/api/casts':'/api/games',r=await api(new Request('https://test.local'+at+path,{method,headers:{'cf-connecting-ip':ip,...body!==undefined&&{'content-type':'application/json'},...key&&{authorization:'Bearer '+key}},body:body===undefined?undefined:JSON.stringify(body)}),{DB:base},tables,...api===casts?[{dinosaurs:text}]:[names,'{}'],now)
+ const at=api===casts?'/api/casts':'/api/games',r=await api(new Request('https://test.local'+at+path,{method,headers:{'cf-connecting-ip':ip,...body!==undefined&&{'content-type':'application/json'},...key&&{authorization:'Bearer '+key}},body:body===undefined?undefined:JSON.stringify(body)}),{DB:base},tables,...api===casts?[{dinosaurs:text},now,names]:[names,'{}',now])
  return [r.status,r.status===204?null:await r.json()]
 }
 const ask=call(casts),game=call(publicGames),copy=o=>structuredClone(o),one=q=>db.prepare(q).get()
 
 // Learning and checking need no database.
 assert.deepEqual(await ask('POST','/check',{cast:dinosaurs},{base:null}),[200,{fits:true}])
+{const change=wild=>({name:'Kind',things:[{id:'kind',name:'Kind lion',kind:'change',wild,life:{run:4}}]});assert.equal((await ask('POST','/check',{cast:change('Lion')},{base:null}))[0],200);const [status,got]=await ask('POST','/check',{cast:change('Lyon')},{base:null});assert.equal(status,400);assert.match(got.problems[0],/there is no animal "Lyon"/)}
 {const [,p]=await ask('GET','/parts',undefined,{base:null});assert(p.abilities.lightning&&p.groups.hunter&&p.body.layer&&p.types.animal)}
 {const bad=copy(dinosaurs);bad.things[2].code='x';bad.things[3].is='nobody';bad.things[4].about='see spam.com';const [status,got]=await ask('POST','/check',{cast:bad},{base:null});assert.equal(status,400);assert(got.problems.length>=3);assert.match(got.guide,/casts\/guide\.md$/)}
 

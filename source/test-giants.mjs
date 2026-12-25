@@ -5,7 +5,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const code=['blast','physics','universe','mirror','helios','session','kinds','things','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['blast','physics','universe','mirror','helios','session','kinds','things','natures','decide','urges','titan-kinds','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,hobble,pose,point,distance,populate,handPose,under,wildCell,near:()=>near,whereabouts,busy,steady,halting,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','performance','const handlers={};'+code+`
 const ambientLoad={level:0}
@@ -241,6 +241,19 @@ for(const kind of [0,1,2,3]){
  observe(era+75,era+200);assert(!giants.busy(o,era+200));frame(era+640)
  const free=calm(giants.actor(50,[-600,1500,1.04,-1.2,kind,era]));free.seed=o.seed;free.id=1;free.path=null
  giants.pose(o,era+639);giants.pose(free,era+639);assert(Math.hypot(o.x-free.x,o.y-free.y)<1,'everybody finds it in the same place again: '+Math.hypot(o.x-free.x,o.y-free.y))
+}
+// It weighs its wishes like any other character, and somebody can put one in.
+{
+ restart();const o=calm(giants.actor(1,[-600,1500,1.04,-1.2,3,era]));frame(era+20);frame(era+21)
+ const now=()=>things.mind('titan',o).find(q=>q.now)?.name
+ assert.equal(now(),'Walk its round');assert(!posts.length)
+ const end=urges.add('titan 1',{go:{x:5200,y:900}},1e9);frame(era+30);frame(era+31)
+ assert.equal(now(),'Go there');assert(posts.some(a=>a[1]===14&&a[4]===5200&&a[5]===900),'it sets off to where it was sent')
+ end();for(let i=0;i<190;i++)frame(era+31+i);assert.equal(now(),'Walk its round')
+ // Kinds and single Titans differ in how soon they look again.
+ const soon=(kind,id)=>{for(let u=0;u<2;u+=.01)if(decide.weight('titan '+kind,id,'look',u)>decide.weight('titan '+kind,id,'rest',0))return u}
+ const all=kind=>[...Array(60)].map((_,i)=>soon(kind,i+1)),mean=l=>l.reduce((a,b)=>a+b)/l.length
+ assert(mean(all(3))<mean(all(0))-.08,'Bellwether is more curious than Cairn');assert(Math.max(...all(3))-Math.min(...all(3))>.08)
 }
 // Each blow hurts whoever stays and spares whoever runs.
 for(const [want,kind] of [[2,'hammer'],[3,'both'],[4,'sweep'],[5,'stomp']])for(const stay of [true,false]){

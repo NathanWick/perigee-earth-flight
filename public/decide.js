@@ -15,6 +15,7 @@ globalThis.decide=(()=>{
  const dice=(a,b,c=0)=>{let h=Math.imul(a|0,0x9e3779b1)^Math.imul(b|0,0x85ebca6b)^Math.imul(c|0,0xc2b2ae35);h=Math.imul(h^h>>>15,0x2c1b3c6d);h=Math.imul(h^h>>>12,0x297a2d39);return ((h^h>>>15)>>>0)/4294967296}
  const rows=new Map()
  const row=type=>{let r=rows.get(type);if(!r)rows.set(type,r=natures.of(type)||natures.of(0));return r}
+ const forget=()=>rows.clear()
  // Its own place in the range of its kind, for life.
  const nature=(type,seed,key)=>{const [lo,hi]=row(type).nature[key];return lo+(hi-lo)*dice(seed,natures.natures.indexOf(key),1601)}
  const lean={safety:['bold',1.4,-.8],defend:['fierce',.7,.6],company:['social',.6,.8],look:['curious',.5,1],play:['playful',.5,1]}
@@ -91,5 +92,5 @@ globalThis.decide=(()=>{
   }
   return r
  }
- return {weight,nature,pick,slot,penned,dice}
+ return {forget,weight,nature,pick,slot,penned,dice}
 })()

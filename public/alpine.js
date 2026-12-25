@@ -217,6 +217,14 @@ const alpine=(()=>{
  // Stars and the globe itself fill the sky of a world without air. The flight
  // renderer draws both behind this one, so leave its sky out here.
  const openSky=p=>!!renderer&&!!m&&!!p.body&&p.body===(globalThis.groundId||0)&&(kind(p.body)===1||kind(p.body)===3)&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey
+ // Above the haze of the lowlands the air is clear, as flightClarity in earth.cpp.
+ const clearAir=p=>Math.max(p.shipView?smooth(100,1600,p.h):0,p.godSurvey||p.mapPose||p.body&&[1,3].includes(kind(p.body))?0:smooth(1200,2800,p.h))
+ // The ground is drawn for a dozen kilometres around, but from high up one
+ // sees hundreds. There the globe stays drawn behind it, with the same coast,
+ // sea, sky and clouds as from farther up. 1 leaves the ground only near the eye.
+ // Drawing both costs time, so only computers that wear the enhanced look do it.
+ const beyond=p=>!!renderer&&!!m&&!!globalThis.enhanced?.look&&!(p.body||0)&&!globalThis.groundId&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey&&!p.diveView&&!p.tune&&!p.mirror&&!p.depthLens?smooth(1700,3000,p.h):0
+ const handover=p=>earthBoot.state.mobile?0:Math.max(.86*(1-weight(p)),beyond(p))
  // How far the ground hides the globe below it completely, in chart metres.
  const solidReach=p=>openSky(p)&&weight(p)===1&&m.surfaceHorizon?.45/Math.max(1e-6,new Float32Array(m.memory.buffer,m.surfaceHorizon(),4)[3]):0
  // From high up the ground is as dark as the same place on the globe, so
@@ -1522,13 +1530,13 @@ const alpine=(()=>{
   // Everything the city shader needs from this frame. It shares the sun,
   // haze, shadows and lamps with the surface around it.
   function cityScene(p,x,y,w,h){
-   const z=config[123],clear=p.shipView?smooth(100,1600,p.h):0,wet=p.weather[1],air=p.godSurvey?0:1
+   const z=config[123],clear=clearAir(p),wet=p.weather[1],air=p.godSurvey?0:1
    const sun=config.subarray(171,174)
    return {camera:[x,y,z],axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
     sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
     haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
     air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
-    handoff:[p.h,mobile?0:.86*(1-weight(p))],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
+    handoff:[p.h,handover(p)],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
     lights,fires:Math.min(4,lamps.length)}
   }
   let cityFrameNow=null,grownNow=null
@@ -2381,9 +2389,9 @@ const alpine=(()=>{
    boots?.(p,h,config[173])
    m.surfaceHorizon()
    gl.uniform4fv(horizon,skyline)
-   gl.uniform2f(handoff,p.h,mobile?0:.86*(1-weight(p)))
+   gl.uniform2f(handoff,p.h,handover(p))
    gl.uniform1f(chartScaleLoc,chartScale(p))
-   gl.uniform1f(clarity,p.shipView?smooth(100,1600,p.h):0)
+   gl.uniform1f(clarity,clearAir(p))
    gl.uniform1f(rain,p.weather[1]);gl.uniform1f(airLayer,p.godSurvey||openSky(p)?-1:+(p.aerial!==false))
    gl.uniform3f(offworld,globalThis.groundId===1&&typeof regolith!=='undefined'&&regolith.moon?2:globalThis.groundId?1:0,openSky(p)?1:0,groundTone(p))
    if(globalThis.groundId===1&&typeof regolith!=='undefined')gl.uniform4fv(lunarChart,regolith.chart(p))
@@ -4485,5 +4493,5 @@ const alpine=(()=>{
     return z<=q.feet+.91&&m.ceiling(a,b,z)>Math.max(z,q.feet)+1.8
    }
    return !m.modified(Math.floor(a),Math.floor(b))&&m.terrainLevel(a,b)-m.terrainLevel(x,y)<.9
-  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneTop(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
+  },shore:q=>m?.shoreDistance(...local(q))??9999,region:q=>m?.region(...local(q))||0,weight,openSky,beyond,solidReach,bootGrains,boom,clearance,init,present,spaceCamera,surfaceCrew,suitLayer,cabinCrew,deflect,stoneCap:(x,y,z)=>m?.contactSites&&m.contactStamp?stoneTop(stoneContacts(x,y).rocks,x,y,z):z,stones:(x,y)=>m?.contactSites?steppingStones(x,y):[],get accelerated(){return !!renderer}}
 })()

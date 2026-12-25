@@ -77,7 +77,7 @@ async function software(){
  ship=new Image();ship.src='ship.png'
  parked=new Image();parked.src='parked.png'
  await Promise.all([ship.decode(),parked.decode()])
- worker=new Worker((mobileDisplay?'world.js?mobile&v=306':'world.js?v=315')+(globalThis.earthBoot?.land?'&land':''))
+ worker=new Worker((mobileDisplay?'world.js?mobile&v=418':'world.js?v=418')+(globalThis.earthBoot?.land?'&land':''))
  const coast=alpine.coast().slice(),islands=alpine.islands().slice()
  // A reduced climate field is enough for software flight. Copy once,
  // never transfer the engine's memory or send a survey per frame.
@@ -417,7 +417,7 @@ function horizon(p,alpha){
 function sceneLayers(){
  const layers=[],alpha=alpine.weight(flightView()),surface=$('alpine')
  if(!mobileDisplay){
-  if(alpha<1||alpine.openSky?.(flightView()))layers.push([gpuRender?$('gpu'):buffer,1])
+  if(alpha<1||alpine.openSky?.(flightView())||alpine.beyond?.(flightView())>0)layers.push([gpuRender?$('gpu'):buffer,1])
   if(previewSky?.shown)layers.push([previewSky.layer,+previewSky.layer.style.opacity])
   if(alpha>0)layers.push([surface,alpha,surface?.style.filter])
  }
@@ -638,7 +638,7 @@ function draw(){
   horizon(fresh,alpha)
   if(gpuRender){
    frame=fresh
-   if(alpha<1||alpine.openSky?.(fresh))gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
+   if(alpha<1||alpine.openSky?.(fresh)||alpine.beyond?.(fresh)>0)gpuRender(frame,W,H,!fresh.mirror&&!fresh.surfaceCrew&&!firstPerson&&!s.walk)
   }else{
    if(alpha<1)requestScene()
    if(alpha<1&&scene){

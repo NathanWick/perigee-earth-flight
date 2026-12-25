@@ -3,7 +3,7 @@
 // Male or female, how grown, and what it carries on its head. All of it
 // follows from an animal's identity, its species and its size, so nothing is
 // saved and every player, corpse, pet and score sees the same individual.
-// The species' ways are data: sexRows in source/ecology.mjs.
+// The species' ways are data: `life` in its record, docs/casts.md.
 namespace sexes {
 using lives::Horn;
 enum { Female, Male, Both };

@@ -41,9 +41,9 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `is` | The **type** it is one of. It inherits everything from there |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part` or `ability` |
+| `kind` | `creature`, `object`, `part`, `ability`, `place` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
-| `group` | One of eleven broad groups, such as `grazer` or `hunter` |
+| `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
@@ -52,6 +52,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |
 | `habits` | Up to four of its own, in the words below |
 | `voice` | Up to eight notes in hertz, 0 is a rest |
+| `life` | How a kind lives in the wild, below. The engine's own animals are made of it |
 | `lore` | What players learn about it, below. Every creature needs it |
 | `wild` | The exact name of a built-in animal, which the engine then draws. Instead of a `body` |
 
@@ -84,7 +85,46 @@ The built-in animals have their lore in `public/casts/mammals.json`, `birds.json
 
 ### Deciding
 
-There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate` and `young`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. The code is `public/cast-mind.js` for games and `source/minds.h` for the wild.
+There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate`, `young` and `build`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. `build` belongs to a family that lives at a place (below). The code is `public/cast-mind.js` for games and for families, and `source/minds.h` for the wild.
+
+### How a kind lives in the wild
+
+`life` says what the engine needs to know about its own animals: where they stay, how many keep together, how they flee, what they find to eat, how fast they go, their antlers, calls and prints. `source/ecology.mjs` works out the engine's table from it. Every field may be left out, unless it says needed. A cast can carry a `life`, but in a game the actor goes by `speed`, `nature` and `drives` so far.
+
+| Field | What it is |
+| --- | --- |
+| `reserve`, `home`, `roams` | Needed. The named reserve with some of them, where they sleep, metres they wander |
+| `form`, `party` | Needed. How they keep together and `[fewest, most]` in a reserve. `solo` means `[1, 1]` |
+| `diet`, `menu`, `active` | Diet and time of day are needed. The menu lists what it finds |
+| `response`, `wary`, `trust` | Needed: `shy`, `curious` or `bold` to people. How far off it minds them, how readily it takes to one |
+| `habitat`, `tracks` | Needed. One line each for the guide |
+| `breathes` | Only for what lives in water: `air` or `water` |
+| `walk`, `run` | Metres a second. Needed, unless it has `wings` and flies |
+| `wings` | `style`, `low` and `high` in metres, `pace`, `loop`, seconds `aloft` and at `rest` |
+| `escape`, `play`, `watch`, `team`, `fierce` | How it flees, and 0 to 1 for the others |
+| `group`, `apart` | How many keep company in open country, and metres between two groups |
+| `names`, `males`, `dimorphism`, `grow`, `horn`, `points`, `sack`, `udder` | Male, female and young: names, share, size, horns |
+| `calls`, `foot`, `scat` | Voice, print and droppings |
+| `quarry` | `[lightest, heaviest]` kilograms it catches, if the usual rule is wrong for it |
+| `territorial`, `giant`, `pet`, `shelf` | It keeps others off, is one of the largest, is a dog or cat at home, stands on another shelf of the guide |
+
+**Who eats whom** is never written down by species. A hunter takes everything of the groups in its `hunts` that is light enough: up to 1.3 times its own weight, or 8 times when it hunts as a pack, pride, coalition or colony, and nothing below a twentieth of its weight unless it is small itself. Another hunter must be much lighter. Land hunters take water animals only if their `diet` is `fish`. An animal without a `group` is hunted by nobody. So a new animal has its hunters and its prey the moment it has a group and a weight.
+
+### Changing a built-in animal without a build
+
+A record of kind `change` says what is different about one of the game's own animals. The real lions of the open world then live by it:
+
+```json
+{"id":"kindLion","name":"Kind lion","kind":"change","wild":"Lion",
+ "life":{"run":15,"fierce":0.1,"quarry":[1,20]},"hunts":["bird"],"nature":{"bold":[0,0.2]}}
+```
+
+- It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others nobody's animals change.
+- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives` and `life`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
+- Everybody's prey is worked out again, so a lighter elephant gets new hunters. That takes about a millisecond, once.
+- `public/animal-kinds.js` does it, with the same code that `source/ecology.mjs` and `source/natures.mjs` use for the build, and `source/given.h` takes the numbers in the engine. The page loads it only when a change is asked for.
+
+To change one for good and for everybody, edit its record in `public/casts/`, run `node source/ecology.mjs` and `node source/natures.mjs`, and rebuild the engine with `sh source/forge.sh`. What several kinds share belongs in a type, as with `dog` and `cat` in `mammals.json`.
 
 ### Abilities and habits
 
@@ -102,6 +142,24 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 - `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability).
 
 A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
+
+**Crafts** are abilities that work on land, water and wood: `swim` (`speed`, `sink`), `gnaw` (`pace`, centimetres of trunk in ten minutes), `carry` (`kg`, `slow`) and `place` (`seconds`). Any animal can have them, with its own numbers, under `abilities` like the others. They have no moment of their own (`every`, `do`): a drive such as `build` puts them to use. They are in `crafts` in `public/cast-skills.js`.
+
+### Places and families
+
+A `place` is where a family lives in the open world. It has no body and inherits nothing. `public/casts/beavers.json` is the example.
+
+```json
+{"id":"roseBrook","name":"Beaver Brook","kind":"place","type":"home","at":[3580,170],
+ "land":{"brook":{"route":[[3490,-20],[3580,120],[3610,270]],"wide":6,"fall":0.012}},
+ "family":[{"who":"beaverMale"},{"who":"beaverFemale"},{"who":"beaverMale","size":0.74}]}
+```
+
+- `at` and `route` are metres east and north of the village. The route runs from the spring to the mouth, 2 to 40 points. `wide` is 6 to 60 m, `fall` the drop for each metre.
+- `family` is 1 to 8 creatures of the same cast. One that has a `build` drive also needs `gnaw`, `carry` and `place`.
+- Nothing says where the dam goes or when it is built. The family looks along the stream for a narrow, slow and shallow stretch with trees close by, and builds whenever `build` weighs more than its other needs.
+- A solo world gets the places of the casts that ship with the game, except where the player has built or dug. Rooms and `/world` have none.
+- Before you ship a place, try it on both kinds of land with `source/test-colony.mjs`. A dam less than about 224 m below the spring holds no water.
 
 ### Shapes
 
@@ -135,4 +193,4 @@ Tables are made on first use. A new one needs a numbered file in `drizzle/`, `IF
 
 ## Tests
 
-`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records).
+`node source/test-lore.mjs` (every creature tells players about itself), `node source/test-lives.mjs` (how the built-in animals live, who eats whom), `node source/test-changed-animals.mjs` (changing one while the game runs), `node source/test-casts.mjs` (checks, types, skills, minds, work limit), `node source/test-cast-tables.mjs` (tables, API, indexes) and `node source/test-one-offs.mjs` (nothing new outside the records). `node source/test-colony.mjs` runs every family that ships with the game for years, on both kinds of land.

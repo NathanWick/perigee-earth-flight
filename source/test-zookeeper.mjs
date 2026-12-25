@@ -3,20 +3,20 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import {fieldNotes} from './field-notes.mjs'
+import {records} from './records.mjs'
 const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
 m.prepare();m.bake();m.mythicalEnabled(1);m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const {species,lifeProfiles}=Function(read('public/wild.js','utf8')+read('public/lives.js','utf8')+';return {species,lifeProfiles}')()
 assert.equal(lifeProfiles.length,species.length)
-assert.equal(fieldNotes.length,species.length)
+const kinds=records(species)
 const {data:pixels,info}=await sharp('public/animals.webp').ensureAlpha().raw().toBuffer({resolveWithObject:true})
 assert.equal(info.width,12*184)
 assert.equal(info.height,Math.ceil(species.length/12)*122)
 const portraits=new Map()
 for(const [i,name] of species.entries()){
  const p=lifeProfiles[i]
- assert.deepEqual([name,p.habitat,p.tracks],fieldNotes[i])
+ assert.deepEqual([name,p.habitat,p.tracks],[kinds[i].wild,kinds[i].life.habitat,kinds[i].life.tracks])
  assert(p.form&&p.response&&p.habitat&&p.tracks,name)
  assert.equal(m.territory(i),1)
  assert(Math.abs(c[152]-p.scale)<.001&&Math.abs(c[153]-p.radius)<.001,name)

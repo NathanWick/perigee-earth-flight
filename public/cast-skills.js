@@ -27,6 +27,14 @@ globalThis.castSkills=(()=>{
    every:'@every',if:{hurt:1},do:[{heal:'@amount'}]},
   burst:{name:'Burst',about:'Blows up when nearly beaten',settings:{size:n(1,20,6),damage:n(0,1000,40),below:n(.05,1,.25)},
    every:3600,if:{hurt:'@below'},do:[{blast:'@size',damage:'@damage'}]}}
+ // Crafts: what an animal can do with land, water and wood. They have settings
+ // like any ability, and a drive such as `build` puts them to use, so they have
+ // no moment of their own. Colonies (colony.js) work by them.
+ const crafts={
+  swim:{name:'Swim',about:'Crosses water instead of going round it',settings:{speed:n(.1,20,1),sink:n(0,1,.6)}},
+  gnaw:{name:'Gnaw',about:'Cuts wood with its teeth. Pace is centimetres of trunk in ten minutes',settings:{pace:n(.1,50,2)}},
+  carry:{name:'Carry',about:'Takes one thing along. Kg is the most it can hold, slow what is left of its speed',settings:{kg:n(.01,5000,5),slow:n(.1,1,.7)}},
+  place:{name:'Place',about:'Lays what it carries into something it builds',settings:{seconds:n(1,600,35)}}}
  const near=['prey','hunter','friend','player','anyone']
  // The words a habit may use: what each takes, with its limits.
  const verbs={harm:n(0,1000),push:n(0,30),leap:n(0,25),beam:color(),scare:n(1,60),gather:n(1,60),heal:n(0,500),blast:n(1,20),voice:{flag:true},learn:{ability:true},forget:{ability:true}}
@@ -116,5 +124,5 @@ globalThis.castSkills=(()=>{
   }
   return {step,get spent(){return spent},get behind(){return behind}}
  }
- return {abilities,near,verbs,check,checkSettings,fit,runner}
+ return {abilities,crafts,near,verbs,check,checkSettings,fit,runner}
 })()
