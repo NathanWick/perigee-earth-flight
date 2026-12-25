@@ -47,6 +47,23 @@ globalThis.things=(()=>{
   for(const [kind,k] of kinds)if(k.near&&!skip.includes(kind))for(const o of k.near(x,y,r)){o.kind??=kind;o.mass??=Infinity;list.push(o)}
   return list
  }
+ // Which one it is, for as long as it exists. Outlines are made anew every time
+ // they are asked for, so whoever wants to find the same one later keeps this.
+ const numbers=new WeakMap();let numbered=0
+ const number=o=>{if(!numbers.has(o))numbers.set(o,'n'+ ++numbered);return numbers.get(o)}
+ function who(o){
+  if(o.titan!=null)return o.titan+'/'+(o.part??'')
+  const id=o.id??o.ref?.id
+  if(id!=null)return id
+  const owner=o.rig?.rover||o.car||o.actor
+  return owner?number(owner):null
+ }
+ // The one of a kind that was known as `id`, looked for around its last place.
+ function again(kind,id,x,y,r){
+  let best=null
+  for(const o of kinds.get(kind)?.near?.(x,y,r)||[])if(who(o)===id&&(!best||Math.hypot(o.x-x,o.y-y)<Math.hypot(best.x-x,best.y-y)))best=o
+  return best
+ }
  // Once a frame, tell the engine what stands or moves about the player. It adds
  // the trees, rocks, ore and builds, and stops whoever walks into any of them:
  // the player, animals and people all ask it the same question.
@@ -451,5 +468,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

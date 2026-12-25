@@ -2,7 +2,7 @@
 import {readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
 import {m} from './earth-fixture.mjs'
-const code=['climate','layers','atmosphere'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['climate','matter','layers','atmosphere'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const load=Function('globalThis','skyTime','skyRules',code+'\nreturn globalThis.atmosphere')
 const files=new Map(),store={localStorage:{getItem:k=>files.get(k),setItem:(k,v)=>files.set(k,v)}}
 const sky={utc:Date.UTC(2025,0,1),speed:1},rules={calm:true}
@@ -183,7 +183,7 @@ systems.step(60,null,m)
 const [impact,blast]=systems.state().clouds.slice(-2)
 assert.equal(impact.family,'Meteor smoke')
 assert.equal(blast.family,'Blast plume')
-assert(blast.life<=1800&&blast.r>impact.r)
+assert(blast.life<=1800&&blast.z>impact.z)
 for(const c of [impact,blast])assert(c.z>c.z0&&c.r>c.r0&&c.x!==c.x0&&!c.water)
 console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
 
@@ -227,6 +227,6 @@ console.log('Thunderstorm water, meteor smoke and blast dispersion passed')
  // A hard wind also tears it. What is gone is booked as dispersed.
  const r0=c().r0,spent=air.state().totals.dispersed
  host.shockwave={active:true,sweep:()=>[0,0,.2]};pass(3);host.shockwave.active=false
- assert(c().dust<.65*dust&&c().r0>r0&&Math.abs(air.state().totals.dispersed-spent-(dust-c().dust))<1e-6&&air.valid(air.state()),'thinned and spread: '+c().dust/dust)
+ assert(Math.abs(c().dust*c().r0**2-dust*r0**2)<1e-3*dust*r0**2&&c().r0>1.15*r0&&Math.abs(air.state().totals.dispersed-spent-(dust-c().dust))<1e-6&&air.valid(air.state()),'thinned and spread: '+c().dust/dust)
  console.log('Smoke that sinks and is blown aside passed')
 }

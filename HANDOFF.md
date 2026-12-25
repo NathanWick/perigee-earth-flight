@@ -10,6 +10,13 @@
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
 - Measure: `node source/bench-input.mjs [another build's public folder]`. Test: `node source/test-glide.mjs`.
 
+## Markers
+
+- `public/waymarks.js` marks whatever is under the crosshair and shows it in the world, on both compasses, the minimap, the chart panel, the Earth Map of `god.js`, “Take me to” and for friends. Controls: Shift + M, X + D-pad left, and Markers on the quick wheel. The name `markers` is taken in `expedition.js`.
+- It knows no kinds. The line of sight starts at the drawn camera and meets the ground (`drawHeight` beyond 140 m), water, `solidRay`, then outlines from `things.around` through `aiming.pick`. A new kind that answers `near` can be marked and is followed as soon as `things.who` can tell its members apart. `things.again` finds one near its last place.
+- Markers live in memory only (Nathan, 2026-12-25: they clear on reload). `stage` carries them over a planet trip.
+- Friends get `marks` in the check-in, slot 27: number, world, place, kind and animal. The kind is one plain word and the friend's own game names it, so nobody can send text this way. Run `node source/test-waymarks.mjs`.
+
 ## Animals on the maps
 
 - `public/animal-map.js` answers who lives around the player and draws them on the minimap (300 m), the chart panel and the Earth Map of `god.js` (500 m). `read()` joins three sources: `trail.nearby()` beside the player, `wildHome` and `wildGround` for herds farther off (nobody is woken), and the pens of the zoos, farms and towns through their `populate`. A new kind of pen only needs to answer `populate`.
@@ -17,6 +24,12 @@
 - The engine follows the camera, so while a map is open the last look beside the player counts.
 - One kind close together on the map shares a picture with its number. The full map names only the closest group of each kind. Pictures move aside on a line where there is no room. Bugs are left out because they live everywhere by the hundred.
 - A quarter of the herds is asked again every half second. Run `node source/test-animal-map.mjs`.
+
+## Tool grades, wear and dev mode
+
+- Grades and prices are data in `makings.care`, the rules are in `public/tool-care.js`, the look is in `public/tools.js` (uniforms `metal_` and `care_`). How to add a tool: docs/things.md, "Grades and wear of tools".
+- Dev mode (Start, Dev lab, Standard tools) keeps the plain tools without wear. It is on wherever Unlimited materials applies and on the owner's linked computer. Shared worlds have no free materials, so visitors get grades and wear there.
+- `goods.kit` in the pack is new in build 400. It is one more entry among the goods, which older pages load and write back unread.
 
 ## Held tools and the player's own hands
 
@@ -87,6 +100,16 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - Ducks, swans and flamingos have two shapes: their `Stand` on the ground and the water, and the shared body in the air (`source/birds/waterfowl.h`). `avian::pose.open` decides which is drawn. Between flights they live like any land animal, `skyway::shore` is the shallow water or bank where each comes down, and chicks stay behind (`skyway::grown`).
 - A bird of a few pixels is `avian::mark`. Wingbeats are part of `stir`, so the shared update rule draws them often enough.
 - Test with `node source/test-birds.mjs` and `node source/test-waterfowl.mjs`. Bake `source/rest-shapes.mjs` and `source/gallery.mjs --animals` after changing a body.
+
+## The tool wheel
+
+- `public/tool-wheel.js` owns it: 12 fixed `places` in four groups. A place has `tool`, a number from `belt` in `public/trail.js`, or `modes`, each with its own `tool` and, for the laser and the torch, `set`, the word `trail.select(tool, set)` takes. A place with `tool:null` is drawn faded and can't be taken. A new tool gets its number in `belt` first, then a place here. Don't move places: players learn where they are.
+- Pictures come from the buttons in `#belt`, which stays in the page on phones too, only hidden.
+- `trail.equipped` is the belt number in hand and `trail.setting` its mode. `trail.select` with a mode name goes straight to that mode. Without one it still steps.
+- Controller: LB held for 240 ms on foot (`quickMenu` in `public/controller.js`). A shorter press still steps along the belt, and RB on top opens the quick wheel. Legs that were already moving go on. The stick that pointed is ignored until it is let go (`spent`).
+- Keyboard: U held for 240 ms, or the middle mouse button. A short U is sent on to the game as an ordinary press, which opens Travel.
+- Phones: `#handTool` opens it, by tap or by a slide onto a tool. There is no tray any more. Crouch sits beside the wheel.
+- Test in the running game: `node source/test-tool-wheel-play.mjs`.
 
 ## Running is the keyboard's ordinary pace
 
@@ -307,6 +330,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Weight: `things.heave(kg)` is the one pace for all that is held, carried or swung. `things.drag()` makes a load trail a turn, `things.swingTime(kg)` and `things.ease(t, slow)` time doors and lids, `things.gear` holds the weights of the hand tools, and `Heft` in camp.h reads the pace as `pilot[68]`.
 - Hits: `things.blow(kg, hard)` gives the camera kick (`motionFx.knock`, off with reduced motion), the controller's rumble (`instruments.thump`) and how far the edge stops, which goes to `m.toolBite`. The pause is in the picture of the arm only. No input waits for it, and walking with a load is not slower.
 - Steps up and down: `footfalls` in alpine.js runs on the walk tick and plans each boot wherever the ground has an edge (rocks, logs, loose things). As a boot leaves the ground it picks a spot that carries the whole sole (`foothold`), lifts before the toe gets to the edge (`route`), and stays where it lands. The hips and the lens follow the line between the holds (`a.steps.line`, `hang` in physics.js). Stairs, kerbs and cut blocks still belong to `walkTread`, and level ground has no plan. `treads` in parkour.js slows the walk before a single step, the more the higher it is (`oneStep`). `takeBoots` and `landedAt` hand the boots to a climb and back.
+- The player is strong (Nathan, build 405): all physics still act, but nothing takes speed from legs that push. No slowing on hills, snow or in bushes, no sliding back (`slopeStep` only acts on somebody who stands still or walks over the edge of a cliff), five times the grip against wind and water (`carrying`). Only stairs and single steps set a pace, at least 6.5 m/s for a runner and 2 m/s for a walker. Don't add a new slowdown for the ground.
+- `settleBoots` in alpine.js gets the last word on boots and hips. The stride, planned footholds (walking only, off above 5.4 m/s), stairs and climbs each say where they want them. When the source changes, or one makes a jump, the difference is kept as a gap that closes within a tenth of a second or two, over a rock and not through it. `hangBoots` keeps every leg at its length. `evenSlope` keeps `walkTread` off hillsides.
+- Run `node source/test-hills.mjs` after any change to walking: speeds uphill and downhill, and how far a boot moves from picture to picture.
 - Plan only for things and edges, never for a hillside. `lie` in `footfalls` is the land from one hold to the next without its edges, and every height of a swing or of the hips is measured from it. A long stride (the Moon, a sprint) covers up to 6 m, so it follows the stride until 2.6 m before it lands. Test on slopes and with `groundId` 1 and 2: `source/test-legs.mjs`.
 - A rock has only one shape, for the eye and for the boot: `stoneTop` asks `m.rockTread`. The radius and height in `contactSites` only say that one is near. Never stand on a dome made from them.
 - Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
@@ -491,7 +517,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 ## Build 275 · Smoke, fallout and storms last 10 to 30 minutes
 
 - `lifetime(kind,g)` in `public/atmosphere.js` still holds every length, in seconds of world clock: smoke 5 to 30 minutes by power, ash and fallout 18 to 30, a tornado's cloud 20. This replaces the shorter times of build 270.
-- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life, quickly at first (`spreadTime`). Each plume stays one small record in the save.
+- Dry smoke drifts with a small share of the wind (`linger`) and widens for its whole life. How wide and how thin comes from `matter.gas` in `public/matter.js`, the one rule for every gas: `wider(f)` for its size, `depth(load, f)` and `veil(depth)` for its opacity. What it holds is shared over the area, so nothing gets more smoke by growing. A puff whose size something else decides (flames, blows, landing jets) asks `seen(depth, from, now, load)`. Water clouds are not part of it, they thin by raining. Check with `node source/test-gas.mjs`. Each plume stays one small record in the save.
 - `thin()` keeps wide smoke cheap. One plume may cover `plumeShare` screens and all smoke together `smokeShare`. Above that, cards ease out one by one and the rest get denser. When the sky holds `dryLimit` plumes, the oldest fades over `leaveTime` instead of blinking away.
 - A called haboob arrives at full speed, stands over the player between `inside` and `outside` at `stay` metres a second, then lifts at full speed (`haboobPath` in `public/physics.js`). Shared rooms keep the old single-speed path, so every version agrees there. A tornado from the weather menu lasts 15 minutes, one from the events menu 10.
 - Falling ash is laid down at most every 8 minutes, because each time redraws the ground.
@@ -659,7 +685,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - `parkour.limbs(s)` gives hand and boot targets on the real edge. `grips` in `alpine.js` passes them in `pilot[48..63]` (`camp.h`) and to the third-person rig. Tools are hidden while the hands are busy.
 - Boulders are floors: `stoneCap` in `alpine.js`, used by `height()`, `forge.js` and the climb. A new kind of obstacle needs a floor in `surface()` or a contact in `clear()`.
 - Low gravity: `footTempo(q)` in `universe.js` is the square root of gravity against Earth (Moon .41, Mars .62). It slows the stride clock, landings, climbs and falling arms (`pilot[63]`). `footLope` is the float in each stride. Travel speed, jump height and Earth are unchanged. A new player animation with its own clock should use `footTempo` too. Run `node source/test-low-gravity.mjs`.
-- A sprint reads the ground ahead: `parkour.pace` in `run()` lowers the speed before three or more treads in a row (up and down) and on steep hillsides, then lets it rise again over a stride or two. It only slows a sprint, and open ground is unchanged. The floor is 4.1 m/s because `walkTread` in `alpine.js` takes two treads at a time from 3.9 m/s.
+- A sprint reads the ground ahead: `parkour.pace` in `run()` lowers the speed before three or more treads in a row (up and down) then lets it rise again over a stride or two. Hillsides don't count, however steep: a riser stands alone between level samples (`lie` in `treads`). Open ground is unchanged. The floor is 4.1 m/s because `walkTread` in `alpine.js` takes two treads at a time from 3.9 m/s.
 - A runner hops low logs and stones (`hop`) at an even pace. A post that only a shoulder would hit is found with `shift` in `plan`, and `hold` and `mirror` put the right palm on it.
 - Run `node source/test-parkour.mjs` and `node source/test-sprint-surfaces.mjs`.
 
@@ -673,7 +699,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## City street things
 
 - The bushes by the houses are things too (`Hedge`, number 9, one per bush). One blow clears one with state 4 and pays the usual kindling through `collectBrush`; vehicles lay them flat. The save entry is the same 237. A new thing needs a number in `What`, a row in `wares` and a line in `stuff`.
-- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves.
+- `solidRay` in `source/solids.h` says how far a straight line gets. Rounds, looks and the sight ask it, so a new solid thing stops them without any code of its own. `softAt` is the same for leaves, which hold nobody back.
 - In solo worlds, lamps, traffic lights, benches, bins, hydrants, stalls, planters and parked cars break. `public/collapse.js` keeps the hits (never saved) and `forge.smash` writes one edit, `[id,x,y,0-4,237]`: the square metre of the thing, then 0-3 for the way it fell (east, north, west, south) or 4 once its remains are cleared. `forge.shared` stops it in rooms and /world.
 - The engine keeps them in `broken` in `source/metro.h`, at most 12,000 per world. `Mark` tags each thing's boxes while a street scene is built, and `wreck` turns them a quarter turn or squashes them. While `public/metro.js` plays the fall, `metroHold` hides the remains.
 - A thing's address is its square metre, so changing the layout of `curbLine` or the parks leaves saved entries without a thing. They are then ignored.
@@ -900,7 +926,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 ## Co-op: what friends share
 
 - `/api/crew` answers 400 to a request it can't read, and stores none of it. `crewRefused` in `public/coop.js` then sends no poses for a few seconds, then one queued action at a time, and drops only the one at fault (`forge.refuse`, `liveWorld.refuse`). Before this one bad number ended the connection for good. Anything new in the packet still needs its check in `worker/session.js` first.
-- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins and 26 the wood in both arms. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
+- Optional parts of a pilot's snapshot are 21 motion, 22 the vehicle being driven, 23 standing vehicles, 24 the stance, 25 the way since the last check-ins, 26 the wood in both arms and 27 the player's markers. On foot, value 13 is the heading of the parked ship, or 99 for none on this ground.
 - `public/crew-motion.js` makes friends move evenly. Each game records its own walker every 62 ms: place, heading, speed and the whole pose its player would see from outside (`takeBody` in `alpine.js`, 120 numbers, sent as changes). Each check-in carries the last two stretches. The other games play it back on the sender's clock, 0.4 to 0.7 s late, wait when nothing newer has arrived, and never jump except for travel. Read a friend's place with `crewMotion.pose(peer)`, not from `peer.a`.
 - `crewRig` in `earth.cpp` puts `summits::friendBody` on the pilot rig, so a new pose or tool shows for friends by itself. A new number the pose needs takes a free slot after 114: 105 to 107 are how the axe and the longsword strike, 108 to 114 are what both arms hold (`carry::cargo`).
 - `inHands` in `camp.js` is the wood a player carries, measured from the feet. Friends draw it there and leave out the pieces it came from (`guestHolds`). A plan for a new piece stays private.

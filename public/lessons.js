@@ -41,7 +41,7 @@ function lessonSite(m,x,y,reach=140){
 function lessonList(){
  const hand=()=>fieldcraft.building
  const wheel='{LB + RB|Tab|Menu}'
- const tool=(name,key,ready)=>({say:'Take out the '+name+' with {LB / RB|'+key+'|the tool bar}',done:ready})
+ const tool=(name,key,ready)=>({say:'Take out the '+name+' with {LB / RB, or hold LB for all tools|'+key+', or hold U for all tools|the tool button}',done:ready})
  const logs=(n,why)=>({
   skip:()=>fieldcraft.unlimited||fieldcraft.logs>=n,
   say:()=>why+' takes '+n+' logs. You have '+fieldcraft.logs+'. Aim at a tree and hold {RT|Click|Chop} to fell and trim it, then {LT|/|Split} cuts it into logs. Walk over them',
@@ -118,7 +118,7 @@ function lessonList(){
    tool('pickaxe','6',()=>trail.pickaxe),
    {say:'Walk up to rock or glowing crystals and hold {RT|Click|Mine}',done:b=>b.saw('mine')},
    {say:'Keep going. Crystals drop ore you can pick up',done:b=>b.saw('mine')}
-  ],end:'Ore goes in your backpack'},
+  ],end:'Ore goes in your backpack. Tools wear with use, and Crafting repairs and upgrades them'},
   {id:'garden',name:'Grow a garden',note:'Till, sow and harvest',icon:'garden',solo:true,steps:[
    {say:'Take out the hoe: '+wheel+' › World › Garden hoe, or {the tool bar|Shift + J|the tool bar}',done:()=>!!garden.walking},
    {say:'Aim at bare soil and hold {RT|Click|Till}',done:b=>b.saw('till')},

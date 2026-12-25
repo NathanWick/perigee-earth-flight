@@ -569,11 +569,12 @@ function landingDust(p,pen=ctx){
   const [u,v,d]=toBasis(p.basis,[eye[0]+dx,eye[1]+dy,dz+lift-p.h])
   if(d<1.4||Math.abs(u)>d*(W/f*.5+.62)||Math.abs(v)>d*1.15)continue
   const k=f/d,cx=W*.5+k*u,cy=H*.5-k*v
-  const fade=power*light*(burst?smooth(0,.07,age):smooth(0,.14,phase)*(1-smooth(.32,1,phase)))
+  const open=.98+phase*3.1+age*.62
+  const fade=power*light*(burst?smooth(0,.07,age):smooth(0,.14,phase))*(grit?1-smooth(.32,1,phase):matter.gas.seen(7,.98,open,1-phase**3))
   if(grit){
    pen.globalAlpha=.85*fade*(1-smooth(0,.44,age));pen.fillRect(cx,cy,Math.max(1,k*.041),Math.max(1,k*.028))
   }else{
-   const r=k*(.98+phase*3.1+age*.62),ry=r*(airless?.16:smoke?.65:burst?.31:.36)
+   const r=k*open,ry=r*(airless?.16:smoke?.65:burst?.31:.36)
    // Ground contact stays low. Smaller wisps roll over the leading edge.
    if(smoke){
     const turn=phase*5+i+age*1.7
@@ -681,7 +682,7 @@ function draw(){
  globalThis.worldEvents?.guide?.(p)
  if(typeof trail!=='undefined')trail.draw(p)
  globalThis.fieldGuide?.frame?.(p)
- globalThis.marksman?.draw(p);globalThis.games?.marks(p)
+ globalThis.marksman?.draw(p);globalThis.games?.marks(p);globalThis.recipePin?.frame(p);globalThis.waymarks?.draw(p)
  if(typeof giants!=='undefined')giants.draw(p)
  speedFX(p)
  if(!s.trip&&!s.walk)entry(p)
@@ -807,8 +808,9 @@ function jet(buffet){
 let compassHeading,compassSize
 function compass(){
  let c=$('compass'),ink=c.getContext('2d'),w=c.width/2,hd=((s.yaw+(s.walk?0:s.orbitYaw||0))/RAD%360+360)%360
- if(hd===compassHeading&&w===compassSize)return
- compassHeading=hd;compassSize=w
+ const marks=globalThis.waymarks?.ticks()||[],key=hd+marks.map(m=>'/'+m.color+Math.round(m.turn*400)).join('')
+ if(key===compassHeading&&w===compassSize)return
+ compassHeading=key;compassSize=w
  ink.setTransform(2,0,0,2,0,0);ink.clearRect(0,0,w,58);ink.textAlign='center'
  let step=w/102
  for(let i=Math.floor((hd-54)/5)*5;i<=hd+54;i+=5){
@@ -820,6 +822,12 @@ function compass(){
    ink.fillStyle='#fafcff'
    ink.fillText(['N','E','S','W'][a/90]||String(a).padStart(3,'0'),x,22)
   }
+ }
+ for(const m of marks){
+  const off=((m.turn/RAD-hd)%360+540)%360-180
+  if(Math.abs(off)>50)continue
+  const x=w*.5+off*step
+  ink.fillStyle=m.color;ink.beginPath();ink.moveTo(x-5,45);ink.lineTo(x,38);ink.lineTo(x+5,45);ink.lineTo(x,52);ink.fill()
  }
  ink.fillStyle='#83eaff';ink.beginPath();ink.moveTo(w*.5-4,52);ink.lineTo(w*.5,45);ink.lineTo(w*.5+4,52);ink.fill()
 }
@@ -2094,6 +2102,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.beamMode==='Trench'){if(!e.repeat)forge.trench.choose();e.preventDefault();return}
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.spadeMode==='Level'){if(!e.repeat)forge.grade.choose();e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&!e.shiftKey&&globalThis.playControls?.key(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyM'&&globalThis.waymarks){e.preventDefault();waymarks.mark();return}
  if(!paused&&!panel&&globalThis.garden?.groundKey(k)){e.preventDefault();return}
  if(!paused&&!panel&&!e.ctrlKey&&e.shiftKey&&k==='KeyP'&&globalThis.fieldPhone){
   e.preventDefault();if(!e.repeat)fieldPhone.toggle();return

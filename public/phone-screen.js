@@ -19,21 +19,14 @@ globalThis.phoneScreen=(()=>{
  more.id='timberMore';more.textContent='•••';more.setAttribute('aria-label','More timber tools')
  more.onclick=()=>more.setAttribute('aria-expanded',String(body.classList.toggle('timber-more')))
  $('joinTools')?.after(more)
- const open=on=>{
-  if(body.classList.contains('tray-open')===on)return
-  body.classList.toggle('tray-open',on)
-  tool.setAttribute('aria-expanded',String(on))
- }
- tool.onclick=()=>open(!body.classList.contains('tray-open'))
- low.onclick=()=>crouch()
- // Each tool answers its own button first, then the tray folds away with the
- // name of the tool, which the picture in the hand already tells.
- belt.addEventListener('click',()=>{if(api.on){open(false);clearNotice();refresh()}})
- addEventListener('pointerdown',e=>{if(!belt.contains(e.target)&&!tool.contains(e.target))open(false)},true)
+ low.onclick=()=>{toolWheel.close();crouch()}
+ // Tap or hold for the wheel. A thumb that stays down can slide to a tool.
+ toolWheel.button(tool)
+ // The picture in the hand already tells the name of the tool.
+ toolWheel.taken=()=>{if(api.on){clearNotice();refresh()}}
  let shown=null,seen=-1e9
  function refresh(){
   if(!api.on)return
-  if(use.hidden)open(false)
   const held=belt.querySelector('[aria-pressed=true]')||belt.firstElementChild
   if(held.id+held.title!==shown){
    shown=held.id+held.title
@@ -58,8 +51,8 @@ globalThis.phoneScreen=(()=>{
   setting.hidden=!touch.matches
   setting.setAttribute('aria-pressed',String(wanted))
   setting.textContent='Simple phone screen · '+(wanted?'On':'Off')
-  if(on){hud.append(note);belt.append(low);refresh()}
-  else{open(false);dock.insertBefore(note,after);low.remove()}
+  if(on){hud.append(note);toolWheel.element.append(low);refresh()}
+  else{toolWheel.close();dock.insertBefore(note,after);low.remove()}
  }
  setting.onclick=()=>{
   wanted=!wanted
