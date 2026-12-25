@@ -21,6 +21,8 @@ function overhead(east,north,z,pass){
   const material=bytes[i*16+15]
   if(pass==='waves' ? material<10||material>50 : material<210||material>214)continue
   const k=4*i
+  // Beyond the metre-fine rock a cave and its water are drawn in larger steps.
+  if(Math.max(Math.abs(data[k]),Math.abs(data[k+1]))>55)continue
   // A sloping top still covers half a square metre in plan view.
   const area2=Math.abs((data[k+4]-data[k])*(data[k+9]-data[k+1])-
                        (data[k+5]-data[k+1])*(data[k+8]-data[k]))

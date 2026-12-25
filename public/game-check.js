@@ -8,7 +8,7 @@ globalThis.gameCheck=(()=>{
  // Contacts with things a game did not place itself, by what games.js calls them.
  const world=['narrator','player','round','shot','blade','vehicle','part','solid','tree','stump','rock','ore','post','item','person','animal','titan','dragon','timber']
  const facts='who what name other by again team otherTeam friendly damage worth otherWorth kg at speed push seconds lost left free room carrying why outcome cause pet distance id type species sex stage mass antlers points horn trophy label metres kind driver value coins gave got good'.split(' ')
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready dealt refused fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god'.split(' ')
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -118,15 +118,17 @@ globalThis.gameCheck=(()=>{
   const show=list(row,5,1),end=list(shape({if:iff},['if']),8),results=list(shape({if:iff,title:text(40),text:text(160,true),tone:one(['good','bad',''])},['title','text']),10,1)
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
-  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),speed:span(0,60),team,by:team,home:place}
+  const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-400,400),3,2),near:place,ring,otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),speed:span(0,60),team,by:team,home:place}
+  const site=shape({find:one(['water']),name,within:num(20,600),reach:num(0,100)},['find','name'])
   const lone=(v,at)=>{
    if(!plain(v))return
    if(has(v,'kind')===has(v,'animal'))bad(at,'needs either kind or animal')
+   if(has(v,'otherwise')&&!(has(v,'ring')&&has(v,'near')))bad(at,'otherwise needs ring and near')
    if(has(v,'when')&&!has(v,'animal'))bad(at,'when only chooses among animals')
    if(has(v,'animal')&&!has(v,'ring'))bad(at,'an animal needs a ring')
    if(has(v,'rack')&&has(v,'grid')||plain(v)&&Array.isArray(v.grid)&&v.grid[0]*v.grid[1]>40)bad(at,'a pattern has at most 40 pieces')
   }
-  const layout=list((v,at)=>{shape(fields)(v,at);lone(v,at);if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')},40)
+  const layout=list((v,at)=>{if(plain(v)&&has(v,'find'))return site(v,at);shape(fields)(v,at);lone(v,at);if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')},40)
   const target=(v,at)=>{
    const {at:spot,name:_,rack,grid,gap,rise,...rest}=fields
    shape({...rest,after:num(3,600,true),hidden:flag},['count'])(v,at);lone(v,at)

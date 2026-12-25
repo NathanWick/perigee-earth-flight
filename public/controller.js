@@ -1028,6 +1028,14 @@ const pad=(()=>{
    if(pocketPhone.button(hit))return {x,y,look,pitch,lift:air?+btn[0]-btn[1]:0,boost:running,quick:false}
   }
   if(globalThis.mounts?.active){
+   if(mounts.driving){
+    // At the reins of something big: the stick walks it, the triggers strike.
+    if(pressed[3]){mounts.off();walkReset();ready=false;return}
+    for(const [i,kind] of [[7,'hammer'],[6,'sweep'],[0,'stomp'],[5,'both']])if(pressed[i]&&!(i===5&&btn[4]))mounts.strike(kind)
+    if(pressed[1])mounts.key('KeyR')
+    if(pressed[14])handlers.KeyV()
+    return {x,y,look,pitch,lift:0,boost:running,quick:false}
+   }
    if(pressed[3]||pressed[0]){mounts.off(!pressed[3]);walkReset();ready=false;return}
    if(pressed[7])mounts.next()
    if(pressed[14])handlers.KeyV()
@@ -1186,6 +1194,7 @@ const pad=(()=>{
      companions.arm(true)
      companions.pointer({button:0,pointerType:'gamepad',clientX:innerWidth/2,clientY:innerHeight/2,preventDefault(){}})
      companions.arm(false);return motion
+    }else if(pressed[12]&&globalThis.mounts?.ask?.()){return motion
     }else if((pressed[12]||pressed[13])&&typeof trail!=='undefined'&&trail.resizeShovel?.(pressed[12]?1:-1)){
      sizeHold={button:pressed[12]?12:13,at:now+330}
      return motion

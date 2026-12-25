@@ -6,7 +6,7 @@ struct Vertex{int x,y;U frame;Grid point;};
 Vertex cache[256][256];
 // Surface pigments depend on the bed and wetness band. Keep wave phase
 // in the dynamic overlay. Moving water does not rebake the whole slope.
-struct Pigment {int x,y,band;U stamp;float season;WaterPaint ground;};
+struct Pigment {int x,y,band;U stamp;float season;WaterPaint ground;U event;};
 Pigment paint[256][256];
 U frame;
 bool ahead;
@@ -56,8 +56,9 @@ Grid vertex(int x,int y,Grid parent){
   auto &p=paint[x&255][y&255];
   int band=siltBand(f);
   U bedRev=bedCache::at(x,y);
-  if(p.x!=x||p.y!=y||bedCache::dirty(x,y,p.stamp,bedRev)||p.band!=band||p.season!=snowSeason())
-   p={x,y,band,bedRev,snowSeason(),groundPaint(x,y,z-f.lift,sm(100,490,d),0,f)};
+  const bool pressed=tracks::pressed(x,y,p.event);
+  if(pressed||p.x!=x||p.y!=y||bedCache::dirty(x,y,p.stamp,bedRev)||p.band!=band||p.season!=snowSeason())
+   p={x,y,band,bedRev,snowSeason(),groundPaint(x,y,z-f.lift,sm(100,490,d),0,f),regions::happened};
   p.stamp=bedRev;
   V col=p.ground.shade(x,y,z,0,f).lit();
   if(f.depth>0&&d<78&&h<108){
@@ -144,7 +145,7 @@ bool riverCell(float x,float y,float span){
 // texture thrashed on opposite bends. Index a whole 4 km window, spending
 // a full pigment record only on actual river vertices. Dry samples are a
 // shared sentinel. Page tags and owner checks make wraparound harmless.
-struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;int pass;bool pond;};
+struct RiverNode{int x,y;U flow;float z,bank,bed,cover;int band;WaterPaint ground;Surface s;float edge;U excluded,rock;float channel;int pass;bool pond;U event;};
 struct Page{int x,y;U rev;float season;bool survey;U slot[16][16];};
 Page pages[64][64];
 // A high view over branching banks holds up to about 70,000 nodes. With
@@ -205,13 +206,14 @@ RiverNode* riverNode(int x,int y,int level){
   flow=runoff::stamp(x,y,v.excluded);
   v.pass=waterPass::band[waterPass::bandOf(level)].pass;
  }
- if(fresh||flow!=v.flow){
+ const bool pressed=tracks::pressed(x,y,v.event);
+ if(fresh||pressed||flow!=v.flow){
   v.flow=flow;
   runoff::Bed column={v.bed,fresh?-1.f:v.channel};
   auto water=runoff::sample(x,y,&column);
   v.channel=column.channel;
   v.z=v.bed+water.lift;v.cover=chartWater(x,y,water);
-  if(fresh||v.band!=siltBand(water)){
+  if(fresh||pressed||v.band!=siltBand(water)){
    v.ground=groundPaint(x,y,v.bed,1,0,water);v.band=siltBand(water);
   }
   v.edge=wetEdgeOf(v.ground,water);

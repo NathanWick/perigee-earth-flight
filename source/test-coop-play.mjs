@@ -105,6 +105,17 @@ try{
  await a.evaluate(()=>{giants.leave();s.jump=0;s.falling=false;go(5000,8000)});await a.waitForTimeout(800)
  await a.evaluate(()=>{const o=giants.lodger(70000901),x=o.x+430*Math.cos(o.yaw),y=o.y+430*Math.sin(o.yaw);liveWorld.post([14,70000901,2,x,y,alpine.hydro().terrainLevel(x,y),0])})
  await until(b,`(${titan})()?.moves.length===1`);await same('and the same blow');await b.waitForTimeout(6200);await shot('titan-strikes')
+ // One of them takes its place, walks it and strikes. The other sees the same.
+ await a.evaluate(()=>{const o=giants.lodger(70000901);go(o.x+150,o.y+120)});await a.waitForTimeout(1500);await a.evaluate(()=>mounts.press())
+ await until(a,"mounts.driving&&giants.lodger(70000901).errand?.kind==='ride'");await until(b,"giants.lodger(70000901).errand?.kind==='ride'")
+ const from=await b.evaluate(()=>{const o=giants.lodger(70000901);return [o.x,o.y]})
+ await a.evaluate(()=>{keys={KeyW:1}});await a.waitForTimeout(9000);for(let i=0;;i++)try{await same('and the same walk for its rider');break}catch(e){if(i>5)throw e;await a.waitForTimeout(300)};await shot('titan-ridden')
+ assert(await b.evaluate(f=>{const o=giants.lodger(70000901);return Math.hypot(o.x-f[0],o.y-f[1])},from)>150,'it walks for both')
+ await b.evaluate(()=>{const o=giants.lodger(70000901);go(o.x+150,o.y+120)});await b.waitForTimeout(1500);await b.evaluate(()=>mounts.press());await b.waitForTimeout(1500)
+ assert(!await b.evaluate(()=>mounts.driving),'one rider at a time')
+ await a.evaluate(()=>{keys={}});await a.waitForTimeout(5000);await a.evaluate(()=>mounts.strike('hammer'))
+ await until(b,"giants.lodger(70000901).moves.at(-1)?.kind==='hammer'&&giants.lodger(70000901).errand.who!==pilotId")
+ await a.evaluate(()=>{mounts.off();s.wings=false;s.jump=0;s.falling=false;go(5000,8000)});await until(b,'giants.lodger(70000901).errand?.free')
  assert.deepEqual(refused,[],'the room takes what a Titan does')
 
  // A friend's parked ship stands where it was left, and their body is the one

@@ -73,6 +73,49 @@ globalThis.titanMoves=(()=>{
   return {...law(v0,c,v1,a,a,span-2*a),cruise:c}
  }
 
+ // Under somebody's control. From a place, a heading and a stride it walks on
+ // towards the heading that was asked for, or comes to rest on both feet.
+ // `go` is how many strides a second, `reach` metres a stride, `turn` the
+ // fastest it turns. Steps of a fixed length make every computer agree.
+ // Nobody at the reins for `hold` seconds, and it stops by itself.
+ const DT=.05
+ function helm(from,{way,go,reach,turn,hold,span}){
+  const n=Math.ceil(span/DT),rows=new Float64Array(6*(n+1)),brake=.1
+  let {x,y,b,e,v=0,w=0}=from,stop=null
+  const put=i=>{const j=6*i;rows[j]=x;rows[j+1]=y;rows[j+2]=b;rows[j+3]=e;rows[j+4]=v;rows[j+5]=w}
+  put(0)
+  for(let i=1;i<=n;i++){
+   let dv
+   if(go>0&&i*DT<hold){v+=(go-v)*(1-Math.exp(-DT/1.1))}
+   else if(v>0){
+    // The next place where both soles are on the ground.
+    // One that slows down for this step already takes no other.
+    stop??=Math.ceil(2*(e+.8*brake*Math.min(1,(v/.09)**2)))/2
+    v=e<stop-brake?Math.max(v,Math.min(.09,v+.05*DT)):Math.min(v,Math.max(.012,v*Math.sqrt(Math.max(0,stop-e)/Math.max(1e-6,stop-e+v*DT/2))))
+   }
+   const off=wrap(way-b),want=v>0&&stop==null?Math.max(-turn,Math.min(turn,off*.9))*Math.min(1,v/.07):0
+   w+=(want-w)*(1-Math.exp(-DT/.8))
+   if(stop!=null)w*=Math.min(1,v/.05)
+   dv=v*DT
+   if(stop!=null&&e+dv>=stop){dv=stop-e;v=0;w=0}
+   b+=w*DT;e+=dv
+   // Turned away from where it should go, it steps nearly on the spot.
+   const far=dv*reach*(stop==null?mix(1,.1,ease(.5,2.1,Math.abs(off))):1)
+   x+=far*Math.cos(b);y+=far*Math.sin(b)
+   put(i)
+  }
+  const row=u=>{
+   const i=Math.min(n-1,Math.max(0,Math.floor(u))),f=sat(u-i),j=6*i,r=k=>mix(rows[j+k],rows[j+6+k],f)
+   return {x:r(0),y:r(1),b:r(2),e:r(3),rate:r(4),w:r(5)}
+  }
+  return {span:n*DT,at:u=>row(u/DT),end:row(n),place(q){
+   if(q>=rows[6*n+3]){const l=row(n),d=(q-l.e)*reach;return {x:l.x+d*Math.cos(l.b),y:l.y+d*Math.sin(l.b),b:l.b}}
+   if(q<=rows[3]){const d=(q-rows[3])*reach;return {x:rows[0]+d*Math.cos(rows[2]),y:rows[1]+d*Math.sin(rows[2]),b:rows[2]}}
+   let a=0,c=n;while(c-a>1){const i=(a+c)>>1;if(rows[6*i+3]<=q)a=i;else c=i}
+   const d=rows[6*c+3]-rows[6*a+3];return row(a+(d>0?(q-rows[6*a+3])/d:0))
+  }}
+ }
+
  // --- Moves --------------------------------------------------------------
  // When each lands and when it is over, in seconds. All of them are slow. A
  // fist that falls a kilometre in half a second belongs to somebody small.
@@ -259,5 +302,5 @@ globalThis.titanMoves=(()=>{
   script.push({who:won,kind:'slam',side:1,t,final:true},{who:1-won,kind:'fall',t:t+kinds.slam.hit-.1},{who:won,kind:'roar',t:t+7})
   return {won,script,span:t+kinds.slam.hit+kinds.fall.end+1}
  }
- return {slow,track,byPace,bySpan,kinds,carry,turned,within,still,between,act,duel,stoop,wrap}
+ return {slow,helm,track,byPace,bySpan,kinds,carry,turned,within,still,between,act,duel,stoop,wrap}
 })()

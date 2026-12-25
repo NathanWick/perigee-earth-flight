@@ -119,11 +119,13 @@ Field at(float x,float y,float z,float bank,float up){
  f.seed=wild*sm(.35f,.8f,tall+.2f*f.dry)*(1-.4f*damp);
  // Flowers while days are long and it is warm, in drifts of their own.
  f.bloom=growth*sm(10.8f,12.6f,sky.hours)*(1-.75f*sm(.6f,.95f,f.dry))*(.12f+.88f*sm(.46f,.74f,noise(.019f*x+71,.019f*y+13)))*(1-.7f*mown)*(golden(hb)?.35f:1);
- // After a fire: bare soot, then green shoots for a season.
- float fire=regions::sinceFire(x,y);
+ // After a fire: bare soot, then green shoots for a season. The same on soil
+ // that was trodden or cleared, sooner and without the soot.
+ history::Last event;const bool struck=history::last(x,y,event),soot=struck&&event.kind==history::Burnt;
+ const float fire=struck?event.days*(soot?1:1.8f):-1;
  if(fire>=0){float back=sm(9,75,fire);w*=mix(.10f,1,back);tall=mix(.05f,tall,sm(20,150,fire));f.seed*=back;f.bloom*=back;}
  f.leaf=suited(tone(x,y,hb,sky,wet,weight,wave),v);
- if(fire>=0)f.leaf=mix(rgb(0x2b2520),mix(rgb(0x7fb43c),f.leaf,sm(60,300,fire)),sm(9,40,fire));
+ if(fire>=0)f.leaf=mix(rgb(soot?0x2b2520:0x6b5236),mix(rgb(0x7fb43c),f.leaf,sm(60,300,fire)),sm(9,40,fire));
  f.cover=w;f.height=tall;
  return f;
 }

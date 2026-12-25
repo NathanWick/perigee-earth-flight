@@ -32,7 +32,7 @@ API(guideScan) float* scan(int layer,int type,float x,float y,int start,int coun
  };
  auto tree=[&](Fir p,U id){
   if(!p.h||sq(p.x-x)+sq(p.y-y)>sq(range)||grove::gone(p.x,p.y)||woodland::blocked(p)||
-     regions::cover(p.x,p.y)==2||succession::snag(id,p.x,p.y)||weather::bare(p.x,p.y))return;
+     history::charred(p.x,p.y)||succession::snag(id,p.x,p.y)||weather::bare(p.x,p.y))return;
   if(treeKind(p.x,p.y,p.h,id,terrainZ(p.x,p.y))==type)add(p.x,p.y);
  };
  if(layer==Wildlife){

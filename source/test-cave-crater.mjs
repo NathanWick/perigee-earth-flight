@@ -62,19 +62,21 @@ let cuts=0
 for(const [u,v,value,op] of strokes)cuts+=!!m.edit(X+u,Y+v,value,op)
 assert(cuts>10)
 let behind=0
-function openings(yaw){
- let first=0,length=0
- for(let i=0;i<4;i++){
+// Look in the frame of the dig, or `settled`, once the cave further off has
+// taken it up as well.
+function openings(yaw,settled){
+ let first=-1,length=0,v
+ for(let i=0;i<(settled?90:4);i++){
   c.fill(0);c[20]=c[128]=c[131]=c[144]=1;c[21]=Z
   c.set([X,Y,14.6,time+=.3,0,-1,1.19,Math.cos(yaw),-Math.sin(yaw),0,0,0,1,Math.sin(yaw),Math.cos(yaw),0],0)
   // A small cut behind the player has the rock drawn again for this view.
   if(!i)assert(m.edit(X-20,Y+20,14531867-100*++behind,33))
   m.prepareFrame(960,540,2,0)
   const range=new Int32Array(m.memory.buffer,m.batches(),12)
-  if(range[4]>=0){[first,length]=[range[4],range[5]];break}
+  if(range[4]>=0){[first,length]=[range[4],range[5]];v=new Float32Array(m.memory.buffer,m.geometry()+16*first,4*length).slice();if(!settled)break}
  }
  assert(first>=0&&length>300000,'no rock to look at')
- const v=new Float32Array(m.memory.buffer,m.geometry()+16*first,4*length),rays=[]
+ const rays=[]
  for(let i=-10;i<=10;i++)for(let j=-3;j<=5;j++)rays.push([i*.045,j*.045])
  const met=rays.map(()=>false)
  for(let k=0;k<4*length;k+=12){
@@ -89,6 +91,6 @@ function openings(yaw){
  }
  return met.filter(q=>!q).length
 }
-const holes=[14.257,14.557,14.857].map(openings)
+const holes=[14.257,14.557,14.857].flatMap(yaw=>[openings(yaw),openings(yaw,true)])
 assert(Math.max(...holes)<4,'looks out of a closed cave: '+holes)
 console.log(faces+' faces. The wall around a pit is rock at',walls,'looks, its rim',teeth.toFixed(2),'m off the hill at',rims,'places, looks out of the closed cave',holes.join())
