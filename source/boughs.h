@@ -25,7 +25,7 @@ void one(const float *q,float d){
  const V way=b-a;const float len=root(dot(way,way));
  if(len<.02f)return;
  const V f=way*(1/len),l=norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1})),t=cross(f,l);
- const float turn=TAU*rand1(id+3),bow=len*(.02f+.05f*rand1(id+5));
+ const float turn=TAU*rand1(id+3),bow=mn(len,2.4f)*(.02f+.05f*rand1(id+5))*(r0>.07f?.4f:1);
  const V side=l*cos1(turn)+t*sin1(turn);
  const U ink=U(q[9]);
  // Bark goes grey with the months and dark in the water. Peeled wood is pale.
