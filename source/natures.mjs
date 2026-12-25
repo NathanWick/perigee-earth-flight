@@ -9,50 +9,16 @@
 //   bold lowers safety, fierce raises defend, social raises company, curious
 //   raises look, playful raises play, patient keeps it at one thing for longer.
 //   0.5 changes nothing.
-// A kind starts from its diet, its form and its temperament in ecology.mjs. The
-// rows below say where it departs from that: "drive base rise hours" with later
-// numbers optional, or "nature low high".
+// A kind starts from its diet, its form and its temperament in ecology.mjs. Its
+// record says where it departs from that, in `drives` and `nature`.
 // Run node source/natures.mjs after a change, then rebuild the engine.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {records} from './records.mjs'
-export const driveNames='safety water food shelter defend company rest look play mate young build'.split(' ')
-export const natureNames='bold fierce curious playful social patient'.split(' ')
+export const {driveNames,natureNames}=animalKinds
 const read=n=>readFileSync(new URL('../public/'+n+'.js',import.meta.url),'utf8')
 const [species,profiles]=Function(read('wild')+'\n'+read('lives')+'\nreturn [species,lifeProfiles]')()
-const kinds=records(species)
-const has=(list,v)=>list.includes(v)
-export const table=profiles.map((p,i)=>{
- const hunter=p.food==='hunt',crowd=has(['herd','flock','school','colony','bloom'],p.form),kin=has(['pack','pride','family','pod','sounder','coalition'],p.form)
- const {play=.12,watch=.12}=p.temper||{},stands=p.temper?.escape==='stand'
- const drives={
-  safety:[{shy:.65,curious:.58,bold:.4}[p.response]-(stands?.12:0),1],
-  water:[.3,1,24],
-  food:[hunter?.15:.32,hunter?1.6:1,24],
-  shelter:[has(['den','burrow','lodge','nest'],p.home)?.35:p.home==='range'?.12:.22,1],
-  defend:[.3,1],
-  company:[crowd?.4:kin?.42:p.form==='solo'?.03:.25,1],
-  rest:[hunter?.45:.22,1],
-  look:[+(.12+.25*watch).toFixed(3),1],
-  play:[+Math.min(1,.5*play).toFixed(3),1],
-  mate:[.4,1],young:[kin||crowd?.5:.35,1],
-  // Something of its own to build, such as a dam. None of these kinds does yet.
-  build:[0,1]}
- const f=p.fierce??.1,r=n=>+Math.max(0,Math.min(1,n)).toFixed(3)
- const nature={
-  bold:{shy:[.2,.6],curious:[.35,.75],bold:[.55,.95]}[p.response],
-  fierce:[r(.6*f),r(1.4*f)],
-  curious:{shy:[.1,.5],curious:[.45,.9],bold:[.2,.65]}[p.response],
-  playful:[r(.45*play),r(1.55*play)],
-  social:crowd?[.5,1]:kin?[.45,.95]:p.form==='solo'?[0,.3]:[.3,.7],
-  patient:hunter?[.4,.8]:p.scale>1.2?[.45,.85]:p.scale<.6?[.1,.5]:[.3,.7]}
- // Its record says where it departs from that.
- for(const [key,q] of Object.entries(kinds[i].drives||{})){assert(drives[key],species[i]+': '+key);['base','rise','hours'].forEach((k,n)=>{if(q[k]!==undefined)drives[key][n]=q[k]})}
- for(const [key,q] of Object.entries(kinds[i].nature||{})){assert(nature[key],species[i]+': '+key);nature[key]=[...q]}
- for(const [key,[base,rise]] of Object.entries(drives))assert(base>=0&&base<=1&&rise>=1&&rise<=4,species[i]+': '+key)
- for(const [key,[lo,hi]] of Object.entries(nature))assert(lo>=0&&lo<=hi&&hi<=1,species[i]+': '+key)
- return {drives,nature}
-})
+export const table=animalKinds.driven(profiles,records(species),species)
 function output(path,content){
  const file=new URL('../'+path,import.meta.url)
  if(process.argv.includes('--check'))assert(readFileSync(file,'utf8')===content,path+' is out of date. Run node source/natures.mjs')
@@ -75,7 +41,7 @@ namespace natures {
 enum Drive{${driveNames.join(',')},Drives};
 enum Nature{${natureNames.join(',')},Natures};
 struct Row{float drives[Drives][2],hours[2],nature[Natures][2];}; // base, rise; water, food; low, high
-inline const Row rows[]={
+inline Row rows[]={
 ${table.map(({drives,nature},i)=>` {{${driveNames.map(k=>`{${f(drives[k][0])},${f(drives[k][1])}}`)}},{${f(drives.water[2])},${f(drives.food[2])}},{${natureNames.map(k=>`{${nature[k].map(f)}}`)}}}, // ${species[i]}`).join('\n')}
 };
 }
@@ -89,6 +55,8 @@ globalThis.natures=(()=>{
  // The one rule by which a need is weighed, the same as weigh() in drives.h.
  const lift=(n,rise)=>{n=Math.max(0,Math.min(1,n));const k=Math.floor(rise),a=n**k;return a+(rise-k)*(a*n-a)}
  const weigh=(base,rise,need)=>base+(1-base)*lift(need,rise)
- return {drives,natures,weigh,of(type){const r=rows[type]||others[type];return r&&{drives:Object.fromEntries(drives.map((k,i)=>[k,r[0][i]])),nature:Object.fromEntries(natures.map((k,i)=>[k,r[1][i]]))}}}
+ // A changed record, for as long as the game runs.
+ const take=(type,row)=>{rows[type]=[drives.map(k=>row.drives[k]),natures.map(k=>row.nature[k])]}
+ return {drives,natures,weigh,take,of(type){const r=rows[type]||others[type];return r&&{drives:Object.fromEntries(drives.map((k,i)=>[k,r[0][i]])),nature:Object.fromEntries(natures.map((k,i)=>[k,r[1][i]]))}}}
 })()
 `)

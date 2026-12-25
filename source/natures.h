@@ -4,7 +4,7 @@ namespace natures {
 enum Drive{safety,water,food,shelter,defend,company,rest,look,play,mate,young,build,Drives};
 enum Nature{bold,fierce,curious,playful,social,patient,Natures};
 struct Row{float drives[Drives][2],hours[2],nature[Natures][2];}; // base, rise; water, food; low, high
-inline const Row rows[]={
+inline Row rows[]={
  {{{0.72f,1.0f},{0.3f,1.0f},{0.32f,1.0f},{0.22f,1.0f},{0.3f,1.0f},{0.4f,1.0f},{0.22f,1.0f},{0.28f,1.0f},{0.06f,1.0f},{0.4f,1.0f},{0.5f,1.0f},{0.0f,1.0f}},{24.0f,24.0f},{{0.1f,0.4f},{0.048f,0.112f},{0.1f,0.5f},{0.054f,0.186f},{0.5f,1.0f},{0.3f,0.7f}}}, // Red deer
  {{{0.6f,1.0f},{0.3f,1.0f},{0.32f,1.0f},{0.22f,1.0f},{0.4f,1.0f},{0.4f,1.0f},{0.22f,1.0f},{0.195f,1.0f},{0.06f,1.0f},{0.4f,1.0f},{0.5f,1.0f},{0.0f,1.0f}},{24.0f,24.0f},{{0.3f,0.7f},{0.168f,0.392f},{0.1f,0.5f},{0.054f,0.186f},{0.5f,1.0f},{0.3f,0.7f}}}, // Elk
  {{{0.3f,1.0f},{0.3f,1.0f},{0.42f,1.0f},{0.22f,1.0f},{0.3f,1.0f},{0.4f,1.0f},{0.35f,1.0f},{0.15f,1.0f},{0.06f,1.0f},{0.4f,1.0f},{0.5f,1.0f},{0.0f,1.0f}},{24.0f,24.0f},{{0.7f,1.0f},{0.33f,0.77f},{0.2f,0.65f},{0.054f,0.186f},{0.5f,1.0f},{0.6f,1.0f}}}, // Bison

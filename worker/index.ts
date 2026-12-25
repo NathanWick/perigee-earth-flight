@@ -60,7 +60,7 @@ export default {
   if(path==='/api/version')return Response.json(release(shell),{headers:{'cache-control':'no-store'}})
   if(path==='/api/fix')return fixes(request,env,fixTables+'\n--> statement-breakpoint\n'+gameTable,Date.now(),animals)
   if(path==='/api/games'||path.startsWith('/api/games/'))return publicGames(request,env,openTables,animals,gameSample)
-  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts)
+  if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)
   if(path==='/games')return new Response(gamesPage(gamesShell),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})

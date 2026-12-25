@@ -28,6 +28,7 @@ globalThis.wildRules=(()=>{
   if(!m?.wildRule)return
   engine=m
   m.charisma?.(charm)
+  globalThis.animalKinds?.give(m,!shared())
   m.wildRule(-2,1,1);m.wildCount?.(-2,1)
   for(let t=-1;t<species.length;t++){const p=places.get(t);m.wildRally(t,p?.x||0,p?.y||0,+(!!p&&!shared()))}
   for(let t=0;t<species.length;t++)m.wildHaste?.(t,hurry(t))
@@ -85,7 +86,7 @@ globalThis.wildRules=(()=>{
   const enraged=[...rows.values()].some(r=>r.aggression>1.5),disliked=typeof characters!=='undefined'&&characters.list.some(p=>p.traits.charisma<.5)
   if((enraged||disliked)&&typeof trail!=='undefined')for(const p of trail.people?.()||[])if(enraged||p.charisma<.5)m.noteFolk(p.x,p.y,p.charisma??1)
  }
- return {set,get,rally,charisma,trust,reset,tick,hurry,speed,factor:kind=>speeds.get(index(kind))||1}
+ return {set,get,rally,refresh:()=>apply(live()),charisma,trust,reset,tick,hurry,speed,factor:kind=>speeds.get(index(kind))||1}
 })()
 // What one animal is after: every mission it has now, most urgent first, with
 // its place, and the way it is heading. The engine decides by these weights.

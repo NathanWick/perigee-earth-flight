@@ -24,17 +24,37 @@ globalThis.castBook=(()=>{
   const problems=castCheck.check(cast)
   if(problems.length){console.warn('A cast was refused',problems);throw Error('These characters don’t fit this version of the world')}
   const old=known.get(id);if(old)for(const [i,q] of slots.entries())if(q?.of===old)slots[i]=null
-  known.delete(id);const book={id,name:cast.name,about:cast.about||'',...castCheck.complete(cast)}
+  known.delete(id);const book={id,name:cast.name,about:cast.about||'',changes:cast.things.filter(t=>t.kind==='change'),...castCheck.complete(cast)}
   known.set(id,book);while(known.size>6)known.delete(known.keys().next().value)
   return book
  }
  // An empty one, when the real one is gone.
- const blank=id=>{const book={id,name:id,about:'',things:new Map(),learn:()=>null};known.set(id,book);return book}
+ const blank=id=>{const book={id,name:id,about:'',things:new Map(),changes:[],learn:()=>null};known.set(id,book);return book}
  // One request, however many ask at once. A draft is always read again.
  function load(id){
   if(known.has(id)&&id!=='draft')return Promise.resolve(known.get(id))
   if(!coming.has(id))coming.set(id,read(id).then(c=>add(id,c)).finally(()=>coming.delete(id)))
   return coming.get(id)
+ }
+ // Built-in animals that live differently for a while, by the changes in a
+ // cast, or as they are again without one. The code and the records for it are
+ // only fetched when the first change is asked for.
+ const animals=['mammals','birds','sealife','reptiles','insects']
+ let kinds=null,altered=null,turn=0
+ async function alter(book){
+  const mine=++turn,changes=book?.changes||[]
+  if(!changes.length&&!altered)return false
+  try{
+   if(!globalThis.animalKinds)await new Promise((done,fail)=>{const e=document.createElement('script');e.src='./animal-kinds.js?v=421';e.onload=done;e.onerror=()=>fail(Error('These animals can’t be reached right now'));document.head.append(e)})
+   kinds??=await Promise.all(animals.map(read)).then(casts=>{
+    const found=new Map();for(const c of casts)for(const t of c.things)if(t.wild)found.set(t.wild,castCheck.own(c,t.id))
+    return species.map(n=>found.get(n))
+   })
+   if(mine!==turn)return false
+   const done=animalKinds.set(kinds,changes);altered=done.length?book:null;wildRules.refresh()
+   if(done.length)notify(done.slice(0,3).join(', ')+(done.length>3?' and '+(done.length-3)+' more':'')+(done.length>1?' live':' lives')+' differently now'+(typeof room!=='undefined'&&room?', but not in a shared world':''))
+   return done.length>0
+  }catch(e){console.warn('Animals',e);if(mine===turn)notify('That change to the animals does not work: '+e.message,'warning');return false}
  }
  // The type number the engine draws this body by.
  function beast(book,thing){
@@ -81,6 +101,8 @@ globalThis.castBook=(()=>{
  }
  async function meet(id){
   const book=await load(id)
+  // One that only changes built-in animals has nobody to meet.
+  if(!book.things.size&&book.changes.length)return alter(book)
   games.bring([meeting(book)],'cast');return games.start('meet')
  }
  // A link that names a cast waits until the player stands on open ground.
@@ -89,8 +111,9 @@ globalThis.castBook=(()=>{
   const ends=performance.now()+600000,t=setInterval(()=>{
    if(performance.now()>ends||games.active)return clearInterval(t)
    if(!started||paused||panel||document.hidden||globalThis.voyage?.waiting)return
-   games.bring([meeting(known.get(id))],'cast');if(!games.why('meet')){clearInterval(t);meet(id)}
+   const book=known.get(id);if(!book.things.size&&book.changes.length){clearInterval(t);alter(book);return}
+   games.bring([meeting(book)],'cast');if(!games.why('meet')){clearInterval(t);meet(id)}
   },400)
  }).catch(e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'These characters can’t be reached right now':e.message,'warning'))
- return {load,meet,kind,beast,add,blank,get:id=>known.get(id),starters}
+ return {load,meet,alter,kind,beast,add,blank,get:id=>known.get(id),starters}
 })()

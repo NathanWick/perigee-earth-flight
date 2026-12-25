@@ -50,6 +50,7 @@ bool smellsFood[sizeof(lives::all)/sizeof(*lives::all)];
 // speed. The census accounts for an accelerated calendar.
 constexpr float thirstRate=.4f/86400,hungerRate=.45f/86400;
 #include "drives.h"
+#include "given.h"
 #include "motives.h"
 float random(Agent &o){return rand1(o.id+(++o.serial)*0x9e3779b9u);}
 bool hungry(const Agent &o);

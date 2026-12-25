@@ -152,7 +152,7 @@ const games=globalThis.games=(()=>{
  const art=name=>()=>'<svg viewBox="0 0 48 48"><g stroke="#10293d" stroke-width="1.45" stroke-linejoin="round">'+(icons[name]||icons.dash||'')+'</g></svg>'
  // What the screen shows for a moment: points where they were won, a hit, a blow.
  let floats=[],hit=null,blow=null,leads=[],goal=0,beeped=0,frameOf=null
- let run=null,cast=null,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
+ let run=null,cast=null,alters=false,ears=[],timer=0,then=0,warned=0,said=null,shut=0,home,shown=''
  const best=new Map()
  // Games that arrived as data, newest first: from a note (fix-desk.js) or from
  // the public list (game-portal.js). Each source replaces only its own. They
@@ -244,6 +244,7 @@ const games=globalThis.games=(()=>{
   }
   stop()
   const plan=narration(game,mode)
+  if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   settleIn(plan,game,mode)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
@@ -637,6 +638,7 @@ const games=globalThis.games=(()=>{
  function stop(){
   deafen();clearInterval(timer);timer=0;
   if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false))globalThis.wildRules?.reset()
+  if(alters){alters=false;castBook.alter(null)}
   roused=false;unset()
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()
   if(run)globalThis.happenings?.clear(run.game.name)
