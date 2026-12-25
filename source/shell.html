@@ -618,6 +618,28 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="400">
+   <h3>Quicker answers to your keys and controller</h3>
+   <p>Jumping, walking, looking around and steering the ship now show in the very next picture. The view used to be drawn a hundred-and-twentieth of a second in the past to keep it smooth. It stays just as smooth without that wait.</p>
+  </article>
+  <article data-release="399">
+   <h3>You run by default on a keyboard</h3>
+   <p>W, A, S and D now run. Tap Shift to walk and tap it again to run. Hold Shift to go faster, at the sprint speed you chose under Movement. Every visit starts with running. Controllers and touch screens work as before.</p>
+  </article>
+  <article data-release="398">
+   <h3>Titans fight for real</h3>
+   <p>No more beams, bolts, glowing spheres, auras or lightning. Every Titan now fights with its body alone. Two rivals close in, circle each other and box: jabs, crosses, hooks, blows to the body, uppercuts, shoves and kicks. They cover up, slip, duck, stagger, grapple and drop to one knee, and the last blow puts one of them down. Punches come much quicker and in combinations, fists land on the skin, and heads and chests no longer sink into each other. Every punch that lands throws up dust, and a battered Titan smokes for a while.</p>
+   <p>A Titan you shoot from afar walks over and uses its fists and feet, so start running early.</p>
+   <h3>Box as a Titan</h3>
+   <p>Ride one up to another Titan and the same buttons box. RT or a click throws a punch, LT or F a hook, RB or Q both fists. On a phone, tap, Sweep and Both fists. The view swings to the side so that you see both of them. The other one squares up to you, remembers who hit it, and hits back.</p>
+   <p>On a Titan’s hand you now walk and run exactly as fast as on the ground, right up to the edge. There a button lets you drop down, further in it asks the Titan to set you down: F, up on the pad, or a tap.</p>
+   <h3>Titans look more real up close</h3>
+   <p>Beacon’s steel mirrors the sky and flashes in the sun, Cairn is made of broken blocks of different stone, and Vesper’s fur is hair instead of scales.</p>
+  </article>
+  <article data-release="397">
+   <h3>A Titan falls into its own dust</h3>
+   <p>No more mushroom cloud when a Titan dies. The mountain comes down, thick dust wells up around it, hides it, drifts and settles again within a minute and a half, on Earth and on the Moon.</p>
+  </article>
   <article data-release="396">
    <h3>Your ship stays in orbit until you come back</h3>
    <p>Leave the ship above a planet, ride the drop pod down and close the game. Next time you play, the pod is where you left it and the ship still waits in the same place in the sky. Worlds saved before today open as they did.</p>
@@ -3144,7 +3166,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <section><div>Pick up / place / table actions<kbd>Enter</kbd></div><div>Sandbox release<kbd>Shift + Enter</kbd></div><div>Quick actions<kbd>Tab</kbd></div><div>Browse / select / back<span><kbd>← →</kbd><kbd>Enter</kbd><kbd>Esc</kbd></span></div><div>Travel<kbd>U</kbd></div><div>Jump / double jump to fly<kbd>Space</kbd></div><div>Crouch / stand<kbd>C</kbd></div><div>Copy wood while flying<kbd>Ctrl + C</kbd></div><div>Use / inventory<span><kbd>X</kbd><kbd>Z</kbd></span></div><div>Laser modes<kbd>9</kbd></div></section>
 <section><div>Planets / Co-op<span><kbd>N</kbd><kbd>O</kbd></span></div><div>Exit / board / recall ship <kbd>E</kbd></div><div>Quick travel to crew<kbd>J</kbd></div><div>Climb to orbit<kbd>R</kbd></div><div>Field guide<kbd>Q</kbd></div><div>Renderer<span id="renderer"></span></div><div>Fly / strafe <span><kbd>W</kbd><kbd>S</kbd><kbd>A</kbd><kbd>D</kbd></span></div><div>Ascend / descend <span><kbd>Space</kbd><kbd>C</kbd></span></div><div>Steer <span>Right-drag or arrows</span></div><div>Level camera<kbd>Middle click</kbd></div><div>Land at home<kbd>Y</kbd></div><div>Ship settings<kbd>I</kbd></div>
 <div>Bind<kbd>Shift+B</kbd></div><div>Point to point in Bind<kbd>G</kbd></div><div>Snap ends / exact<kbd>V</kbd></div><div>Confirm bind<kbd>Enter</kbd></div>
-<div>Run / boost<kbd>Shift</kbd></div><div>Sprint / extra boost<kbd>Shift ×2, hold</kbd></div>
+<div>Walk / run<kbd>Tap Shift</kbd></div><div>Sprint / boost<kbd>Hold Shift</kbd></div><div>Extra boost<kbd>Shift ×2, hold</kbd></div>
 <div>Sky &amp; time<kbd>F7</kbd></div><div>Sky fast-forward<kbd>F9</kbd></div><div>Nudge wood<kbd>Shift + F</kbd></div><div>Torch modes<kbd>4</kbd></div><div>Zoom<kbd>+ −</kbd></div><div>Chase / space zoom<kbd>Wheel</kbd></div><div>Reset zoom<kbd>\</kbd></div><div>Land / abort / take off<kbd>L</kbd></div><div>Fast-forward landing<kbd>T</kbd></div><div>Coast above 100 km<kbd>K</kbd></div><div>Hide instruments<kbd>H</kbd></div>
 <div>Weather · Rain, haboob, tornado, hail <kbd>B</kbd></div><div>Switch camera<kbd>V</kbd></div><div>Ride animal<kbd>E · Shift+R</kbd></div><div>Dismount<kbd>E</kbd></div>
 <div>Movement &amp; performance<kbd>F8</kbd></div><div>Menu · pause / resume<kbd>P</kbd></div><div>Settings<kbd>Esc</kbd></div></section>
@@ -3205,21 +3227,21 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./climate.js?v=309"></script>
 <script src="./layers.js?v=339"></script>
 <script src="./atmosphere.js?v=377"></script>
-<script src="./physics.js?v=390"></script>
+<script src="./physics.js?v=400"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
 <script src="./highways.js?v=171"></script>
-<script src="./universe.js?v=390"></script><script src="./drop-pod.js?v=396"></script>
+<script src="./universe.js?v=400"></script><script src="./drop-pod.js?v=396"></script>
 <script src="./regolith.js?v=295"></script><script src="./scene.js?v=390"></script>
 <script src="./wild.js?v=171"></script>
 <script src="./ground-detail.js?v=377"></script><script src="./mountainside.js?v=366"></script>
 <script src="./shadow-maps.js?v=320"></script>
-<script src="./titan-kinds.js?v=392"></script><script src="./titan-worm.js?v=389"></script><script src="./titan-wings.js?v=393"></script><script src="./titan-skin.js?v=392"></script>
+<script src="./titan-kinds.js?v=398"></script><script src="./titan-worm.js?v=389"></script><script src="./titan-wings.js?v=393"></script><script src="./titan-skin.js?v=398"></script>
 <script src="./twister.js?v=377"></script>
 <script src="./haboob.js?v=377"></script>
 <script src="./rain-chip.js?v=327"></script><script src="./chip-work.js?v=337"></script><script src="./rain-trial.js?v=337"></script><script src="./water-chip.js?v=337"></script><script src="./body-chip.js?v=357"></script>
-<script src="./blast.js?v=393"></script>
-<script src="./puffs.js?v=392"></script>
+<script src="./blast.js?v=397"></script>
+<script src="./puffs.js?v=398"></script>
 <script src="./far-effects.js?v=393"></script>
 <script src="./motorcar.js?v=351"></script>
 <script src="./metro.js?v=351"></script>
@@ -3231,7 +3253,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=356"></script>
 <script src="./enhanced.js?v=360"></script><script src="./sward.js?v=344"></script>
 <script src="./boot-dust.js?v=271"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=393"></script>
+ <script src="./upscale.js?v=332"></script><script src="./alpine.js?v=400"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=334"></script><script src="./moment.js?v=362"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=338"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=342"></script><script src="./music.js?v=342"></script>
@@ -3244,7 +3266,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-bestiary.js?v=351"></script>
 <script src="./tracking.js?v=244"></script>
 <script src="./lunar.js?v=271"></script>
-<script src="./expedition.js?v=391"></script>
+<script src="./foot-pace.js?v=399"></script><script src="./expedition.js?v=399"></script>
 <script src="./forge.js?v=386"></script>
 <script src="./ship.js?v=78"></script>
 <script src="./ship-interior.js?v=286"></script><script src="./cabin.js?v=390"></script><script src="./ship-trips.js?v=286"></script>
@@ -3254,7 +3276,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./sanctuary.js?v=394"></script>
 <script src="./habitat.js?v=157"></script>
 <script src="./kinds.js?v=370"></script><script src="./makings.js?v=377"></script><script src="./things.js?v=391"></script><script src="./aiming.js?v=333"></script>
-<script src="./mounts.js?v=392"></script>
+<script src="./mounts.js?v=398"></script>
 <script src="./companions.js?v=385"></script>
 <script src="./crew-motion.js?v=372"></script><script src="./session.js?v=372"></script><script src="./coop.js?v=390"></script>
 <script src="./crew-water.js?v=142"></script>
@@ -3272,9 +3294,9 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=385"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=382"></script>
-<script src="./controller.js?v=392"></script>
+<script src="./controller.js?v=399"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=392"></script><script src="./titan-air.js?v=393"></script><script src="./titan-energy.js?v=392"></script><script src="./titan-moves.js?v=392"></script><script src="./giants.js?v=393"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=392"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=336"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=351"></script><script src="./characters.js?v=350"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=277"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=398"></script><script src="./titan-air.js?v=398"></script><script src="./titan-moves.js?v=398"></script><script src="./giants.js?v=398"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./phone-screen.js?v=319"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=380"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=333"></script><script src="./workbench.js?v=321"></script><script src="./play.js?v=391"></script><script src="./flood.js?v=399"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=396"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=344"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=334"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=388"></script><script src="./parkour.js?v=387"></script><script src="./journeys.js?v=351"></script>
@@ -3297,7 +3319,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./world-events.js?v=393"></script>
 <script src="./god.js?v=382"></script>
 <script src="./quest-film.js?v=326"></script>
-<script src="./lessons.js?v=319"></script>
+<script src="./lessons.js?v=399"></script>
 <script src="./game-check.js?v=382"></script><script src="./game-list.js?v=382"></script><script src="./game-cast.js?v=382"></script><script src="./games.js?v=382"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=369"></script>
