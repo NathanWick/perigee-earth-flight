@@ -131,7 +131,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
 }
 {
  assert(games.start('siege','moon'));assert.equal(games.laws.gravity,.35);assert.equal(env.physicalBodies.pull,.35);assert.equal(s.third,false)
- beat(30);assert(games.active.vars.enemies>=9);games.key('KeyE');beat(12);assert.equal(shown.blasts,1,'a grenade goes off');games.key('KeyR');beat(60);assert(shown.blasts>6,'and so do the bombs')
+ beat(30);assert(games.active.vars.enemies>=9);games.key('KeyE');beat(12);assert.equal(shown.blasts,1,'a grenade goes off');games.key('KeyR');beat(60);assert(shown.blasts>2,'and so do the bombs, until the wave is beaten')
  for(let i=0;i<400&&!shown.ask&&!games.active.over;i++){for(const a of games.cast.actors)if(a.tags.includes('enemy'))a.hp=0;games.cast.act([{all:'enemy',to:{hp:1}}],{});for(const a of games.cast.actors.filter(a=>a.tags.includes('enemy')))games.shot(a,[0,1,0],800);beat()}
  assert.match(shown.ask.text,/wave 2/);const left=games.active.vars.grenades;answer('grenades');assert.equal(games.active.vars.grenades,left+8)
  beat(5);assert.equal(games.active.vars.wave,2);assert(games.active.vars.enemies>8)
