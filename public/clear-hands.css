@@ -1,6 +1,6 @@
 /* The clear view with empty hands. clear-hands.js sets bare-hands. What is
    hidden keeps its place and its keys, so nothing jumps when a tool comes out. */
-body.bare-hands #hud>:not(#belt,#padWheel,#toolWheel,#wheelShield,#wheelHold,#vitals,#incoming,#liveControls,#landingSpeed,#fieldPhone,#station,#fieldCompass,#seedKit,#touch,#walkControls,#handTool,#useItem,#note),
+body.bare-hands #hud>:not(#belt,#padWheel,#toolWheel,#wheelShield,#wheelHold,#vitals,#incoming,#liveControls,#landingSpeed,#fieldPhone,#station,#fieldCompass,#pinCard,#seedKit,#touch,#walkControls,#handTool,#useItem,#note),
 body.bare-hands :is(#eventStrip,#updateNotice,#tableActions){visibility:hidden}
 /* What just happened, without the frame around it. */
 body.bare-hands #controlDock #note{visibility:visible}

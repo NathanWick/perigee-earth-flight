@@ -17,6 +17,10 @@ function fieldSurvey(m,card,x,y,inside){
   if(gem?.sources.includes('rock')&&!inside){layer(3,1,280);layer(4,1,280)}
   if(!gem||gem.sources.includes('crystal'))layer(inside?8:5,gem?-1:card.type,inside?4224:1450)
  }
+ // Rocks with a single ore lie about in open country too.
+ if(card.kind==='mineral'&&!gem&&!inside)layer(3,2+card.type,280)
+ if(card.kind==='tree'){layer(1,-1,800);layer(2,-1,1800)}
+ if(card.kind==='bush'||card.kind==='rock')for(const i of [3,4])layer(i,+(card.kind==='rock'),360)
  if(card.kind==='cave'||card.loot)layer(6,card.kind==='cave'?card.type:0,190000)
  function batch(){
   if(!layers.length)return
@@ -568,7 +572,7 @@ globalThis.fieldGuide=(()=>{
   let active=0
   for(let n=0;n<list.length*4&&performance.now()<=until;n++){
    const c=list[turn++%list.length]
-   if(!['animal','mineral','plant','cave'].includes(c.kind)&&!c.loot)continue
+   if(!['animal','mineral','plant','cave','tree','bush','rock'].includes(c.kind)&&!c.loot)continue
    if(c.loot&&(!globalThis.gear?.next('chest')||inside&&gear.chests(x,y).length))continue
    let task=scans.get(c.id)
    const far=task&&dist(task,x,y),age=now-(task?.at||0)
@@ -580,6 +584,15 @@ globalThis.fieldGuide=(()=>{
    if(!task.done){task.batch();active++}
    if(!active&&n>=list.length-1)break
   }
+ }
+ const underground=(m,x,y)=>!!m.tube(x,y)&&s.walk&&Number.isFinite(s.feet)&&(Math.abs(s.feet-m.tubeBed(x,y))<4||alpine.belowRock(s))
+ // The same search for anybody else who needs the nearest of something. Ask
+ // again every so often: it goes on a little each time. `list` is cards of
+ // {id, kind, type}, and the answer has a search by id, {point, done}.
+ function seek(list){
+  const m=alpine.hydro(),[x,y]=alpine.local(s)
+  if(m)survey(m,list,x,y,underground(m,x,y),performance.now())
+  return scans
  }
  const strip=node('div','fg-bearing'),rail=node('div','fg-rail'),legend=node('div','fg-legend')
  for(const title of ['N','NE','E','SE','S','SW','W','NW'])strip.append(node('i',null,title))
@@ -646,7 +659,7 @@ globalThis.fieldGuide=(()=>{
   const list=pins.map(get).filter(Boolean)
   if(!list.length&&!marks.length){hud.hidden=true;return}
   drawMarkers(marks,p?.yaw??s.yaw)
-  const inside=!!m.tube(x,y)&&s.walk&&Number.isFinite(s.feet)&&(Math.abs(s.feet-m.tubeBed(x,y))<4||alpine.belowRock(s))
+  const inside=underground(m,x,y)
   if(list.length)survey(m,list,x,y,inside,now)
   if(!stamp||now-stamp>=150){
    stamp=now
@@ -658,5 +671,5 @@ globalThis.fieldGuide=(()=>{
  }
  restore()
  globalThis.addEventListener('contentchange',()=>{dirty=true;scans.clear();routes.clear();if(root.open){refresh();render(true)}})
- return {open,close,key,pad:gamepad,frame,restore,completeTrip,get active(){return root.open},get pins(){return [...pins]}}
+ return {open,close,key,pad:gamepad,frame,restore,seek,completeTrip,get active(){return root.open},get pins(){return [...pins]}}
 })()
