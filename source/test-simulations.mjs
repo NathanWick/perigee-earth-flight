@@ -102,6 +102,33 @@ const nevada={...JSON.parse(own.nevada53),id:'nevada53'}
  low.until(58);assert.equal(low.one('trench').held.length,10,'everybody is down in time');low.until(100);assert.equal(low.run.vars.fell,0,'the trench keeps the wave off');assert(!said(low).some(k=>['sergeant','private','reporter'].includes(k)));low.until(151);assert.equal(low.run.over.title,'17 March 1953')
 }
 
+// Hiroshima: a noodle shop two kilometres away. The light comes first, the wave
+// more than six seconds later, and then the glass, the front and the roof.
+const august={...JSON.parse(own.aug61945),id:'aug61945'}
+{
+ const wrong=change=>{const g=copy(august);change(g);return gameCheck.check(g,species).join('\n')}
+ assert.match(wrong(g=>{delete g.scene.town}),/needs a town/);assert.match(wrong(g=>{g.scene.kinds.old.pose='stand'}),/pose/)
+ assert.match(wrong(g=>{g.scene.town.rivers.push(...Array(30).fill(g.scene.town.rivers[0]))}),/town/);assert.match(wrong(g=>{delete g.event}),/event/)
+ assert.match(wrong(g=>{g.modes[0].rules.flatMap(r=>r.do||[]).find(d=>d.tint).tint='white'}),/#83f6c4/)
+ const sit=(as,help)=>{
+  shockwave.clear();let lit=0
+  const t=play(as,{game:august,help,wind:(p,r)=>shockwave.passed(p[0],p[1],0,.3),after(dt){
+   const q=t.struck.find(o=>o.strike);if(!q)return
+   q.left??=q.fuse;q.left-=dt
+   if(q.left<=0&&!lit){lit=t.run.vars.t;shockwave.add({x:0,y:q.at[1],r:350,burst:q.high})}
+   shockwave.step({walk:false},dt)
+  }});t.lit=()=>lit;return t
+ }
+ const t=sit('walk');t.until(62);assert.equal(t.lit(),0);assert.equal(t.cast.actors.filter(a=>a.kind==='pane'&&!a.gone).length,7);assert(t.one('old').def.pose==='eat')
+ t.until(68);assert(Math.abs(t.lit()-64)<=1,'the light comes when the story says so');assert(t.one('olddown')&&!t.one('old'),'they get down');assert(t.one('pane'),'the glass still stands in the silence')
+ t.until(73);assert(!t.one('pane')&&!t.one('front')&&!t.one('roof')&&t.one('shard')&&t.one('beam'),'the wave takes the front of the shop')
+ assert(!said(t).some(k=>['cookdown','olddown','clerkdown','player'].includes(k)),'nobody is thrown about')
+ t.until(82);assert(t.one('wreck')&&!t.one('shell')&&!t.one('bowl'));t.until(240);assert.equal(t.run.vars.up,0);assert.match(t.run.over.text,/^You walked out/)
+ const did=new Set(),b=sit('walk',({run,cast,player})=>{if(run.vars.t<86)return;const a=cast.actors.find(a=>!a.gone&&a.def.tags?.includes('down')&&!did.has(a.id));if(!a)return;did.add(a.id);player.p=[...a.p];run.hear('act',cast.about(a,{value:'lift'}));cast.settle()})
+ b.until(240);assert.equal(b.run.vars.up,3,'three people are helped up');assert.match(b.run.over.text,/three others/);assert(!b.one('olddown')&&b.one('oldup'),'they stand again')
+ const w=sit('watch');w.until(240);assert.match(w.run.over.text,/140,000/)
+}
+
 // ---- The tables and the API -----------------------------------------------
 const tables=read('drizzle/0010_simulations.sql','utf8'),db=new DatabaseSync(':memory:'),asked=[]
 const DB={prepare(q){return {bind(...v){return {q,v,run:async()=>{asked.push(q);return {results:db.prepare(q).all(...v)}}}}}},

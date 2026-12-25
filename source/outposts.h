@@ -81,6 +81,33 @@ API(wearLook) void wearLook(int slot,int row){
 // In a crowd the full figure starts closer, so a busy street costs about as
 // much as a small group. Ten people or fewer change nothing.
 float crowding=1;
+enum Kept {Sits=2,Eats=3,Ducks=4}; // strides that are none
+// While a flash lights the land (shadow-maps.js), those who are near throw a
+// shadow like everything else, from a plain shape around the joints that they
+// were last drawn with.
+struct Silhouette {V tile,crown,neck,hips,shoulder[2],elbow[2],wrist[2],hip[2],knee[2],ankle[2];float size;};
+Silhouette stood[24];int nearby;bool flashed;
+API(flashFolk) void flashFolk(int on){flashed=on;}
+void limb(V a,V b,float r,float end,V tile){
+ const V way=norm(b-a),side=norm(cross(way,ab(way.z)<.9f?V{0,0,1}:V{1,0,0})),up=cross(way,side);
+ for(int i=0;i<6;i++){
+  const float p=i*TAU/6,q=(i+1)*TAU/6;
+  const V u=side*cos1(p)+up*sin1(p),v=side*cos1(q)+up*sin1(q);
+  castFace(a+u*r,a+v*r,b+v*end,tile);castFace(a+u*r,b+v*end,b+u*end,tile);
+  castFace(a+u*r,a+v*r,a-way*(r*.8f),tile);castFace(b+u*end,b+v*end,b+way*(end*.8f),tile);
+ }
+}
+void castFolk(){
+ if(!flashed)return;
+ for(int i=0;i<nearby;i++){
+  const Silhouette &q=stood[i];const float s=q.size;
+  limb(q.neck,q.crown,.085f*s,.10f*s,q.tile);limb(q.neck,q.hips,.15f*s,.16f*s,q.tile);
+  for(int k=0;k<2;k++){
+   limb(q.neck,q.shoulder[k],.07f*s,.07f*s,q.tile);limb(q.shoulder[k],q.elbow[k],.06f*s,.05f*s,q.tile);limb(q.elbow[k],q.wrist[k],.05f*s,.04f*s,q.tile);
+   limb(q.hip[k],q.knee[k],.085f*s,.065f*s,q.tile);limb(q.knee[k],q.ankle[k],.065f*s,.055f*s,q.tile);
+  }
+ }
+}
 void resident(int i,int kind,const Outfit *own,float x,float y,float z,float heading,float grow,float d,bool fallen,float stride,V viewer){
  const int gear=own?own->gear:kind-3;
  const bool guard=gear==Spear;const Look &l=own?own->look:folk[kind-3];
@@ -102,6 +129,10 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  grow*=mix(1,1.06f,w.woman);axisX=axisX*mix(1,1.06f,w.woman);axisY=axisY*mix(1,1.06f,w.woman);axisZ=axisZ*mix(1,1.06f,w.woman);
  float t=fallen?0:T,gait=fallen?0:stride,cycle=phase[i],still=1-gait;
  float lift=fallen?0:pose[i][0],signal=fallen?0:pose[i][1],duck=fallen?0:pose[i][2];
+ // Somebody at a table or down on the ground keeps to that (`pose` of a kind).
+ const bool sits=!fallen&&gait>=Sits,eats=sits&&gait>=Eats&&gait<Ducks;
+ if(sits){if(gait>=Ducks)duck=1;gait=0;still=1;}
+ const float seat=sits&&duck<1?1:0,low=sits&&duck>=1?1:0;
  float pace=sin1(cycle)*gait,step=cos1(cycle)*gait;
  float breath=fallen?0:sin1(t*1.9f+kind);
  float brace=fallen?0:catchStep(0xf4010000u+i,x,y,z,grow,d);
@@ -110,10 +141,10 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  float bob=.024f*pace*pace-.026f*gait-duck*.27f-.012f*brace-.006f;
  person::Pose P;P.size=grow;
  V r=axisY*-1,f=axisX,u=axisZ;
- V hip=pos(-.01f-.05f*duck,.036f*lean+.018f*step,j0.hips.z*legs+bob);
+ V hip=pos(-.01f-.05f*duck-.12f*low,.036f*lean+.018f*step,seat?.55f/tall:low?.40f*legs:j0.hips.z*legs+bob);
  // They lean into the wind like the player.
  const weather::Felt air=fallen||d>45?weather::Felt{}:weather::felt(x,y,z);
- V spine=norm(u+f*(.055f*gait+.30f*duck-.04f*signal)-r*(-.045f*lean)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+kind))));
+ V spine=norm(u+f*(.055f*gait+.30f*duck+.55f*low+seat*(.10f+(eats?.10f:0))-.04f*signal)-r*(-.045f*lean)-air.way*(air.push*(.24f+.05f*sin1(t*1.9f+kind))));
  float turn=-.17f*pace+.10f*lean;
  V chestR=norm(r*cos1(turn)+f*sin1(turn)),pelvisR=norm(r*cos1(turn*.7f)-f*sin1(turn*.7f)+u*(.045f*lean));
  V chestF=norm(cross(spine,chestR));chestR=norm(cross(chestF,spine));
@@ -123,7 +154,7 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  for(int j=-1;j<=1;j+=2){ // +1 is the person's left
   const int k=j>0;
   float swing=mx(0,j*step),fore=.31f/tall*mn(1,legs*1.1f)*j*pace;
-  V boot=pos(fore+(j>0?.02f:-.015f)*still,j*(.092f+.030f*still),j0.ankle.z+swing*swing*.13f);
+  V boot=pos(fore+(j>0?.02f:-.015f)*still+seat*(.40f+.05f*j)*legs+low*(j>0?.16f:-.10f),j*(.092f+.030f*still),j0.ankle.z+swing*swing*.13f);
   if(d<32&&!fallen)boot.z=bootSupport(boot,f,z,.34f,swing,d)+j0.ankle.z*grow+swing*swing*.13f*grow;
   float roll=grove::bootRoll(.34f*j*pace-.01f,fallen?0:sat(gait*1.4f));
   V ahead=norm(f-r*(.20f*j*still)),toe=ahead*cos1(roll)+norm(u)*sin1(roll);
@@ -166,6 +197,12 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
    if(gear==Satchel&&j<0){rest=body.at(.205f,.075f,.045f);pole=side*1.2f-body.f*.5f;curl=mix(.42f,.75f,still);}
    if(gear==Binoculars){rest=body.at(-j*.082f,j0.shoulder.y+.215f,drop-.250f+.004f*breath);curl=.9f;palm=body.f*-1;pole=side*.9f-body.u*.8f;}
    hand=mix(hand,rest,still*(1-duck));
+   if(seat){
+    // One hand by the bowl. The other goes between it and the mouth.
+    const float bite=eats&&j<0?sm(-.2f,.75f,sin1(t*.9f+kind*2.1f)):0;
+    hand=body.at(-j*mix(.17f,.05f,bite),mix(.34f,.16f,bite),mix(.20f,drop+.17f,bite));pole=side*.8f-body.u*.7f;palm=mix(body.u*-1,body.f*-1,bite);curl=.7f;
+   }
+   if(low){hand=body.at(-j*.10f,.10f,drop+.30f);pole=side*.9f+body.f*.5f;palm=body.f*-1;curl=.3f;}
   }
   if(gear==Rope&&j<0&&!fallen){ // walking pole, planted at rest and swung in step
    V tip=pos(.27f+.12f*pace,-.36f,.02f);
@@ -180,6 +217,11 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
   }
   P.shoulder[k]=shoulder;P.elbow[k]=person::bend(shoulder,hand,upper,lower,pole);P.wrist[k]=hand;P.elbowBack[k]=norm(pole);
   center[k]=hand+norm(hand-P.elbow[k])*(.052f*grow);palms[k]=palm;curls[k]=curl;radius[k]*=grow;
+ }
+ if(flashed&&d<40&&nearby<24){
+  auto &q=stood[nearby++];q.tile=modelTile;q.size=grow;
+  q.neck=collar;q.crown=collar+head.u*(.20f*size);q.hips=hip;
+  for(int k=0;k<2;k++){q.shoulder[k]=P.shoulder[k];q.elbow[k]=P.elbow[k];q.wrist[k]=P.wrist[k];q.hip[k]=P.hip[k];q.knee[k]=P.knee[k];q.ankle[k]=P.ankle[k];}
  }
  person::Bone4 b[person::Bones];person::bones(w,j0,P,b);
  person::air={air.way,air.cloth*sm(17,11,d)};
@@ -202,7 +244,7 @@ void resident(int i,int kind,const Outfit *own,float x,float y,float z,float hea
  figure::plain=false;
 }
 void render(){
- int crowd=0;
+ int crowd=0;nearby=0;
  for(int i=0;i<int(params[247])&&i<64;i++)crowd+=sq(X-objects[i][1])+sq(Y-objects[i][2])<sq(48);
  crowding=crowd>10?10.f/crowd:1;
  for(int i=0;i<int(params[247])&&i<64;i++){
