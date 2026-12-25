@@ -268,7 +268,7 @@ const gameList=(()=>{
      {on:'act',when:{value:'chat'},pop:'♥',ask:{name:'Pip',face:'pip',text:'Clover gives milk every morning. And moonberries grow again after you pick them, so you only sow them once!',choices:[{say:'Thanks, Pip',value:'thanks'}]}},
      {on:'act',when:{value:'trade'},go:'wagon'},
      {on:'act',when:{value:'sleep'},...night,say:'Day {day}. Good morning'},
-     {on:'beat',every:{seconds:1},add:{light:-1,hour:.125},more:true},
+     {on:'beat',every:{seconds:1},add:{light:-1,hour:.065},more:true},
      {on:'beat',if:{light:{max:0}},wait:2,...night,say:'You fell asleep where you stood. Day {day}'}
     ]},
    wagon:{
