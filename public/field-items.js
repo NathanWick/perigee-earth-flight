@@ -472,6 +472,36 @@ globalThis.fieldItems=(()=>{
   const ground=m.footing(o.x,o.y,o.z+.25)
   o.z=fieldcraft.timberFloor(o.x,o.y,ground,o.z+.12)
  }
+ // The shape by which one is aimed at, and the bodies that are free to take.
+ function outline(o,body){
+  if(!o.anchor&&animal(o)){
+   const b=frameOf(o)
+   if(Math.max(b.w,b.h)>=.6){
+    const sin=Math.cos(b.a),cos=Math.sin(b.a),high=o.z+shape(o).tall*o.scale
+    return {foot:o.z,hull:{x:b.x,y:b.y,sin,cos,length:b.w,width:b.h,reach:Math.hypot(b.w,b.h),
+     local:(u,v)=>[(u-b.x)*sin+(v-b.y)*cos,(u-b.x)*cos-(v-b.y)*sin],bottom:()=>o.z,top:()=>high}}
+   }
+  }
+  const r=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.18
+  return {ball:[o.x,o.y,o.z+(body?.34*o.scale:height(o)),r],foot:o.anchor?null:o.z}
+ }
+ const spare=o=>!((o.kind||o.ref&&!o.ref.visitor)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2)
+ // What a beam can take: anything lying loose, on a table, or still in flight,
+ // the bodies of animals, and rocks that only sit in the ground (things.js).
+ // Whoever is hurt is left alone.
+ function loose(line,far){
+  if(!loaded||!available()||held||task||picker||!globalThis.cargo?.loft)return []
+  const near=o=>things.beside(line,far,o.x,o.y,o.z,Math.max(...footprint(o)))
+  const row=(o,hold,body)=>({key:o,name:name(o),kg:dimensions(o).weight,hold,...outline(o,body)})
+  const free=o=>{glides.delete(o);delete o.anchor;return cargo.loft(o)}
+  const list=items.filter(o=>!o.patient&&(!o.cargo||o.cargo.place==='flight')&&near(o)).map(o=>row(o,()=>free(o)))
+  for(const o of fallen||[])if(!o.patient&&!items.includes(o)&&spare(o)&&near(o))list.push(row(o,()=>{const made=adopt(o);return made&&free(made)},true))
+  for(const site of fieldcraft.looseRocks?.(line,far)||[]){
+   const k=rockScale(site.size),kg=things.mass('rock',{scale:k})
+   list.push({key:site.key,name:k>1?'Rock':'Stone',kg,ball:site.ball,foot:site.foot,hold:()=>{const o=unearth(site,true);if(!o)return;save();return free(o)}})
+  }
+  return list
+ }
  // The ray stops at the first solid. A shallow angle still lets a player
  // set something at their feet instead of throwing it into the distance.
  function destination(m,x,y,eye,dir){
@@ -504,23 +534,19 @@ globalThis.fieldItems=(()=>{
   const top=board?Math.hypot(board.x-x,board.y-y,board.z-eye):Infinity
   const list=[]
   function add(o,body){
-   if(o.cargo)return
-   if(body&&((o.kind||o.ref&&!o.ref.visitor)&&!o.patient||o.age<.25||o.patient&&Math.hypot(o.vx,o.vy,o.vz)>2))return
+   if(o.cargo||body&&!spare(o))return
    const d=Math.hypot(o.x-x,o.y-y,o.z-eye),row={o,key:o,limit:3.65}
    if(!o.anchor&&animal(o)){
     // Large animals on the ground are aimed at by their outline.
     const b=frameOf(o)
     if(Math.max(b.w,b.h)>=.6){
      if(d>4+Math.max(b.w,b.h))return
-     const sin=Math.cos(b.a),cos=Math.sin(b.a),high=o.z+shape(o).tall*o.scale
-     list.push({...row,limit:Math.min(3.65,top),foot:o.z,hull:{x:b.x,y:b.y,sin,cos,length:b.w,width:b.h,reach:Math.hypot(b.w,b.h),
-      local:(u,v)=>[(u-b.x)*sin+(v-b.y)*cos,(u-b.x)*cos-(v-b.y)*sin],bottom:()=>o.z,top:()=>high}})
+     list.push({...row,limit:Math.min(3.65,top),...outline(o,body)})
      return
     }
    }
    if(d>5)return
-   const r=!o.kind?Math.max(.36,Math.min(1.15,.56*o.scale)):o.kind===8?.54:rock(o)?.15*o.scale:.18
-   list.push({...row,ball:[o.x,o.y,o.z+(body?.34*o.scale:height(o)),r],foot:o.anchor?null:o.z})
+   list.push({...row,...outline(o,body)})
   }
   for(const o of items)add(o,false)
   for(const o of fallen)add(o,true)
@@ -816,36 +842,45 @@ globalThis.fieldItems=(()=>{
    notify(where)
    return true
   }
-  if(site&&fieldcraft.gatherLoose(site)){
-   const o=make(site.rock?2:1,{x:site.x,y:site.y,z:site.point[2]},0,site.rock?rockScale(site.size):1,
-    site.rock&&rockScale(site.size)>1?(alpine.hydro().rockLook(site.i,site.j,site.layer)>>>0)+site.layer*2**32:0)
-   lift(o);save();return true
-  }
+  const dug=site&&unearth(site)
+  if(dug){lift(dug);save();return true}
   let o=focus
   if(!o)return false
   if(!items.includes(o)){
-   const index=fallen.indexOf(o)
-   if(index<0||(o.kind||o.ref&&!o.ref.visitor)&&!o.patient)return false
-   fallen.splice(index,1)
-   const b=o
-   const {patient,ref}=o
-   // A hatched animal is known by its visitor record, not its combat key.
-   const id=patient?patient.kind?0:patient.id:ref?.visitor?ref.id:o.id
-   o=make(0,{...o,a:undefined},o.type||0,o.scale,Number.isSafeInteger(id)?id:0)
-   if(Number.isFinite(b.a))o.yaw=b.a
-   if(patient){
-    o.patient=patient
-    if(ref?.visitor)spawnLife.adopt(ref.id)
-    if(!patient.kind&&!patient.pet){
-     const m=alpine.hydro()
-     m.revive(o.id);m.defeat(o.id,s.time+1e9)
-    }
-   }
-   save()
+   o=adopt(o)
+   if(!o)return false
   }
   if(o===focus&&bench(o)||[3,9].includes(o.kind))actions(o)
   else lift(o)
   return true
+ }
+ // A stone, rock or bush leaves the ground and becomes a loose thing.
+ function unearth(site,far){
+  if(!fieldcraft.gatherLoose(site,far))return
+  return make(site.rock?2:1,{x:site.x,y:site.y,z:site.point[2]},0,site.rock?rockScale(site.size):1,
+   site.rock&&rockScale(site.size)>1?(alpine.hydro().rockLook(site.i,site.j,site.layer)>>>0)+site.layer*2**32:0)
+ }
+ // A body that fell becomes a loose thing too.
+ function adopt(o){
+  const index=fallen.indexOf(o)
+  if(index<0||(o.kind||o.ref&&!o.ref.visitor)&&!o.patient)return
+  fallen.splice(index,1)
+  const b=o
+  const {patient,ref}=o
+  // A hatched animal is known by its visitor record, not its combat key.
+  const id=patient?patient.kind?0:patient.id:ref?.visitor?ref.id:o.id
+  o=make(0,{...o,a:undefined},o.type||0,o.scale,Number.isSafeInteger(id)?id:0)
+  if(Number.isFinite(b.a))o.yaw=b.a
+  if(patient){
+   o.patient=patient
+   if(ref?.visitor)spawnLife.adopt(ref.id)
+   if(!patient.kind&&!patient.pet){
+    const m=alpine.hydro()
+    m.revive(o.id);m.defeat(o.id,s.time+1e9)
+   }
+  }
+  save()
+  return o
  }
  // The same button that lifts wood lifts whatever else is in reach, and
  // sets it down again. Things on a table keep their own Pick up action.
@@ -953,7 +988,7 @@ globalThis.fieldItems=(()=>{
   if(items.length<before)save()
  }
  const groundBodies=()=>room?[]:items.filter(o=>!o.kind&&o.id&&!o.patient&&!o.anchor&&!o.cargo&&o!==held)
- return {get grip(){return grip()},get heldWeight(){return held?dimensions(held).weight:0},solids,split,get rockAimed(){return rockAimed()},get aimCost(){return aim?.cost??Infinity},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
+ return {loose,has:o=>items.includes(o)&&o!==held,get grip(){return grip()},get heldWeight(){return held?dimensions(held).weight:0},solids,split,get rockAimed(){return rockAimed()},get aimCost(){return aim?.cost??Infinity},dimensions,wither,facts,get aimed(){return held?null:focus},releaseCargo,liftCargo,letGo,groundBodies,holds:id=>items.some(o=>!o.kind&&o.id===id&&!o.patient?.kind),
   nudgeBody:o=>nudges.set(o,s.time),patients:()=>items.filter(o=>o.patient),save,populate,camera,use,grab,take,get canTake(){return !!bench(focus)},primary,controls,people,choose,get options(){return picker?.options},get busy(){return !!(picker||task)},
   lean(delta){
    if(!(progress?.[0]>0))return
