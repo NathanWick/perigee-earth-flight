@@ -120,6 +120,41 @@ const gameList=(()=>{
    {on:'ended',when:{who:'glim'},if:{glims:0},add:{wave:1,fresh:.5},set:{pace:'$fresh'},do:[{setup:'start',after:3}]}
   ]
  }
+ // The same rows, played from above with a cannon. The slider, the button, the
+ // lives and the score are things of the game too, and stand on the screen.
+ const row={hover:1.7,ghost:true},ship=['......a......','.....aaa.....','.....aaa.....','.aaaaaaaaaaa.','aaaaaaaaaaaaa','aabaaabaaabaa','aaaaaaaaaaaaa']
+ const arcade={
+  models:{cannon:{parts:[{shape:'box',at:[0,0,-.35],size:[2,3.4,.9],color:'#37c98f'},{shape:'box',at:[.1,0,.3],size:[1.3,2,.6],color:'#83f6c4'},{shape:'tube',at:[1.1,0,.35],size:[.5,.5,1.8],turn:[0,-90,0],color:'#e8fff5'}]}},
+  pictures:{
+   ship:{size:[13,7],parts:[{shape:'pixels',rows:ship,colors:{a:'#83f6c4',b:'#0b1d29'}}]},
+   bolt:{size:[10,10],parts:[{shape:'pixels',rows:['...aa.','..aa..','.aaaa.','...aa.','..aa..','.aa...'],colors:{a:'#ffda84'}}]},
+   track:{size:[60,10],parts:[{shape:'box',at:[30,5],size:[59,9],round:4.5,color:'#07131fd8',edge:'#83f6c4',wide:.5},{shape:'line',points:[[7,5],[53,5]],color:'#83f6c455',wide:.5},
+    ...[12,21,30,39,48].map(x=>({shape:'ball',at:[x,5],size:1.1,color:'#83f6c4'})),{shape:'shape',points:[[2.4,5],[4.4,3.4],[4.4,6.6]],color:'#83f6c4'},{shape:'shape',points:[[57.6,5],[55.6,3.4],[55.6,6.6]],color:'#83f6c4'}]}},
+  kinds:{
+   ...Object.fromEntries(['bell','walker','lantern'].map(k=>[k,{...slope.kinds[k],passes:['glim']}])),
+   cannon:{name:'Cannon',look:'cannon',r:1.5,kg:900,by:'player',speed:19,mind:[{steer:'slider'}],faces:'ahead',...row,hover:1},
+   wall:{name:'Wall',look:'crate',r:1.3,rests:.8,kg:900,hp:6,fixed:true},
+   sting:{name:'Spark',look:'bolt',size:.4,r:.4,kg:1,life:9,bound:false,paint:0xff6a4d,passes:['glim','sting','player'],...row},
+   bolt:{name:'Bolt',look:'bolt',size:.4,r:.55,kg:2,life:1.3,damage:1,bound:false,paint:0x8ef3ff,passes:['player','bolt','cannon'],...row},
+   slider:{name:'Steering',screen:{form:'slider',dock:'bottom',size:[56,10],picture:'track',knob:'ship'}},
+   fire:{name:'Fire',screen:{form:'button',dock:'bottom right',size:16,picture:'bolt',color:'#ffda84',again:.34}},
+   board:{name:'Score board',screen:{form:'board',dock:'top',letters:'arcade',rows:[['Score','{score}'],['Round','{wave}'],['Left','{glims}']]}},
+   lives:{name:'Lives',screen:{form:'picture',dock:'top left',picture:'ship',size:[7,4],count:'$lives'}},
+   alarm:{name:'Alarm',life:2.2,screen:{form:'board',dock:'middle',letters:'arcade',color:'#ff8f7a',title:'Hit!',text:'{lives} left'}}
+  },
+  tally:{glims:'glim'},
+  rules:[
+   {on:'act',when:{value:'fire'},sound:1040,do:[{spawn:'bolt',any:'cannon',aim:'ahead',speed:48,keep:['credit']}]},
+   {on:'beat',every:{seconds:1.4},do:[{spawn:'sting',any:'glim',aim:'near',speed:12}]},
+   {on:'touch',when:{who:'bolt',what:'glim'},do:[{harm:'what',by:'damage'},{remove:'who'}]},
+   {on:'touch',when:{who:['bolt','sting'],what:'wall'},do:[{harm:'what',by:1},{remove:'who'}]},
+   {on:'touch',when:{who:'bolt',what:'sting'},do:[{remove:'who'},{remove:'what'}]},
+   {on:'touch',when:{who:'sting',what:'cannon'},do:[{remove:'who'},{spawn:'alarm'}],more:true},
+   {on:'touch',when:{who:'glim',what:'wall'},do:[{remove:'what'}]},
+   {on:'ended',when:{who:'glim'},add:{pace:'$haste'},sound:300,more:true},
+   {on:'ended',when:{who:'glim'},if:{glims:0},add:{wave:1,fresh:.5},set:{pace:'$fresh'},do:[{setup:'rows',after:2}]}
+  ]
+ }
  // Gates to run through, each somewhere new.
  const gate={name:'Gate',tags:['gate'],look:'camp',rests:0,fixed:true,solid:false,worth:100,paint:0xffc93c}
  const course={kinds:{gate:{...gate,r:3.4},wide:{...gate,size:2,r:7}},rules:[]}
@@ -475,6 +510,28 @@ const gameList=(()=>{
    ],
    end:[{if:{shields:{max:0}}},{if:{wave:{above:'$last'}}}],
    results:[{if:{shields:{max:0}},title:'The hill is theirs',text:'Score {score}, round {wave}'},{title:'You held the hill',tone:'good',text:'All {last} rounds, score {score}'}]},
+  {id:'cannon',name:'Glim cannon',note:'Slide the cannon and shoot the rows',icon:'march',equip:-1,solo:true,scene:arcade,
+   intro:'Drag the slider to move the cannon. Hold the button to fire',chain:{seconds:1.2,most:4},
+   view:{from:'seat',on:'cannon',at:[0,-15,15],tilt:-30},
+   screen:{bare:true,card:false,color:'#83f6c4',paper:'#07131fd8',ink:'#eafff6'},world:{weather:false,animals:false},
+   narrator:{
+    field:{width:44,ahead:50,behind:0,face:'flat'},controls:{},
+    setup:{
+     start:[{kind:'cannon',at:[0,4]},{kind:'slider'},{kind:'fire'},{kind:'board'},{kind:'lives'},
+      {kind:'wall',grid:[4,1],gap:10,at:[0,10]},
+      {kind:'bell',grid:[8,1],gap:3.8,at:[0,45],move:[1,0,0]},{kind:'walker',grid:[8,1],gap:3.8,at:[0,40.5],move:[1,0,0]},{kind:'lantern',grid:[8,2],gap:3.8,at:[0,31.5],move:[1,0,0]}],
+     rows:[{kind:'bell',grid:[8,1],gap:3.8,at:[0,45],move:[1,0,0]},{kind:'walker',grid:[8,1],gap:3.8,at:[0,40.5],move:[1,0,0]},{kind:'lantern',grid:[8,2],gap:3.8,at:[0,31.5],move:[1,0,0]}]}},
+   vars:{score:0,wave:1,last:3,glims:0,lives:3,pace:3,fresh:3,haste:.12},
+   modes:[{id:'three',name:'3 rounds',note:'Each round is faster',set:{last:3},medals:[1000,2500,4500]},{id:'endless',name:'No end',note:'See how many rounds you last',set:{last:999},medals:[2000,6000,12000]}],
+   show:[['Score','{score}'],['Lives','{lives}'],['Round','{wave}']],
+   rules:[
+    {on:'ended',when:{who:'glim',by:'player'},add:{score:'worth'}},
+    {on:'touch',when:{who:'sting',what:'cannon'},add:{lives:-1},tone:'bad',sound:[220,0,160]},
+    {on:'touch',when:{who:'glim',what:'cannon'},set:{lives:0}},
+    {on:'edge',when:{who:'glim',value:'near'},set:{lives:0}}
+   ],
+   end:[{if:{lives:{max:0}}},{if:{wave:{above:'$last'}}}],
+   results:[{if:{lives:{max:0}},title:'The rows got through',text:'Score {score}, round {wave}'},{title:'All rows are down',tone:'good',text:'All {last} rounds, score {score}'}]},
   {id:'raid',name:'Wolf raid',note:'Keep the wolves off your camp',icon:'camp',equip:4,solo:true,scene:raid,
    intro:'Wolves come from every side. The red arrows show those nearest to your camp',
    guide:[{to:'wolf',near:'camp',count:3,edge:true,tone:'bad',more:true},{to:'wolf',near:'camp',say:'Wolf',tone:'bad'}],
