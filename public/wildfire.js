@@ -326,7 +326,7 @@ globalThis.wildfire=(()=>{
   for(const c of f.live){x+=c.x;y+=c.y;z+=c.z}
   const n=f.live.length
   if(n)globalThis.atmosphere?.emit?.('smoke',x/n,y/n,z/n,Math.max(30,f.span),
-   Math.min(f.power,.2+f.burnt*(f.size/8)**2/160),'wildfire'+f.id)
+   matter.change.burn(f.burnt*f.size**2,f.power),'wildfire'+f.id)
  }
  function drop(f){
   alight-=f.live.length;f.live=[];f.gone=true
