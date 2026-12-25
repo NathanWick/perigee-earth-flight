@@ -98,7 +98,8 @@ Balloons drift around the player, who shoots them within a minute. It can be sen
 - `within` in a mind is measured from where the actor is now. Leave it out, or make it larger than the ring it starts in, or it never comes.
 - A player walks at 3 m/s and runs at 11, and on a keyboard runs unless they tap Shift. Without `run` in the `controls` they only walk. A chaser at 5 catches a walker and not a runner.
 - For something calm, such as a farm, a shop or a puzzle, use `sections` with few `controls`, `acts` as buttons, `ask` for talk and shops, and a `screen` with `bare:true`. The built-in `farm` shows all of it, `lodge` shows a hunt with orders and pay, and `siege` a battle with bombs.
-- A game can't change the hour or the land, pick the weather (only clear it), save anything, or see what the player has built. Friends in a shared world can't join. Animals that live in water can't be actors.
+- A game can call storms, floods, bombs and every other force of nature, at a place and a time: see "Forces of nature". It then opens in a world of its own, so nobody's save is changed.
+- A game can't change the hour, save anything, or see what the player has built. Friends in a shared world can't join. Animals that live in water can't be actors.
 
 The rest of this page explains every field.
 
