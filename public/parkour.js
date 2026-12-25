@@ -80,12 +80,17 @@ globalThis.parkour=(()=>{
   const fine=.13,reachOut=Math.min(8,2+speed*speed/60),edges=[]
   let level=feet,flat=feet,rough=0,single=null
   const m=alpine.hydro(),above=[];let stone=-9
+  // The lie of the land without its edges. A hillside is no step.
+  let land=null,own=0,lean=0
   const late=q.time-(flights.get(q)??-9)<.8
   for(let d=-.4;d<reachOut;d+=fine){
    const z=surface(x+d*dx,y+d*dy,level,.98,stones)
    if(z===Infinity)break
    const rise=z-level
    level=z
+   const e=m.elevation(x+d*dx,y+d*dy),up=land==null?0:e-land
+   if(land!=null){const even=Math.abs(up-lean)<.05||Math.abs(up)<.05;if(even)lean=up;if(d>0)own+=lean}
+   land=e
    if(d<-.35)continue
    if(rise>.62||rise<-.7)return single||{at:Math.max(0,d-1.2),slow:rise>0?9:99}
    // A rock has no even side to it. Go by how much it rises or falls in half
@@ -101,13 +106,14 @@ globalThis.parkour=(()=>{
     continue
    }
    // One step: a rise or a drop with even ground on both sides of it.
-   if(Math.abs(rise)>.055)rough=d
+   const lie=z-own,bump=rise-lean
+   if(Math.abs(bump)>.055)rough=d
    else if(d-rough>.12){
-    const h=Math.abs(z-flat)
-    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(z<flat?1.05:.75)),slow:oneStep(z-flat,limit),edge:rough,h:z-flat,foot:flat}
+    const h=Math.abs(lie-flat)
+    if(!single&&!late&&h>.12&&h<.7&&rough)single={at:Math.max(0,rough-(lie<flat?1.05:.75)),slow:oneStep(lie-flat,limit),edge:rough,h:lie-flat,foot:flat}
     // A runner clears a narrow one in stride.
-    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(z-single.foot)<.16)single=null
-    if(d-rough>.24)flat=z
+    else if(single&&speed>6&&single.h>0&&rough-single.edge<1.3&&Math.abs(lie-single.foot)<.16)single=null
+    if(d-rough>.24)flat=lie
    }
    if(Math.abs(rise)>.1)edges.push([d,rise,z])
    const n=edges.length
@@ -124,8 +130,12 @@ globalThis.parkour=(()=>{
   }
   return single
  }
- // Metres per second over a single step of this height. A runner keeps more.
- const oneStep=(h,limit)=>Math.max(1.25,.55/Math.abs(h))*(h<0?1.3:1)*(1+.9*smooth(4,11,limit))
+ // Metres per second over a single step of this height. A runner keeps more,
+ // and takes one below the knee in stride.
+ function oneStep(h,limit){
+  const run=smooth(4,11,limit),easy=h<0?1.3:1;h=Math.abs(h)
+  return easy*lerp(Math.max(1.25,.55/h),1.9*Math.max(1.25,.275/(h*h)),run)
+ }
  function pace(q,dt,f,r,limit){
   const speed=Math.hypot(q.east,q.north)
   if(limit>40||!ground(q)||q.jump>.4||!alpine.hydro?.())return limit
