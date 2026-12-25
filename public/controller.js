@@ -331,7 +331,7 @@ const pad=(()=>{
   const available=commands.filter(b=>!group(b)&&(s.walk?b.dataset.flight:b.dataset.walk)===undefined)
   const favorite=available.filter(b=>score(b)>0).sort((a,b)=>score(b)-score(a)).slice(0,3)
   ring=commands.filter(item=>{
-   if(item.dataset.action==='fix'&&!globalThis.fixDesk?.linked){item.hidden=true;return false}
+   if(item.dataset.action==='fix'&&!globalThis.fixDesk){item.hidden=true;return false}
    item.dataset.favorite=String(favorite.includes(item)||group(item)&&favorite.some(b=>b.dataset.kind===item.dataset.kind&&b.dataset.action!=='god'))
    const {kind,flight,walk}=item.dataset
    const main=group(item)||['craft','learn','games','nav','clock','viewKey','soundKey','fix'].includes(kind)||item.dataset.action==='god'
@@ -398,7 +398,7 @@ const pad=(()=>{
  }
  function findMenu(pad){
   if(!globalThis.quickFind||wheel.hidden)return
-  const entries=Array.from(wheel.querySelectorAll('[data-action]')).filter(b=>!group(b)&&(b.dataset.action!=='fix'||globalThis.fixDesk?.linked)).map(b=>{
+  const entries=Array.from(wheel.querySelectorAll('[data-action]')).filter(b=>!group(b)&&(b.dataset.action!=='fix'||globalThis.fixDesk)).map(b=>{
    const {action,kind}=b.dataset
    const reason=(s.walk?b.dataset.flight:b.dataset.walk)!==undefined?(s.walk?'Board the ship first':'On foot only'):locked(action)
    return {name:b.querySelector('span')?.textContent||b.textContent.trim(),section:groups[kind]||'Quick wheel',
@@ -900,7 +900,7 @@ const pad=(()=>{
   const modalQuery='dialog[open]:not(#menu):not(#ranger)'
   const modal=paused&&!document.activeElement?.closest?.('#menu')&&
     (document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
-  if(modal?.id==='fixDesk'&&pressed[2]&&globalThis.fixDesk.linked){fixDesk.listen();return}
+  if(modal?.id==='fixDesk'&&pressed[2]&&globalThis.fixDesk.composing){fixDesk.listen();return}
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
   const prompt=paused&&$('worldPrompt')
   if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){

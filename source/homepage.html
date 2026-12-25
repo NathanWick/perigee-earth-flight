@@ -11,7 +11,7 @@
 <meta property="og:image" content="https://nomanscraft.com/home/events.webp">
 <link rel="icon" href="./favicon.svg?v=100">
 <link rel="preload" as="image" href="./home/events.webp?v=322">
-<link rel="stylesheet" href="./home/home.css?v=424">
+<link rel="stylesheet" href="./home/home.css?v=426">
 </head>
 <body>
 <nav class="bar" aria-label="Page">
@@ -44,6 +44,12 @@
   <h3>Visitors <small>only on your linked computers</small></h3>
   <p id="visitorsNote"></p>
   <div class="sheet" tabindex="0" role="region" aria-label="Visitors"><table><thead><tr><th>Player</th><th>Where</th><th>Last here</th><th>Played</th><th>Came back</th><th>First here</th><th>From</th><th>Came by</th><th>Device</th></tr></thead><tbody></tbody></table></div>
+ </div>
+ <div id="feedback" hidden>
+  <h3>Feedback from players <small>only on your linked computers</small></h3>
+  <p id="feedbackNote" role="status"></p>
+  <ul></ul>
+  <button type="button" id="feedbackMore" hidden>Show older feedback</button>
  </div>
 </section>
 <section id="gallery" aria-labelledby="galleryTitle">
@@ -82,6 +88,7 @@
   <li><h3>Play a game</h3><p>Open {Quick wheel › Games|Quick wheel › Games|Menu › On foot › Games}. Run a small farm for a week, take orders at a hunter's lodge, hold a bunker with air strikes, hunt big bucks against the clock, stock your camp before a rival drone does, break drifting rocks, hold a hill against rows of little aliens, keep wolves off your camp, buy, bake and sell on a market day, run from gate to gate, or see how far you get in two minutes. An arrow shows you where to go. Leave whenever you like. Under Games by players are the ones other people made, and at <a href="./games">nomanscraft.com/games</a> you can make your own.</p></li>
   <li><h3>Stand inside history</h3><p>Open <a href="./simulations">Simulations</a> and be on a farm in Illinois in 1925, minutes before the deadliest tornado in American history. Bring the family into the storm cellar, or watch as a camera nobody sees.</p></li>
   <li><h3>Share a house</h3><p>Stand in front of something you built and open {Quick wheel › Games › Shared builds|Quick wheel › Games › Shared builds|Menu › On foot › Games › Shared builds}. Share a build gives you a link. Whoever opens it can place your house in their own world. Everybody’s builds are on the <a href="./resources">shared builds page</a>.</p></li>
+  <li><h3>Send feedback</h3><p>Open {Quick wheel › Send feedback|Quick wheel › Send feedback|Menu › Send feedback} and say or type what you like, what is broken or what is missing. It goes to the maker of the game, with a picture of the game and where you are in it.</p></li>
   <li><h3>Take a lesson</h3><p>Open {Quick wheel › Lessons|Quick wheel › Lessons|Menu › On foot › Lessons}. Fourteen short lessons walk you through building, digging, driving and more, one step at a time.</p></li>
   <li><h3>Build a small house</h3><p>Take the axe, chop a tree, then open {X|Z|Menu › On foot › Crafting} and choose Walls &amp; roofs. The house lesson shows every step.</p></li>
   <li><h3>Pin a recipe</h3><p>Missing something for a recipe in Crafting? Choose it anyway to pin it. A card counts what you still need and an arrow leads to the nearest place to get it.</p></li>
@@ -249,6 +256,6 @@
 </main>
 <dialog id="photo" aria-label="Photo"><img alt=""><p></p><button aria-label="Close">Close</button></dialog>
 <footer class="wrap"><a class="play" href="./">Play now</a><a href="#top">Back to top</a></footer>
-<script src="./visit-source.js?v=424"></script><script src="./home/home.js?v=424"></script>
+<script src="./visit-source.js?v=424"></script><script src="./home/home.js?v=426"></script>
 </body>
 </html>

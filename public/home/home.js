@@ -135,4 +135,38 @@ for(const film of document.querySelectorAll('.film')){
   }catch{if(lists.hidden)sum.textContent='The player lists can’t be reached right now.'}
  }
  load();setInterval(load,30000);document.addEventListener('visibilitychange',load)
+})();
+// What players wrote from inside the game, for the owner's linked computers
+// only. The words come from strangers, so they are only ever set as text.
+(()=>{
+ let token
+ try{token=JSON.parse(localStorage.getItem('nmc.fix'))?.token}catch{}
+ if(!token)return
+ const box=document.getElementById('feedback'),list=box.querySelector('ul'),note=document.getElementById('feedbackNote'),more=document.getElementById('feedbackMore')
+ let count=0,last
+ async function ask(msg){
+  const res=await fetch('./api/feedback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...msg,token}),signal:AbortSignal.timeout(15000)}),data=await res.json()
+  if(!res.ok)throw Error(data.error)
+  return data
+ }
+ const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e}
+ const total=()=>{note.textContent=count?count.toLocaleString()+' note'+(count===1?'':'s')+', newest first. Pictures are kept for 60 days.':'Nobody has sent any yet.'}
+ function card(f){
+  const row=document.createElement('li'),d=f.detail
+  row.append(make('b',f.from),' ',make('small',[new Date(f.stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),d.place,d.mode,d.build&&'Build '+d.build,d.screen].filter(v=>typeof v==='string').join(' · ')),make('p',f.text))
+  const button=(name,run)=>{const b=make('button',name);b.type='button';b.onclick=()=>run(b).catch(e=>{note.textContent=e.message});row.append(b)}
+  if(f.picture)button('Show picture',async b=>{
+   const {data}=await ask({action:'picture',note:f.note}),image=new Image()
+   image.alt='What '+f.from+' saw';image.src='data:image/jpeg;base64,'+data;b.replaceWith(image)
+  })
+  button('Delete',async()=>{await ask({action:'drop',note:f.note});row.remove();count--;total()})
+  return row
+ }
+ async function load(){
+  const data=await ask({action:'list',before:last})
+  count=data.count;total();list.append(...data.feedback.map(card));last=data.feedback.at(-1)?.seq??last
+  more.hidden=!data.more;box.hidden=false
+ }
+ more.onclick=()=>load().catch(e=>{note.textContent=e.message})
+ load().catch(()=>{})
 })()
