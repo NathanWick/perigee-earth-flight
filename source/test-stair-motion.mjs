@@ -81,13 +81,17 @@ function flight(name,x,y,levels,down,reverse,boost,third){
   assert.equal(v[23],1)
   assert((z-last)*sign>-.012,[name,i,'lens reversed',z-last])
   peak=Math.max(peak,Math.abs(z-last))
-  s.accumulator=0;close(eye(g.walkingView(s)),last)
+  // Off the treads the picture is carried on past the last tick, so the next
+  // one may correct it by a hair.
+  s.accumulator=0;close(eye(g.walkingView(s)),last,.012)
   s.accumulator=dt;last=z
   if(Math.abs(floor-expected[n][0])<.05)continue
   const [top,mid,width]=expected[++n]
   close(floor,top)
+  // A sprint from a standstill reaches its first tread while the picture still
+  // settles onto the ticks.
   const along=g.local()[1]-y
-  const landed=[27,30].find(j=>Math.abs(v[j+2]+z-.108-top)<.004&&Math.abs(along+face*(v[j+1]+.066)-mid)<width)
+  const landed=[27,30].find(j=>Math.abs(v[j+2]+z-.108-top)<.004&&Math.abs(along+face*(v[j+1]+.066)-mid)<width+(boost&&n===1?.005:0))
   if(!landed){
    assert(boost&&p.tread?.via&&Math.abs(p.tread.via.z-top)<.01,[name,i,n,top,along,'missed contact'])
    continue

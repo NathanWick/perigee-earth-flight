@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const js=name=>read('public/'+name+'.js','utf8')
 const game=Function(js('physics')+'\n'+js('universe')+`
  const flightDeck={advance(){},settings:{level:true}}
- return {home,fly,framePace,flyingView,mountView,askJump,jumpSpeed,jumpEarly,jumpLate,board,liftOff,setGeo,airborne,cameraArm,gapFader,R,HOME_LON,DT}`)()
+ return {home,fly,framePace,walkingView,flyingView,mountView,askJump,jumpSpeed,jumpEarly,jumpLate,board,liftOff,setGeo,airborne,cameraArm,gapFader,R,HOME_LON,DT}`)()
 const {home,fly,framePace,flyingView,mountView,askJump,jumpSpeed}=game
 {
  // How far the view moves for each millisecond the last frame stayed up.
@@ -44,6 +44,27 @@ for(const hz of [60,75,120,144,165,240]){
  assert.equal(flyingView(s).lat,s.lat)
 }
 console.log('The ship glides evenly at six display cadences')
+// The picture shows this moment, not the tick before it, whatever part of a
+// tick is left over. Letting go of a turn never swings the view back.
+for(const hz of [50,60,120,144,240]){
+ for(const left of [0,.4,.9]){
+  // Third person, where no footfall or bent knee moves the view as well.
+  const s=home();s.third=true;fly(s,.5,{});fly(s,left/120,{})
+  let time=0;const from=s.yaw
+  for(let i=0;i<hz/2;i++){fly(s,1/hz,{look:1});time+=1/hz;assert(Math.abs(game.walkingView(s).yaw-from-2.15*time)<1e-9,'a turn shows whole at '+hz+' Hz')}
+  const held=game.walkingView(s).yaw
+  for(let i=0;i<9;i++){fly(s,1/hz,{});assert.equal(game.walkingView(s).yaw,held)}
+  for(let i=0;i<hz;i++)fly(s,1/hz,{forward:1})
+  const p=game.walkingView(s)
+  assert(Math.abs((p.lat-s.lat)*game.R-s.north*s.accumulator)<1e-6,'walking trails at '+hz+' Hz')
+  // A jump shows on the very first picture, and lands on the ground.
+  for(let i=0;i<hz;i++)fly(s,1/hz,{})
+  const h=game.walkingView(s).h,ticks=Math.floor((s.accumulator+1/hz)*120+1e-6);askJump(s,jumpSpeed);fly(s,1/hz,{})
+  assert(game.walkingView(s).h-h>=.9*jumpSpeed*ticks/120,'the first picture of a jump at '+hz+' Hz')
+  while(game.airborne(s)){fly(s,1/hz,{});assert(game.walkingView(s).h>=h-1e-9,'below the ground')}
+ }
+}
+console.log('Turns, steps and jumps show at once, and nothing swings back')
 {
  const rise=(drop,wait,power=jumpSpeed)=>{
   const s=home()
