@@ -44,4 +44,4 @@ template<class F>auto field(float x,float y,F read){
  return w==1?z:mix(read(x,y),z,w);
 }
 }
-API(nativeRelief) float sample(float x,float y){return geology::field(x,y,geology::atlas);}
+API(nativeRelief) float sample(float x,float y){if(blank::kind)return blank::ground(x,y);return geology::field(x,y,geology::atlas);}
