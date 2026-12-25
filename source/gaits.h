@@ -1,5 +1,5 @@
 // Inside nature::minds. How fast each kind walks and runs. The numbers are
-// `walk` and `run` in gaitRows (ecology.mjs), in metres a second. minds.h says
+// `walk` and `run` in its record (docs/casts.md), in metres a second. minds.h says
 // when an animal walks, trots or runs, and asks here how fast that is.
 namespace gaits {
 // How many times faster than it would a kind goes, set in God mode. All its

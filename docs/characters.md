@@ -63,7 +63,7 @@ The choice stays on the device (`perigee.pilotLook`), never in a save. In a room
 
 - Co-op players are drawn from `crew` in `people.h`, from an explorer outfit, or from a worn look. They share models with everyone here, but are moved by a person.
 - The three quest givers' quests are numbered by `job` in saves. The quests themselves are in `public/jobs.js`.
-- Wild animals decide in `source/minds.h`, in the engine. It is the same model with the same rows (`source/natures.mjs`), so a drive means the same for a hare and for a villager.
+- Wild animals decide in `source/minds.h`, in the engine. It is the same model with the same numbers (`nature` and `drives` in its record, defaults in `source/natures.mjs`), so a drive means the same for a hare and for a villager.
 - `urges.add(id,{go:'home'},60)` puts a priority into anybody's list (`public/urges.js`).
 
 ## Trees and things
