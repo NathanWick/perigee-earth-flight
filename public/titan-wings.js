@@ -50,11 +50,10 @@
   for(let i=0;i<=n;i++){
    const s=line.length*i/n,rest=line.length-s;let h=-Infinity;for(let d=-3;d<=3;d++)h=Math.max(h,land[clamp(i+d,0,n)])
    const near=Math.min(ease(0,1500*k,s),ease(0,1700*k,rest)),direct=mix(from.z,to.z,ease(0,1,s/line.length))
-   z.push(Math.max(mix(direct,Math.max(direct,h+up*k),near),h+TALL*k*.8*Math.min(1,s/(300*k),rest/(300*k))-1e4*+(i===0||i===n)))
+   z.push(Math.max(mix(direct,Math.max(direct,h+up*k),near),h+TALL*k*1.05*Math.min(1,.75+s/(500*k),.75+rest/(500*k))))
   }
   z[0]=from.z;z[n]=to.z
   for(let q=0;q<5;q++){const w=z.slice();for(let i=1;i<n;i++)z[i]=(w[i-1]+2*w[i]+w[i+1])/4}
-  // Both ends run on in the direction it had.
   return {span:law.span,at(u){
    const [s,v]=law.at(u),p=line.at(s),f=s/line.length*n,i=Math.min(n-1,Math.floor(f)),q=j=>z[clamp(j,0,n)]
    return {...p,z:spline(q(i-1),q(i),q(i+1),q(i+2),f-i),v,stand:0}
@@ -104,7 +103,7 @@
    const down=q.stand>.5||q.down,r={...q},off=wrap(ask.way-q.b)
    if(ask.dive&&i*DT<ask.dive.span){
     // Straight at the place it was sent to, and up again.
-    const p=ask.dive.at(i*DT);return {...p,stand:0,vz:(p.z-q.z)/DT,w:wrap(p.b-q.b)/DT,down:false}
+    const p=ask.dive.at(i*DT);return {...p,stand:0,flare:0,vz:(p.z-q.z)/DT,w:wrap(p.b-q.b)/DT,down:false}
    }
    if(down&&!(go>0||lift>0)){
     r.v=q.v*Math.exp(-DT/.9);if(r.v<1)r.v=0;r.down=true;r.stand=Math.min(1,q.stand+DT/2.6);r.w=q.w*.8
@@ -121,20 +120,21 @@
     if(q.z<clear+40*k&&!land)vz=Math.max(vz,Math.min(170,(clear+90*k-q.z)*.35))
     if(land)vz=-Math.min(60,5+.42*low)
     if(low>6000)vz=Math.min(vz,-20)
-    r.vz=q.vz+(vz-q.vz)*(1-Math.exp(-DT/1.1));r.z=Math.max(q.z+r.vz*DT,ground-2)
+    r.vz=q.vz+(vz-q.vz)*(1-Math.exp(-DT/1.1));r.z=Math.max(q.z+r.vz*DT,Math.min(q.z,ground-2))
     if(land&&r.z<ground+4&&r.v<30){r.down=true;r.vz=0}
    }
+   r.flare=clamp((q.flare||0)+(r.down||lift<0&&q.z<ground+330*k?DT:-DT)*.6,0,1)
    r.b=q.b+r.w*DT;r.x=q.x+r.v*DT*Math.cos(r.b);r.y=q.y+r.v*DT*Math.sin(r.b);return r
   }
   return {at(u){
    const f=Math.max(0,u)/DT,i=Math.floor(f);while(rows.length<i+2&&rows.length<4e4)rows.push(next(rows.at(-1),rows.length))
-   const a=rows[Math.min(i,rows.length-1)],b=rows[Math.min(i+1,rows.length-1)],g=f-i,q={...b};for(const c of ['x','y','z','b','v','vz','w','stand'])q[c]=mix(a[c]??0,b[c]??0,g)
+   const a=rows[Math.min(i,rows.length-1)],b=rows[Math.min(i+1,rows.length-1)],g=f-i,q={...b};for(const c of ['x','y','z','b','v','vz','w','stand','flare'])q[c]=mix(a[c]??0,b[c]??0,g)
    return q
   }}
  }
  // A dive for the reins: a curve from here over the target and up again.
  function swoop(from,[x,y,z],k){
-  const d=len(x-from.x,y-from.y),b=d>1?Math.atan2(y-from.y,x-from.x):from.b,span=clamp(d/210,3.4,9),v0=Math.max(70,from.v),end={x,y,z:z+305*k}
+  const d=len(x-from.x,y-from.y),b=d>1?Math.atan2(y-from.y,x-from.x):from.b,span=clamp(len(d,from.z-z)/250,3.4,14),v0=Math.max(70,from.v),end={x,y,z:z+305*k}
   const A=[v0*Math.cos(from.b),v0*Math.sin(from.b),from.vz||0],B=[205*Math.cos(b),205*Math.sin(b),0],P=[from.x,from.y,from.z],Q=[end.x,end.y,end.z]
   const spot=u=>{const s=u/span,h=s*s*(3-2*s);return P.map((p,i)=>mix(p,Q[i],h)+span*(s*(1-s)*(1-s)*A[i]-s*s*(1-s)*B[i]))}
   return {span,hit:span,at(u){u=Math.min(u,span);const p=spot(u),q=spot(Math.min(span,u+.05)),r=spot(Math.max(0,u-.05)),e=u>=span?.05:u<=0?.05:.1,X=(q[0]-r[0])/e,Y=(q[1]-r[1])/e;return {x:p[0],y:p[1],z:p[2],b:len(X,Y)>1?Math.atan2(Y,X):from.b,v:len(X,Y)}}}
@@ -153,7 +153,9 @@
  }
  function living(o,t,G){
   const e=o.trip
-  if(!e||t<e.at)return round(o,G).at(t)
+  if(!e)return round(o,G).at(t)
+  // Just before an errand it came straight from where that began.
+  if(t<e.at){const p=e.from,u=t-e.at;return {...p,x:p.x+u*p.v*Math.cos(p.b),y:p.y+u*p.v*Math.sin(p.b),z:p.z+u*(p.vz||0)}}
   if(e.helm){
    const over=e.over??e.said+HOLD+16
    if(t<over)return e.helm.at(t-e.at)
@@ -180,7 +182,7 @@
   const from=living(o,t,G),k=o.k,spot=z<G.terrain(x,y)+60&&perch(o,from,x,y,G)
   if(!spot)return pass(o,t,[x,y,z+(z>G.terrain(x,y)+60?-260:560)*k],who,'pass',G)
   const law=byPace(spot.line.length,from.v,PACE*1.15,9,8.5),there=flight(from,spot,spot.line,law,G,k,430),e={kind:'look',who,at:t,there,to:{x:spot.x,y:spot.y,z:spot.z,b:spot.b},stay:STAY,down:t+law.span,off:t+law.span+STAY,target:[x,y,z]}
-  e.back=homeward(o,{...e.to,v:0},e.off,G);e.stood=from.stand;o.trip=e
+  e.back=homeward(o,{...e.to,v:0},e.off,G);e.stood=from.stand;e.from=from;o.trip=e
  }
  // One long run over a place. `hunt` has its talons out.
  function pass(o,t,at,who,kind,G){
@@ -188,7 +190,7 @@
   const best=run(from,to.x,to.y,k,hunt?1900:900),law=byPace(best.line.length,Math.max(40,from.v),hunt?168:PACE*1.1,hunt?196:PACE,4)
   to.b=best.b;to.v=hunt?196:PACE
   const e={kind,who,at:t,there:flight(from,to,best.line,law,G,k,hunt?560:420),to,stay:0,strike:t+law.span,off:t+law.span,down:Infinity,target:at}
-  e.back=homeward(o,{...to},e.off,G);e.stood=from.stand;o.trip=e
+  e.back=homeward(o,{...to},e.off,G);e.stood=from.stand;e.from=from;o.trip=e
  }
 
  // How it holds itself at t, for the engine and for whatever has to be met.
@@ -198,17 +200,21 @@
   let w,vz
   if(dead!=null||e?.helm&&p.w!=null){w=p.w||0;vz=p.vz||0}
   else{const a=living(o,t-1,G),b=living(o,t+1,G);w=wrap(b.b-a.b)/2;vz=(b.z-a.z)/2}
+  // Such a weight takes seconds to lean over, also when it changes its mind.
+  const lag=t-(o.leaned??-1e9),soft=lag>4?1:1-Math.exp(-Math.max(0,lag)*1.5);o.leaned=Math.max(t,o.leaned??t)
+  w=o.leaning=mix(o.leaning??w,w,soft);vz=o.rising=mix(o.rising??vz,vz,soft)
   const stand=p.stand||0,air=1-stand,v=Math.max(p.v,1)
   // What is about to happen: a landing, a leap, a strike.
-  const landing=e&&!e.helm&&e.stay?ease(e.down-7,e.down-1.5,t)*(1-ease(e.down+.5,e.down+3,t)):p.down?1-stand:0,leap=e?.stood?1-ease(e.at+4,e.at+9,t):e&&!e.helm&&e.stay?ease(e.off-1,e.off+.3,t)*(1-ease(e.off+5,e.off+10,t)):0
+  const landing=e&&!e.helm&&e.stay?ease(e.down-7,e.down-1.5,t)*(1-ease(e.down+.5,e.down+3,t)):(p.flare||0)*(1-stand),leap=e?.stood?ease(e.at,e.at+1.4,t)*(1-ease(e.at+4,e.at+9,t)):e&&!e.helm&&e.stay?ease(e.off-1,e.off+.3,t)*(1-ease(e.off+5,e.off+10,t)):0
   const hit=e?.kind==='hunt'?e.strike:e?.dive,claws=hit!=null?ease(hit-5,hit-1.2,t)*(1-ease(hit+.8,hit+3.5,t)):0,stoop=hit!=null?ease(hit-7,hit-4,t)*(1-ease(hit-1.6,hit-.2,t)):0
-  const slowly=1-ease(35,75,v),effort=air*sat(Math.max(.16+(vz+3)/34,slowly,landing*.95,leap)*(1-.95*stoop))
+  const slowly=1-ease(35,75,v),want0=air*sat(Math.max(.16+(vz+3)/34,slowly,landing*.95,leap)*(1-.95*stoop))
+  const effort=o.work=mix(o.work??want0,want0,soft)
   const beat=TAU*t/BEAT+o.seed,down=Math.sin(beat),late=Math.sin(beat-.95),calm=Math.sin(t*.37+o.seed)
   let pitch=clamp(Math.atan2(vz,Math.max(v,45))*.8+.03+.42*landing+.20*leap+.02*late*effort,-.75,.72)*air+.13*stand
   let bank=clamp(Math.atan(v*w/9.81)*.85,-.95,.95)*air+.035*calm*air
-  g[PITCH]=pitch;g[BANK]=bank
+  bank=o.bank=mix(o.bank??bank,bank,soft);g[PITCH]=pitch;g[BANK]=bank
   // One great stroke of both wings, on request.
-  const blow=o.gust!=null&&dead==null?t-o.gust:9,raise=ease(0,.9,blow)*(1-ease(1,1.45,blow)),press=ease(1,1.45,blow)*(1-ease(1.7,3,blow))
+  const blow=o.gust!=null&&dead==null?t-o.gust:9,raise=ease(0,1.1,blow)*(1-ease(1.1,2,blow)),press=ease(1.1,2,blow)*(1-ease(2.2,3.8,blow))
   const spread=1-ease(.15,1,stand),lift=stand*(1-ease(.25,1,stand))
   g[OPEN]=spread*(1-.08*stoop);g[BENT]=clamp(.16+.30*effort*(.5+.5*Math.sin(beat+1.7))+.95*stoop,0,1.2)
   g[ARM]=.15+.05*calm*(1-effort)+effort*(.10+.58*down)+.22*stoop+.3*lift
@@ -269,7 +275,7 @@
   if(!o.hp){if(now(o.crash)){G.burst(o,t,[o.x,o.y],330*k,x,y,1.8)}return}
   if(!wild(o)&&now(o.born+2.5))cry(o,x,y,1.3,t,G)
   // The push of its wings: heard on every beat, felt when it is low.
-  if(o.gust!=null&&now(o.gust+1.4)){
+  if(o.gust!=null&&now(o.gust+1.8)){
    if(o.high<1500)G.burst(o,t,[o.x+260*k*Math.cos(o.yaw),o.y+260*k*Math.sin(o.yaw)],mix(330,190,o.high/1500)*k,x,y,1.4*(1-o.high/1900))
    whoosh(o,d,G,2)
   }
@@ -328,7 +334,7 @@
   const d=len(o.x-me.x,o.y-me.y)
   if(mine){if(d<7000&&t-(o.struck||-1e9)>6)G.ask(o,'hunt',me.ship?me.eye:me.ground);return}
   // Curious once in a while about somebody on the ground.
-  if(!me.ship&&d<3000*o.k&&t-(o.visited??(wild(o)?-1e9:o.born-1e9))>(wild(o)?300:150)&&t>(o.wrath>0?o.wrath+30:-1))G.ask(o,'look',me.ground)
+  if(!me.ship&&d<3000*o.k&&t-(o.visited??(wild(o)?-1e9:o.born-1e9))>(wild(o)?300:240)&&t>(o.wrath>0?o.wrath+30:-1))G.ask(o,'look',me.ground)
  }
  function want(o,kind,t,a,event,G){
   const [,,,x,y,z,other]=a,e=o.trip,at=[x,y,z]
@@ -339,7 +345,7 @@
    if(by!=null){
     if(by!==event.author||e.dive>t-1)return
     const from=e.helm.at(t-e.at),d=len(x-from.x,y-from.y);if(d>4000*o.k)return
-    const dive=swoop({...from},at,o.k);Object.assign(e,{helm:helm(o,from,t,{...e.ask,dive,go:Math.max(.4,e.ask.go),way:dive.at(dive.span).b,lift:1},G),at:t,said:t,dive:t+dive.span,spot:at});return
+    const dive=swoop({...from},at,o.k);Object.assign(e,{from,helm:helm(o,from,t,{...e.ask,dive,go:Math.max(.4,e.ask.go),way:dive.at(dive.span).b,lift:1},G),at:t,said:t,dive:t+dive.span,spot:at});return
    }
    if(kind==='hammer'&&e?.kind==='hunt'&&!e.shift&&e.who===event.author&&t<e.strike-1&&t>e.at){
     // It corrects its dive once, by no more than a few hundred metres.
@@ -360,10 +366,10 @@
   const ask={way:(code&4095)/4096*TAU,go:(code>>12&15)/15,lift:(code>>17&3)-1}
   const p=living(o,t,G),q=living(o,t-.5,G);let from={...p,vz:p.vz??(p.z-q.z)*2,w:p.w??wrap(p.b-q.b)*2}
   // Heard of late, or lost on the way: it is where its rider says it is.
-  if(len(p.x-x,p.y-y)>90*o.k+1.5*p.v*Math.min(1,Math.max(0,event.age)))from={...from,x,y,z}
+  if(len(p.x-x,p.y-y)>120*o.k+p.v*(1+1.5*Math.min(1,Math.max(0,event.age))))from={...from,x,y,z}
   if(over){Object.assign(o.trip,{over:t,back:homeward(o,from,t,G)});return}
   const dive=by!=null&&o.trip.dive>t?null:undefined;if(dive===null){Object.assign(o.trip,{said:t,ask});return}
-  o.wrath=-1e12;o.trip={kind:'ride',who:event.author,at:t,said:t,ask,helm:helm(o,from,t,ask,G),dive:o.trip?.dive>t-4?o.trip.dive:undefined,spot:o.trip?.spot}
+  o.wrath=-1e12;o.trip={kind:'ride',from,who:event.author,at:t,said:t,ask,helm:helm(o,from,t,ask,G),dive:o.trip?.dive>t-4?o.trip.dive:undefined,spot:o.trip?.spot}
   if(!wild(o))G.keep(o,t+120)
  }
  function answer(o,t,event,G){o.prey=event.author;o.wrath=t+55;if(event.age<2&&G.camera&&t-(o.cried??-9)>4)cry(o,G.camera.x,G.camera.y,1,t,G)}
@@ -377,7 +383,7 @@
  // --- Riding it ----------------------------------------------------------
  const host=(o,t,G)=>{
   const by=ridden(o,t),up=o.airborne,mine=G.driven===o
-  return {h:480*o.k,r:330*o.k,reach:2300*o.k,on:mine,far:up,ask:up&&by==null?{label:'Call it down',do:()=>{
+  return {z:o.z-(up?200:TALL)*o.k,h:(up?400:870)*o.k,r:330*o.k,reach:2300*o.k,on:mine,far:up,ask:up&&by==null?{label:'Call it down',do:()=>{
    if(t<o.wrath)return G.notify(o.name+' is angry with you')
    if(!free(o,t))return G.notify(o.name+' is already on its way')
    const [x,y]=G.local();o.wrath=Math.min(o.wrath,t);G.notify('You call '+o.name);G.post(o,'look',[x,y,G.terrain(x,y)])}}:null}
@@ -405,7 +411,7 @@
    strike(kind){
     if(kind==='both')return this.call()
     const t=G.now
-    if(kind==='sweep'){if(ridden(o,t)===G.me&&t-(o.gust??-9)>3.2)G.post(o,'sweep',[o.x,o.y,G.terrain(o.x,o.y)]);return}
+    if(kind==='sweep'){if(ridden(o,t)===G.me&&t-(o.gust??-9)>4)G.post(o,'sweep',[o.x,o.y,G.terrain(o.x,o.y)]);return}
     if(kind!=='hammer'||ridden(o,t)!==G.me||t-struck<5||!o.airborne)return
     const a=Math.PI/2-s.yaw,down=Math.max(.12,s.tilt+.02),far=clamp((o.z-G.terrain(o.x,o.y)+400*o.k)/Math.tan(down),900*o.k,3300*o.k),x=o.x+far*Math.cos(a),y=o.y+far*Math.sin(a)
     struck=t;way=a;G.post(o,'hammer',[x,y,G.terrain(x,y)])
