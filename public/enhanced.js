@@ -241,7 +241,7 @@ globalThis.enhanced=(()=>{
    void main(){
     vec4 q=textureLod(sky,uv,0.);vec3 c=min(q.rgb*q.rgb*2.,vec3(1.));
     c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));
-    pixel=vec4(c*whole,q.a);
+    pixel=vec4(c,1.)*q.a*whole;
    }`,'3.4e-6-1.')
   const bright=make(`${space}
    layout(location=0) out vec4 pixel;
@@ -402,7 +402,7 @@ globalThis.enhanced=(()=>{
    gl.uniform3fv(heaven.at('sun'),u.sun);gl.uniform3f(heaven.at('day'),day[0]*1.05,day[1]*1.1,day[2]*1.25);gl.uniform3fv(heaven.at('ambient'),u.ambient.map(v=>v*v));gl.uniform1f(heaven.at('flash'),u.flash||0);run()
    hold(UNITS.sky,t.rough);step(soften,f.sky,w,h);run()
    hold(UNITS.sky,t.sky);step(hang,u.target||null,a,b);gl.uniform1f(hang.at('whole'),u.whole)
-   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);run()
+   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.DST_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);run()
    gl.disable(gl.BLEND);gl.depthMask(true)
   }
   // u: lens, axes, sun, ambient, strength of the sun, weather, how near to space
