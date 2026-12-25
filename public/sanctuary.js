@@ -98,8 +98,26 @@ const park=(()=>{
   if(!r.journey)return size
   return mix(size,r.scale,smooth(0,5,Math.hypot(r.x-room.x,r.y-room.y)-d*.46))
  }
+ // What a guest does, and where in its garden, follows from its nature. The
+ // food stands on the left, the water on the right, and the nook is behind.
+ const grounds=new Map()
+ function ground(r){
+  const {x,y,w,d}=pen(r),small=lifeProfiles[r.type].scale<.3,key=x+','+y+','+w+','+small
+  let q=grounds.get(key)
+  if(!q){
+   const u=w*.205,v=d*(small?.066:.112),c=-d*(small?.24:.112)
+   q={x,y,pace:.8,romp:u*.6,inward:1,spots:{
+    eat:[[-u,c,Math.PI]],drink:[[u,c,0]],look:[[-.5*u,c-.8*v,-Math.PI/2],[.5*u,c-.8*v,-Math.PI/2]],
+    rest:[[-.5*u,c+.8*v,-.6],[.5*u,c+.8*v,Math.PI+.6]],play:[[0,c-.6*v,0]]}}
+   if(grounds.size>400)grounds.clear()
+   grounds.set(key,q)
+  }
+  return q
+ }
  function pose(r,time){
-  const {x,y,w,d}=pen(r),t=r.type
+  const t=r.type
+  if(lifeProfiles[t].habitatType!=='aquatic')return decide.penned(r,(address(r)??0)*131+slot(r)*17+1,time,ground(r))
+  const {x,y,w,d}=pen(r)
   const tiny=t===97||t===98||t===94||t===96,wing=birds(t)
   const seed=(r.house*19+slot(r)*11)%17
   const slow=time*(wing?.51:tiny?.27:.24)+seed
@@ -149,7 +167,7 @@ const park=(()=>{
   r.floor=floor;r.visualZ??=floor
   r.a??=0;r.phase??=0;r.motion??=0
   r.mode='home';r.graze=r.glance=0
-  delete r.house;delete r.fright;delete r.gateExit;delete r.leaveGate
+  delete r.house;delete r.fright;delete r.gateExit;r.lookAt=0;delete r.leaveGate
  }
  function checkpoint(r){
   const j=r.journey
@@ -165,63 +183,22 @@ const park=(()=>{
   if(Number.isFinite(drop)&&drop<=z&&drop>z-12)Object.assign(r.journey,{drop,fall:0})
   return true
  }
- // Only search when blocked. All walkers share a number of steps per frame, so a
- // herd meeting one trunk cannot cause 500 searches at once.
- let detours=0,eyeX=0,eyeY=0
+ let eyeX=0,eyeY=0
  // Far from the player nobody sees them, so they go straight on and cost little.
  // One that is inside something when the player comes near walks out of it.
  const unseen=r=>watching!==r&&Math.max(Math.abs(r.x-eyeX),Math.abs(r.y-eyeY))>130
- function beginWalk(){detours=30;fitOut();[eyeX,eyeY]=alpine.local(s)}
+ function beginWalk(){wayfinder.begin();fitOut();[eyeX,eyeY]=alpine.local(s)}
  // How many pens each garden holds. The engine draws them and makes them solid.
  function fitOut(){
   if(stalls)for(let i=0;i<types.length;i++)stalls[i]=companions.reserved(i)||herd.reserved(i)?capacity(i):0
  }
- // Search from the exact blocked position, the most promising spot first.
- // Testing cell centres alone misses narrow posts and can repeatedly choose the
- // same blocked edge. A long search goes on in the next frame, so a crowd at a
- // fence never costs one frame everything. Returns the path once it is done.
- function detour(r,goal,probe,blocked,cell){
-  const j=r.journey,[x,y]=goal
-  let q=j.search
-  if(!q||q.x!==x||q.y!==y||q.cell!==cell||q.fromX!==r.x||q.fromY!==r.y){
-   const range=Math.hypot(x-r.x,y-r.y),origin={x:r.x,y:r.y,z:r.floor,i:0,k:0,far:0,cost:range,from:null}
-   q=j.search={x,y,cell,fromX:r.x,fromY:r.y,blocked,open:[origin],seen:new Set([0]),best:origin,range,limit:Math.max(cell*.75,range-2.1),spent:0}
-  }
-  while(q.open.length&&q.spent<320&&q.range>q.limit){
-   if(detours<=0)return null
-   detours--;q.spent++
-   let n=0
-   for(let i=1;i<q.open.length;i++)if(q.open[i].cost<q.open[n].cost)n=i
-   const p=q.open[n];q.open[n]=q.open.at(-1);q.open.pop()
-   for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    const i=p.i+u,k=p.k+v,key=i*4096+k
-    if(q.seen.has(key)||!p.from&&q.blocked&&Math.hypot(q.blocked[0]-p.x-u*cell,q.blocked[1]-p.y-v*cell)<cell*.62)continue
-    let z=p.z
-    for(let t=.12,a=p.x,b=p.y;t<cell+.01;t+=.12){
-     const c=p.x+u*t,d=p.y+v*t
-     z=probe(c,d,z,a,b)
-     if(z==null)break
-     a=c;b=d
-    }
-    if(z==null)continue
-    const a=p.x+cell*u,b=p.y+cell*v,d=Math.hypot(x-a,y-b),far=p.far+cell
-    const next={i,k,x:a,y:b,z,far,cost:d+.6*far,from:p}
-    q.open.push(next);q.seen.add(key)
-    if(d<q.range){q.range=d;q.best=next}
-   }
-  }
-  delete j.search
-  const path=[]
-  for(let p=q.best;p.from;p=p.from)path.push([p.x,p.y])
-  return path
- }
- function walk(r,mesh,time,delta){
-  const j=r.journey,far=unseen(r)
-  let moved=0
-  const pace=(2.35+1.1*Math.min(1,r.scale))*(.9+.2*(r.seed??r.temper??.5))
+ // Where somebody of this size may set its feet on the way to the gardens.
+ // Round stones, planks, rails and all that is solid, like everybody else.
+ // A low stone is a step up. `free` is for one that found no way at all.
+ function footholds(r,mesh,j){
   const radius=Math.max(.1,Math.min(.35,.29*displaySize(r)))
   // A low animal must not climb onto a handrail while turning.
-  const height=Math.max(1,Math.min(1.65,r.scale*1.15))
+  const height=Math.max(1,Math.min(1.65,r.scale*1.15)),far=unseen(r)
   const roomy=(x,y,z)=>{
    // Three rings, or a thin rail slips in between.
    for(let i=0;i<12;i++){
@@ -234,9 +211,7 @@ const park=(()=>{
   const loose=()=>far||j.free>0
   // Somebody may have set a stone down around it. Then it walks out of it.
   const inside=(mesh.rockTread?.(r.x,r.y,r.floor)??r.floor)>r.floor+.54
-  // Round stones, planks, rails and all that is solid, like everybody else.
-  // A low stone is a step up. `free` is for one that found no way at all.
-  const floorAt=(x,y,floor=r.floor,u=r.x,v=r.y)=>{
+  const floorAt=(x,y,floor,u,v)=>{
    let z=mesh.footing(x,y,floor+.81)
    if(!inside&&!loose())z=Math.max(z,mesh.rockTread?.(x,y,z)??z)
    const landing=floor>17&&z>=14.9||Math.abs(floor-10)<.3&&y< -77.5&&y> -79.5&&z>1
@@ -247,81 +222,57 @@ const park=(()=>{
    if(loose()?!deck&&mesh.treeNear?.(x,y,radius):mesh.solidStep?.(u,v,x,y,z,radius))return
    return z
   }
-  for(let left=delta;left>.00001;){
-   const dt=Math.min(.075,left)
-   left-=dt
-   if(j.pause>0){j.pause-=dt;continue}
-   if(j.drop!=null){
-    j.speed=0;j.fall+=dt*9.81
-    r.visualZ=r.floor=Math.max(j.drop,r.floor-dt*j.fall)
-    if(r.floor<=j.drop)delete j.drop
-    continue
-   }
-   let dest=j.points[0],target
-   if(!dest&&!j.atDoor){
-    // Pass the front gate, walk to the actual shelter entrance, then
-    // settle into the garden loop. Both points scale with the timber pen.
+  return {floorAt,solid:(x,y)=>mesh.solidHit?.(x,y,r.floor,radius,0)}
+ }
+ // One step of the way home: the points of the route, the front gate, the
+ // shelter, and then the stroll that it joins without a jump. Walking itself is
+ // wayfinder.js, and whether it walks at all is up to its priorities.
+ function walk(r,mesh,time,delta){
+  const j=r.journey,{floorAt,solid}=footholds(r,mesh,j),told=globalThis.urges?.top(r)
+  // Going home is one priority among others. A hunter close by comes first, and
+  // so does anything that was asked of it since with a higher rank.
+  const scared=r.floor<9&&animalMotion.alert(r,globalThis.livingClock?.now()??s.time,mesh)
+  if(scared||told&&told.to.go!=='home'){
+   const at=scared?r.fright:urges.place(told,r)
+   j.aside??={}
+   const far=Math.hypot(at.x-r.x,at.y-r.y)>.8
+   const {moved}=far?wayfinder.walk(r,j.aside,delta,{floorAt,pace:scared?animalMotion.escapePace(r):2.4,goal:()=>[at.x,at.y,.5],arrived:()=>true}):{moved:0}
+   animalMotion.animate(r,delta,moved)
+   return false
+  }
+  if(j.aside){delete j.aside;j.via=null;j.speed=0}
+  const {moved,done}=wayfinder.walk(r,j,delta,{
+   floorAt,pace:(2.35+1.1*Math.min(1,r.scale))*(.9+.2*(r.seed??r.temper??.5)),
+   goal(){
+    if(j.points.length)return [...j.points[0],.22]
+    // Both points scale with the timber pen.
     const gate=pen(r),k=Math.min(1,.23*Math.min(gate.w,gate.d))
-    dest=[gate.x,gate.y+(j.atGate?.46*gate.d-1.87*k:-.46*gate.d)]
-   }
-   if(!dest){
+    if(!j.atDoor)return [gate.x,gate.y+(j.atGate?.46*gate.d-1.87*k:-.46*gate.d),.055]
     // Intercept the actual stroll in the animal's reserved patch. Switching
     // to exhibit motion at the entrance would skip the last few metres.
-    target=pose({...r,house:j.house},time)
-    dest=[target.x,target.y]
-   }
-   const [x,y]=j.via?.at(-1)||dest
-   const dx=x-r.x,dy=y-r.y,d=Math.hypot(dx,dy)
-   if(d<(j.via?.length ? .014 : j.points.length ? .22 : .055)){
-    if(j.via?.length){j.via.pop();continue}
-    if(!target){
-     if(j.points.length)j.points.shift()
-     else if(!j.atGate)j.atGate=true
-     else{j.atDoor=true;j.speed=0;j.pause=.65}
-     continue
-    }
-    if(Math.abs(r.floor-15)>.81)break
-    r.house=j.house;delete r.journey
-    pose(r,time);r.visualZ=r.floor=15
+    const {x,y}=pose({...r,house:j.house},time)
+    return [x,y,.055]
+   },
+   arrived(){
+    if(j.points.length)j.points.shift()
+    else if(!j.atGate)j.atGate=true
+    else if(!j.atDoor){j.atDoor=true;j.speed=0;j.pause=.65}
+    else if(Math.abs(r.floor-15)<=.81)return true
+    else j.pause=.1
+   },
+   // A turning point on the way can lie inside somebody's sleeping nook.
+   // A pen in the corner can have the garden's tree in it.
+   skip(goal){
+    if(Math.hypot(goal[0]-r.x,goal[1]-r.y)>=(j.points.length?3:1.5)||!solid(goal[0],goal[1]))return false
+    if(j.points.length)j.points.shift()
+    else j.free=2.5
     return true
    }
-   const angle=Math.atan2(dy,dx)-r.a
-   const change=Math.atan2(Math.sin(angle),Math.cos(angle))
-   r.a+=Math.max(-5.6*dt,Math.min(5.6*dt,change))
-   j.speed=Math.min(pace,j.speed+5.7*dt)
-   const step=Math.min(d,j.speed*dt*Math.max(0,1-Math.abs(change)*.56))
-   if(step<.00001)continue
-   const u=r.x+dx*step/d,v=r.y+dy*step/d
-   const z=floorAt(u,v)
-   if(z==null){
-    // A turning point on the way can lie inside somebody's sleeping nook.
-    // A pen in the corner can have the garden's tree in it.
-    if(Math.hypot(dest[0]-r.x,dest[1]-r.y)<(j.points.length?3:1.5)&&mesh.solidHit?.(...dest,r.floor,radius,0)){
-     if(j.points.length)j.points.shift()
-     else j.free=2.5
-     j.via=null;continue
-    }
-    if(detours>0&&!(j.wait>0)){
-     // Look for a wide way first, then between the pens.
-     const way=detour(r,dest,floorAt,j.via?.at(-1),j.close?.24:.72)
-     if(!way)break
-     j.via=way
-     j.close=!j.via.length&&!j.close
-     j.wait=j.via.length ? .3 : j.close ? .1 : 1
-    }else j.wait=Math.max(0,(j.wait||0)-dt)
-    // Walled in on every side, or the way home is built over. It must still
-    // arrive, so after a while it squeezes through for a few steps.
-    j.held=(j.held||0)+left+dt
-    if(j.held>12){j.free=2.5;j.held=0;j.via=null;j.wait=0}
-    break
-   }
-   j.wait=0
-   r.x=u;r.y=v;moved+=step
-   if(j.held)j.held=Math.max(0,j.held-step*.5)
-   if(j.free>0)j.free-=step
-   if(r.floor-z>1.25){j.drop=z;j.fall=0;continue}
-   r.floor=z
-   r.visualZ=z+Math.max(-.38,Math.min(.38,r.visualZ-z))*Math.exp(-dt*14)
+  })
+  if(done){
+   r.house=j.house;delete r.journey;globalThis.urges?.done(r)
+   pose(r,time);r.visualZ=r.floor=15
+   return true
   }
   animalMotion.animate(r,delta,moved)
   return false
@@ -357,7 +308,7 @@ const park=(()=>{
   return 'Zoo '+number(i)+' · '+title
  }
  function clock(q){
-  return typeof joined!=='undefined'&&joined&&typeof roomSky!=='undefined'?roomSky.now()/1000:q.time
+  return typeof joined!=='undefined'&&joined&&typeof roomSky!=='undefined'?globalThis.livingClock?.shared(roomSky.now()/1000)??roomSky.now()/1000:globalThis.livingClock?.at(q.time)??q.time
  }
  function travel(i=3,chosen){
   if(!arguments.length&&destroyed(i))i=types.findIndex((_,j)=>!destroyed(j))

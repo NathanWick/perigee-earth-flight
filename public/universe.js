@@ -540,6 +540,12 @@ function footingStep(q){
  a.ground=q.time
  if(q.time-a.wish<=jumpEarly&&q.time>=a.wish)askJump(q,a.power)
 }
+// How a mount's kind compares with a horse at a good run, and God mode's own
+// factor on top. Small kinds still carry their rider along at a fair pace.
+function mountPace(q){
+ const {pace=1,animal}=q.riding,t=animal?.type,run=globalThis.lifeProfiles?.[t]?.gait?.run
+ return pace*(run?Math.max(.6,Math.min(1.6,run/11)):1)*(globalThis.wildRules?.hurry?.(t)??1)
+}
 function run(q,dt,c){
  footingStep(q)
  if(q.ship?.altitude>0){
@@ -597,11 +603,11 @@ function run(q,dt,c){
  const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
  q.dashTime=drive&&!c.jog?(q.dashTime||0)+dt:0
  // Metres per second. `jog` is the keyboard's ordinary run, never a sprint.
- const runSpeed=q.riding?14*q.riding.pace:(c.quick?16:11)*(c.runBoost||1)
+ const runSpeed=q.riding?14*mountPace(q):(c.quick?16:11)*(c.runBoost||1)
  // A sustained run ramps identically with or without a tool in hand.
  const ramp=c.superSprint&&drive?Math.max(0,Math.min(1,(q.dashTime-.45)/4)):0
  const gait=q.riding||typeof trail==="undefined"?1:trail.gait??1
- let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*q.riding.pace:3.2)*gait*(1-.5*low)*(q.riding?1:globalThis.games?.laws?.pace??1)
+ let limit=(drive?mix(runSpeed,620,ramp*ramp):q.riding?5.7*mountPace(q):3.2)*gait*(1-.5*low)*(q.riding?1:globalThis.games?.laws?.pace??1)
  const pace=(f||x)&&!q.riding&&!q.falling?globalThis.parkour?.pace(q,dt,f,x,limit)??limit:limit
  // Held back, a stick pushed halfway still goes as fast as the step allows.
  const speed=(q.falling?3.4:pace<limit?Math.min(limit,pace/Math.max(.05,Math.min(1,Math.hypot(x,f)))):limit)/Math.max(1,Math.hypot(x,f))

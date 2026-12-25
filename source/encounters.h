@@ -11,11 +11,15 @@ API(contactPilot) void contactPilot(double x,double y,float z,int ground){
  pilot={x,y,z};entered=true;grounded=ground;
 }
 bool walking,footstep;
+// Above 4 times normal speed the player travels through time and is not in
+// the world: nothing notices, fears or goes for them (living-clock.js).
+bool absent;
+API(outOfTime) void outOfTime(int on){absent=on;}
 void begin(){
  static double x,y;static float time;static bool foot,hadPilot;
  px=entered?pilot.x:X;py=entered?pilot.y:Y;pz=entered?pilot.z:Z-h;
  elapsed=T-time;dx=px-x;dy=py-y;
- bool ground=entered?grounded:params[128]&&h<2.25f;
+ bool ground=!absent&&(entered?grounded:params[128]&&h<2.25f);
  walking=ground&&foot&&elapsed>0&&elapsed<=.35f&&(dx||dy)&&
          dx*dx+dy*dy<=sq(elapsed*17+.025f);
  // Never infer an approach from a survey, camera orbit or a jump cut.
@@ -76,7 +80,7 @@ Look gaze(float x,float y,float a,U id){
   }
   dist2=d;dx=u-x;dy=v-y;
  };
- if(params[128])notice(X,Y,Z-h);
+ if(params[128]&&!absent)notice(X,Y,Z-h);
  for(int j=0;j<int(params[25])&&j<11;j++){
   float *p=params+26+j*6;
   if(p[5]&&sq(X+p[0]-x)+sq(Y+p[1]-y)<dist2)

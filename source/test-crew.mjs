@@ -117,6 +117,17 @@ assert.equal(late.environment.sky[0],5)
 assert.deepEqual(returned.environment,late.environment)
 assert.equal((await enter(bob,envB)).environment.clock[0],1780000030000)
 console.log('Room forecast, late join, independent edits, accelerated and held sky passed')
+// Together time goes up to 4 times as fast. The room keeps how far everybody's
+// creatures are ahead, whoever changes the speed and however often.
+{
+ const fast='7'.repeat(32),ask=(pilot,speed,edit,lead)=>go(pilot,.33,0,{room:fast,environment:{...envA,lead,clock:[1780000000000,speed,false],clockEdit:edit}})
+ let clock=(await ask(alice,600,false,12)).environment.clock
+ assert.deepEqual([clock[1],clock[4]],[4,12],'a room that opens goes on from its first pilot, at 4 times at most')
+ await new Promise(r=>setTimeout(r,300))
+ const was=clock;clock=(await ask(bob,2,true,9e8)).environment.clock
+ assert.equal(clock[1],2);assert(Math.abs(clock[4]-12-3*(clock[3]-was[3])/1000)<1e-6&&clock[4]>12.8,'the lead grew by the time that passed')
+ assert.deepEqual((await ask(alice,1,false,0)).environment.clock,clock,'nobody else can move it')
+}
 // Interleave multiple clients and replay the final hit. One identical
 // ordered stream must reach both original clients and a late arrival.
 const motionRoom='1b'.repeat(16),rockShot=[0,1,2,12,8,1.72,.55]

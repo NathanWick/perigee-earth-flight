@@ -12,7 +12,7 @@
   const name=species[type],size=p.scale
   const bird=p.build==='bird'
   const mystical=type===138||type===139
-  const speed=type===110?12:type===139?12:type===138?9:type===137?5.4:p.pace??Math.min(5.25,1.2+size*3.25)
+  const speed=p.gait?.run??p.wings?.pace??p.pace??Math.min(5.25,1.2+size*3.25)
   const icon=type===139?'🐉':type===138?'🦄':type===137?'🦡':bird?'🪶':p.area===9?'🐟':p.food==='nectar'?'🦋':'🐾'
   const lifeYears=type===139?180:type===138?60:type===137?12:years[type]??(p.food==='nectar'?.3:Math.max(2,Math.round(5+size*11)))
   return {id:'animal.'+type,kind:'animal',type,name,icon,mystical,category:mystical?'Mystical':'Wildlife',...p,speed,lifeYears,

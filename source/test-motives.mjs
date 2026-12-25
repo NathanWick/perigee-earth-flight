@@ -70,7 +70,7 @@ const full=hunts(1,41);assert.equal(full.chases,0,'lions that are never hungry d
 rules.reset();rules.set('lion',{hunger:6})
 const keen=hunts(1,41);console.log('Hungrier pride · looking',keen.looking,'chases',keen.chases)
 assert(keen.looking>=day.looking,'a hungrier pride hunts more')
-rules.reset();assert.deepEqual(rules.get(LION),{count:1,aggression:1,hunger:1});assert.equal(m.wildRuleOf(LION,0),1)
+rules.reset();assert.deepEqual(rules.get(LION),{count:1,aggression:1,hunger:1,pace:1});assert.equal(m.wildRuleOf(LION,0),1)
 assert.throws(()=>rules.set('Lionn',{hunger:2}));assert.throws(()=>rules.set('Lion',{speed:2}))
 // A gathering place draws the pride together.
 const spot={x:pride[0]+70,y:pride[1]};let near=0,count=0

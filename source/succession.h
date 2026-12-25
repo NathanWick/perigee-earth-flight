@@ -6,23 +6,44 @@ namespace succession {
 using ages::year;
 using ages::phase;
 float lifetime(U k){return ages::life(ages::Tree,k);}
+// Years that a tree stays up after it died. Most dead wood rots at the root
+// and is down within a few years. One in five is sound enough to stand its
+// full time, which goes by the height it grew to: about 8 years for the
+// smallest, 60 for a tall tree and up to 200 for the very tallest. The same
+// roll makes the height in placeFir and populate, so a place needs no height.
+float standing(U k){
+ if(rand1(k+703)>=.2f)return 2+3*rand1(k+704);
+ const float tall=rand1(k+4);
+ return mn(200,(8+52*tall*tall+130*sm(.93f,1,tall))*(.8f+.4f*rand1(k+704)));
+}
 // Years on a day, for a tree that began on another or with the world.
 float ageOn(U k,float day,bool began,float from){
- const float years=lifetime(k);
+ const float years=lifetime(k)+standing(k);
  return began?phase(mx(0,day-from)/year,years)*years:phase(day/year+years*rand1(k+601),years)*years;
 }
-API(treeAge) float age(U k,float x,float y){
+float age(U k,float x,float y){
  const auto f=history::tree(x,y,k);
  if(f.withered>=0)return ageOn(k,regions::day-f.withered,f.aged,f.before);
  return ageOn(k,regions::day,f.any,f.from);
 }
 bool snag(U k,float x,float y){
- return age(k,x,y)>lifetime(k)-3;
+ return age(k,x,y)>lifetime(k);
 }
-// Young crown, full canopy and brief period of standing deadwood.
+// The years it lived. Deadwood grows no older.
+API(treeAge) float lived(U k,float x,float y){return mn(age(k,x,y),lifetime(k));}
+// Years since it died, however that was, or -1 while it lives.
+API(treeDead) float deadFor(U k,float x,float y){
+ const auto f=history::tree(x,y,k);
+ if(f.dead)return f.died/year;
+ const float a=age(k,x,y)-lifetime(k);
+ return a>0?a:-1;
+}
+// The bark comes off dead wood, which bleaches from brown to silver. The grain
+// that the graphics card adds takes about a quarter of the light.
+V deadwood(U k,float years){return mix(rgb(0x86705b),rgb(0xcfc8ba),sm(0,12,years))*(.85f+.25f*rand1(k+7));}
+// Young crown, then full canopy. Deadwood loses its top bit by bit.
 float scaleAt(U k,float a){
- const float life=lifetime(k);
- return (.103f+.897f*sm(0,14+9*rand1(k+702),a))*(1-.58f*sm(life-3,life,a));
+ return (.103f+.897f*sm(0,14+9*rand1(k+702),a))*(1-.2f*sm(.2f,1,(a-lifetime(k))/standing(k)));
 }
 API(treeGrowth) float treeScale(U k,float x,float y){
  // Burnt trees keep their size for as long as they stand.
@@ -39,10 +60,16 @@ float plantAge(U k,float x,float y,int layer){
  if(!history::regrowth(x,y,layer?history::Shrub:history::Grass,k,days))days=regions::day+period*rand1(k+601);
  return days<0?-1:phase(days,period);
 }
+// A bush ends its life as bare sticks. The largest stay up longest, two years.
+float shrubEnd(U k){return .95f-.09f*rand1(k+3);}
+float shrubDead(U k,float x,float y){
+ const float over=plantAge(k,x,y,1)-shrubEnd(k);
+ return over>0?over*ages::life(ages::Shrub,k):-1;
+}
 API(plantGrowth) float plant(U k,float x,float y,int layer){
  float a=plantAge(k,x,y,layer);
  if(a<0)return 0;
- return (.15f+.85f*sm(0,layer?.27f:.46f,a))*(1-.85f*sm(layer?.91f:.68f,1,a));
+ return (.15f+.85f*sm(0,layer?.27f:.46f,a))*(1-(layer?.3f:.85f)*sm(layer?.95f:.68f,1,a));
 }
 // The same site supplies the pigment for branchlets, distant crowns,
 // shrubs and grass. Short days and cold reduce chlorophyll, while water
@@ -82,6 +109,7 @@ V foliage(V leaf,U k,float x,float y,float z,Layer layer,int kind=0){
  float drought=sm(.75f,.13f,sky.growth)*sm(14,28,sky.temperature);
  float stress=sat(mx(drought,.64f*shortDay+.55f*chill)+.34f*old);
  float flush=sky.growth*(.08f+.34f*young+.14f*sm(.85f,.42f,sky.sun));
+ if(layer==Shrub&&a>shrubEnd(k))return rgb(0x7b6650)*(.85f+.3f*rand1(k+764));
  leaf=mix(leaf,rgb(0x9acb4d),flush);
  bool needles=layer==Tree&&(!kind||kind==1||kind==2||kind==7||kind==8||kind==9||kind==15);
  if(needles)return mix(leaf,rgb(0x324f39),.39f*stress);

@@ -47,7 +47,7 @@ void review(Agent &o,int t){
  bool water=o.action==SeekWater||o.action==Drink;
  int task=water?1:o.foodVisit&&o.action==Roam?2:0;
  float d=dist(o.x-o.gx,o.y-o.gy);
- if(!task||o.task!=task||d<.25f||d<o.remaining-mn(.14f,mx(.012f,o.desire))){
+ if(!task||o.task!=task||o.action==Drink||d<.25f||d<o.remaining-mn(.14f,mx(.012f,o.desire))){
   o.task=task;o.remaining=d;o.progressAt=T;
  }
  bool blocked=task&&T-o.progressAt>4;
@@ -331,7 +331,8 @@ bool visit(Agent &o,int t,float k,float stroll,float run,const Peer *prey){
      o.desire=0;o.progressAt=T;o.until=mx(o.until,T+9);return true;
     }
    }
-   if(d<.28f){
+   // A nudge from the side doesn't end a drink.
+   if(d<(o.action==Drink?.5f:.28f)){
     if(o.action!=Drink)o.until=mx(o.until,T+34);
     o.look=o.toward;o.desire=0;o.action=Drink;
     if(waterDepth(o.x+cos1(o.look)*reachTo,o.y+sin1(o.look)*reachTo)>.025f)return true;

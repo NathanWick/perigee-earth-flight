@@ -45,11 +45,12 @@ assert.deepEqual(looks(170+731),later,'playing the years through changed the bus
 assert.deepEqual(looks(170),summer,'returning to a date changed the bushes')
 assert(summer.length>60)
 const share=(a,kind,test)=>{const own=a.filter(q=>q.kind===kind);assert(own.length,'no bush of kind '+kind);return own.filter(test).length/own.length}
+// About one bush in ten is dead wood, bare in any season.
 const winter=looks(15),spring=looks(130),autumn=looks(250)
-assert(share(summer,Berry,q=>q.leafy>.9)>.9&&share(winter,Berry,q=>q.leafy<.3)>.9,'leaves do not follow the seasons')
+assert(share(summer,Berry,q=>q.leafy>.9)>.75&&share(winter,Berry,q=>q.leafy<.3)>.9,'leaves do not follow the seasons')
 assert(share(winter,Fern,q=>q.leafy===1)===1&&share(winter,Fern,q=>q.snow>.3)>.5,'ferns lie brown under the snow')
-assert(share(spring,Blossom,q=>q.jewel>0)>.9&&!share(winter,Blossom,q=>q.jewel>0),'flowers keep no season')
-assert(share(autumn,Berry,q=>q.jewel>0)>.9&&!share(spring,Berry,q=>q.jewel>0),'berries keep no season')
+assert(share(spring,Blossom,q=>q.jewel>0)>.75&&!share(winter,Blossom,q=>q.jewel>0),'flowers keep no season')
+assert(share(autumn,Berry,q=>q.jewel>0)>.75&&!share(spring,Berry,q=>q.jewel>0),'berries keep no season')
 // Cutting or clearing takes the bush off the list, and the list says so.
 day(170)
 let bush,at
