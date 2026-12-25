@@ -2,7 +2,7 @@
 // in m³ of liquid equivalent in a representative headwater catchment.
 // Aerosol is counted separately in kg. No particle history is retained.
 globalThis.atmosphere=(()=>{
- const {layers}=globalThis
+ const {layers}=globalThis,{gas}=globalThis.matter
  const key='perigee.atmosphere.v1',R=6371000,rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
  const east=R*Math.cos(home),turn=2*Math.PI*east,left=(-Math.PI-west)*east,pole=Math.PI/2
  const sat=v=>Math.max(0,Math.min(1,v)),wrap=x=>x-turn*Math.floor((x-left)/turn)
@@ -150,9 +150,16 @@ globalThis.atmosphere=(()=>{
    kind==='smoke'?300+300*g:900+180*g
  }
  // Smoke that has cooled hangs over the place it came from, instead of
- // leaving with the wind within minutes. It widens for as long as it lasts,
- // quickly at first and slower as it mixes into the air around it.
- const linger=.15,spreadTime=240
+ // leaving with the wind within minutes. It widens for as long as it lasts
+ // and thins by just as much (matter.js), so it ends when it is too thin to
+ // see and never hangs over the land as one wide sheet.
+ const linger=.15
+ // Dust in kg of a fresh plume for each step of power.
+ const loads={smoke:36,ash:235,fallout:153},parcel=12
+ // What is left of its first content, 0 to 1.
+ const stock=c=>Math.min(1,c.dust/((c.loft?parcel:loads[c.kind])*c.power))
+ // How much light a dry plume takes away at an age. A funnel leaves a gap.
+ const veil=(c,age=c.age)=>.82*gas.veil(gas.depth(stock(c),age/c.life))*(c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1)
  // When the sky is full, the oldest plume thins out over a few seconds so
  // that it does not blink away. Plume ID to the moment it began to leave.
  const leaving=new Map(),leaveTime=20
@@ -185,8 +192,10 @@ globalThis.atmosphere=(()=>{
  }
  function position(c,t){
   const age=Math.max(0,t-c.start),f=sat(age/c.life)
-  const spreads=dry(c.kind)&&!c.loft,grown=spreads?spreadTime*(Math.sqrt(1+2*age/spreadTime)-1):age*(1-.38*f)
-  const r=c.r0+grown*(c.kind==='ocean'?5:(2+c.power*1.7)*(c.kind==='fallout'?1.65:c.kind==='smoke'?1.35:1))
+  // A water cloud keeps forming at its edges while it grows. It thins by
+  // raining, not by spreading. Everything dry has only what it began with.
+  const spreads=dry(c.kind)&&!c.loft
+  const r=dry(c.kind)?c.r0*gas.wider(f):c.r0+age*(1-.38*f)*(c.kind==='ocean'?5:2+c.power*1.7)
   // A burst cloud keeps climbing where its first minutes left off (blast.js).
   const burst=c.kind==='fallout'&&!c.loft
   const lift=c.loft?340:c.kind==='smoke'?1600:c.kind==='ash'?6800:burst?Math.min(24000,Math.max(4800,13200*(c.r0/1375)**.7)):2450
@@ -207,7 +216,7 @@ globalThis.atmosphere=(()=>{
   const g=Math.max(kind==='smoke'?.05:1,Math.min(5,power)),[vx,vy]=wind(x,y,start).map(v=>dry(kind)?linger*v:v),speed=Math.hypot(vx,vy)
   const life=lifetime(kind,g)
   const mass=(ocean?48+speed*5:front?58:tornado?112:steam?41:0)*g
-  const dust=(kind==='smoke'?36:kind==='ash'?235:kind==='fallout'?153:tornado?12:0)*g
+  const dust=(loads[kind]??(tornado?12:0))*g
   // Each dry plume is drawn as many soft cards. Release the one closest to
   // its end before the sky holds more than it can draw in time.
   const plumes=dry(kind)?a.clouds.filter(c=>dry(c.kind)&&!c.loft&&!leaving.has(c.id)):[]
@@ -254,7 +263,7 @@ globalThis.atmosphere=(()=>{
    if(!c)return
    a.totals.emitted-=c.dust;c.dust=0
   }
-  const increment=36*c.power*Math.max(0,fraction-(q.consumed||0))
+  const increment=loads.smoke*c.power*Math.max(0,fraction-(q.consumed||0))
   q.consumed=fraction;c.dust+=increment;a.totals.emitted+=increment
   dirty=true
  }
@@ -631,12 +640,12 @@ globalThis.atmosphere=(()=>{
   lastTime=q?.time
   season(utc,start,end)
   drink(m,q,start)
-  // An explosion nearby blows smoke aside, and there it stays: spread wider
-  // and with less left of it.
+  // An explosion nearby blows smoke aside, and there it stays: spread wider,
+  // and thinner by just as much.
   if(globalThis.shockwave?.active)for(const c of a.clouds)if(dry(c.kind)&&!c.loft){
    const [e,n,torn=0]=globalThis.shockwave.sweep(c.x,c.y,Math.max(0,c.z-c.z0),dt,natal.get(c.id))
    if(e||n){c.x0=wrap(c.x0+e);c.y0+=n}
-   if(torn>0){const lost=.8*torn*c.dust;c.dust-=lost;a.totals.dispersed+=lost;c.r0*=1+.3*torn}
+   if(torn>0){const wide=1+.3*torn,lost=c.dust*(1-wide**-2);c.dust-=lost;a.totals.dispersed+=lost;c.r0*=wide}
   }
   for(let t=start;t<end;){
    const next=skip&&t>=start+playOut&&t<end-recent?end-recent:Math.min(end,(Math.floor(t/mark)+1)*mark)
@@ -846,9 +855,8 @@ globalThis.atmosphere=(()=>{
    const {x,y,z,r,age}=position(c,t),life=age/c.life
    const delayed=c.loft?0:c.kind==='fallout'?(god?0:34):wet?0:3
    const behind=wet?0:globalThis.worldEvents?.shrouds?.(c.x0,c.y0,c.kind==='fallout'||c.source==='meteor')||0
-   const density=c.liftedKg?Math.sqrt(c.dust/(c.dust+c.liftedKg)):1
-   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(wet||c.loft?smooth(1,wet?.62:.32,life):smooth(1.12,.15,life))*(god?.85:1)*
-    (wet?.42*Math.sqrt(sat(c.water/c.mass)):Math.min(.78,c.dust/((c.loft?4:12)*c.power))*density)*smooth(1.55,.5,life)*(1-.92*behind)*
+   const opacity=smooth(delayed,delayed+(c.loft?1.6:god&&!wet?3:wet?18:22),age)*(god?.85:1)*(1-.92*behind)*
+    (wet?.42*Math.sqrt(sat(c.water/c.mass))*smooth(1,.62,life)*smooth(1.55,.5,life):veil(c,age))*
     (leaving.has(c.id)?1-sat((t-leaving.get(c.id))/leaveTime):1)
    if(opacity<.01)continue
    const [px,py]=local(p),dist=Math.hypot(span(px-x),py-y)*Math.max(.2,Math.cos(p.lat))
@@ -998,7 +1006,7 @@ globalThis.atmosphere=(()=>{
  }
  // Rivers that are still taking in runoff. The wave itself goes on downstream.
  function running(){return book.list('wave').filter(o=>a.time>=o.at&&a.time-o.at<waveLasts(o)).map(o=>({x:o.x,y:o.y,r:o.r,start:o.at,left:o.at+waveLasts(o)-a.time}))}
- return {appendActivity,get active(){return a.clouds.length},
+ return {appendActivity,veil,get active(){return a.clouds.length},
   get timing(){
    const list=a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front'&&c.start<=a.time)
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null
