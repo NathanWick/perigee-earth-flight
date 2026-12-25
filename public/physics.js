@@ -1172,7 +1172,7 @@ function view(s){
  const since=(weatherTime(s)+3.03)%flashPeriod(s)
  const flash=s.charge*(Math.exp(-since*8)+.54*Math.exp(-Math.abs(since-.24)*23))
  const climate=s.body===0||kind(s.body)===11
- return {body:s.body,walk:s.walk,mounted:!!(s.riding||s.rover||s.wings),crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
+ return {body:s.body,walk:s.walk,mounted:!!(s.riding||s.rover||s.wings),crouch:s.crouch||0,swim:s.swim,dive:s.dive,feet:s.feet,ship:s.walk&&(s.ship?.body??s.body)===s.body?s.ship:null,world:styleOf(s.body),weather:skyRules.calm&&s.eventStorm?.kind!==9?[-1,0,0,0]:climate?[s.cover,s.rain,s.charge,flash]:[-1,0,0,0],h,pitch,roll,speed:s.v,fov:(s.walk?1.235:1.17)*(s.walk&&s.third&&!s.scoped?1:s.lens||1),yaw,lat:s.lat,lon:s.lon,time:s.time,basis,solar,sky:inertial.map(d=>toBasis(originFrame,solar.toSky(d))),
   sun:toBasis(axes,solar.sun),light:toBasis(inertial,solar.sun),bank:s.bank*smooth(1,26,s.h),thrust:s.thrust*smooth(0,12,s.h),pilot:s.pitch,nozzle:s.nozzle??(s.h<12?Math.PI/2:0),burn:s.burn??0}
 }
 function horizonY(A,B,K,x){

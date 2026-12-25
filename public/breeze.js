@@ -30,10 +30,13 @@ globalThis.breeze=(()=>{
   const [x,y]=typeof alpine==='undefined'?[0,0]:alpine.local(q),[e,n]=globalThis.atmosphere.wind(x,y,date)
   upper=Math.hypot(e,n)
   if(!(upper>.01))return
-  const goal=Math.atan2(n,e),left=Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading))
+  // In a hurricane or behind a dust front the plants show that wind, and a
+  // gale hides how the waves of its gusts come round.
+  const [u,v]=now.storm||[0,0],fierce=ease(5,20,Math.hypot(u,v)),base=metres(.3)/upper
+  const goal=fierce?Math.atan2(n*base+v,e*base+u):Math.atan2(n,e),turning=veer+.05*fierce,left=Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading))
   // After a journey or a skipped night it simply blows from elsewhere.
   const jumped=!turnedAt||Math.hypot(x-turnedAt[0],y-turnedAt[1])>20000||Math.abs(date-turnedAt[2])>1800
-  heading+=jumped?left:Math.max(-veer*dt,Math.min(veer*dt,left))
+  heading+=jumped?left:Math.max(-turning*dt,Math.min(turning*dt,left))
   turnedAt=[x,y,date];along=[Math.cos(heading),Math.sin(heading)]
   heading=Math.atan2(along[1],along[0])
  }
@@ -45,7 +48,7 @@ globalThis.breeze=(()=>{
   return Math.max(0,g*g*(.45+.55*Math.sin(k*.0982-w*.7)))
  }
  const metres=power=>1.1+8.6*power // of wind a second
- const rainy=q=>typeof skyRules!=='undefined'&&skyRules.calm?0:q.rain
+ const rainy=q=>typeof skyRules!=='undefined'&&skyRules.calm&&q.eventStorm?.kind!==9?0:q.rain
  // Metres a second at a place in the open. It blows harder on a high ridge
  // and some way above the ground.
  const pace=(q,g,high,above)=>metres(strength(rainy(q),0,q.time))*(.62+.75*g)*(1+.55*ease(900,3400,high)+.35*ease(0,60,above))
@@ -94,7 +97,9 @@ globalThis.breeze=(()=>{
    if(now.air)now=still()
    return now
   }
-  const [x,y]=typeof alpine==='undefined'?[0,0]:alpine.local(q),feet=(Number.isFinite(q.feet)?q.feet:0)+jump
+  const [x,y]=typeof alpine==='undefined'?[0,0]:alpine.local(q)
+  // Whoever is carried has no known height until the next frame.
+  const feet=(Number.isFinite(q.feet)?q.feet:grounded&&m?.terrainLevel?.(x,y)||0)+jump
   const far=place&&Math.hypot(x-place[0],y-place[1])>60;place=[x,y]
   // Only a few looks a second: a wall is noticed soon enough.
   if(far||clock-openAt>.2){openAt=clock;held=jump>25?1:shelter(q,m,x,y,feet);if(far)open=held}
@@ -115,7 +120,7 @@ globalThis.breeze=(()=>{
   const fast=Math.hypot(...f),flying=q.wings||q.falling||q.skydive
   // A gust rocks you with it, then you lean into what stays.
   const rock=flat>.01?(2.1*(push-slow)-.72*slow)/flat:0
-  now={air,open,gust:g,wind:w,felt:f,push,blown:slow,rush:press(air,fast,flying?95:14),cold:now.cold,
+  now={air,open,gust:g,wind:w,felt:f,storm:storm?[squall*storm[0],squall*storm[1]]:null,push,blown:slow,rush:press(air,fast,flying?95:14),cold:now.cold,
    lean:now.lean.map((v,i)=>toward(v,Math.max(-.17,Math.min(.17,.21*rock*w[i]))*(flying?.4:1),dt,.22)),
    shield:toward(now.shield,flying||q.swim||q.riding||q.rover?0:ease(.3,.52,slow),dt,.4)}
   for(let i=0;i<3;i++)carried[i]=mod(carried[i]+w[i]*dt,span)
@@ -199,7 +204,7 @@ globalThis.breeze=(()=>{
    if(alpha<.02)continue
    const a=pointInView(p,e,n,z);if(!a||a[0]<-60||a[0]>W+60||a[1]<-60||a[1]>H+60)continue
    // Seen for a moment, so what flies by fast is a streak.
-   const open_=Math.min(.02*life,1.5/Math.max(1,fast)),b=pointInView(p,e-felt[0]*open_,n-felt[1]*open_,z-felt[2]*open_)||a
+   const open_=Math.min(.02*life,.7/Math.max(1,fast)),b=pointInView(p,e-felt[0]*open_,n-felt[1]*open_,z-felt[2]*open_)||a
    const leaf=kind==='leaf'||kind==='fall',size=leaf?.017+.02*rand(i+77):kind==='mist'?.004:.0035+.005*rand(i+77)
    pen.strokeStyle=pen.fillStyle=colors[i%colors.length]
    pen.globalAlpha=alpha*(leaf?.92:kind==='mist'?.34*rush+.06:.6)
@@ -208,7 +213,7 @@ globalThis.breeze=(()=>{
     const spin=t*(2.2+3*rand(i+5))+i
     pen.beginPath();pen.ellipse(a[0],a[1],1.5*wide,Math.max(.4,wide*Math.abs(Math.sin(spin*1.3))),spin,0,2*Math.PI);pen.fill()
    }else{
-    pen.lineWidth=Math.min(9,wide);pen.beginPath();pen.moveTo(b[0],b[1]);pen.lineTo(a[0]+.01,a[1]);pen.stroke()
+    pen.lineWidth=Math.min(5,wide);pen.beginPath();pen.moveTo(b[0],b[1]);pen.lineTo(a[0]+.01,a[1]);pen.stroke()
    }
    drawn++
   }
@@ -255,7 +260,8 @@ globalThis.breeze=(()=>{
   return drawn
  }
  return {strength,leaves,gust,at,get heading(){return heading},get along(){return along},
-  // For the engine's rain, in the open and without air none.
+  // The everyday wind for the engine's rain, which adds its own storms. In the
+  // open, and none without air.
   rainWind:q=>{if(q.trip||typeof airDensity==='function'&&airDensity({body:q.body,h:0})<.1)return [0,0];const v=metres(strength(rainy(q),0,q.time))*(.8+.3*now.gust);return [along[0]*v,along[1]*v]},
   step(q,dt){step(q,dt);breathe(q,Math.min(.1,dt));return now},pose,sway,sound,draw,get now(){return now},get ground(){return ground},get puffs(){return puffs.length},reset(){actor=turnedAt=null;now=still();puffs=[]}}
 })()

@@ -30,6 +30,12 @@ function world({density=()=>1.225,wind=[13,5],flow=null}={}){
  // A skipped night starts with the wind of that day.
  w.blow=[3,-9];w.date=90000;w.go(.1);near(w.breeze.heading,Math.atan2(-9,3),1e-6,'after a skip')
 }
+// In a hurricane the plants turn to its wind, the one that moves a round.
+{
+ const w=world({flow:[-4,-18,0]});w.go(90)
+ const blow=w.breeze.at(w.q,0,0,2);near(w.breeze.heading,Math.atan2(-18*2.45,-4*2.45),.12,'the plants show the storm')
+ assert(Math.cos(w.breeze.heading-Math.atan2(blow[1],blow[0]))>.99,'a round goes where the trees point')
+}
 // The gust is the same wave as in the grass (sward.js and plants.js).
 for(const file of ['sward','plants']){
  const code=read('public/'+file+'.js','utf8')

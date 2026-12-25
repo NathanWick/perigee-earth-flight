@@ -331,10 +331,15 @@ API(rainWind) void rainWind(float east,float north){rainBlow[0]=east;rainBlow[1]
 // What somebody who stands there feels of it: the way it blows, how much it
 // moves loose cloth and how hard it pushes, 0 to 1. The player's own numbers
 // come from the page, which also knows how fast they go.
+// Storms blow slower here than they push (`bite` in flows.h): for whoever or
+// whatever only shows the wind, that is a faster one. The same number is
+// `squall` in public/breeze.js.
+constexpr float squall=2.45f;
+V everyStorm(float x,float y){return blowing()?(funnelWind(x,y,1)+frontWind(x,y,1)+cycloneWind(x,y,1))*squall:V{};}
 struct Felt{V way;float cloth,push;};
 Felt felt(float x,float y,float z){
  V v={rainBlow[0],rainBlow[1],0};
- if(blowing()){const V storm=funnelWind(x,y,1)+frontWind(x,y,1);v=v+V{storm.x,storm.y,0}*1.6f;}
+ const V storm=everyStorm(x,y);v=v+V{storm.x,storm.y,0};
  const float a=dot(v,v);
  if(a<.01f)return {};
  const float speed=root(a),k=ceiling(x,y,z+1.9f)<9999?.15f:1,p=sq(speed*k);
@@ -344,10 +349,14 @@ void rideRain(float t,float f,float gust){
  static float last=0;
  const float dt=t-last;last=t;
  if(!rainTold){rainRide[0]=t*(1.2f+f*5.2f);rainRide[1]=t*.71f;rainSlant[0]=gust*.083f;rainSlant[1]=.047f;return;}
+ // Drops in a gale fly flat enough at 12 m/s. The direction stays true.
+ const V storm=everyStorm(Y,Z);V blow={rainBlow[0]+storm.x,rainBlow[1]+storm.y,0};
+ blow=blow*mn(1,12/mx(.01f,root(dot(blow,blow))));
+ const float way[2]={blow.x,blow.y};
  for(int i=0;i<2;i++){
-  if(dt>0&&dt<1)rainRide[i]+=rainBlow[i]*dt;
+  if(dt>0&&dt<1)rainRide[i]+=way[i]*dt;
   rainRide[i]-=6600*fl(rainRide[i]/6600); // a whole number of every shell
-  rainSlant[i]=mx(-.8f,mn(.8f,rainBlow[i]*.066f*(1+.16f*sin1(1.7f*t))));
+  rainSlant[i]=mx(-.92f,mn(.92f,way[i]*.066f*(1+.16f*sin1(1.7f*t))));
  }
 }
 struct RainView{
