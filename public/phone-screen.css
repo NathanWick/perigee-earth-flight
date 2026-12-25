@@ -1,6 +1,6 @@
 /* The simple phone screen. phone-screen.js sets clear-view on a touch screen
    unless the player turned it off in Settings. */
-#handTool,body:not(.clear-view) #trayCrouch,#timberMore{display:none}
+#handTool,#timberMore{display:none}
 body.clear-view{--safe-b:max(14px,env(safe-area-inset-bottom));--safe-l:max(16px,env(safe-area-inset-left));--safe-r:max(14px,env(safe-area-inset-right));--safe-t:max(12px,env(safe-area-inset-top))}
 /* Readouts, maps and hints. The menu has them. */
 body.clear-view #hud :is(#fpsCounter,#pilotHud,#fieldStatus,#miniMap,#toolBadge,#toolHint,#controlCard,#footHints,#flightHints,#padHints,#course,#optics,#travelButton,#bondButton,#route,#pacing,#chop,#contextAction,#dash):not(.mountActions){display:none!important}
@@ -33,13 +33,8 @@ body.clear-view.walking:not(.gamepad) #hud #useItem{right:var(--safe-r);bottom:c
 body.clear-view.walking:not(.can-use) #hud #useItem,
 body.clear-view.walking #hud:has(#useItem[hidden]) #handTool{display:none}
 #handTool svg{width:32px;height:32px;stroke:#aacedc;fill:#366581;stroke-width:1.7;pointer-events:none}
-/* The tools, folded away until asked for. */
+/* The tool button opens the tool wheel instead (tool-wheel.css). */
 body.clear-view #hud #belt{display:none}
-body.clear-view.tray-open #hud #belt{display:grid;grid-template-columns:repeat(5,56px);gap:6px;width:max-content;max-width:none;padding:10px;inset:auto var(--safe-r) calc(var(--safe-b) + 78px) auto;transform:none;border-radius:20px;background:#0a1b2aeb;z-index:6}
-body.clear-view.tray-open #hud #belt button{width:56px;height:52px;padding:4px}
-body.clear-view.tray-open #hud #belt button svg{width:32px;height:32px}
-body.clear-view #hud #belt small{display:none}
-body.clear-view.tray-open #hud #useItem{visibility:hidden}
 /* What is next to the player: a person, a door, the ship. */
 body.clear-view.walking #hud #controlDock{--base:calc(var(--safe-b) + 112px);left:var(--safe-l)}
 body.clear-view #hud #controlDock :is(#exit,#interact) kbd{display:none}
@@ -58,7 +53,3 @@ body.clear-view:not(.timber-more) #hud #joinTools[data-mode=select]{display:flex
 body.clear-view:not(.timber-more) #hud #joinTools[data-mode=select] :is(strong,small,span,button:not([data-key=KeyF],[data-key=Enter])){display:none}
 body.clear-view:not(.timber-more) #hud #joinTools[data-mode=select] button{min-width:72px;min-height:44px}
 body.clear-view #hud #joinTools[data-mode=select]:not([hidden]) ~ #timberMore{display:block;width:auto;padding:5px 14px;border-radius:14px;font-size:14px;background:#0a1b2a80;border-color:#ffffff30}
-@media(max-height:480px){
- body.clear-view.tray-open #hud #belt{grid-template-columns:repeat(8,52px);bottom:calc(var(--safe-b) + 74px)}
- body.clear-view.tray-open #hud #belt button{width:52px;height:46px}
-}

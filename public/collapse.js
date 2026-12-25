@@ -406,7 +406,7 @@ globalThis.collapse=(()=>{
     const dx=(x-cx)*u.east,dy=y-cy,dz=z-cz,depth=b[6]*dx+b[7]*dy+b[8]*dz,d=Math.hypot(dx,dy,dz)
     if(depth<-r)continue
     // Thin out whatever the eye is inside of. It would only fill the screen.
-    const a=.86*Math.min(1,age*3)*Math.pow(1-k,1.1)*clamp((d/r-.45)/.8,0,1)
+    const a=.9*Math.min(1,age*3)*matter.gas.seen(6,p.size,r,1-k*k)*clamp((d/r-.45)/.8,0,1)
     if(a>.006)list.push([depth,x,y,z,r,a,p.seed,p.tone,age,p.foot])
    }
    if(!list.length)return false

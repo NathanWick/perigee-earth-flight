@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
+import '../public/matter.js'
 const source=readFileSync(process.env.WILDFIRE||'public/wildfire.js','utf8')
 const paint={createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}
 const document={createElement:()=>({getContext:()=>paint})}
