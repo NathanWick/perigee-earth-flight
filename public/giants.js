@@ -586,10 +586,12 @@ const giants=(()=>{
    const v=new Float32Array(m.memory.buffer,m.titanBones(i),1+9*40);o.bones=Array.from({length:v[0]},(_,n)=>v.slice(1+9*n,10+9*n))
   })
  }
- // Which kind lives wild in a cell of the map: -1 for one that walks.
+ // Which kind lives wild in a cell of the map: -1 for one that walks. They are
+ // a rare sight: of the cells that suit one, only one in `rare` has it.
+ const rare=8
  function wildKind(id){
   let h=Math.imul(id^(id>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b)
-  return titanKinds.wild(((h^(h>>>16))>>>0)%64)
+  h=(h^(h>>>16))>>>0;return (h>>>6)%rare?null:titanKinds.wild(h%64)
  }
  const wildCell=id=>wildKind(id)!=null
  // The wind of an explosion strikes every limb at once.
@@ -2202,7 +2204,7 @@ const giants=(()=>{
  // each one grows with the height, its stride included, until it can be seen
  // from orbit. Up to `whole` metres they have their true size. Each is drawn by
  // itself (titanApart in giants.h) and keeps its picture for a few frames.
- const whole=8200,nearby=11500,crowd=16,aloof=new Map(),blocks=new Map()
+ const whole=8200,nearby=11500,crowd=6,aloof=new Map(),blocks=new Map()
  const larger=h=>Math.min(420,Math.cbrt(1+(Math.max(0,h-whole)/8000)**3))
  const mixed=(a,b,c)=>{let h=Math.imul(a*31+c^0x5bd1e995,0x7feb352d)^Math.imul(b,0x846ca68b);h=Math.imul(h^(h>>>15),0x2c1b3c6d);return (h^(h>>>13))>>>0}
  const cells=1<<9 // a chart is never wider than this many of the largest blocks

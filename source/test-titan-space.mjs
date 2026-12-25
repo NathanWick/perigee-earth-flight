@@ -26,9 +26,14 @@ function see(lat,lon,h,n=60){
  for(let i=0;i<n;i++){clock+=60;list=giants.afar(p,x,y,1.6,(id,v)=>meshes.set(id,new Float32Array(v.slice().buffer)),id=>meshes.delete(id))}
  return list
 }
+// They are rare: over most places there is none in sight from the air, so the
+// lowest looks are taken where one lives.
+let bare=0;for(let i=0;i<12;i++)bare+=!see(.62-i*.02,-1.7+i*.03,9000,8).length
+assert(bare>=4,'most of the land has no Titan: '+bare+' of 12')
+const one=see(.62,-1.7,120000).map(q=>giants.actors.get(q.id)).find(o=>!o.mover)
 for(const h of [9000,30000,120000,400000,1250000,5500000]){
- const list=see(.62,-1.7,h)
- assert(list.length>=2&&list.length<=16,h+' m up: '+list.length)
+ const low=h<1e5,list=low?see(HOME_LAT+(one.homeY-4000)/R,HOME_LON+one.homeX/(R*Math.cos(HOME_LAT)),h):see(.62,-1.7,h)
+ assert(list.length>=(low?1:2)&&list.length<=6,h+' m up: '+list.length)
  let tallest=0
  for(const q of list){
   const v=meshes.get(q.id);assert(v?.length>300*4,'it has a body: '+q.id+' '+giants.actors.get(q.id)?.kind+' '+v?.length)

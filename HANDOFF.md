@@ -136,8 +136,9 @@ A player shares a house as a link and somebody else places it in another world. 
 ### Titans seen from high up
 
 - Up to 3,600 m the ground and `flightGiants` draw the Titans nearby, at most 11. All others, and higher up every one, are drawn on the globe by `afar` in giants.js, `distantGiants` in alpine.js and the `giant` and `shade` programs in scene.js.
-- `titanApart` in giants.h draws one Titan by itself in metres around its feet, always in the last slot (11), and puts the engine back afterwards. scene.js keeps each picture and `afar` renews a few per frame, within 2 ms, so 16 of them cost about as much as one or two.
+- `titanApart` in giants.h draws one Titan by itself in metres around its feet, always in the last slot (11), and puts the engine back afterwards. scene.js keeps each picture and `afar` renews a few per frame, within 2 ms, so many of them cost about as much as one or two. At most six show at once (`crowd`), three on a phone.
 - True size is about two pixels from orbit. So `larger(h)` makes every Titan and its walk grow with the height, from true size at 8,200 m (`whole`) to about 50 times at 400 km and at most 420 times. Nothing else in the game knows about that size: they can't be shot, met or ridden from there.
+- Wild Titans are rare on purpose (Nathan): about 25 in 10,000 cells of 6.5 km, set by `rare` in giants.js. The ones left stay where they always lived.
 - `chief` picks which one stands for a square of the map. The one for a large square also stands for the smaller square inside it, so on the way down more appear between them and none changes places. They stand on land by the coast map of the globe.
 - A Titan of a new kind shows up there by itself. Run `node source/test-titan-space.mjs`.
 
