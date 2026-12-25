@@ -222,7 +222,7 @@
   g[ARM]=mix(mix(g[ARM],.95,raise),-.62,press);g[HAND]=mix(mix(g[HAND],.75,raise),-.66,press)
   g[TIP]=.10+.05*(1-effort)-.17*effort*Math.cos(beat-1.2)+.06*landing
   g[PRESS]=(.13+.10*effort*Math.max(-.6,-Math.cos(beat-.3))+.14*landing+.012*Math.sin(t*2.3+o.seed))*air+.03
-  g[WAVE]=t*.92+o.seed;g[STEER]=clamp(-w*5,-.9,.9)*air+.18*Math.sin(t*.21+o.seed)
+  g[WAVE]=(t*.92+o.seed)%(100*TAU);g[STEER]=clamp(-w*5,-.9,.9)*air+.18*Math.sin(t*.21+o.seed)
   g[LEGS]=Math.max(2*Math.max(landing,leap),1.55*claws);g[GRASP]=Math.max(claws,.6*landing);g[STAND]=stand
   g[BREATH]=Math.sin(t*.8+o.seed);g[RAISE]=0
   // Its eyes. In the air it looks where it goes, or at its prey.

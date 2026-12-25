@@ -84,5 +84,16 @@ input={forward:1};run(9,seat);assert(o.airborne,'and up again');reins.off();rein
 hear('ann',t,[4,ID+1,SITE[0],SITE[1],1.3,2,5]);a.put(0,0);b.put(300,2000);run(12);const p=a.giants.actors.get(ID+1),over=()=>(p.z-a.m.terrainLevel(p.x,p.y))/p.k
 a.put(p.x+500,p.y+300);b.put(p.x+800,p.y);const high=over();for(let i=0;i<4;i++)hear('ben',t,[0,ID+1,2,...b.at(),0,0])
 assert.equal(p.hp,0);run(11);log('fell from',high,'to',over());assert(over()<90,'it comes down');run(3);assert(!a.giants.near().includes(p),'and is gone')
+// Online the clock counts the seconds since 1970. Its body has to hold together
+// there as well: a bone once ended 1,800 km away and stopped the page.
+const online=world('cat');online.hear('ann',1798171459,[4,ID,SITE[0],SITE[1],1.3,2,5]);let longest=0
+for(let u=9;u<47;u+=.7){
+ online.frame(1798171459+u);const i=online.giants.near().findIndex(o=>o.id===ID);assert(i>=0)
+ const v=new Float32Array(online.m.memory.buffer,online.m.titanBones(i),361);assert(v[0]>5)
+ for(let n=0;n<v[0];n++){const [x,y,z,a,b,c]=v.subarray(1+9*n);longest=Math.max(longest,Math.hypot(a-x,b-y,c-z));assert([x,y,z,a,b,c].every(q=>Math.abs(q)<3000),'every joint stays with it')}
+}
+log('longest bone online',longest);assert(longest<1500)
+// And whatever asks for a shape as wide as the world gets one, not a crash.
+online.m.clearSolids();online.m.solidBone(0,0,0,3e12,-3e12,5,1,1);online.m.solidBone(0,0,0,2e6,1e6,5,1,1)
 log('fastest',jump*10,'spin',spin*10);assert(jump<70,'it never jumps: '+jump.toFixed(1)+' m in a tenth of a second')
 console.log('umbra: circles, lands, dives, is flown and falls the same for both; fastest',(jump*10).toFixed(0),'m/s')

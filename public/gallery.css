@@ -1,6 +1,6 @@
 :root{
  --art-animals:url(./animals.webp?v=380);
- --art-weather:url(./forecasts.webp?v=387);
+ --art-weather:url(./forecasts.webp?v=391);
  --art-tremor:url(./tremor.webp);
 }
 /* Photos are all sampled at their native aspect ratio from two atlases. */

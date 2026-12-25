@@ -64,7 +64,8 @@ void add(const Shape &s){
  const float w=mx(s.r,s.q)+root(s.len*s.len+s.wid*s.wid);
  const double x=mn(0,s.dx),y=mn(0,s.dy);
  const int i0=fl((s.x+x-w)/8),i1=fl((s.x+x+ab(s.dx)+w)/8),j0=fl((s.y+y-w)/8),j1=fl((s.y+y+ab(s.dy)+w)/8);
- if((i1-i0+1)*(j1-j0+1)>9||entries>4080){big[bigs++]=id;return;}
+ // Unsigned, so that a shape as wide as the world counts as big as well.
+ if(U(i1-i0)>8||U(j1-j0)>8||(i1-i0+1)*(j1-j0+1)>9||entries>4080){big[bigs++]=id;return;}
  for(int i=i0;i<=i1;i++)for(int j=j0;j<=j1;j++){
   short &head=heads[seed(i,j)&(squares-1)];
   shapeOf[++entries]=id;nextOf[entries]=head;head=entries;
