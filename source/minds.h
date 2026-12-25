@@ -472,7 +472,7 @@ float regroupRange(Form form,bool young,float k){
 }
 // What it is used to: the sociable keep closer than their kind, loners farther.
 float comfort(const Agent &o,int t,bool young,float k){
- return regroupRange(all[t].form,young,k)*(1.5f-drives::nature(o.id,t,natures::social));
+ return regroupRange(all[t].form,young,k)*(1.25f-.5f*drives::nature(o.id,t,natures::social));
 }
 #include "waterholes.h"
 // Only settled, deceased bodies in the local scene are reported. The
@@ -725,7 +725,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(s.hunted&&s.threat>.8f)w[Safety]=1;
   w[Water]=water?0:dry(o)||o.action==Drink?weigh(n::water,mx(thirstOf(o),o.action==Drink?.5f:0)):.8f*o.thirst;
   w[Food]=fierce<=0&&hunter?0:o.action==Feed?.97f:hungry(o)?weigh(n::food,mx(.5f,hungerOf(o)))+(ready?.1f:0):ready?.45f:o.feeding?.5f:.6f*felt(o);
-  w[Shelter]=bad&&!water?weigh(n::shelter,.75f):T<o.denUntil?weigh(n::shelter,.45f):toHome>leash?weigh(n::shelter,mn(.6f,.35f+.25f*(toHome-leash)/leash)):o.action==Home?.3f:0;
+  w[Shelter]=bad&&!water?weigh(n::shelter,.75f):T<o.denUntil?weigh(n::shelter,.45f):toHome>leash?weigh(n::shelter,mn(.6f,.35f+.25f*(toHome-leash)/leash)):o.action==Home&&toHome>leash*.61f?.42f:0;
   w[Defend]=roused?mx(.86f,weigh(n::defend,.92f)):o.action==Rival&&!courts||o.action==Charge&&!raging?.8f:s.rival?.25f:0;
   w[Company]=s.friends?weigh(n::company,mn(1,.4f*together))*mn(1,together)*.85f:0;
   w[Rally]=urge?urge->rank:call?toHome>12?.7f:.3f:0;
@@ -961,7 +961,9 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(land&&o.action==Regroup&&waiting&&range>.4f&&o.stuck<.3f)return true;
   // On the way home the others will come along. Turning back for them each time
   // would keep a herd shuffling to and fro.
-  if(air||together<=(land&&o.action==Home&&waiting?3:1))return false;
+  if(air||together<=(land&&o.action==Home?3:1))return false;
+  // Friends that strayed even farther from home come back by themselves.
+  if(land&&toHome>.8f*leash&&dist(o.x+s.avgX-home.x,o.y+s.avgY-home.y)>toHome)return false;
   // Comfortable distances differ for leaving and for arriving. With one
   // number for both, a herd shuffles back and forth across it.
   if(land){
