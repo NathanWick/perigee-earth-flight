@@ -599,7 +599,9 @@ const herd=(()=>{
   // Who is taking the step. One already against something may leave it.
   let mover=null
   function free(u,w){
-   if(mesh.solidStep?.(mover?.x??u,mover?.y??w,u,w,floor,.21))return false
+   // From its own ground, which on a hillside is not the player's.
+   const z=mover?.floor==null?floor:mesh.footing(u,w,mover.floor+.82)
+   if(mesh.solidStep?.(mover?.x??u,mover?.y??w,u,w,z,.21))return false
    if(!mesh.modified(Math.floor(u),Math.floor(w)))return true
    return mesh.elevation(u,w)<floor+1.25&&mesh.ceiling(u,w,floor)>=9999
   }
