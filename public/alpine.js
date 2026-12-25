@@ -2371,7 +2371,7 @@ const alpine=(()=>{
      titan[b]=(actors[j]-x)*east;titan[b+1]=actors[j+1]-y;titan[b+2]=actors[j+2]-config[123]
      titan[b+3]=((actors[j+4]%(2*Math.PI)+2*Math.PI)%(2*Math.PI))+16*actors[j+5]
      if(i<4){twists[2*i]=gaits[12*i+11];twists[2*i+1]=gaits[12*i+11]+gaits[12*i+7]}
-     mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1])));sizes[i]=actors[j+3]
+     mists[i]=Math.max(1-smooth(0,1,actors[j+12]),giants.haze(p.h,Math.hypot(titan[b],titan[b+1]),clearAir(p)));sizes[i]=actors[j+3]
      if(lies[6*i])turns.set(lies.subarray(6*i+1,6*i+5),b);else turns.set([0,0,0,1],b)
      // The two nearest giants throw a shadow over the whole valley.
      const own=actors[j+5]>3?giants.shadow(i):null
@@ -2683,7 +2683,7 @@ const alpine=(()=>{
   return n?new Uint8Array(m.memory.buffer,m.geometry()+16*m.titanFirst(),16*n):null
  }
  function flightGiants(p,w,h){
-  if(!m||p.body||p.mirror||p.h>=giants.ceiling||p.h<=1280||typeof giants==='undefined')return
+  if(!m||p.body||p.mirror||typeof giants==='undefined'||p.h>=giants.whole||p.h<=1280)return
   if(p.h<3600)return latestTitan
   const [x,y]=local(p)
   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
@@ -2693,8 +2693,21 @@ const alpine=(()=>{
   config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
   m.chartScale(Math.max(.175,Math.cos(p.lat))/Math.cos(HOME_LAT))
   m.prepareFrame(w,h,3,0)
-  m.visualPass(3)
-  return titanRange()
+  m.visualPass(3) // for the ship's guns. `distantGiants` draws what is seen.
+ }
+ // The Titans the ground can't show, because they are too far or it isn't drawn:
+ // from any height up to orbit. scene.js keeps their pictures.
+ function distantGiants(p,ratio,keep,drop){
+  if(!m?.titanApart||p.body||globalThis.groundId||p.mirror||p.tune||s.trip||typeof giants==='undefined'||p.h<3600&&(p.h<2000||!(beyond(p)>.5)))return []
+  const [x,y]=local(p)
+  if(p.h>=giants.whole){
+   config.set([x,y,p.h,engineClock(p.time),p.weather[1],p.weather[0],p.fov,...p.basis.flat(),0])
+   config[20]=1;config[21]=height(p);config[241]=x-config[0];config[242]=y-config[1]
+   if(p.h<giants.ceiling)giants.frame(p,x,y)
+   config.set([1,...p.sun,smooth(-.096,.122,p.sun[2]),0,...unit([p.sun[0],p.sun[1],Math.max(.11,p.sun[2])]),0],170)
+   m.prepareFrame(64,64,3,0)
+  }
+  return giants.afar(p,x,y,ratio,keep,drop)
  }
  // Borrow the actual scenery contacts, including the smaller stones of a
  // cluster. The WASM buffer is scratch space also used by timber and tools.
@@ -4220,7 +4233,7 @@ const alpine=(()=>{
   return false
  }
  return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
-  hydro:()=>m,flightGiants,
+  hydro:()=>m,flightGiants,distantGiants,
   // True while the hardware renderer draws blasts as volumes.
   blastEarth,get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),
   // The visible funnel and gameplay sample the same world-space field.

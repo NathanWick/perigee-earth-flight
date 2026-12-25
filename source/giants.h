@@ -202,8 +202,11 @@ struct Nod{
 #include "titan-steel.h"
 #include "titan-body.h"
 // How far a Titan can be seen from this height. sightAt in giants.js agrees.
+// How far off the one that `titanApart` draws is. 0 while it draws none.
+float apart=0;
 float titanSight(){return mix(12000,18000,sm(100,1600,h));}
-float titanHaze(float d){const float far=titanSight();return sm(.7f*far,.985f*far,d);}
+// From high up the air is clear, and they stay more than a shadow in it.
+float titanHaze(float d){const float far=titanSight();return sm(.7f*far,.985f*far,d)*(1-.8f*flightClarity());}
 // Puts the surface code of its slot on whatever a guardian has drawn.
 void tagged(int id){
  stop[id]=count;
@@ -214,7 +217,7 @@ void tagged(int id){
 // upright at its own place, and calls `crown` for its jewel. `shaded` says
 // that the surface shader wants its place on the skin instead of a color.
 void unlegged(float *q,int id){
- const float death=q[8];k=q[3];age=T;const float d=root(sq(q[0]-X)+sq(q[1]-Y));
+ const float death=q[8];k=q[3];age=T;const float d=apart?apart:root(sq(q[0]-X)+sq(q[1]-Y));
  low=d>1180*k||params[144]==2;farRig=d>4200*k&&!params[254];
  if(d>titanSight()+1100*k||death>=13||!visible({q[0],q[1],q[2]},2100*k))return;
  space({q[0],q[1],q[2]},q[4],k,d);
@@ -230,7 +233,7 @@ void colossus(float *q,int id){
  if(!legged(int(q[5])))return unlegged(q,id);
  float t=q[6],hit=sm(.7f,0,q[7]),death=q[8];
  float sink=sm(0,5.3f,death)*1130;
- k=q[3];age=T;float x=q[0],y=q[1],z=q[2],d=root(sq(x-X)+sq(y-Y));
+ k=q[3];age=T;float x=q[0],y=q[1],z=q[2],d=apart?apart:root(sq(x-X)+sq(y-Y));
  low=d>1180*k||params[144]==2;
  farRig=d>4200*k&&!params[254];
  if(d>titanSight()||death>=6.7f||!visible({x,y,z+450*k},1850*k))return;
@@ -399,6 +402,31 @@ void draw(){
  last=count;
  for(int i=0;i<n;i++)if(start[i]>=0&&!lies[i][0])company(bodies[i],i);
  drawPuffs();
+}
+// Draws the Titan of one slot by itself, for a picture of the whole globe: seen
+// from `far` metres along (x, y, z), in metres east, north and up around the
+// point it stands on. The corners go behind everything drawn so far, where
+// the next pass writes over them, and nothing else changes. Returns how many.
+int apartFirst=0;
+API(titanApartFirst) int titanApartFirst(){return apartFirst;}
+API(titanApart) int titanApart(int id,float x,float y,float z,float far){
+ float *q=bodies[id];
+ portrait::Restore a(eye),b(right),c(up),d(front),e(cameraTail),f(modelTail),g(modelTile),i(sun);
+ portrait::Restore j(chartEast),l(h),m(T),n(airGone),o(grove::daylight),r(grove::dusk),v(ember),w(fade),u(k),aged(age);
+ portrait::Restore all(riderBounds),chip(gpu),less(low),afar(farRig);portrait::Restore dust(puffed),drawn(count),most(vertexLimit);
+ portrait::Restore edge(guard),off(apart),wide(viewScale),broad(aspect),lens(fov);
+ const V way=norm({x,y,z});
+ modelTile={q[0],q[1],q[2]};modelTail=cameraTail={};chartEast=1;guard=0;riderBounds=true;gpu=1;apart=far;
+ // Nothing of it is cut off, and it is as fine as in a window of common size.
+ viewScale=aspect=2;fov=600;
+ // The surface shader works only near the ground. From up here colors do.
+ h=mx(params[2],3700);T=params[3];vertexLimit=mx(vertexLimit,mn(count+200000,CAP));
+ sun={params[176],params[177],params[178]};grove::daylight=params[174];grove::dusk=params[179];airGone=0;
+ eye=modelTile+way*far;front=way*-1;right=norm(ab(way.z)>.99f?V{1,0,0}:V{-way.y,way.x,0});up=norm(cross(right,front));right=cross(front,up);
+ apartFirst=count;
+ if(lies[id][0])fallen(q,id);else colossus(q,id);
+ for(int i=apartFirst;i<count;i++){const V p=verts[i].p;verts[i].p=way*far+right*p.x+up*p.y+front*p.z;}
+ return count-apartFirst;
 }
 // Intersect the actual view-space triangles, once per shot. Positive indices
 // identify the jewel only. Negative hits on the shell provoke retaliation.
