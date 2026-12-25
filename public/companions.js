@@ -735,6 +735,7 @@ const companions=(()=>{
    if(herd.inZoo)herd.exhibit(x,y,clock,push,range)
    else if(herd.marching)herd.parade(x,y,clock,push,range)
    if(herd.following)herd.survey(push)
+   globalThis.scenes?.populate(x,y,push,range)
    config[130]=labels.length
    return
   }

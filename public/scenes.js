@@ -116,10 +116,10 @@ globalThis.scenes=(()=>{
    o.lawns=[[sx,sy,15,use],[at[0],at[1],12,use],[c.bank[0],c.bank[1],11,use],...S.trees.filter(t=>!t.gone).slice(-40).flatMap(t=>[[t.x,t.y,4.5,.9],[t.x+Math.cos(t.way)*t.h*.55,t.y+Math.sin(t.way)*t.h*.55,1.5+t.h*.5,.8]])]
    const all=live.flatMap(o=>o.lawns||[]).slice(0,64);new Float32Array(m.memory.buffer,m.lawnRows(),all.length*4).set(all.flat());m.lawnSet(all.length)
   }
-  if(o.layer!==S.layer||o.lodge!==(S.lodge*4/o.colony.LODGE|0)){
+  if(o.layer!==S.layer||o.lodge!==o.colony.lodgePart()){
    // Sunk by itself, an old dam goes back to the river: lay the ground afresh.
    if(o.layer>S.layer&&!o.broken){o.layer=S.layer;o.sunk=true}
-   o.layer=S.layer;o.lodge=S.lodge*4/o.colony.LODGE|0;o.broken=false
+   o.layer=S.layer;o.lodge=o.colony.lodgePart();o.broken=false
    for(const [x,y,z] of o.colony.core()){const k=x+','+y,top=Math.round(z*100);if((o.laid.get(k)??-1e9)<top){m.pile(x,y,top);o.laid.set(k,top)}}
   }
  }
@@ -148,8 +148,8 @@ globalThis.scenes=(()=>{
  function inspect(o){
   const c=o.colony,S=c.state
   if(!S.layer)return
-  const top=c.coreTop()
   c.columns.forEach((q,i)=>{
+   const top=Math.min(c.coreTop(),c.caps[i])
    if(q.bed>top-.4)return
    const floor=mesh.terrainLevel(q.x,q.y)-Math.max(0,mesh.waterDepth(q.x,q.y))
    if(floor<top-.6&&S.tops[i]>floor+.3){o.broken=true;o.laid.clear();c.breach(i,floor)}
