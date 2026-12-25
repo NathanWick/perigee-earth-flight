@@ -106,17 +106,33 @@ const companions=(()=>{
   if(!Number.isFinite(r.x))follow(r,records.indexOf(r),...alpine.local(s),s,0,true)
   const floor=r.house!=null?15:r.floor??mesh.footing(r.x,r.y,(s.feet??mesh.elevation(r.x,r.y))+.82)
   park.depart(r,i,floor)
+  if(!sentHome(r))urges.add(r,{go:'home'})
+  r.journey.asked=true
+ }
+ const sentHome=r=>globalThis.urges?.top(r)?.to.go==='home'
+ // Whoever has "go home" at the top of its list sets off, whether a punched
+ // fox, a game or the player put it there. Taken back, it turns round.
+ function heed(){
+  let moved=0
+  for(const r of records){
+   if(r.journey&&!urges.top(r)){
+    // One that was under way when the world was saved remembers why.
+    if(!r.journey.asked){urges.add(r,{go:'home'});r.journey.asked=true}
+    else{delete r.journey;r.key=undefined;moved++}
+    continue
+   }
+   if(r.journey||!sentHome(r))continue
+   const i=park.homeFor(r.type)
+   if(r.down||r.yard||i==null||r.house===i||s.riding?.animal===r){urges.done(r);continue}
+   start(r,i);moved++
+  }
+  if(moved){arrange();save();refresh()}
  }
  function foxCall(){
   if(s.riding)dismount(true)
   if(!mesh||!s.walk||s.body!==(globalThis.groundId||0)||s.trip)return
-  let moved=0
-  for(const r of records){
-   const i=park.homeFor(r.type)
-   if(r.down||r.yard||i==null||r.house===i||r.journey?.house===i)continue
-   start(r,i);moved++
-  }
-  if(moved){arrange();save()}
+  urges.add(records.filter(r=>!r.journey),{go:'home'})
+  heed()
   herd.beginTrip(mesh,...alpine.local(s))
   refresh()
   const n=underway+herd.onWay
@@ -128,6 +144,8 @@ const companions=(()=>{
   if(herd.marching)herd.save()
  }
  function step(dt){
+  if(mesh)urges.tick(mesh)
+  if(mesh&&(urges.size||underway))heed()
   if(!mesh||(!underway&&!herd.marching)||!(dt>0))return
   dt=Math.min(dt,.35)
   const time=park.clock(s)
@@ -161,7 +179,7 @@ const companions=(()=>{
  }
  function reclaim(p){
   if(p?.house==null&&!p?.journey)return
-  delete p.journey
+  delete p.journey;globalThis.urges?.done(p)
   delete p.house;delete p.penSlot;delete p.penCount;arrange()
   p.x=p.y=p.key=p.floor=p.visualZ=undefined
   save();refresh();openPanel('');notify(p.name+' is coming with you')
@@ -324,7 +342,7 @@ const companions=(()=>{
   const keep=arrivalRange(p),seed=(Math.imul(p.id,2654435761)>>>0)/4294967296
   const side=i%2?1:-1
   // A pet that is downstairs stays downstairs when the pilot climbs.
-  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>animalMotion.recoveryDistance
+  const arrival=reset||!Number.isFinite(p.x)||Math.hypot(p.x-x,p.y-y)>animalMotion.recoveryDistance&&!globalThis.urges?.top(p)
   const floor=(!arrival?p.floor:null)??(Number.isFinite(q.feet)?q.feet:mesh.elevation(x,y))
   const limit=!fish&&!p.air&&mesh.drinkReach?mesh.wadeLimit(p.type,p.scale):null
   const free=(u,w)=>{
@@ -359,6 +377,7 @@ const companions=(()=>{
   p.sipping=false
   if(arrival){p.waterStop=null;p.swimming=false;p.escapeAt=0}
   if(limit!==null&&!p.gateExit)shoreline(p,q.time,dt,call,free,seed,limit)
+  if(dt&&!p.gateExit)animalMotion.alert(p,q.time,mesh)
   animalMotion.move(p,q.time,x,y,dt,call,free)
   if(!p.gateExit&&(dt||arrival)){
    // Only resolve pet-to-pet overlaps. A walker is never a grid obstacle.

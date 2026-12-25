@@ -596,13 +596,20 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   else {home.x=x=o.bedX;home.y=y=o.bedY;}
  }
  if(land&&T<o.campUntil){home.x=x=o.campX;home.y=y=o.campY;}
- // A game can call a kind together. That place is home for the while.
+ // A game can call a kind together, and anybody can put a priority into one
+ // animal's list. That place is home for the while.
  const auto *call=!water&&!air?motives::rallied(t):nullptr;
  if(call){home.x=x=call->x;home.y=y=call->y;}
+ const auto *urge=air?nullptr:motives::urgeOf(o.id);
+ if(urge){
+  if(urge->kind==0){home.x=x=urge->x;home.y=y=urge->y;}
+  else if(urge->kind==2){home.x=x=o.x;home.y=y=o.y;}
+  o.campUntil=0;
+ }
  const float bold=rand1(o.id+79);float toHome=dist(o.x-home.x,o.y-home.y);
  // A river or a cliff may lie across the way home. One that gets no nearer
  // settles where it is, instead of pacing up and down in front of it.
- if(land&&!call&&o.action==Home){
+ if(land&&!call&&!urge&&o.action==Home){
   if(T-o.homingAt>20||toHome<o.nearest-.5f){o.nearest=toHome;o.nearestAt=T;}
   else if(T-o.nearestAt>9){o.campX=o.x;o.campY=o.y;o.campUntil=T+200+200*random(o);home.x=x=o.x;home.y=y=o.y;toHome=0;o.until=T;}
   o.homingAt=T;
@@ -704,7 +711,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[motives::Shelter]=bad&&!water?.8f:T<o.denUntil?.56f:toHome>leash?.5f:0;
   w[motives::Defend]=roused?.92f:o.action==Rival||o.action==Charge&&!raging?.75f:s.rival?.25f:0;
   w[motives::Company]=s.friends?mn(.6f,.2f*dist(s.avgX,s.avgY)/regroupRange(all[t].form,young,k)*(young?2:1)):0;
-  w[motives::Rally]=call?toHome>12?.7f:.3f:0;
+  w[motives::Rally]=urge?urge->rank:call?toHome>12?.7f:.3f:0;
   w[motives::People]=raging||!roused&&o.chargeUntil>T?.85f:0;
   w[motives::Rest]=mx(.45f*r.rest,o.stamina<.3f||o.action==Recover?.55f:0);
   w[motives::Look]=.12f+.2f*watchful(o,t);
@@ -712,7 +719,7 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   w[motives::Mate]=!s.mate?0:o.action==Rival&&courts?.8f:courts?.55f:.4f;
   if(o.action==Rival&&courts)w[motives::Defend]=0;
   o.planned=true;
-  if(!call){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
+  if(!call&&!urge){o.denX=home.x;o.denY=home.y;o.denKnown=true;}
  }
  if(o.action==Feed&&social::feasting(o,k)){
   o.look=angleOf(social::meal.y-o.y,social::meal.x-o.x);o.until=T+.6f;
@@ -765,6 +772,13 @@ void chooseGoal(Agent &o,int t,Site home,float k,float x,float y,const Routine &
   if(o.action!=Charge||!waiting||dist(hx-o.gx,hy-o.gy)>.8f)goal(Charge,hx,hy,mx(5.5f,pursuit(o,t,k)*(.7f+.3f*o.stamina)),1.2f);
   o.look=angleOf(hy-o.y,hx-o.x);o.next=T+.12f;
   social::strike(o,t,k,hx,hy,stroll);
+ }else if(urge&&urge->rank>=mx(mx(o.want[motives::Water],o.want[motives::Food]),o.want[motives::Shelter]*bad)){
+  // What it was told outweighs what it needs. Danger was dealt with above.
+  const float near=1.5f+k,a=rand1(o.id+67)*TAU,b=urge->kind==2?0:near*rand1(o.id+68);
+  const double u=home.x+b*cos1(a),v=home.y+b*sin1(a);
+  if(dist(u-o.x,v-o.y)>near+.6f){
+   if(!waiting||o.action!=Travel||dist(o.gx-u,o.gy-v)>.5f)goal(Travel,u,v,stroll*2.1f,8);
+  }else if(o.action!=Rest||!waiting)stop(Rest,3+3*random(o));
  }else if(!bad&&close&&!dry(o)&&o.hunger>.1f&&payAttention(o,t,k,stroll,true)){
   // A body that lies there is an easier meal than a chase.
  }else if(call&&toHome>16&&!(hungry(o)&&s.prey)&&!dry(o)){
@@ -1611,7 +1625,7 @@ API(wildMotives) double* wildMotives(U key){
   case Charge:now=o.rousedUntil>T?m::Defend:o.want[m::People]>0?m::People:m::Defend;break;
   case Rival:now=o.courtUntil>T?m::Mate:m::Defend;break;
   case Regroup:now=m::Company;break;
-  case Rest:now=T<o.denUntil?m::Shelter:m::Rest;break;
+  case Rest:now=m::urgeOf(o.id)&&o.want[m::Rally]>=o.want[m::Food]?m::Rally:T<o.denUntil?m::Shelter:m::Rest;break;
   case Recover:now=m::Rest;break;
   case Roam:now=o.courtUntil>T?m::Mate:o.foodVisit||(hungry(o)&&(m::predator(t)||o.diet))?m::Food:m::Look;break;
   default:now=m::Look;
@@ -1631,7 +1645,10 @@ API(wildMotives) double* wildMotives(U key){
    else if(o.scented)at(o.scentX,o.scentY,2000+o.scentOf); // Prey lives there, unseen so far.
   }
   if(i==m::Shelter&&(o.settled||o.denKnown))at(o.settled?o.bedX:o.denX,o.settled?o.bedY:o.denY,0);
-  if(i==m::Rally)if(auto *r=m::rallied(t))at(r->x,r->y,0);
+  if(i==m::Rally){
+   if(auto *u=m::urgeOf(o.id)){if(u->kind==0)at(u->x,u->y,2);else if(u->kind==2)at(o.x,o.y,4);else if(o.denKnown)at(o.denX,o.denY,3);}
+   else if(auto *r=m::rallied(t))at(r->x,r->y,0);
+  }
   if(i==m::Defend&&o.rousedUntil>T)at(o.foeX,o.foeY,o.cause);
   if(i==now&&q[4]<0&&o.desire>0)at(o.gx,o.gy,0);
  }
@@ -1664,6 +1681,26 @@ API(wildPlight) double* wildPlight(U key){
   q[28+j]=no;q[27]+=!no;
  }
  return q;
+}
+// Where it lives: the bed it chose, or the den or range of its family.
+API(wildDen) double* wildDen(U key){
+ static double den[2];auto &o=find(key);
+ if(!key||o.id!=key||!(o.settled||o.denKnown))return nullptr;
+ den[0]=o.settled?o.bedX:o.denX;den[1]=o.settled?o.bedY:o.denY;return den;
+}
+// The nearest hunter that somebody of this kind and size has to run from, for
+// animals that the page moves by itself.
+API(wildDanger) double* wildDanger(double x,double y,int t,float k){
+ static double at[3];float best=1e9f;
+ if(t<0||t>=N)return nullptr;
+ auto &idx=data[1-bank];
+ for(int i=0;i<idx.nHunters;i++){
+  const auto &p=idx.row[idx.hunters[i]];
+  if(!food(p.t,t)||p.k<k*.6f)continue;
+  const float d=dist(p.x-x,p.y-y),range=p.action==Chase?22:p.action==Stalk?15:p.action==Rest||p.action==Feed?0:8;
+  if(d<range&&d<best&&openLine(x,y,p.x,p.y,d)){best=d;at[0]=p.x;at[1]=p.y;at[2]=d;}
+ }
+ return best<1e9f?at:nullptr;
 }
 double spot[3];
 API(wildSpot) double* wildSpot(U key){

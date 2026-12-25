@@ -108,7 +108,7 @@ globalThis.wildMotives=(()=>{
    if(i===2)text=action===16?'Eat '+prey+' · here':action===8?'Chase '+prey+spot:action===7?'Stalk '+prey+spot:
     prey?'Hunt '+prey+spot:track?'Track '+track+spot:food?'Eat '+food+spot:'Look for '+(lifeProfiles[type]?.eats?.[0]||'food')
    if(i===3)text=(action===0&&i===now?'Rest in shelter':'Go to shelter')+spot
-   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text='Gather'+spot
+   if(i===4)text=['Drive off a rival','Fight back','Defend the group','Defend its young'][known?kind:0]+(kind>0?spot:'');if(i===5)text='Stay with the group';if(i===6)text=['Gather','','Go there','Go home','Wait here'][known?kind:0]+(kind===4?'':spot)
    if(i===7)text='Attack people';if(i===8)text=action===11?'Catch its breath':'Rest'
    if(i===9)text=action===13?'Say hello':'Look around'
    if(i===10)text=action===15&&i===now?'Fight a rival for a mate':'Court a female'

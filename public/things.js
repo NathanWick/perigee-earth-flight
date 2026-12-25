@@ -12,6 +12,8 @@
 //            mind is needed for that.
 //  solid     its outlines stand in the way of all who walk, see place()
 //  parts(o)  what it is made of, as objects of their own
+//  home(o)   where it belongs, {x,y}. Without an answer a thing is at home where it
+//            stands or was put. {go:'home'} in urges.js leads there
 //  mind(o)   what it wants, strongest first, and nothing for most kinds
 //  hosts()   ones to climb on, for a kind that is too big or too few for near:
 //            {x,y,z,h,r,reach,name}, a column and how far away one can start
@@ -32,7 +34,7 @@
 globalThis.things=(()=>{
  // What things are made of and which sorts there are: kinds.js.
  const {materials,list,tools}=globalThis.kinds
- const kinds=new Map(),calls=['read','near','solid','parts','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
+ const kinds=new Map(),calls=['read','near','solid','parts','home','mind','hosts','seats','beast','reins','meets','take','fuel','burn','impact','gust'],unit=n=>Math.max(0,Math.min(1,n))
  // read(o) gives name, kg, material, and where known at [x,y,z], years or
  // born (a world day), condition 0 to 1, id and a note.
  function define(kind,entry){
@@ -190,6 +192,15 @@ globalThis.things=(()=>{
    if(top>alpine.height(s)+1.1&&top>hit.z+.2&&Math.hypot(x-a,y-b)<31)return {kind:'solid',name:'On top',x,y,z:base,h:top-base,r:.5}
   }
   return null
+ }
+ // Everything belongs somewhere: an animal to its den or its garden, a person
+ // to a house, a stone to the place where it lies.
+ function home(kind,o){
+  const at=kinds.get(kind)?.home?.(o)
+  if(at)return at
+  if(o?.home&&Number.isFinite(o.home.x+o.home.y))return o.home
+  const p=o&&card(kind,o)?.at
+  return p&&Number.isFinite(p[0]+p[1])?{x:p[0],y:p[1]}:null
  }
  // The same shape for a hare with ten wishes and a person with a thousand.
  function mind(kind,o){
@@ -364,7 +375,19 @@ globalThis.things=(()=>{
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
  define('animal',{meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
-  mind:o=>globalThis.wildMotives?.of(o.ref?o.ref.id:o.id)?.missions.map(q=>({name:q.text,weight:q.weight,now:q.now}))||[],
+  home(o){
+   const r=o.ref||o,i=r.house??r.journey?.house
+   if(i!=null&&typeof park!=='undefined'){const [x,y]=park.center(i);return {x,y}}
+   const m=typeof alpine==='undefined'?null:alpine.hydro?.(),at=m?.wildDen?.(r.id)
+   if(at){const [x,y]=new Float64Array(m.memory.buffer,at,2);return {x,y}}
+   const own=typeof park==='undefined'?null:park.homeFor(r.type)
+   if(own==null)return null
+   const [x,y]=park.center(own);return {x,y}
+  },
+  mind(o){
+   const r=o.ref||o,wild=globalThis.wildMotives?.of(r.id)
+   return wild?wild.missions.map(q=>({name:q.text,weight:q.weight,now:q.now})):r.traits&&typeof animalMotion!=='undefined'?animalMotion.wants(r,s.time):[]
+  },
   read(o){
   const t=globalThis.wildTraits?.of(o),dead=o.died!=null||!!o.cause||!!o.fatalInjury
   return {name:t?.label||species[o.type],kg:mass('animal',o),material:'flesh',years:t?.age,alive:!dead,
@@ -439,5 +462,5 @@ globalThis.things=(()=>{
  // cameras meet it like anything else. It is gone when the game ends.
  define('actor',{meets:(...line)=>globalThis.games?.aimed(...line),take:(o,by)=>games.shot(o.actor,o.dir,6,1.4,'blade'),near:(x,y,r)=>globalThis.games?.outlines(x,y,r)||[],read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,define,card,met,around,roof,standing,sweep,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()
