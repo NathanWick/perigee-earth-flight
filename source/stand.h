@@ -23,7 +23,7 @@ API(standSites) Site* siteData(){return sites;}
 enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds};
 constexpr int squares[]={160,320,640,0,36};
 API(standSquare) int square(int layer){return squares[layer];}
-bool dead(U id,float x,float y){return regions::cover(x,y)==2||succession::snag(id,x,y);}
+bool dead(U id,float x,float y){return history::charred(x,y)||succession::snag(id,x,y);}
 V bark(int kind,float ht,U id,bool dead,bool burnt){
  constexpr U tones[]={0x6d4a35,0x5d8a55,0x8a6e4c,0x7a5a41,0x66503d,0x84684b,0x6e5b4b,0x8d7354,0x7d4f38,0x94795a,0xc9c7ad,0xe4e0d2,0x8b7560,0x64523c,0x8f8a7f,0x63503f};
  if(burnt)return rgb(0x2b2320)*(.85f+.3f*rand1(id+7));
@@ -37,27 +37,55 @@ bool standing(Fir t,U id,float z){
  return !(hollows::near(t.x,t.y)&&rockCover(t.x,t.y)<=0);
 }
 bool evergreen(int kind){return !kind||kind==1||kind==2||kind==7||kind==8||kind==9||kind==15;}
-Site describe(Fir t,U id,float z,int kind,float reach){
- const bool gone=dead(id,t.x,t.y);
- const float full=succession::treeScale(id,t.x,t.y);
+// Leaves turn brown and drop, then the soil takes the wood.
+void lay(Site &s,Fir t,U id,float z,const history::Fate &f){
+ const float a=ab(f.dx),b=ab(f.dy),q=mn(a,b)/mx(.0001f,mx(a,b));
+ float turn=q*(.785398f+.273f*(1-q));
+ if(b>a)turn=PI*.5f-turn;
+ if(f.dx<0)turn=PI-turn;
+ s.turn=f.dy<0?-turn:turn;
+ const float far=.7f*t.h,slope=mx(-.6f,mn(.6f,(terrainZ(t.x+f.dx*far,t.y+f.dy*far)-z)/far));
+ const float own=.75f+.5f*rand1(id+611),brown=sm(1.5f,9,f.laid*own);
+ s.leaf=mix(s.leaf,mix(rgb(0x7d5a33),rgb(0x9a7440),rand1(id+612)),.9f*brown);
+ if(s.leafy>0)s.leafy*=1-sm(8,17,f.laid*own);
+ s.z-=.09f*t.h*sm(.55f,1,f.laid/f.lies);
+ s.snow=4+2*float(fl(15*s.snow+.5f))+1.9f*(slope/1.2f+.5f);
+}
+// A tree that came down lies with its top the way `turn` points. The slope of
+// its trunk travels in the slot of the snow, which then starts at 4: two for
+// each fifteenth of snow, and the slope from -0.6 to 0.6 in between.
+Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *fallen=nullptr){
+ const bool gone=fallen?fallen->charred:dead(id,t.x,t.y);
+ const float full=fallen?1:succession::treeScale(id,t.x,t.y);
+ const bool burnt=fallen?fallen->charred:history::charred(t.x,t.y);
  Site s;
  s.z=z;s.h=t.h;s.turn=turn(id);s.kind=kind;
  s.width=variation::spread(id);s.girth=grove::girth(t.x,t.y,t.h);s.reach=reach;
  s.leaf=treeLeaf(kind,id,t.x,t.y,z);
  s.snow=winterCover(t.x,t.y,z);
- s.leafy=gone||weather::bare(t.x,t.y)?-1-(regions::cover(t.x,t.y)==2):succession::leafing(kind,id,t.x,t.y,z);
+ s.leafy=gone||weather::bare(t.x,t.y)?-1-(burnt):succession::leafing(kind,id,t.x,t.y,z);
  // Snow on the ground finds the leaves already down.
  if(s.leafy>0&&s.leafy<=1&&!evergreen(kind))s.leafy*=1-.86f*s.snow;
- const V wood=bark(kind,t.h,id,gone,regions::cover(t.x,t.y)==2);
+ const V wood=bark(kind,t.h,id,gone,burnt);
  s.bark=float(pack(wood)&0xffffff);
  s.pick=.999f*rand1(id+583)+(!gone&&full<.5f?2:0);
+ if(fallen)lay(s,t,id,z,*fallen);
  return s;
 }
-void put(Fir t,U id,float z,int kind,float reach,double west,double south){
+void put(Fir t,U id,float z,int kind,float reach,double west,double south,const history::Fate *fallen=nullptr){
  if(filled>=most)return;
- Site s=describe(t,id,z,kind,reach);
+ Site s=describe(t,id,z,kind,reach,fallen);
  s.x=float(t.x-west);s.y=float(t.y-south);
  sites[filled++]=s;
+}
+// The tree that something pressed down here, as it was on that day. `t` has the
+// size of today's sapling, or its full size where `tended`.
+bool pressed(Fir &t,U id,float z,history::Fate &f,bool tended=false){
+ if(history::quiet()||(grove::total&&grove::cell(fl(t.x),fl(t.y)).used))return false;
+ f=history::tree(t.x,t.y,id);
+ if(f.laid<0||modified(fl(t.x),fl(t.y))||(hollows::near(t.x,t.y)&&rockCover(t.x,t.y)<=0))return false;
+ if(!tended)t.h*=succession::fallenScale(id,f)/succession::treeScale(id,t.x,t.y);
+ return !woodland::blocked(t,z);
 }
 // Bushes and ferns are kinds of their own, after the 16 trees. Their sites are
 // the ones that a walker wades through and a blade clears (woodland::patchAt),
@@ -189,7 +217,8 @@ int collect(int layer,int i,int j,int rows){
   const metro::Sprout *list;const int n=metro::distant(i,j,list);
   for(int k=0;k<n;k++){
    auto &q=list[k];Fir t{q.x,q.y,mx(4,q.h)};
-   if(!grove::gone(t.x,t.y))put(t,0x91000000u|(seed(fl(t.x),fl(t.y))&0xffffff),metro::ground,q.kind,1100,double(i)*metro::pitchX+metro::west,double(j)*metro::pitchY+metro::south);
+   history::Fate fate;const bool fell=pressed(t,seed(fl(t.x),fl(t.y)),metro::ground,fate,true);
+   if(fell||!grove::gone(t.x,t.y))put(t,0x91000000u|(seed(fl(t.x),fl(t.y))&0xffffff),metro::ground,q.kind,1100,double(i)*metro::pitchX+metro::west,double(j)*metro::pitchY+metro::south,fell?&fate:nullptr);
   }
   return filled;
  }
@@ -206,10 +235,13 @@ int collect(int layer,int i,int j,int rows){
     a+=int(bits&1);b+=int((bits>>1)&1);
    }else if(woodland::peak(a,b))continue;
    auto *e=woodland::at(a,b);
-   if(!e||!standing(e->tree,e->id,e->ground))continue;
+   if(!e)continue;
+   Fir low=e->tree;history::Fate fate;
+   const bool fell=pressed(low,e->id,e->ground,fate);
+   if(!fell&&!standing(e->tree,e->id,e->ground))continue;
    if(!e->species)e->species=1+treeKind(e->tree.x,e->tree.y,e->tree.h,e->id,e->ground);
    const float r=rand1(e->id+74);
-   put(e->tree,e->id,e->ground,e->species-1,tall?(rand1(e->id+963)>.33f?620+330*r:900+650*r):380+260*r,west,south);
+   put(low,e->id,e->ground,e->species-1,tall?(rand1(e->id+963)>.33f?620+330*r:900+650*r):380+260*r,west,south,fell?&fate:nullptr);
   }
   if(end<n){pending.row=end;return -1;}
   return filled;
@@ -221,18 +253,20 @@ int collect(int layer,int i,int j,int rows){
   Fir p;if(!naturalFirAt(a,b,p)||!inside(p))continue;
   auto &v=forestCell(a,b);const U id=seed(a,b),rev=bedCache::at(p.x,p.y);
   if(v.rev!=rev){v.rev=rev;v.z=terrainZ(p.x,p.y);v.species=0;}
-  if(!standing(p,id,v.z))continue;
+  history::Fate fate;const bool fell=pressed(p,id,v.z,fate);
+  if(!fell&&!standing(p,id,v.z))continue;
   if(!v.species)v.species=1+treeKind(p.x,p.y,p.h,id,v.z);
   const float tier=rand1(id^0xfe101u);
-  put(p,id,v.z,v.species-1,tier<.115f?2240:710+1510*sq(tier),west,south);
+  put(p,id,v.z,v.species-1,tier<.115f?2240:710+1510*sq(tier),west,south,fell?&fate:nullptr);
  }
  if(end<=last){pending.row=end-first;return -1;}
- auto single=[&](Fir p,U id){
+ auto single=[&](Fir p,U id,bool tended=false){
   if(!inside(p))return;
   const float z=terrainZ(p.x,p.y);
-  if(standing(p,id,z))put(p,id,z,treeKind(p.x,p.y,p.h,id,z),2240,west,south);
+  history::Fate fate;const bool fell=pressed(p,id,z,fate,tended);
+  if(fell||standing(p,id,z))put(p,id,z,treeKind(p.x,p.y,p.h,id,z),2240,west,south,fell?&fate:nullptr);
  };
- woodland::grounds::each(single);
+ for(int n=0;n<woodland::grounds::used;n++){auto &q=woodland::grounds::plants[n];single(woodland::grounds::current(q),q.id,q.street);}
  planted([&](Fir p,U id,int){single(p,id);return false;});
  return filled;
 }
@@ -295,7 +329,7 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  LocalRig rig;
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  const float u=x-modelTile.x,v=y-modelTile.y,a=turn(id);
- const bool burnt=regions::cover(x,y)==2,gone=burnt||succession::snag(id,x,y);
+ const bool burnt=history::charred(x,y),gone=burnt||succession::snag(id,x,y);
  const auto t=trunk(kind);
  const float wood=ht*grove::girth(x,y,ht);
  fade=fog(d);

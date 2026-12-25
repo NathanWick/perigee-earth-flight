@@ -72,10 +72,18 @@ Survey surveys[cutLimit],drySurvey;
 int cuts;
 Stroke list[limit];
 int size;
-int day,fireDay[limit];
-bool hasFire;
+// The day of a stroke that nature heals, or -1 for one that stays. Every
+// event on the ground, a stroke or a step, takes the next number, so that two
+// on the same day keep their order.
+int day,healDay[limit],lastHeal=-100000;
+U healOrder[limit],happened;
+bool healing;
+bool heals(int i){return healDay[i]>=0;}
+// Date the latest stroke: a burn (48), or ground cleared of plants (47).
+// A clearing without a date is an older one, and nothing grows back there.
 API(fireDate) void fireDate(int date){
- if(size&&list[size-1].kind==48)fireDay[size-1]=date;
+ if(!size||list[size-1].kind<47||date<0)return;
+ healDay[size-1]=date;++happened;healing=true;lastHeal=mx(lastHeal,date);
 }
 bool hasRaised;
 int moving[limit],active;
@@ -133,7 +141,7 @@ Hits at(float x,float y){
  return hits;
 }
 bool near(float x,float y){return size&&x>=west&&x<=east&&y>=south&&y<=north&&bounds(x,y).end;}
-void clear(){if(size){memset(ranges,0,sizeof ranges);memset(heads,0,sizeof heads);}linked=0;tiers=0;hasFire=false;size=active=cuts=0;hasRaised=false;++waterVersion;}
+void clear(){if(size){memset(ranges,0,sizeof ranges);memset(heads,0,sizeof heads);}linked=0;tiers=0;healing=false;lastHeal=-100000;size=active=cuts=0;hasRaised=false;++waterVersion;}
 float offset(float x,float y,bool cutsOnly=false){
  if(!near(x,y))return 0;
  float dz=0;
@@ -172,26 +180,18 @@ API(regionDelta) float regionDelta(int x,int y,int radius,int kind,int cm,float 
 float cutDatum(float x,float y,float net){
  return hasRaised?offset(x,y,true):net;
 }
-float sinceFire(float x,float y){
- if(!hasFire||!near(x,y))return -1;
- auto hits=at(x,y);
- for(int k=hits.n-1;k>=0;k--){
-  const int i=hits[k];
-  auto &s=list[i];
-  if(s.kind==48&&s.distance2(x,y)<sq(s.r))return mx(0,day-fireDay[i]);
- }
- return -1;
-}
-API(regionCover) int cover(float x,float y){
+int cover(float x,float y){
  if(drawn::count&&drawn::sample(x,y).edge<=0)return 1;
  if(!near(x,y))return 0;
  auto hits=at(x,y);
+ bool swept=false; // cleared since, so no coal is left of a fire
  for(int k=hits.n-1;k>=0;k--){
   const int i=hits[k];
   auto &s=list[i];
   if(s.distance2(x,y)<sq(s.r)*(s.kind==44||s.kind>=47?1:.91f)){
-   if(s.kind!=48)return 1;
-   if(day-fireDay[i]<365)return 2;
+   if(!heals(i))return 1;
+   if(s.kind==48&&!swept&&day-healDay[i]<365)return 2;
+   if(s.kind==47)swept=true;
    // A healed burn must not undo an earlier land clearing.
   }
  }
@@ -205,7 +205,7 @@ bool cleared(float x,float y,float radius){
  for(int i=b.end-1;i>=b.start;i--){
   auto &s=list[i];
   if(s.distance2(x,y)>=sq(s.r+radius))continue;
-  if(s.kind==48)return false;
+  if(heals(i))return false;
   float inset=.95f*s.r-radius;
   if(inset>0&&s.distance2(x,y)<sq(inset))return true;
  }
@@ -297,7 +297,8 @@ void resolve(Stroke &edit){
 int add(int x,int y,int r,int kind,float z,bool playerFill){
  if(r<3||r>1500000||size>=limit||(kind==44&&cuts>=cutLimit)||ab(float(x))>30000000||ab(float(y))>16000000)return 0;
  auto &s=list[size];
- if(kind==48){hasFire=true;fireDay[size]=day;}
+ healDay[size]=-1;healOrder[size]=++happened;
+ if(kind==48){healing=true;healDay[size]=day;lastHeal=mx(lastHeal,day);}
  s.shape(x,y,r,kind,z,playerFill);
  auto &survey=kind==44?surveys[cuts++]:drySurvey;
  s.ocean=survey.ocean;s.route=survey.route;

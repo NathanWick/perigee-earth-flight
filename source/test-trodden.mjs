@@ -1,0 +1,78 @@
+// Whatever comes down on the ground is one dated record. Every tree, bush and
+// blade of grass under it works out from the date what is left of it.
+import assert from 'node:assert/strict'
+import {m} from './earth-fixture.mjs'
+m.standOn(1)
+const X=3736,Y=652
+const sites=()=>new Float32Array(m.memory.buffer,m.standSites(),16*4096)
+// Trees of the dense and the canopy layer around the place, as the card gets them.
+function stand(x=X,y=Y,span=1){
+ const list=[]
+ for(const [layer,side] of [[0,160],[1,320]])for(let i=-span;i<=span;i++)for(let j=-span;j<=span;j++){
+  const a=Math.floor(x/side)+i,b=Math.floor(y/side)+j,n=m.standFill(layer,a,b),v=sites()
+  for(let k=0;k<n;k++)list.push({x:a*side+v[16*k],y:b*side+v[16*k+1],h:v[16*k+3],turn:v[16*k+7],lies:v[16*k+12]>=4,leafy:v[16*k+13]})
+ }
+ return list
+}
+const inside=(t,r=40)=>Math.hypot(t.x-X,t.y-Y)<r
+const day=d=>m.natureDate(d)
+day(1000)
+const before=stand(),there=before.filter(t=>inside(t))
+assert(there.length>20,'a wood to walk through: '+there.length)
+assert(before.every(t=>!t.lies))
+const room=m.treeRoom(),revision=m.worldRevision()
+m.giantStep(X-39,Y,0,1,1)
+assert.equal(m.treeRoom(),room,'no tree is written down')
+assert.equal(m.worldRevision(),revision,'and the ground stays as it is')
+// On the day itself all of them lie there at full size, away from the foot.
+let now=stand(),down=now.filter(t=>inside(t))
+assert.equal(down.length,there.length);assert(down.every(t=>t.lies))
+for(const t of down){const old=there.find(o=>Math.hypot(o.x-t.x,o.y-t.y)<.01);assert(Math.abs(old.h-t.h)<.02*old.h,old.h+' became '+t.h)}
+const away=down.filter(t=>Math.cos(t.turn)*(t.x-X+39)*.35+Math.sin(t.turn)*(t.y-Y)>0)
+assert(away.length>.85*down.length,'they fall outward')
+for(const t of down)assert(!m.findTree(t.x,t.y,0,m.elevation(t.x,t.y),0)||Math.hypot(t.x-X,t.y-Y)>90,'nothing to chop')
+const far=now.filter(t=>Math.hypot(t.x-X,t.y-Y)>260)
+assert(far.length&&far.every(t=>!t.lies),'trees beside the foot stand')
+// Weeks later the wood is gone, and seedlings come up one after another.
+const count=d=>{day(d);const l=stand().filter(t=>inside(t));return [l.filter(t=>t.lies).length,l.filter(t=>!t.lies).length,Math.max(0,...l.filter(t=>!t.lies).map(t=>t.h))]}
+const [l0,s0]=count(1008);assert.equal(l0,there.length);assert.equal(s0,0)
+const [l1,s1]=count(1028);assert(l1>0&&l1<there.length,'some have rotted: '+l1);assert(s1>0&&s1<there.length)
+const [l2,s2,h2]=count(1080);assert.equal(l2,0);assert(s2>.95*there.length&&h2<3,'seedlings: '+[s2,h2])
+const [,s3,h3]=count(1080+3652);assert(s3>.95*there.length&&h3>4,'a young wood: '+[s3,h3])
+// A second step on the young wood lays down young trees.
+day(1100);m.giantStep(X-39,Y,0,1,1)
+const young=stand().filter(t=>inside(t));assert(young.every(t=>t.lies&&t.h<3))
+// Two feet on one place on one day: the first one decides.
+m.resetWorld();day(1000)
+m.giantStep(X-39,Y,0,1,1);const once=stand().filter(t=>inside(t));m.giantStep(X-20,Y+8,1,1,1)
+const twice=stand().filter(t=>inside(t))
+assert(once.every((t,i)=>t.turn===twice[i].turn&&t.h===twice[i].h))
+// Grass and bushes come back sooner than trees.
+m.resetWorld();day(1000)
+const bushes=()=>{let n=0;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)n+=m.standFill(4,Math.floor(X/36)+i,Math.floor(Y/36)+j);return n}
+const green=bushes();assert(green>10)
+m.pressDown(X,Y,120);assert.equal(bushes(),0);assert(stand().filter(t=>inside(t)).every(t=>t.lies),'a fist does the same')
+day(1050);assert(bushes()>.5*green,'bushes are back: '+bushes()+' of '+green)
+// Ground cleared from high above: one stroke for thousands of trees, no wood left.
+m.resetWorld();day(1000)
+const all=stand(X,Y,6),t0=performance.now()
+assert(m.edit(X,Y,900,47));m.fireDate(1000)
+const stroke=performance.now()-t0,left=stand(X,Y,6),gone=all.length-left.length
+assert(gone>3000&&left.every(t=>Math.hypot(t.x-X,t.y-Y)>=899),gone+' trees cleared')
+assert(stroke<80,'one stroke took '+stroke)
+assert.equal(m.treeRoom(),room);assert(m.brushRoom()>98000)
+day(1090);assert(stand(X,Y,6).length>.95*all.length,'the wood grows again')
+// The same stroke without a date is an old clearing. It stays one.
+m.resetWorld();day(1000);m.edit(X,Y,90,47);day(9000)
+assert.equal(stand().filter(t=>inside(t)).length,0)
+// What burnt and then came down is dead wood, and a step after a clearing finds nothing.
+m.resetWorld();day(1000);m.edit(X,Y,120,48);day(1010);m.giantStep(X-39,Y,0,1,1)
+const coal=stand().filter(t=>inside(t));assert(coal.length&&coal.every(t=>t.lies&&t.leafy<0))
+m.resetWorld();day(1000);m.edit(X,Y,120,47);m.fireDate(1000);day(1001);m.giantStep(X-39,Y,0,1,1)
+assert.equal(stand().filter(t=>inside(t)).length,0)
+m.resetWorld();assert.equal(stand().filter(t=>t.lies).length,0)
+// A long walk stays cheap.
+let slow=0
+for(let i=0;i<5000;i++){const t=performance.now();m.giantStep(X+(i%70)*270,Y+Math.floor(i/70)*160,i,1,1);slow=Math.max(slow,performance.now()-t)}
+const t1=performance.now();for(let i=0;i<20;i++)stand();const fill=(performance.now()-t1)/20
+console.log('Pressed, rotten, sprouting and grown again passed',{trees:there.length,cleared:gone,stroke:+stroke.toFixed(1),slowestStep:+slow.toFixed(2),eighteenSquares:+fill.toFixed(1)})

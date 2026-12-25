@@ -1155,7 +1155,8 @@ const alpine=(()=>{
      if(trackOrigin.z>0.){
       vec2 uv=(world.xy-trackOrigin.xy)/4096.;
       if(all(greaterThan(uv,vec2(.001)))&&all(lessThan(uv,vec2(.999)))){
-       float mark=textureLod(imprints,uv,0.).r;
+       // A river runs on over the mark.
+       float mark=textureLod(imprints,uv,0.).r*(1.-clamp((receiveSun*255.-240.)/15.,0.,1.));
        float edge=smoothstep(.01,.19,mark)*(1.-smoothstep(.23,.49,mark));
        vec3 soil=(col*.43+vec3(.12,.064,.029))*mix(1.25,.73,mark);
        col=mix(col,soil,smoothstep(.28,.8,mark)*(1.-fog))+.054*edge*(1.-fog);
@@ -1255,7 +1256,7 @@ const alpine=(()=>{
        float detail=.49*grit.g+.35*grain.r+.24*grain.b;
        // Rock that a dig or a crater laid open to the sky keeps its own
        // relief. Only the lip hands over to the hillside's material.
-       float w=(1.-lip)*(1.-smoothstep(28.,59.,dist));
+       float w=(1.-lip)*(1.-.6*smoothstep(28.,120.,dist))*(1.-smoothstep(150.,270.,dist));
        col*=clamp(1.+w*(layer+.50*ridges.r+detail),.52,1.48);
        // Mineral seams follow the same folded rock across floor and wall.
        vec3 rockNormal=cross(dFdx(delta),dFdy(delta));
@@ -1295,9 +1296,12 @@ const alpine=(()=>{
        col+=vec3(.30,.449,.52)*beam*(.69+.68*shafts);
        if(spring)col+=vec3(.27,.47,.57)*caveLight.w*(1.-smoothstep(0.,7.,distance(caveLight.xy,delta.xy)));
       }
-      // Fade reflected light with the cave mist too. Otherwise the
-      // highlights expose the square edge of the resident water patch.
-      if(spring)col=mix(col,vec3(.039,.043,.051),smoothstep(43.,59.,length(delta.xy)));
+      // Fade reflected light with the dark of the cave too. The same curve
+      // as depths::dark in source/cave-depths.h.
+      if(spring){
+       float away=max(0.,length(delta)-18.)/110.;
+       col=mix(col,vec3(.039,.043,.051),max(1.-1./(1.+away*away),smoothstep(180.,270.,length(delta))));
+      }
       vec3 n=cross(dFdx(delta),dFdy(delta));
       float slope=dot(n,vec3(sunSlope,1.));
       if(abs(slope)>1.e-12)lean=-n.xy/slope;
@@ -2266,8 +2270,9 @@ const alpine=(()=>{
    // At touchdown the dust mask still needs the CPU hull silhouette.
    // The terrain editor can retain the same world-space terrain and
    // scenery buffers as free flight, even when hovering by the bank.
-   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&p.h>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
-   const ground=!p.diveView&&(air||(p.walk&&p.h<210&&config[16]!==2))
+   // The height of the lens decides, as in the engine: it may be far from whoever it follows.
+   const air=p.godSurvey||p.film&&!p.diveView||(p.walk&&config[2]>=210&&!p.mirror)||(!p.walk&&(p.body||0)===(globalThis.groundId||0)&&!p.tune&&!p.mirror&&config[22]>=39)
+   const ground=!p.diveView&&(air||(p.walk&&config[2]<210&&config[16]!==2))
    const hardware=air?4:ground?2:1
    // Mesh generation in hardware mode has no per-pixel cost. Do not
    // shrink the framebuffer to compensate for a hydraulic mesh rebuild.
@@ -3173,6 +3178,13 @@ const alpine=(()=>{
   // A slow rise stays upright. A fast climb stretches out like a dive.
   const fly=third&&!s.riding&&s.wings&&!s.swim?Math.max(cruise,smooth(9,23,Math.max(speed,-s.jv,s.jv-25))*smooth(.45,3,s.jump)*(1-release)):0
   let off=third?mul(add(add(mul(f,-boom-fly*.52),r,.64+fly*.11),u,.36-fly*.12),chase?1:blend):null
+  // On the hand of a Titan the ground is a landscape of its own. From farther
+  // back you see which part of it you are on. The lens stays above it.
+  const palm=off&&chase&&!p.crewBody&&s.climb&&!s.climb.mount&&typeof giants!=='undefined'?giants.palm:null
+  if(palm){
+   off=add(mul(f,-2.4*boom),u,.55*boom)
+   const [x,y]=local(p);off[2]=Math.max(off[2],palm(x+off[0],y+off[1])+1.3-(s.feet??0)-1.7)
+  }
   if(s.rover?.sub){
    if(off){
     off=add(mul(f,-boom-3.8),u,.78)
@@ -3213,13 +3225,15 @@ const alpine=(()=>{
    off=add(mul(f,-boom),add(mul(r,.64-.53*k),u,.36-.91*k))
    if(!s.third)off=mul(off,k)
   }
+  const driven=!p.crewBody&&globalThis.mounts?.driving
+  if(driven)off=mounts.lens(p,config[21]+p.h)
   const grounded=!hop&&!s.riding&&!s.wings&&!s.swim&&!s.gliding&&!s.falling&&!s.climb&&s.jump<=0&&!p.sitting
   const facing=grounded&&third&&s.walkOrbit?s.yaw-s.walkOrbit:null
   const hold=(s.scramble||s.lower)&&!hop?grips(p,third):null
   const boots=hold?hold.boots:grounded?footwork(p,third,speed,facing):null
   const turn=hold?hold.turn:facing==null?0:facing-p.yaw
-  const rise=chase&&third&&!p.crewBody?steady(p,hold?null:boots,speed):0
-  return {rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
+  const rise=chase&&third&&!p.crewBody&&!driven?steady(p,hold?null:boots,speed):0
+  return {driven,rise,hop,speed,fly,cruise,pitch:p.pitch,off,sitting:p.sitting,useReach:p.useReach,useHand:p.useHand,boots,hold,turn,crouch:(p.crouch||0)/crouchDrop}
  }
  // Hold the lens and the hips to the even line over a flight of steps.
  // Changing from one pair of steps to the next moves that line a little, so
@@ -3763,7 +3777,7 @@ const alpine=(()=>{
     const off=p.workLean||pose.off,rise=p.workLean?0:pose.rise||0
     let t=0
     if(off){
-     const samples=pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
+     const samples=pose.driven||pose.rover&&!s.third?1:Math.max(24,Math.ceil(Math.hypot(...off)*5))
      // Room between the lens and the ground at one point of the arm. None
      // where something is in the way.
      const room=(k,raise)=>{
@@ -3809,8 +3823,8 @@ const alpine=(()=>{
       if(raise>.005){off[2]+=raise;t=sweep(0)}
      }
      if(pose.rover&&s.third&&!s.rover.sub&&typeof buggy!=='undefined')t=buggy.sight(x,y,config[21]+p.h,off,t)
-     else if(s.third&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
-     if(eased)t=arm(t,now,mode)
+     else if(s.third&&!pose.driven&&!pose.rover&&!s.rover&&typeof things!=='undefined')t=things.outlook([x,y,config[21]+p.h],off,t)
+     if(eased&&!pose.driven)t=arm(t,now,mode)
      if(t>.24){
       // Close behind the helmet, go down with the bent knees as well.
       const crouched=rise?Math.min(0,stance)*(1-t):0

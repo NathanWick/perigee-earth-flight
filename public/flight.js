@@ -2113,6 +2113,7 @@ window.onkeydown=e=>{
   e.preventDefault();return
  }
  if(!paused&&!panel&&!e.shiftKey&&globalThis.mounts?.active&&mounts.key(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.shiftKey&&k==='KeyF'&&!e.repeat&&globalThis.mounts?.ask?.()){e.preventDefault();return}
  if(!paused&&!panel&&typeof giants!=='undefined'&&giants.interact(k)){e.preventDefault();return}
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyF'){
   e.preventDefault()
@@ -2252,6 +2253,7 @@ canvas.onpointerdown=e=>{
   try{canvas.setPointerCapture(e.pointerId)}catch{}
   return
  }
+ if(s.walk&&e.button===0&&globalThis.mounts?.driving&&(e.pointerType!=='mouse'||document.pointerLockElement===canvas||!canvas.requestPointerLock)){e.preventDefault();mounts.strike('hammer');return}
  if(s.walk&&e.button===0&&globalThis.fieldStation?.press?.()){e.preventDefault();return}
  if(s.walk&&e.button===0&&globalThis.fieldItems?.primary?.()){e.preventDefault();return}
  if(s.walk&&(fieldcraft.placing||fieldcraft.binding)){
@@ -2274,6 +2276,7 @@ canvas.onpointerdown=e=>{
  drag={cx:e.clientX,cy:e.clientY,x:e.clientX,y:e.clientY,steer:e.button===2||(e.pointerType!=='mouse'&&!s.course)}
 }
 function tapView(){
+ if(globalThis.mounts?.driving){mounts.strike('hammer');return}
  if(globalThis.cargo?.carrying){if(cargo.canThrow)cargo.throw();return}
  if(globalThis.garden?.walking){garden.press('pointer',true);garden.release('pointer',true);return}
  if(globalThis.fieldStation?.press?.()||globalThis.fieldItems?.primary?.())return

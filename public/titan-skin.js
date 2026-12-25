@@ -24,6 +24,17 @@ globalThis.titanShader=`
     }
     return vec2(sqrt(best.x),best.y);
    }
+   // How far it is to the crack between two cells, and the number of the cell.
+   vec2 titanCrack(vec3 p){
+    vec3 i=floor(p-.5);float a=9.,b=9.,id=0.;
+    for(int k=0;k<8;k++){
+     vec3 c=i+vec3(k&1,(k>>1)&1,k>>2);
+     float h=titanHash(c);
+     vec3 o=c+.5+.4*(vec3(h,fract(h*57.31),fract(h*113.7))-.5)*2.-p;
+     float d=length(o);if(d<a){b=a;a=d;id=h;}else b=min(b,d);
+    }
+    return vec2(b-a,id);
+   }
    vec3 titanSkin(vec3 col,vec4 hide,int family,vec3 rel){
     vec3 p=hide.xyz,dx=dFdx(rel),dy=dFdy(rel);
     float away=length(rel),m=max(.02,max(length(dx),length(dy)));
@@ -31,6 +42,8 @@ globalThis.titanShader=`
     float t=immersion.y,night=1.-smoothstep(.28,.85,ambient.r),height=0.,tone=0.;
     vec3 glow=vec3(0.);
     #define SHOW(size) (1.-smoothstep(size*.22,size*.55,m))
+    // How much of the ground a player walks on shows here.
+    float yard=SHOW(9.)*(1.-smoothstep(260.,420.,away)),pace=SHOW(2.2);
     if(family==0){
      float a=SHOW(52.),b=SHOW(19.),c=SHOW(6.5),d=SHOW(1.6);
      float warp=titanNoise(p/96.);
@@ -41,7 +54,7 @@ globalThis.titanShader=`
      // Grass and moss hold on where the rock faces up, thickest low down.
      float up=smoothstep(.30,.72,n.z),damp=titanNoise(p/37.+11.);
      float moss=smoothstep(.36,.62,damp*.62+up*.42)*(1.-smoothstep(560.,900.,hide.w))*(1.-smoothstep(.55,.8,dot(col,vec3(.4))));
-     col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*.72);
+     col=mix(col,vec3(.235,.27,.125)*(.35+1.5*dot(col,vec3(.4))),moss*(.72-.56*yard));
      col*=mix(vec3(1.),vec3(1.09,1.,.88),.6*titanNoise(p/143.+3.));
      // Dark runs of water below the ledges.
      tone-=.20*smoothstep(.55,.8,titanNoise(vec3(p.xy/13.,p.z/170.)))*(1.-up)*SHOW(13.);
@@ -142,6 +155,42 @@ globalThis.titanShader=`
     }
     // Underfoot, for whoever stands on it: grit, pores or worn metal, down to
     // a boot print's size.
+    // The ground a player walks on needs marks of a size with the player, or
+    // nobody can tell how it lies: slabs, folds and tread between one step and
+    // the length of a house.
+    if(yard>0.&&family!=2){
+     if(family==0){
+      // Broken slabs. Some stay whole, others fall apart into small ones.
+      float bend=titanNoise(p/17.+5.);
+      vec2 s=titanCrack(p/vec3(13.,8.5,8.)+1.1*bend+.30*titanNoise(p/3.1)),q=pace>0.?titanCrack(p/2.9+.5*titanNoise(p/1.7)):vec2(1.,.5);
+      float open=.03+.10*titanNoise(p/9.+8.),gap=1.-smoothstep(.4*open,open+.4*m/11.,s.x),split=(1.-smoothstep(.02,.07+.4*m/2.9,q.x))*step(.62,s.y);
+      height-=.42*gap*SHOW(.32)+.12*split*SHOW(.13);
+      tone+=yard*(.34*(s.y-.5)-.30*gap)+pace*(.10*(q.y-.5)-.20*split*SHOW(1.1));
+      // Moss keeps to the damp joints.
+      col=mix(col,vec3(.19,.24,.10)*(.4+1.2*dot(col,vec3(.4))),.6*yard*gap*smoothstep(.35,.6,bend));
+      // Lichen on the older slabs, in rings a few steps across.
+      float ring=smoothstep(.60,.70,titanNoise(p/1.7+20.*s.y))*step(.5,fract(s.y*7.3))*pace;
+      col=mix(col,mix(vec3(.55,.50,.26),vec3(.42,.47,.40),step(.75,s.y))*(.4+.9*dot(col,vec3(.4))),.5*ring);
+     }else if(family==1){
+      vec2 s=titanCrack(p/vec3(6.4,6.4,4.6)+.25*titanNoise(p/3.)),q=pace>0.?titanCrack(p/1.5):vec2(1.,.5);
+      float fold=1.-smoothstep(.01,.11+.4*m/6.4,s.x),line=1.-smoothstep(.02,.15+.4*m/1.5,q.x);
+      height-=.42*fold*SHOW(.24)+.09*line*SHOW(.13);
+      // Worn pale on top of every cell, dark in the folds.
+      tone+=yard*(.26*smoothstep(.08,.5,s.x)-.30*fold+.12*(s.y-.5))+pace*(.10*smoothstep(.05,.4,q.x)-.22*line);
+     }else{
+      // Tread: short raised bars that turn from one square to the next.
+      float hue=max(col.r,max(col.g,col.b))-min(col.r,min(col.g,col.b)),metal=1.-smoothstep(.06,.16,hue);
+      vec3 flatness=abs(normalize(cross(dFdx(p),dFdy(p))));
+      vec2 at=flatness.z>.6?p.xy:flatness.x>flatness.y?p.yz:p.xz;
+      float open=smoothstep(.55,.8,flatness.z)*metal;
+      vec2 big=abs(fract(at/vec2(21.,14.))-.5)*vec2(21.,14.);
+      float joint=smoothstep(.34+m,.10,min(10.5-big.x,7.-big.y)),bolt=1.-smoothstep(.22,.34+m,length(vec2(10.5,7.)-big-vec2(.9)));
+      tone+=yard*open*(.16*(titanHash(vec3(floor(at/vec2(21.,14.)),5.))-.5)-.5*joint+.25*bolt);height+=open*(.10*bolt-.12*joint)*SHOW(.3);
+      vec2 cell=at/.9,id=floor(cell),in2=fract(cell)-.5;in2=mod(id.x+id.y,2.)<1.?vec2(in2.x+in2.y,in2.x-in2.y):vec2(in2.x-in2.y,in2.x+in2.y);
+      float bar=(1.-smoothstep(.40,.50,abs(in2.x)))*(1.-smoothstep(.07,.13+m,abs(in2.y)))*SHOW(.8);
+      height+=.03*bar*open*SHOW(.12);tone+=.20*bar*open;
+     }
+    }
     float near=SHOW(.42),nearest=SHOW(.09);
     if(near>0.){
      bool stiff=family>1;

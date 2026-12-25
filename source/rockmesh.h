@@ -73,7 +73,7 @@ API(rockStep) float rockStep(double x,double y,float z,float climb){
 
 // Leave the contour stencil and its guard ring inside the 128² address map.
 constexpr int radius=60;
-constexpr U caveDark=0x0a0b0d; // The far end of what is drawn underground.
+constexpr U caveDark=0x0a0b0d; // Where the light of the cave has faded out.
 struct Cell {U rev;int x,y,layer;Column c;};
 Cell window[128*128];
 int slice,ox,oy;
@@ -86,6 +86,7 @@ Column& load(int i,int j){
  }
  return q.c;
 }
+float farDark(float d);
 #include "flowstone.h"
 // Open water uses a continuous bed, but a shaft has a vertical bank.
 // Interpolating depth across that bank and adding it to the unsmoothed
@@ -139,6 +140,38 @@ API(swimBounds) int swimBounds(double x,double y,float feet){
  return 1;
 }
 
+// What a face of rock looks like, for the metre-fine shell and for the same
+// cave far off (cave-depths.h).
+struct Grain {float strata,seam,band;};
+Grain stoneGrain(float x,float y,float z){
+ float strata=noise(.29f*x+.11f*y,.39f*z-.22f*y);
+ float seam=noise(x*.88f-z*.21f,y*.81f+z*.69f);
+ return {strata,seam,sin1(2.32f*z+.24f*x+.35f*y+strata*3+.51f*seam)};
+}
+// Eroded folds follow the vertical fractures across multiple layers.
+float stoneFold(float x,float y,float z,V n){return sm(.65f,.15f,ab(n.z))*(noise(.46f*x+z*.043f,.49f*y+z*.092f)-.5f);}
+float stoneRelief(Grain g,float fold){return (g.strata-.5f)*.37f+(g.seam-.5f)*.19f+fold*.53f+g.band*.062f;}
+V stoneTone(Grain g,float fold,bool lava){
+ return mix(lava?rgb(0x473737):rgb(0x525e6a),lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*g.strata+.23f*g.band+.19f*g.seam+.68f*fold));
+}
+// Long throws illuminate the actual rock past the hand light range.
+// Bake low-frequency bounce into the shared rock batch for both renderers.
+V sconceGlow(V ink,float x,float y,float z,V n){
+ for(int j=0;j<mn(32,grove::fixtures[0]);j++){
+  auto a=grove::fixtures+1+6*j;
+  V delta={a[0]+a[3]-x,a[1]+a[4]-y,a[2]+a[5]-z};
+  float l=dot(delta,delta);
+  if(l>=121)continue;
+  float facing=sat(.42f+.67f*dot(delta,n)/root(.12f+l));
+  // Soot above a lit sconce, warm grazing light on nearby ledges.
+  float plume=sm(.04f,.7f,-delta.z)*sm(3.1f,.68f,-delta.z)*sm(1.1f,.16f,sq(delta.x)+sq(delta.y));
+  ink=ink*(1-.42f*plume)+V{239,123,42}*(facing*sq(1-l/121)/(1+l*.085f));
+ }
+ return ink;
+}
+U bakedLamps; // rises when a fixture is lit, moved or put out
+#include "cave-depths.h"
+float farDark(float d){return depths::dark(d);}
 // Sparse surface nets. Keep the save's air intervals, but contour all their
 // crossings together. A vertex belongs to the entire neighbourhood of an
 // edge, including the sky side of a hole and any passages below it.
@@ -176,6 +209,7 @@ int heads[128*128],nr,nn,nf,nq;
 struct Address {int x,y;};
 Address queue[32768]; // At least one run per queued column.
 int extent;
+bool bored; // a dug passage leads out of the surveyed cells
 // Only edited passages need cells outside the local terrain stencil.
 // Address those by their stable drill slot for the duration of this bake.
 struct Extension {U stamp;Tile tile;};
@@ -198,7 +232,7 @@ struct Neighbourhood {
 // Right after a dig, or on arrival from afar, the rim is therefore set on the
 // ground of a moment ago. Set it once more when the new ground is there.
 bool unsettled(){return retained.valid&&retained.loose&&retained.ground!=drawnGround[firstRing];}
-U lamps;
+bool restitch; // the cave further off has a new shape to join
 bool underground(){
  return params[128]&&Z<skin(X,Y)-2&&terrainCeiling(X,Y,Z)<9999;
 }
@@ -237,7 +271,7 @@ Tile& tile(int x,int y){
 void begin(){
  for(auto &v:tiles)v.first=0,v.patch=false;
  for(int &v:heads)v=0;
- approach=false;++bake;extent=radius;nr=nn=nf=nq=countP=0;
+ approach=bored=false;++bake;extent=radius;nr=nn=nf=nq=countP=0;
 }
 // Register only occupied depth bands. Even a long hole uses a single
 // run. A closed roof keeps at least one sample of solid rock above it.
@@ -383,6 +417,36 @@ void strip(int x,int y,int dx,int dy,int lo,int hi,const Tile &t,float bottom,fl
   if(z>=a&&z>=b)return;
  }
 }
+// Cells that the survey of this frame has read, up to its rim.
+bool gathered(int x,int y){
+ const int rim=deep?54:radius;
+ return ab(x)<rim&&ab(y)<rim||approach&&ab(x-portalX)<radius&&ab(y-portalY)<radius;
+}
+// Cells that the coarser rock further off leaves to this one. They overlap by
+// three metres, and the seam lies where neither shows an edge. A dug passage is
+// followed here to its very end, so that the face the laser meets is the face
+// on the screen. The coarser rock keeps out of it at its own height, but not out
+// of a natural passage that it only breaks into.
+bool holds(int x,int y,float z){
+ const int rim=(deep?54:radius)-3;
+ if(ab(x)<rim&&ab(y)<rim||approach&&ab(x-portalX)<radius-3&&ab(y-portalY)<radius-3)return true;
+ if(!active||ab(x)>extent+2||ab(y)>extent+2)return false;
+ bool dug=false,open=false;
+ for(int k=0;k<4;k++){
+  const int i=x+(k&1),j=y+(k>>1);
+  const auto &t=tile(i,j);
+  if(!t.first){open=true;continue;}
+  if(!dug&&find(ox+i,oy+j))for(int a=t.first;a;a=runs[a].next)dug|=runs[a].lo<z+2&&runs[a].hi>z-2;
+ }
+ if(!dug||!open)return dug;
+ for(int k=0;k<4;k++){
+  const int i=x+(k&1),j=y+(k>>1);
+  if(tile(i,j).first)continue;
+  const auto &c=load(ox+i,oy+j);
+  for(int n=0;n<c.n;n++)if((c.air[n].hi!=sky||c.breach)&&c.air[n].lo<z+2&&c.air[n].hi>z-2)return false;
+ }
+ return true;
+}
 void connect(int x,int y){
  auto &t=tile(x,y);
  for(int a=t.first;a;a=runs[a].next){
@@ -410,13 +474,18 @@ void connect(int x,int y){
    if(!open&&z<r.hi){
     // At a distant breakthrough the unedited hillside beyond the last
     // cut has no mesh tile. Only cap the part that is actually solid.
-    if(!q.first&&!localCell(x+dx,y+dy)){
+    // Where the fine rock ends, the passage runs on into the coarser one.
+    const bool within=localCell(x+dx,y+dy);
+    if(!q.first&&(!within||!gathered(x+dx,y+dy))){
      const auto &outside=load(ox+x+dx,oy+y+dy);
      for(int n=0;n<outside.n&&z<r.hi;n++){
       auto gap=outside.air[n];
-      // Roofed air out there has no mesh of its own. Left open it would
-      // show the sky and the hills through the rock. Close it with the wall.
-      if(gap.hi!=sky)continue;
+      // Roofed air out there that nothing draws would show the sky and the
+      // hills through the rock. Close it with the wall.
+      if((gap.hi!=sky||within)&&!depths::covers(ox+x+dx,oy+y+dy,gap)){
+       if(gap.hi!=sky&&gap.lo<r.hi&&gap.hi>z)depths::walls++;
+       continue;
+      }
       strip(x,y,dx,dy,z,mn(fl(gap.lo+.5f),r.hi),t,bottom,gap.lo);
       z=mx(z,fl(gap.hi+.5f));bottom=gap.hi;
      }
@@ -469,16 +538,13 @@ void shade(){
    auto at=[&](int i,int j){return drawHeight(double(v.x+i)+ox,double(v.y+j)+oy);};
    n=norm({at(-1,0)-at(1,0),at(0,-1)-at(0,1),2});
   }
-  float strata=noise(.29f*x+.11f*y,.39f*z-.22f*y);
-  float seam=noise(x*.88f-z*.21f,y*.81f+z*.69f);
-  float band=sin1(2.32f*z+.24f*x+.35f*y+strata*3+.51f*seam);
-  // Eroded folds follow the vertical fractures across multiple layers.
+  const Grain g=stoneGrain(x,y,z);
   const auto &local=tile(v.x,v.y);
   bool folded=!deep&&local.first&&local.line> -1e6f&&!find(v.x+ox,v.y+oy);
-  float fold=folded?sm(.65f,.15f,ab(n.z))*(noise(.46f*x+z*.043f,.49f*y+z*.092f)-.5f):0;
+  float fold=folded?stoneFold(x,y,z,n):0;
   float wall=sm(.97f,.43f,n.z);
   // Weathering follows the rock rather than an individual cell.
-  if(!v.pin&&v.supports!=4)p=p+n*((strata-.5f)*.37f+(seam-.5f)*.19f+fold*.53f+band*.062f)*(.16f+.84f*wall);
+  if(!v.pin&&v.supports!=4)p=p+n*stoneRelief(g,fold)*(.16f+.84f*wall);
   // Keep the empty space in a narrow dig open for the player's head.
   if(!v.pin){
    p.x=v.x+mx(-.34f,mn(.34f,p.x-v.x));
@@ -487,7 +553,7 @@ void shade(){
   V delta={p.x-(X-ox),p.y-(Y-oy),p.z-Z};
   V ray=geographic(delta-cameraTail);
   float d2=dot(ray,ray),depth=mx(0,v.skin-z);
-  V col=mix(v.lava?rgb(0x473737):rgb(0x525e6a),v.lava?rgb(0xa76a4b):rgb(0xc0ada0),sat(.15f+.61f*strata+.23f*band+.19f*seam+.68f*fold));
+  V col=stoneTone(g,fold,v.lava);
   // The exposed portion uses the same material as a terraformed slope.
   // A steep cliff can have a thick roof right beside the open air. Let
   // neighbouring breached columns admit light sideways through that lip.
@@ -521,7 +587,7 @@ void shade(){
    auto &q=tile(v.x,v.y);
    if(q.first&&q.line> -1e6f){
     float bounce=sm(-12,1,q.water);
-    lit=lit+flowstone::light(col,q.light,bounce,seam,z-q.line,n)*(sm(.4f,4,depth)*occlusion);
+    lit=lit+flowstone::light(col,q.light,bounce,g.seam,z-q.line,n)*(sm(.4f,4,depth)*occlusion);
     lit=lit+V{9,15,23}*(sm(5,28,root(d2))*root(q.light));
    }
   }
@@ -540,28 +606,16 @@ void shade(){
   float soilWeight=.5f*mx(edge,sm(.63f,1,exposure));
   if(v.pin)soilWeight+=.5f*sm(.42f,.85f,root(n.x*n.x+n.y*n.y)/n.z);
   U alpha=soilWeight>0?240+U(12*soilWeight+.5f):216+U(24*exposure+.5f);
-  // At a distance retain some wall relief in the reflected blue light.
-  float mist=(deep?sm(500,2704,d2):sm(700,3364,d2))*(1-exposure);
-  // Past the last loaded rock it is dark. Any blue there reads as evening sky,
-  // and the closing wall as a way out.
+  // It gets darker with distance, to the end of the furthest rock drawn. Any
+  // blue there reads as evening sky.
+  float mist=farDark(root(d2))*(1-exposure);
   V fog=rgb(caveDark);
   if(!deep&&!v.lava){
    float cool=sm(4,19,depth)*(.46f+.54f*incidence);
    lit=lit+V{4,11,14}*(cool*sm(15,43,root(d2)));
   }
   V ink=mix(lit,fog,mist);
-  // Long throws illuminate the actual rock past the hand light range.
-  // Bake low-frequency bounce into the shared rock batch for both renderers.
-  if(depth>1)for(int j=0;j<mn(32,grove::fixtures[0]);j++){
-   auto a=grove::fixtures+1+6*j;
-   V delta={a[0]+a[3]-x,a[1]+a[4]-y,a[2]+a[5]-z};
-   float l=dot(delta,delta);
-   if(l>=121)continue;
-   float facing=sat(.42f+.67f*dot(delta,n)/root(.12f+l));
-   // Soot above a lit sconce, warm grazing light on nearby ledges.
-   float plume=sm(.04f,.7f,-delta.z)*sm(3.1f,.68f,-delta.z)*sm(1.1f,.16f,sq(delta.x)+sq(delta.y));
-   ink=ink*(1-.42f*plume)+V{239,123,42}*(facing*sq(1-l/121)/(1+l*.085f));
-  }
+  if(depth>1)ink=sconceGlow(ink,x,y,z,n);
   if(inspectEdits){
    if(edge>0)ink=soilInk(ink,x,y);
    // Inspect only man-made voids or deposits at this storey. A tunnel
@@ -606,6 +660,7 @@ Mid half(const Node &a,const Node &b){
 void draw(bool reuse=false){
  if(!reuse){
  if(!nq)return;
+ depths::walls=0;
  // The deep survey ends at 53 m and the surface survey at 59 m.
  // Continue through adjoining excavated cells before connecting faces.
  // Otherwise the last loaded air run acquires a solid end wall even
@@ -620,7 +675,7 @@ void draw(bool reuse=false){
     auto *d=find(ox+i,oy+j);
     if(!d||!d->n||tile(i,j).first)continue;
     gather(i,j);
-    if(tile(i,j).first)extent=mx(extent,mx(ab(i),ab(j)));
+    if(tile(i,j).first){extent=mx(extent,mx(ab(i),ab(j)));bored=true;}
    }
   }
  }
@@ -645,13 +700,20 @@ void draw(bool reuse=false){
   auto i=breaches[j];
   aperture=mn(aperture,root(sq(i.x)+sq(i.y))-2);
  }
- retained={revision,lamps,eye,cameraTail,sun,ox,oy,slice,aperture,params[128]&&chartEast==1,drawnGround[firstRing],loose};
+ retained={revision,bakedLamps,eye,cameraTail,sun,ox,oy,slice,aperture,params[128]&&chartEast==1,drawnGround[firstRing],loose};
  }else if(countP){
   for(int a=0;a<nq;a++){
    auto [x,y]=queue[a];
    if(localCell(x,y)&&tile(x,y).patch)cuts[256+x+ox-cutX+512*(256+y+oy-cutY)]=255;
   }
  }
+ // In a frame that also renews the land outside, or right after a dig, the
+ // ground can fill the whole buffer, and the end of the cave used to be left
+ // out. No forest is drawn from under rock, so the rock may use its part. Keep
+ // the same room for what follows.
+ const int limit=vertexLimit,start=count;
+ depths::cramped=false;
+ if(gpu&&underground())vertexLimit=CAP+groveBudget;
  V shift=(retained.eye-eye)+(retained.tail-cameraTail);
  for(int i=1;i<=nn;i++)nodes[i].p=projectRay(nodes[i].adj+shift);
  for(int j=0;j<nf;j++){
@@ -674,14 +736,11 @@ void draw(bool reuse=false){
    tri(c.p,d.p,a.p,c.ink,d.ink,a.ink);
   }
  }
+ depths::draw(holds,bored);
  if(!deep&&hollows::near(X,Y)){
   ++flowstone::stamp;
-  // Right after a dig the ground and the rock can fill the whole buffer, and
-  // the stones of the cave used to be left out. No forest is drawn from under
-  // rock, so they may use its part. Keep the same room for what follows.
-  const int limit=vertexLimit;
-  if(gpu&&underground())vertexLimit=CAP+90000;
-  for(int a=0;a<nq&&count<vertexLimit-30000;a++){
+  for(int a=0;a<nq;a++){
+   if(count>=vertexLimit-30000){depths::cramped=true;break;}
    if(!localCell(queue[a].x,queue[a].y))continue;
    int x=ox+queue[a].x,y=oy+queue[a].y;
    const auto &c=load(x,y);
@@ -696,10 +755,14 @@ void draw(bool reuse=false){
    if((id&255)>13||sq(x-X)+sq(y-Y)>3364)continue;
    auto s=hollows::site(x+.5f,y+.5f);
    if(!hollows::inside(s))continue;
-   flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0));
+   const V centre=gridOffset(x,y);
+   flowstone::deposits(x,y,c,id,hollows::floor(s.y,s,0),[](int i,int j)->const Column&{return load(i,j);},
+    [&](V p,float height,float width,U code,float light,bool lava){flowstone::spire(centre+p,height,width,code,light,lava);},true);
   }
-  vertexLimit=mx(limit,mn(vertexLimit,count+30000));
  }
+ // Drawing it again only helps where others had taken the room.
+ if(start<CAP/4)depths::cramped=false;
+ vertexLimit=mx(limit,mn(vertexLimit,count+30000));
 }
 }
 void cell(int x,int y){
@@ -717,13 +780,13 @@ void mesh(){
  auto &r=stonework::retained;
  V delta=(eye-r.eye)+(cameraTail-r.tail);
  float keep=r.aperture>8?3.8f:1.2f;
- if(r.valid&&params[128]&&chartEast==1&&r.rev==revision&&r.lamps==stonework::lamps&&
+ if(r.valid&&params[128]&&chartEast==1&&r.rev==revision&&r.lamps==bakedLamps&&!stonework::restitch&&
     r.band==band(Z)&&dot(sun-r.light,sun-r.light)<.00016f&&dot(delta,delta)<keep*keep&&
     (r.aperture>8||(r.x==fl(X)&&r.y==fl(Y)))){
   ox=r.x;oy=r.y;slice=r.band;
   stonework::draw(true);return;
  }
- r.valid=false;
+ r.valid=false;stonework::restitch=false;
  ox=fl(X);oy=fl(Y);slice=band(Z);
  auto p=hollows::site(X,Y);
  bool in=hollows::zone(p);

@@ -82,7 +82,22 @@ After digging beside the lagoon of a cave there was a lag spike, and then the ro
 - Spikes on the rim: the rings of ground are drawn after the rock, so the first frame after a wide dig, or after arriving from afar, set the rim on the old ground, and it stayed there until the player walked on. `unsettled` sets it once more.
 - Stalagmites went missing after a few digs, because ground and rock filled the buffer. They may use the forest's part of it underground.
 
-Limit: a pit wider than the 60 m of loaded rock ends in that wall, which moves along with the player. Run `node source/test-cave-crater.mjs`.
+Limit: past 60 m a pit is drawn in the coarser shape of CAVE-04. Run `node source/test-cave-crater.mjs`.
+
+## CAVE-04 · Caves ended in a black wall 59 m away
+
+**Fixed · Player report, December 24, 2026**
+
+Every tunnel ended ahead in a hard-edged black patch, and rock, stalactites, ore and boulders popped into view as the player walked. The rock shell was only built for 59 m around the eye and closed with a dark wall there. The stones along the walls started at 52 m and ore at 44 m.
+
+`source/cave-depths.h` now follows the air on from the eye, through every bend, junction, hall and bore, for 320 m (170 m in the plain renderer), and shapes it in two-metre cells. It works a little in each frame on a second copy and swaps when that is done, again after 32 m or after a change to the rock. It stands still in the world, so nothing moves as the player comes closer. `depths::dark` is the one curve by which everything underground fades, full at 270 m. The water shader in `public/alpine.js` has a copy of it.
+
+- Where the two shapes meet, the fine one leaves its passage open (`gathered` and `depths::covers` in `source/rockmesh.h`), the coarse one starts three metres inside it (`holds`), and a collar into the rock closes the slit between them.
+- A crater or another world drops the old shape at once. A pick or laser stroke keeps it for the second or so until the new one is ready.
+- Waves in the rock shorter than four metres must stay out of the coarse shape, or they turn into a checkerboard.
+- Under rock, `hiding.h` counts the whole length of a natural passage as hollow, also far from its mouths.
+
+Limit: daylight at a mouth more than 168 m away is a plain patch in the color of the sky. Run `node source/test-cave-depths.mjs`.
 
 ## CAVE-04 · A dug cave stream stood in blocks and stopped at the cut
 

@@ -68,6 +68,7 @@ const changes={
  'a fill':()=>edit(16,30,12,45),
  'a grade':()=>{const [u,v]=at(-24,26);return m.levelRegion(u,v,14,Math.round(100*m.elevation(u,v))+60)},
  'a burn':()=>edit(-20,24,16,48),
+ 'a cleared wood':()=>{const n=edit(40,60,90,47);m.fireDate(0);return n},
  'a planted tree':()=>m.groundsTree(x-6.5,y+16.5,9,1),
  'a Titan step':()=>{m.giantStep(x+60,y+90,.4,1,0)},
  'snow':()=>layer(m.snowPort,m.publishWeather,[[x+40,y+60,300,.03],[x-900,y+400,250,.02]]),

@@ -9,7 +9,7 @@ const vault=Function(readFileSync('public/world-vault.js','utf8')+';return openW
 let f=game.forge
 const small=[1,2,3,4,5,6,7,8,10]
 for(const kind of ['fill','brush'])assert.deepEqual(f.sizes(kind).slice(0,9),small)
-assert.deepEqual(f.sizes('clear'),[0,...small])
+assert.deepEqual(f.sizes('clear'),[0,...f.sizes('fill')],'Clear reaches as wide as the rest')
 for(const kind of ['dig','trench','fill','brush'])for(const old of [1,2,3,6,10,25,60,150,350,800,2000,5000,12000])assert(f.sizes(kind).includes(old),old+' m is still there')
 f.sizeSteps.reduce((a,b)=>{assert(b>a&&(b<=8||b/a<1.34),[a,b].join());return b})
 // One radius for every tool. Clear waits on One until a size is chosen.
@@ -19,9 +19,8 @@ f.resize(1,'trench');assert.deepEqual(all(),[4,4,4,4,4])
 for(let i=0;i<5;i++)f.resize(1,'brush')
 assert.deepEqual(all(),[10,10,10,10,10])
 for(let i=0;i<4;i++)f.resize(1,'dig')
-assert.deepEqual(all(),[20,20,20,20,10],'Clear stops at 10 m and leaves the rest alone')
-f.resize(1,'clear');assert.deepEqual(all(),[20,20,20,20,10],'nothing larger to choose')
-f.resize(-1,'clear');assert.deepEqual(all(),[8,8,8,8,8])
+assert.deepEqual(all(),[20,20,20,20,20])
+for(let i=0;i<5;i++)f.resize(-1,'clear');assert.deepEqual(all(),[8,8,8,8,8])
 for(let i=0;i<20;i++)f.resize(-1,'clear')
 assert.deepEqual(all(),[1,1,1,1,0],'One object leaves the shared size alone')
 f.resize(-1,'dig');assert.deepEqual(all(),[.5,.5,1,1,1],'only bores and trenches go to 1 m across')

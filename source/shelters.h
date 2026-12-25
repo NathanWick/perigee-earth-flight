@@ -87,7 +87,7 @@ void draw(int type,float x,float y,U id,float k){
   const float u=root.x+modelTile.x,v=root.y+modelTile.y;
   grove::perchAt(u,v,id,x,y,type);
   if(!grove::bend&&grove::gone(u,v)){
-   if(!tracks::hit(u,v)&&!grove::cell(fl(u),fl(v)).removed)
+   if(grove::cell(fl(u),fl(v)).used&&!grove::cell(fl(u),fl(v)).removed)
     grove::trunk(root,fork,.105f,.074f,bark,near?6:4,z,d,true);
    return;
   }

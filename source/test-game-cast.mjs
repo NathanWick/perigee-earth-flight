@@ -217,6 +217,23 @@ const country=(o={})=>{
  watch=true;const n=w.list.length;w.list[0].alive=false;t.go(60);assert.equal(w.list.length,n,'not while the player looks');watch=false;t.go(1);assert.equal(w.list.length,n+1)
  const shared=country({shared:true});stage(g,mode(g,'five'),{world:shared});assert.equal(shared.list.length,0)
 }
+// A pond near by is what the hunt is about. The deer stand round its shore,
+// the arrow leads there first, and arriving is told once. Without a pond the
+// deer stand around the player, as the tests above have it.
+{
+ const pond={x:200,y:40,level:3,radius:25},g=named('hunt')
+ for(const id of ['five','trophy']){
+  let asked;const w=country();w.sites={water:(x,y,range)=>{asked=range;return pond}}
+  const t=stage(g,mode(g,id),{world:w}),shore=h=>Math.hypot(h.p[0]-pond.x,h.p[1]-pond.y)-pond.radius
+  assert.equal(asked,280);const deer=w.list.filter(h=>h.name==='Red deer');assert.equal(deer.length,9);assert(deer.every(h=>shore(h)>=12&&shore(h)<=165),'around the water')
+  const lead=()=>t.cast.leads(t.run.guide,t.run.all)[0]
+  for(const h of w.list)if(Math.hypot(...h.p)<60)h.alive=false
+  assert.equal(lead().row.say,'Water hole');assert.deepEqual(lead().at(),[200,40,3])
+  t.player.p=[140,40,1];t.go(1);assert.equal(t.run.vars.watered,0);t.player.p=[150,40,1];t.go(1);assert.equal(t.run.vars.watered,1);assert.match(lead().row.say,/uck$/)
+  t.player.p=[140,40,1];t.go(1);t.player.p=[150,40,1];t.go(1);assert.equal(t.heard.filter(([n])=>n==='reached').length,1)
+  for(const h of deer)h.alive=false;t.go(60);assert(w.list.filter(h=>h.alive&&!h.left&&h.name==='Red deer').every(h=>shore(h)<=165),'and so do those who come later')
+ }
+}
 // Pool: a cue ball and a rack of fifteen, touching but not overlapping. The
 // rack is laid again when the table is clear, and nothing scores for it.
 {

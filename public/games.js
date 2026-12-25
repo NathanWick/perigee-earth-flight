@@ -329,6 +329,8 @@ const games=globalThis.games=(()=>{
    const m=alpine.hydro(),w=Math.min(1.2,r)+.2
    return !(m.solidHit?.(x,y,z,w,1)||m.waterDepth?.(x,y)>.6||Math.abs(z-m.elevation(x,y))>.7||m.ceiling?.(x,y,z)-z<2||z-m.footing(x,y,z-1.2)>.3)
   },
+  // Places the land has of its own, by what a game may `find`.
+  sites:{water:(x,y,range)=>globalThis.ponds?.near(x,y,range)},
   // What the narrator asks of the wild: a real animal that fits the wish.
   // Friends would not see it, so in a shared world nature provides alone.
   seen:(x,y)=>!!alpine.hydro().guestSeen?.(x,y),

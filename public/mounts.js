@@ -17,7 +17,10 @@ globalThis.mounts=(()=>{
  // The nearest thing under the crosshair. `any` includes what already has
  // another use for the same button, such as a person or a parked truck.
  function target(any=false){
-  if(!free()||typeof things==='undefined')return null
+  if(typeof things==='undefined')return null
+  // Already standing on it: no need to aim.
+  if(s.climb&&!s.climb.mount)return things.hosts(false).find(o=>o.on)||null
+  if(!free())return null
   const [x,y]=alpine.local(s),list=[]
   things.hosts(any).forEach((o,i)=>{
    if(Math.hypot(o.x-x,o.y-y)<=o.reach+o.r)list.push({o,key:o.kind+(o.id??i),x:o.x,y:o.y,z:o.z,h:o.h,r:o.r,open:true})
@@ -26,16 +29,21 @@ globalThis.mounts=(()=>{
  }
  const seats=m=>things.seats(m.kind,m.o,m.held?s:null)
  function on(o){
-  if(!o||!free())return false
+  if(!o||!o.on&&!free())return false
   const m={kind:o.kind,o,name:o.name,seat:0,from:null},list=seats(m)
   if(!list.length)return false
   s.climb={mount:m,hand:true,eye:1.72,yaw:0}
   Object.assign(s,{wings:false,gliding:false,falling:false,scoped:false,ducking:false,crouch:0,skid:0,jump:0,jv:0,east:0,north:0,v:0,dive:0})
   s.feet=at0[2]
   move(m,list[0]);m.face=list[0].yaw
+  m.reins=things.reins(o.kind,o)
+  if(m.reins){m.third=!!s.third;s.third=true;s.tilt=.1}
   tell(m,list)
   return true
  }
+ // What a rider's buttons make a thing do that can be steered.
+ const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both'}
+ const strike=kind=>{const r=mount()?.reins;if(r)r.strike(kind);return !!r}
  let at0=[0,0,0]
  // Leave from where the body is now and arrive wherever the place has got to.
  function move(m,seat){
@@ -47,12 +55,14 @@ globalThis.mounts=(()=>{
   const pads=typeof pad!=='undefined'&&pad.using,more=list.length>1
   const keys=pads?pad.legend('Y off · A jump · ← camera'+(more?' · RT next spot':'')):
    typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
+  if(m.reins)return notify('You are '+m.name+' · '+(pads?pad.legend('L walk · RT fist · LT sweep · A stomp · Y off'):
+   typeof mobileDisplay!=='undefined'&&mobileDisplay?'Stick to walk · Tap to strike · Jump to stomp':'WASD walk · Click fist · Space stomp · E off'))
   notify(m.name+(more?' · '+list[m.seat%list.length].name:'')+' · '+keys)
  }
  function press(any=false){
   if(mount()){off();return true}
   const o=target(any)
-  if(!o)return false
+  if(!o||o.far)return false
   at0=eye();at0[2]-=1.72-(s.crouch||0)
   return on(o)
  }
@@ -67,6 +77,7 @@ globalThis.mounts=(()=>{
   const m=mount()
   if(!m)return false
   const z=s.feet,o=m.o,mesh=alpine.hydro()
+  if(m.reins){m.reins.off();s.third=m.third}
   s.climb=null;s.feet=undefined;s.east=s.north=s.v=0;s.jv=jump?jumpSpeed:0
   if(!jump&&o.r<4&&z-(o.z??z)<4.5&&mesh?.footing){
    const [x,y]=alpine.local(s),base=o.z??z
@@ -81,6 +92,8 @@ globalThis.mounts=(()=>{
   }
   s.jump=Math.max(0,z-alpine.height(s));s.falling=s.jump>.02&&!jump
   if(s.jump<.7&&!jump){s.jump=0;s.falling=false}
+  // From this high the suit takes over instead of a fall.
+  if(s.jump>60){Object.assign(s,{wings:true,falling:false,gliding:false,landLatch:false,jv:0})}
   if(typeof trail!=='undefined')trail.refreshBelt?.()
   return true
  }
@@ -96,7 +109,8 @@ globalThis.mounts=(()=>{
   m.more=list.length>1
   const seat=list[m.seat%list.length],[x,y,z]=seat.at,want=seat.stand?1.72:.98
   // A turning mount carries its passenger's view with it.
-  if(seat.yaw!=null){
+  if(m.reins&&!m.reins.steer(dt,m.from?{}:input)){off();return true}
+  if(seat.yaw!=null&&!m.reins){
    if(m.at===m.seat&&m.yaw!=null)s.yaw=turn(s.yaw+turn(seat.yaw-m.yaw))
    m.yaw=seat.yaw;m.at=m.seat
   }
@@ -125,6 +139,8 @@ globalThis.mounts=(()=>{
    return false
   }
   if(k==='KeyE')off()
+  else if(mount().reins&&strikes[k])mount().reins.strike(strikes[k])
+  else if(mount().reins&&k==='KeyR')mount().reins.call()
   else if(k==='Space')off(true)
   else if(k==='KeyQ')next()
   else return false
@@ -147,6 +163,8 @@ globalThis.mounts=(()=>{
  }
  // Where that lens is, from the driver's eye.
  function lens(p,eyeHeight){
+  const driven=mount()?.reins
+  if(driven)return driven.lens(p,s.third,eyeHeight)
   const b=s.rover
   if(!b||s.third||b.lens==null)return null
   const q=things.seats('vehicle',{rig:s})[b.lens]
@@ -154,6 +172,13 @@ globalThis.mounts=(()=>{
   const [x,y]=alpine.local(p)
   return [q.at[0]-x,q.at[1]-y,q.at[2]+q.lens-eyeHeight]
  }
- return {target,press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
+ // What else the thing under the crosshair does when asked. The prompt that
+ // names it (trail.js) says which thing that is.
+ let shown=null
+ function ask(){
+  if(!shown?.ask||mount())return false
+  shown.ask.do();return true
+ }
+ return {target,ask,show(o){shown=o||null},strike,get driving(){return !!mount()?.reins},press,off,next,ride,key,camera,lens,get more(){return !!mount()?.more},get active(){return !!mount()},get name(){return mount()?.name||''},
   get rig(){const m=mount();return m&&!m.stand?{width:.3,settle:m.settle||0}:null}}
 })()
