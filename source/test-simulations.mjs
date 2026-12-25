@@ -60,7 +60,7 @@ const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
  t.until(105);assert.equal(t.run.vars.saved,6,'everyone is in the cellar in time');assert.equal(t.run.vars.loose,2)
  t.until(135);const gone=said(t);for(const k of ['house','barn','washing'])assert(gone.includes(k),k+' is torn away')
  for(const k of ['ruth','will','walter','ada','biscuit','tansy'])assert(!gone.includes(k),k+' is safe below ground')
- assert(t.one('ruin')&&t.one('barnruin')&&!t.one('house'));assert(!gone.includes('player'))
+ assert(t.one('ruin')&&t.one('barnruin')&&!t.one('house'));for(const k of ['ruin','barnruin'])assert.equal(t.one(k).p[2],0,k+' lies on the ground');assert(!gone.includes('player'))
  t.until(160);assert(!t.one('ruth').holder,'they come out again');t.until(200);assert.equal(t.run.over.title,'18 March 1925')
 }
 // Whoever stands outside is carried off, and whoever helps saves everybody.

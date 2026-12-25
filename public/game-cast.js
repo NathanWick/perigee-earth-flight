@@ -249,11 +249,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function become(a,kind){
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
-  const foot=a.p[2]-(a.def.hover||0)
+  const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
   Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:def.kg??1,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
-  if(def.fixed){a.v=[0,0,0];a.w=[0,0,0]}
   if(def.nature)enliven(a);else a.skills=a.wits=undefined
   a.p[2]=foot+(def.hover||0)
+  // What a storm made of a thing that stood fast lies on the ground.
+  if(def.fixed){a.v=[0,0,0];a.w=[0,0,0];if(torn)a.p[2]=world.floor(a.p[0],a.p[1],a.p[2])+(def.hover||0)}
  }
  // The player takes part like everyone else, but moves by the real world.
  const you={id:0,kind:'player',def:{name:'You',group:'person',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,

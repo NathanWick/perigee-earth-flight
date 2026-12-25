@@ -958,6 +958,13 @@ globalThis.worldEvents=(()=>{
   const sweep=!storm||t<=0?0:kind===6?funnelWay(q,t):haboobPath.swept(power,q.startDistance,t)
   if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
   q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
+  // A wide one lays the forest flat along its way, like the wind of a blast.
+  // Only in a simulation: that world is never saved, and these are not edits.
+  if(kind===6&&t>0&&q.wide>2&&globalThis.simWorld&&distance(x,y,{x:q.u,y:q.v})<1600&&!(Math.hypot(q.u-q.fellAt?.[0],q.v-q.fellAt?.[1])<18*q.wide)){
+   q.fellAt=[q.u,q.v]
+   const [u,v]=q.fellAt.map(Math.round),r=26*q.wide,before=m.worldRevision?.()
+   if(m.blowDown?.(u,v,r/7,Math.max(0,Math.floor(globalThis.garden?.days||0))))alpine.surfaceEdit?.(before,u,v,r)
+  }
   // The last two minutes take the strength out of the funnel.
   if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
   const toward=q.range=kind===1?flightRange(q,t):0
