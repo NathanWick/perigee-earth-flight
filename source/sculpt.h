@@ -159,6 +159,15 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  }
  return n;
 }
+bool raise(int x,int y,float up){
+ auto &q=at(x,y);
+ if(!q.used&&count>=150000)return false;
+ if(!count){left=right=x;bottom=top=y;}
+ if(!q.used)count++;
+ left=mn(left,x);right=mx(right,x);bottom=mn(bottom,y);top=mx(top,y);
+ q={x,y,mn(90,q.dz+up),true,false};
+ return true;
+}
 API(digSurface) int digSurface(int x,int y,int cm,int id){
  // Read-only mode must never enter the backfill writer.
  if(id!=43&&!(id>=20&&id<=25)&&!(id>=29&&id<=32)&&id!=37&&id!=38)return 0;

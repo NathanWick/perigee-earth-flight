@@ -151,6 +151,7 @@ const earthBoot=(()=>{
    show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
   }))
   const [code,model,grass,clouds]=await Promise.all(load)
+  await globalThis.scenes?.ready
   if(model.byteLength!==2045568)throw Error('Incomplete ship mesh')
   hull=model
   show(33,'Compiling the surface engine','WebAssembly')

@@ -7,7 +7,7 @@ globalThis.castBook=(()=>{
  const draftStore='nmc.castDraft',known=new Map(),coming=new Map()
  // Recipes in the engine, the one unused for longest goes first.
  const slots=new Array(castBody.slots).fill(null)
- const starters=['dinosaurs']
+ const starters=['dinosaurs','beavers']
  async function read(id){
   if(id==='draft'){
    let cast;try{cast=JSON.parse(localStorage.getItem(draftStore))}catch{}
@@ -86,5 +86,5 @@ globalThis.castBook=(()=>{
    games.bring([meeting(known.get(id))],'cast');if(!games.why('meet')){clearInterval(t);meet(id)}
   },400)
  }).catch(e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'These characters can’t be reached right now':e.message,'warning'))
- return {load,meet,kind,add,blank,get:id=>known.get(id),starters}
+ return {load,meet,kind,beast,add,blank,get:id=>known.get(id),starters}
 })()

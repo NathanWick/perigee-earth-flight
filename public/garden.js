@@ -307,6 +307,7 @@ globalThis.garden=(()=>{
   cost('clouds',()=>globalThis.atmosphere?.sweep?.(s,alpine.hydro(),dt))
   seconds+=dt
   if(seconds>=1||jump)flush()
+  cost('scenes',()=>globalThis.scenes?.step(s,dt,jump))
  }
  function snapshot(){
   collectBites();flush()

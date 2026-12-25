@@ -64,6 +64,8 @@ const forge=(()=>{
   // Select the same terrain on every client before replaying any edits.
   m.worldStreams?.(shared?+('8abc6def'.includes(shared[12])):+(globalThis.worldVault?.current?.streams===1))
   m.riversAge?.(+wandering())
+  // Streams of their own, before the ponds, which keep clear of them.
+  globalThis.scenes?.lay(m,{shared,log})
   // After the towns, roads and rivers, which the ponds keep clear of.
   globalThis.ponds?.lay(m,{shared,log})
   const historic=(x,y)=>x===-2200000000&&y>=0&&y<65536
@@ -157,6 +159,13 @@ const forge=(()=>{
  function restart(){
   m.resetWorld();rendered=[];seed()
   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
+ }
+ // The same ground again, laid from the start with every edit in place.
+ function relay(){
+  if(!attached)return
+  m.liveFlow?.(0);restart();update()
+  if(typeof fieldcraft!=='undefined')fieldcraft.restoreCuts?.()
+  m.liveFlow?.(1)
  }
  // Set the world's date. When that moves the rivers, lay every edit again on
  // the new ground, exactly as opening the world on this date would.
@@ -1845,5 +1854,5 @@ const forge=(()=>{
    }
   }
  }
- return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,relay,grade,mapGrade,godEdit,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()
