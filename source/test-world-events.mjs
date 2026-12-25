@@ -6,7 +6,7 @@ const controls=new Map(),$=id=>{
  return controls.get(id)
 }
 const s={walk:true,third:true,jump:0,rain:0}
-const air=Function('globalThis','skyRules',readFileSync('public/layers.js','utf8')+'\n'+readFileSync('public/atmosphere.js','utf8')+'\nreturn globalThis.atmosphere')({}, {calm:true})
+const air=Function('globalThis','skyRules',readFileSync('public/matter.js','utf8')+'\n'+readFileSync('public/layers.js','utf8')+'\n'+readFileSync('public/atmosphere.js','utf8')+'\nreturn globalThis.atmosphere')({}, {calm:true})
 globalThis.atmosphere=air
 const poses=[],extras=[],sounds=[],craters=[],planes=[]
 const craft={timberNear:()=>false}
