@@ -40,10 +40,10 @@ const giants=(()=>{
   m=mesh;c=config
   gaits=new Float32Array(m.memory.buffer,m.gaitData(),144)
   acts=new Float32Array(m.memory.buffer,m.actData(),192)
-  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),38);bodiesOf[i]={shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
+  for(let i=0;i<4;i++){const b=new Float32Array(m.memory.buffer,m.titanBuild(i),43);bodiesOf[i]={hinge:b[40],stance:b[41],hind:b[42],headX:b[35]+b[38]*Math.sin(b[37]),headZ:b[36]+b[38]*Math.cos(b[37]),shoulder:[...b.subarray(12,15)],arm:Math.hypot(b[15]-b[12],b[16]-b[13],b[17]-b[14])+Math.hypot(b[18]-b[15],b[19]-b[16],b[20]-b[17])}}
   poseIn=new Float32Array(m.memory.buffer,m.titanPose(),16)
-  soleData=new Float32Array(m.memory.buffer,m.soleData(),96)
-  feetData=new Float32Array(m.memory.buffer,m.footData(),48)
+  soleData=new Float32Array(m.memory.buffer,m.soleData(),192)
+  feetData=new Float32Array(m.memory.buffer,m.footData(),144)
   palms=new Float32Array(m.memory.buffer,m.handData(),12*6)
   ruins=new Uint32Array(m.memory.buffer,m.giantRuin(),12)
   bodies=new Float32Array(m.memory.buffer,m.giantBuffer(),12*16)
@@ -260,8 +260,8 @@ const giants=(()=>{
  function rig(o,t){
   const rev=m.worldRevision(),near=!!o.palm
   const interval=near?.082:o.d<1800?.08:o.d<3500?.12:.18
-  const r=o.rig??={a:new Float32Array(2),b:new Float32Array(2),legs:[{},{}],soles:new Float32Array(8),rev:-1,
-    floor:new Float32Array(2),gait:new Float32Array(12),feet:new Float32Array(4)}
+  const r=o.rig??={a:new Float32Array(2),b:new Float32Array(2),legs:bodiesOf[o.kind].hind?[{},{},{},{}]:[{},{}],soles:new Float32Array(16),rev:-1,
+    floor:new Float32Array(2),gait:Object.assign(new Float32Array(12),{hinge:bodiesOf[o.kind].hinge}),feet:new Float32Array(12)}
   if(r.rev!==rev||t<r.t0||t>r.t1+interval){
    r.t0=t;r.t1=t+interval;r.rev=rev
    sampleGround(o,r.t0,r.a);sampleGround(o,r.t1,r.b)
@@ -275,9 +275,13 @@ const giants=(()=>{
  }
  // Sample a footprint once on assignment. Hold its position AND heading
  // through stance. Forward and lateral slopes are independent of body yaw.
+ // The hind legs of a four-legged one go as the front ones do, each a moment
+ // after the front leg across from it, so all four rest when it stands.
+ const after=.055
  function support(o,i,n){
-  const center=o.way(n-(i?.5:0)),b=center.b,c=Math.cos(b),s=Math.sin(b)
-  const side=(i?1:-1)*151*o.k,x=center.x-s*side,y=center.y+c*side
+  const body=bodiesOf[o.kind],hind=i>1,far=i%2!==+hind
+  const center=o.way(n-(far?.5:0)-(hind?after:0)),b=center.b,c=Math.cos(b),s=Math.sin(b),back=hind?body.hind*o.k:0
+  const side=(i%2?1:-1)*body.stance*o.k,x=center.x-s*side-c*back,y=center.y+c*side-s*back
   const u=o.k*113,v=o.k*73,h=m.terrainLevel(x,y)
   const limit=a=>Math.max(-.82,Math.min(.82,a))
   const pitch=limit((m.terrainLevel(x+c*u,y+s*u)-m.terrainLevel(x-c*u,y-s*u))/(2*u))
@@ -285,7 +289,7 @@ const giants=(()=>{
   return {x,y,h,b,pitch,roll}
  }
  function plant(o,r,i,d,cs,sn,tuck){
-  const leg=r.legs[i],f=d+(i?1:.5),n=Math.floor(f+1e-6),p=Math.max(0,f-n)
+  const leg=r.legs[i],hind=i>1,far=i%2!==+hind,odd=i%2,body=bodiesOf[o.kind],f=d+(far?1:.5)+(hind?after:0),n=Math.floor(f+1e-6),p=Math.max(0,f-n)
   if(leg.n!==n||leg.rev!==r.rev){
    leg[0]=leg.n+1===n&&leg.rev===r.rev?leg[1]:support(o,i,n)
    leg[1]=support(o,i,n+1);leg.n=n;leg.rev=r.rev
@@ -296,12 +300,12 @@ const giants=(()=>{
   // The heel peels off first and the toes come up again before it lands.
   const roll=.5*smooth(0,.22,u)*smooth(.62,.25,u)-.24*smooth(.6,.85,u)*smooth(1,.92,u)
   const x=mix(l.x,h.x,u)-o.x,y=mix(l.y,h.y,u)-o.y
-  r.feet[i*2]=mix((x*cs+y*sn)/o.k,i?-84:92,tuck)
-  r.feet[i*2+1]=mix((y*cs-x*sn)/o.k,i?142:-142,tuck)
+  r.feet[i*2]=mix((x*cs+y*sn)/o.k,(far?-84:92)-(hind?body.hind:0),tuck)
+  r.feet[i*2+1]=mix((y*cs-x*sn)/o.k,(odd?.94:-.94)*body.stance,tuck)
   r.soles[i*4]=wrap(l.b+wrap(h.b-l.b)*u-o.yaw)*(1-tuck)
-  r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,i?-.41:.23,tuck)
+  r.soles[i*4+1]=mix(mix(l.pitch,h.pitch,u)-roll,far?-.41:.23,tuck)
   r.soles[i*4+2]=mix(l.roll,h.roll,u)*(1-tuck)
-  leg.lift=4*u*(1-u)*(82+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(i?73:109)*tuck
+  leg.lift=4*u*(1-u)*(82+Math.abs(l.h-h.h)*.4/o.k)*(1-tuck)+(far?73:109)*tuck
   return mix(l.h,h.h,u)
  }
  function pose(o,t){
@@ -359,6 +363,12 @@ const giants=(()=>{
   const h=m.titanHead(),v=new Float32Array(m.memory.buffer,h,6),out=i=>[o.x+o.k*(v[i]*cs-v[i+1]*sn),o.y+o.k*(v[i]*sn+v[i+1]*cs),o.z+v[i+2]*o.k]
   o.face=out(0);o.eye=out(3)
   o.row=[o.x,o.y,o.z,o.k,yaw,o.kind,phase%TAU,age,o.hp?-1:death*6.7/falling,wind,bob,lean,o.born<0?1:sat((t-o.born)/settle),pace*(1-tuck),mix((left-floor+sunk)/o.k,22,tuck)+r.legs[0].lift,mix((right-floor+sunk)/o.k,22,tuck)+r.legs[1].lift]
+  if(r.legs.length>2){
+   // The ground under the second pair of hips, and both soles over it.
+   const up=[2,3].map(i=>plant(o,r,i,total,cs,sn,tuck)),low=(up[0]+up[1])/2
+   r.feet[10]=mix((low-floor)/o.k,0,tuck)
+   for(const i of [0,1])r.feet[8+i]=mix((up[i]-floor+sunk)/o.k,22,tuck)+r.legs[2+i].lift
+  }
   if(P.foot){
    // The foot it stamps with leaves its place in the stride and comes back.
    const f=P.foot,i=f.side>0?1:0
@@ -389,9 +399,9 @@ const giants=(()=>{
   const floor=(x,y)=>{const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw);return (m.terrainLevel(o.x+o.k*(x*cs-y*sn),o.y+o.k*(y*cs+x*sn))-o.z)/o.k}
   if(p){
    const down=smooth(p.arrive-.8,p.arrive+5,q)*smooth(p.end,p.end-5.2,q)
-   if(down>0&&p.kind==='look')perform.look(P,q-p.arrive,{q:down*p.deep,floor})
-   if(p.kind==='duel'){const w=smooth(p.arrive-3,p.arrive+1,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:w})}
-   if(p.kind==='hunt'){const w=smooth(p.start,p.start+3,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:.55*w})}
+   if(down>0&&p.kind==='look')perform.look(P,q-p.arrive,{q:down*p.deep,floor,body})
+   if(p.kind==='duel'){const w=smooth(p.arrive-3,p.arrive+1,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:w,body})}
+   if(p.kind==='hunt'){const w=smooth(p.start,p.start+3,q)*smooth(p.end,p.end-3,q);if(w>0)perform.guard(P,t,{q:.55*w,body})}
   }
   // A new errand takes the body over gently from whatever the last one asked.
   if(o.was&&t>=o.was.t){const u=smooth(0,4.2,t-o.was.t);if(u<1)P=titanMoves.between(o.was.posture,P,u)}
@@ -406,9 +416,9 @@ const giants=(()=>{
   const hand=handPose(o,t)
   if(hand){
    const w=1-hand.w;for(const n of ['bend','drop'])P[n]*=.12+.88*w;P.back*=w;P.twist*=.2+.8*w;P.hands[1].w*=w
-   if(hand.rest>0)perform.lay(P,t,{q:hand.rest,floor})
+   if(hand.rest>0)perform.lay(P,t,{q:hand.rest,floor,body})
   }
-  g[0]+=P.sway;g[8]-=P.drop;g[9]=P.bend;g[10]=P.back;g[11]=P.twist
+  g[0]+=P.sway;g[8]-=P.drop*titanMoves.squat(body);g[9]=P.bend;g[10]=P.back;g[11]=P.twist
   return o.posture=P
  }
  function wildCell(id){
@@ -520,7 +530,7 @@ const giants=(()=>{
    {bones,density:things.materials.stone.density,velocity:[0,side*14*o.k,0],spin:[side*.11,0,0],landed:thud})
   if(!piece)return
   piece.name=o.name+' · '+things.bodies.titan[part].name
-  fallen.push(Object.assign(piece,{titan:o.kind,size:o.k,part,row:o.row.slice(),gait:Array.from(gaits.subarray(12*i,12*i+12)),feet:Array.from(feetData.subarray(4*i,4*i+4))}))
+  fallen.push(Object.assign(piece,{titan:o.kind,size:o.k,part,row:o.row.slice(),gait:Array.from(gaits.subarray(12*i,12*i+12)),feet:Array.from(feetData.subarray(12*i,12*i+12))}))
   while(fallen.length>8)fallen.shift().gone=true
  }
  // The end of the whole: what still hung on it drops as well.
@@ -540,12 +550,12 @@ const giants=(()=>{
   // Its axes as one turn: x, y, z, w.
   const w=Math.sqrt(Math.max(0,1+f[0]+l[1]+u[2]))/2,x=Math.sqrt(Math.max(0,1+f[0]-l[1]-u[2]))/2,y=Math.sqrt(Math.max(0,1-f[0]+l[1]-u[2]))/2,z=Math.sqrt(Math.max(0,1-f[0]-l[1]+u[2]))/2
   const row=q.row.slice();row[0]=at[0];row[1]=at[1];row[2]=at[2];row[4]=0;row[7]=9;row[8]=-1;row[12]=1
-  bodies.set(row,16*i);gaits.set(q.gait,12*i);acts.fill(0,16*i,16*i+16);feetData.set(q.feet,4*i);palms[6*i+3]=0;ruins[i]=1<<q.part
+  bodies.set(row,16*i);gaits.set(q.gait,12*i);acts.fill(0,16*i,16*i+16);feetData.set(q.feet,12*i);palms[6*i+3]=0;ruins[i]=1<<q.part
   lies.set([q.part,Math.sign(l[2]-u[1])*x,Math.sign(u[0]-f[2])*y,Math.sign(f[1]-l[0])*z,w,q.dust==null?0:Math.max(0,1-(t-q.dust)/14)],6*i)
  }
  function impacts(o,t,x,y){
   const r=o.rig,continuous=t>o.tick&&t-o.tick<.36,land=continuous&&o.wasAir&&!o.air
-  for(let i=0;i<2;i++){
+  for(let i=0;i<r.legs.length;i++){
    const leg=r.legs[i],pad=leg[0]
    if(continuous&&o.hp&&!o.air&&(land||!o.wasAir&&leg.n!==leg.prev&&o.progress<span-.01)){
     if(!small(o))m.giantStep(pad.x,pad.y,pad.b,o.k,+busy(o,t)) // a small one treads softly
@@ -613,7 +623,8 @@ const giants=(()=>{
    if(v[0]<0)want=Math.sign(v[1]||1)*most
   }else{
    const away=wrap(Math.atan2(y-o.y,x-o.x)-o.yaw),near=o.hp&&o.d<2600*o.k&&Math.abs(away)<1.5
-   if(near&&!o.palm&&!P.bend)want=Math.max(-.62,Math.min(.62,away))*smooth(-.5,.1,Math.sin(t*.13+o.seed))
+   // It keeps half an eye on whoever stands down there, so its face shows.
+   if(near&&!o.palm&&!P.bend){const w=smooth(-.5,.1,Math.sin(t*.13+o.seed));want=Math.max(-.62,Math.min(.62,away))*w;bow=(small(o)?.1:.12+.34*smooth(2600,900,o.d/o.k))*w}
   }
   const u=1-Math.exp(-Math.min(.5,Math.max(0,t-(o.gazed??t)))*quick)
   o.gaze=mix(o.gaze||0,want,u);o.bow=mix(o.bow||0,bow,u);o.focus=mix(o.focus||0,+!!aim,u);o.gazed=t
@@ -674,7 +685,7 @@ const giants=(()=>{
   lies.fill(0);lying.forEach((q,i)=>lay(q,near.length+i,t))
   if(!felt&&t>=impactAt){felt=true;if(force>.16&&s.walk)globalThis.instruments?.buzz?.('stride')}
   introduce(t,x,y);minds(t,x,y)
-  near.forEach((o,i)=>{watch(o,t,x,y);impacts(o,t,x,y);gaits.set(o.rig.gait,i*12);acts.set(limbsOf(o),i*16);soleData.set(o.rig.soles,i*8);feetData.set(o.rig.feet,i*4);bodies.set(o.row,i*16);ruins[i]=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);const h=handPose(o,t);if(h)palms.set([...h.p,h.w,h.ahead,h.side],i*6);else palms[i*6+3]=0})
+  near.forEach((o,i)=>{watch(o,t,x,y);impacts(o,t,x,y);gaits.set(o.rig.gait,i*12);acts.set(limbsOf(o),i*16);soleData.set(o.rig.soles,i*16);feetData.set(o.rig.feet,i*12);bodies.set(o.row,i*16);ruins[i]=o.condition.reduce((bits,v,j)=>v?bits:bits|1<<j,0);const h=handPose(o,t);if(h)palms.set([...h.p,h.w,h.ahead,h.side],i*6);else palms[i*6+3]=0})
   hands(t)
  }
  liveWorld.on(4,(a,event)=>{
@@ -835,7 +846,7 @@ const giants=(()=>{
    if(moveKinds[q.kind].hit){
     // Its fist goes to the other's cheek, shoulders or chest.
     const [ahead,left,up]=q.blocked?[232,0,850]:q.kind==='hook'?[150,-q.side*62,846]:q.kind==='slam'?[96,0,q.final?935:905]:[158,0,700]
-    move.to=[place[0]-f*(cs*ahead*foe.k-sn*left*foe.k),place[1]-f*(sn*ahead*foe.k+cs*left*foe.k),place[2]+up*foe.k];move.foe=foe.id
+    move.to=[place[0]-f*(cs*ahead*foe.k-sn*left*foe.k),place[1]-f*(sn*ahead*foe.k+cs*left*foe.k),place[2]+(up+(bodiesOf[foe.kind].headZ-1045)*(q.kind==='shove'?.8:1))*foe.k];move.foe=foe.id
    }
    o.moves.push(move)
   }
@@ -1069,7 +1080,7 @@ const giants=(()=>{
   const q=o.palm;if(!q||t<q.lower&&q.rose==null)return null
   const away=since(q.off,5,t),rest=since(q.lower,LOWER,t)*(1-since(q.rise,RISE,t))*(1-away)
   const w=(q.rose==null?since(q.lower,2.6,t):1)*(1-since(q.off+2,4,t))
-  const bob=(o.row?.[10]||0)*.47,face=[372,-150,918+bob],carry=[245,-365,795+bob],hang=[250,-330,470]
+  const {shoulder,headX,headZ}=bodiesOf[o.kind],bob=(o.row?.[10]||0)*.47,face=[Math.max(372,headX+205),-150,headZ-120+bob],carry=[245,-Math.max(330,shoulder[1]+118),shoulder[2]+32+bob],hang=[250,-330,shoulder[2]*.62]
   const air=q.rose==null?hang:face.map((v,i)=>mix(v,carry[i],since(q.rose+RISE+GAZE,9,t)))
   let p=air,ahead=0,side=0
   if(rest>0){

@@ -127,27 +127,29 @@ globalThis.titanShader=`
      vec3 wall=abs(cross(dFdx(p),dFdy(p)));wall/=max(1.e-9,length(wall));
      float u=wall.x>wall.y?p.y:p.x,upright=1.-smoothstep(.45,.7,wall.z);
      vec2 at=wall.z>.7?p.xy:vec2(u,p.z);
-     // Courses of plate, each cut to its own lengths.
-     float course=floor(at.y/34.),cut=mix(37.,83.,titanHash(vec3(course,5.,2.)));
-     vec2 plate=vec2(floor(at.x/cut+course*.37),course);
-     vec2 big=abs(fract(vec2(at.x/cut+course*.37,at.y/34.))-.5)*vec2(cut,34.);
-     vec2 small=abs(fract(at/vec2(11.3,8.5))-.5);
-     float seam=smoothstep(1.5+1.2*m,.4,min(.5*cut-big.x,17.-big.y))*SHOW(15.);
-     float rivet=smoothstep(.5-1.2*m/8.5-.03,.5,max(small.x,small.y))*SHOW(7.);
-     float own=titanHash(vec3(plate,3.));
-     tone+=.17*(own-.5)-.24*seam-.12*rivet;height-=1.3*seam+.5*rivet;
+     // Tall panels in straight rows, each with a rim, a few with a recessed
+     // field. Nothing is staggered, or a hull reads as a brick wall.
+     vec2 full=vec2(52.,96.),plate=floor(at/full),in1=at-plate*full;
+     float own=titanHash(vec3(plate,3.)),half1=step(.5,own)*full.y*.5;
+     vec2 to=min(in1,full-in1);if(half1>0.)to.y=min(to.y,abs(in1.y-half1));
+     float rim=min(to.x,to.y),seam=(1.-smoothstep(.7,.7+max(1.,1.3*m),rim))*SHOW(12.),bevel=smoothstep(1.,4.5,rim)*(1.-smoothstep(5.,8.5,rim))*SHOW(9.);
+     float field=step(.62,fract(own*7.7))*smoothstep(9.,9.8+m,rim)*SHOW(20.);
+     vec2 stud=abs(vec2(to.x-6.,mod(in1.y,12.)-6.));float rivet=(1.-smoothstep(.5,.9+m,length(stud)))*SHOW(3.);
+     tone+=.09*(own-.5)*SHOW(60.)-.30*seam+.07*bevel-.10*field+.18*rivet;height+=.9*bevel-1.4*seam-1.1*field+.5*rivet;
+     // Louvres in some of the fields.
+     float slat=abs(fract(at.y/4.2)-.5);tone-=field*step(.80,fract(own*31.3))*.34*smoothstep(.18,.34,slat)*SHOW(4.2);
      float rust=titanNoise(p/vec3(17.,17.,52.))*titanNoise(p/71.+9.);
      tone-=.32*smoothstep(.22,.5,rust);col=mix(col,col*vec3(1.12,.84,.66),.55*smoothstep(.27,.55,rust));
      float fine=SHOW(2.6);if(fine>0.)tone+=.12*(titanNoise(p/2.1)-.5)*fine;
      // Whole districts of the hull are inhabited. Far away their windows
      // merge into a warm haze of the same brightness.
-     float district=step(.46,titanHash(vec3(floor(at/vec2(74.,68.)),11.)))*upright;
-     vec2 cell=at/vec2(7.4,11.33),id=floor(cell),in2=abs(fract(cell)-.5);
-     float show=SHOW(13.);
-     float pane=(1.-smoothstep(.24,.24+m/7.4+.02,in2.x))*(1.-smoothstep(.20,.20+m/11.33+.02,in2.y));
+     float district=step(.60,titanHash(vec3(plate,11.)))*upright*(1.-field)*smoothstep(9.,11.,to.x);
+     vec2 cell=at/vec2(4.6,8.),id=floor(cell),in2=abs(fract(cell)-.5);
+     float show=SHOW(9.);
+     float pane=(1.-smoothstep(.24,.24+m/4.6+.02,in2.x))*(1.-smoothstep(.20,.20+m/8.+.02,in2.y));
      float who=titanHash(vec3(id,29.)),on=step(.44,who)*(.55+.9*fract(who*31.7));
      float light=mix(.115,pane*on,show)*district;
-     tone-=.42*pane*district*show*(1.-night);
+     tone-=.30*pane*district*show*(1.-night);
      glow+=mix(vec3(1.,.70,.33),vec3(.72,.90,1.),step(.83,fract(who*71.3))*show)*light*(.20+1.12*night);
      // Cold sky along every edge that turns away.
      float edge=1.-abs(dot(n,normalize(rel)));

@@ -44,9 +44,10 @@ V turned(const float *g,V v){
  return {x*d-v.y*e,x*e+v.y*d,v.z*c-v.x*s};
 }
 // Where the stride and the bow take a point of the upright body.
-constexpr float hinge=430;
+float hinge=430;
+float hingeOf(int id);
 V carry(const float *g,V p){
- V v=turned(g,{p.x-g[2]*p.y,p.y+g[2]*p.x+g[1]*(p.z-410)+g[0],p.z-g[1]*p.y-hinge});
+ V v=turned(g,{p.x-g[2]*p.y,p.y+g[2]*p.x+g[1]*(p.z-hinge+20)+g[0],p.z-g[1]*p.y-hinge});
  return {v.x+g[10],v.y,v.z+hinge+g[8]};
 }
 // The hips and everything above them in mid stride. The same as `carry` in
@@ -54,6 +55,7 @@ V carry(const float *g,V p){
 struct Torso {
  V x=axisX,y=axisY,z=axisZ,o=origin;
  Torso(int id){
+  hinge=hingeOf(id);
   const float *g=gaits[id];
   auto world=[&](V v){return x*v.x+y*v.y+z*v.z;};
   axisX=world(turned(g,{1,g[2],0}));axisY=world(turned(g,{-g[2],1,-g[1]}));axisZ=world(turned(g,{0,g[1],1}));
@@ -69,6 +71,8 @@ struct Coat {
  // Relief in metres, and how much snow settles on ledges.
  float rough,snow;int salt;
  Growth grows=BARE;float dense=0,tall=0;V tip={};
+ // How much of it broke along flat faces. 0 is round, 1 a sharp five to seven sided block.
+ float broken=0;
 };
 struct Ring {V c;float w,d;};
 // Light, then the air between the eye and this point. Deep folds stay dark.
@@ -79,7 +83,7 @@ U inkAt(V n,V col,float open){
 // Relief depends only on where a point sits on its limb, never on the pose.
 // Remember it per vertex, so a walking guardian costs little more than its
 // transforms. Each table belongs to one part at one level of detail.
-struct Relief {U key;short lift[45][36],open[45][36];};
+struct Relief {U key;short lift[67][54],open[67][54];};
 Relief reliefs[256];
 Relief &reliefFor(U key,bool &made){
  key|=1;
@@ -113,7 +117,10 @@ void pines(V p,U n,const Coat &c){
 void lock(V p,V n,V down,U seedOf,const Coat &c){
  float f=rand1(seedOf),len=c.tall*(.55f+.9f*f),w=len*.095f;
  float swing=(sin1(age*(.55f+.2f*f)+f*9+p.z*.004f)*.10f)*len;
- V fall=norm(mix(down,axisZ*-1,.45f)+n*(.36f/k*k)),side=norm(cross(fall,n));
+ V fall=norm(norm(mix(down,axisZ*(-1/k),.45f))+n*.36f);
+ // On top of a shoulder it lies down along the skin instead of growing into it.
+ if(const float into=dot(fall,n);into<.1f)fall=norm(fall-n*(into-.1f)+(n-axisZ*(dot(n,axisZ)/(k*k)))*.5f);
+ const V side=norm(cross(fall,n));
  // Two or three strands, so its edge is ragged and not one big tooth.
  for(int i=0;i<3;i++){
  V a=p+n*(k*3)+side*(k*w*(i-1)*1.25f),m=a+fall*(k*len*.55f)+n*(k*len*.13f)+side*(k*swing*.4f),b=m-axisZ*(len*(.34f+.34f*rand1(seedOf+i*11)))+side*(k*(swing+w*(i-1)*.8f));
@@ -126,15 +133,23 @@ void lock(V p,V n,V down,U seedOf,const Coat &c){
 // A closed skin over rings. Rings are Catmull-Rom interpolated, displaced by
 // relief fixed to the limb, and lit from the displaced surface.
 void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
- constexpr int A=36,B=44;
+ constexpr int A=54,B=66;
  static V at[B+1][A+1];static float dip[B+1][A+1];static V heart[B+1];
  float far=root(range2(r[n/2].c))/k;
- int cut=farRig?3:far>2600?2:1;
- around=mx(6,mn(A,around/cut));along=mx(n-1,mn(B,along/cut));
+ // Close up on a graphics card the skin is half as fine again.
+ float cut=farRig?3:far>2600?2:gpu&&!low&&far<1500?.667f:1;
+ around=mx(6,mn(A,int(around/cut)));along=mx(n-1,mn(B,int(along/cut)));
  float run=0;
  side=norm(side);
+ static float ringX[A+1],ringY[A+1];
+ {const int faces=5+((c.salt%3)+3)%3;const float wide=TAU/faces,turn=c.salt*.61f;
+ for(int q=0;q<around;q++){
+  const float a=TAU*q/around;float cutOff=1;
+  if(c.broken>0){float g=a+turn;g-=wide*fl(g/wide);cutOff=mix(1,cos1(wide*.5f)*1.07f/cos1(g-wide*.5f),c.broken);}
+  ringX[q]=cos1(a)*cutOff;ringY[q]=sin1(a)*cutOff;
+ }}
  bool made=true;
- Relief *table=c.kind==PLATE?nullptr:&reliefFor(hash(U(c.kind)+U(c.salt+400)*4+U(n)*8192+U(r[n/2].w)*0x9e3779b1u)^hash(U(around*64+along)),made);
+ Relief *table=c.kind==PLATE?nullptr:&reliefFor(hash(U(c.kind)+U(c.salt+400)*4+U(n)*8192+U(r[n/2].w)*0x9e3779b1u)^hash(U(around*128+along)),made);
  for(int j=0;j<=along;j++){
   float t=float(j)*(n-1)/along;int i=mn(n-2,int(t));t-=i;
   const Ring &b=r[i],&d=r[i+1],&a=r[i?i-1:0],&e=r[i+2<n?i+2:n-1];
@@ -149,7 +164,7 @@ void skin(const Ring *r,int n,V side,int around,int along,const Coat &c){
   heart[j]=mid;
   for(int q=0;q<=around;q++){
    if(q==around){at[j][q]=at[j][0];dip[j][q]=dip[j][0];break;}
-   float u=cos1(TAU*q/around),v=sin1(TAU*q/around),lift=0,open=1;
+   float u=ringX[q],v=ringY[q],lift=0,open=1;
    if(made){if(table){lift=table->lift[j][q]*(1/4096.f);open=table->open[j][q]*(1/4096.f);}}
    else{
    V p={u*w+c.salt*71.f,v*h,run};

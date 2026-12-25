@@ -129,13 +129,15 @@ globalThis.titanMoves=(()=>{
  for(const k of Object.values(kinds)){k.end*=slow;if(k.hit)k.hit*=slow}
  // Where the bow and the turn of the waist take a point of the upright body.
  // The same as `turned` and `carry` in source/titan-body.h.
- const hinge=430
+ // How deep it bends and squats goes by how high its hips are.
+ const squat=body=>(body?.hinge??430)/430
  function turned(g,x,y,z){
   const c=Math.cos(g[9]),s=Math.sin(g[9]),d=Math.cos(g[11]),e=Math.sin(g[11]),X=x*c+z*s
   return [X*d-y*e,X*e+y*d,z*c-x*s]
  }
  function carry(g,x,y,z){
-  const v=turned(g,x-g[2]*y,y+g[2]*x+g[1]*(z-410)+g[0],z-g[1]*y-hinge)
+  const hinge=g.hinge??430
+  const v=turned(g,x-g[2]*y,y+g[2]*x+g[1]*(z-hinge+20)+g[0],z-g[1]*y-hinge)
   return [v[0]+g[10],v[1],v[2]+hinge+g[8]]
  }
  // The other way: a direction as the bowed chest sees it.
@@ -147,7 +149,7 @@ globalThis.titanMoves=(()=>{
  function stoop(body,side,at,twist){
   let best={q:0,d:Infinity}
   for(let q=0;q<=1.001;q+=.04){
-   const g=[0,0,0,0,0,0,0,0,-190*q,1.25*q,-34*q,twist],p=carry(g,body.shoulder[0],side*body.shoulder[1],body.shoulder[2])
+   const g=Object.assign([0,0,0,0,0,0,0,0,-190*q*squat(body),1.25*q,-34*q,twist],{hinge:body.hinge}),p=carry(g,body.shoulder[0],side*body.shoulder[1],body.shoulder[2])
    const d=Math.hypot(p[0]-at[0],p[1]-at[1],p[2]-at[2])
    if(d<=.96*body.arm)return q
    if(d<best.d)best={q,d}
@@ -169,6 +171,8 @@ globalThis.titanMoves=(()=>{
   return P
  }
  function curve(a,b,c,u){return a.map((v,i)=>(1-u)*(1-u)*v+2*u*(1-u)*b[i]+u*u*c[i])}
+ // A height given for a body whose shoulders are at 752, on this one.
+ const high=(body,z)=>z+(body?body.shoulder[2]-752:0)*Math.min(1,Math.max(0,(z-300)/450))
  const bow=(P,q)=>{P.bend+=1.25*q;P.drop+=190*q;P.back-=34*q}
  const aside=at=>Math.max(-.8,Math.min(.8,Math.atan2(at[1],Math.max(60,at[0]))))
  // One move, u seconds after it began. `at` is its target around the actor.
@@ -185,16 +189,16 @@ globalThis.titanMoves=(()=>{
    P.bend+=1.0*q;P.drop+=226*q;P.back-=52*q;P.twist-=.06*q
    const w=ease(.15,.8,q);hold(P,1,[mix(120,225,q),mix(330,372,q),mix(420,floor(225,372)+52,ease(.2,.95,q))],w,.18,1)
   },
-  guard(P,u,{q}){
+  guard(P,u,{q,body}){
    P.bend+=.13*q;P.drop+=34*q
-   for(const side of [1,-1])hold(P,side,[205+12*Math.sin(u*1.7+side),side*(118+8*Math.sin(u*1.3)),(side>0?800:760)+14*Math.sin(u*1.9+side)],q)
+   for(const side of [1,-1])hold(P,side,[205+12*Math.sin(u*1.7+side),side*(118+8*Math.sin(u*1.3)),high(body,side>0?800:760)+14*Math.sin(u*1.9+side)],q)
   },
   hammer(P,u,{at,side,body}){
    const up=ease(0,2.5,u)*(1-ease(3.0,3.6,u)),down=sat((u-3.0)/.9)**1.8,back=ease(5.1,7.6,u),q=down*(1-back)
    const wrist=[at[0]-34,at[1],at[2]+94],turn=aside(at),deep=stoop(body,side,wrist,turn)
    P.bend-=.27*up;P.drop+=26*up;P.twist+=turn*(up*.5+q)+side*.30*up;bow(P,deep*q)
-   const top=[-150,side*205,1175]
-   hold(P,side,curve(top,[at[0]*.8+150,mix(side*205,at[1],.6),1010],wrist,down),ease(0,1.6,u)*(1-back),1.6)
+   const top=[-150,side*205,high(body,1175)]
+   hold(P,side,curve(top,[at[0]*.8+150,mix(side*205,at[1],.6),high(body,1010)],wrist,down),ease(0,1.6,u)*(1-back),1.6)
    hold(P,-side,[210,-side*250,560],up*.8,1.1)
    P.jaw=Math.max(P.jaw,ease(2.3,3.2,u)*(1-ease(3.9,4.8,u)))
   },
@@ -205,7 +209,7 @@ globalThis.titanMoves=(()=>{
    for(const side of [1,-1]){
     const n=Math.hypot(at[0],at[1])||1,wrist=[at[0]-34-side*54*at[1]/n,at[1]+side*54*at[0]/n,at[2]+94]
     deep=Math.max(deep,stoop(body,side,wrist,turn))
-    hold(P,side,curve([-190,side*82,1195],[at[0]*.8+170,wrist[1]*.7+side*20,1080],wrist,down),ease(0,1.9,u)*(1-back),1.6)
+    hold(P,side,curve([-190,side*82,high(body,1195)],[at[0]*.8+170,wrist[1]*.7+side*20,high(body,1080)],wrist,down),ease(0,1.9,u)*(1-back),1.6)
    }
    bow(P,deep*q);P.jaw=Math.max(P.jaw,ease(2.6,3.6,u)*(1-ease(4.4,5.6,u)))
   },
@@ -239,37 +243,37 @@ globalThis.titanMoves=(()=>{
    P.twist+=side*mix(.62,-.72,ease(.05,.7,f))*w;P.bend+=(.05+.22*ease(0,.42,f))*w;P.sway+=side*24*(1-2*f)*w;P.drop+=40*w
    hold(P,side,p,w,1.6);hold(P,-side,[170,-side*110,820],w*.8,1.5);P.jaw=Math.max(P.jaw,.7*w)
   },
-  slam(P,u,{at}){
+  slam(P,u,{at,body}){
    const up=ease(0,1.6,u)*(1-ease(1.55,2.1,u)),f=sat((u-1.55)/.75)**1.7,back=ease(3.2,4.7,u),w=ease(0,1.2,u)*(1-back)
    P.bend+=-.34*up+.52*f*(1-back);P.drop+=46*up+70*f*(1-back);P.jaw=Math.max(P.jaw,w)
-   for(const side of [1,-1])hold(P,side,curve([-150,side*76,1200],[at[0]*.6,side*70,1240],[at[0]-40,at[1]+side*56,at[2]+84],f),w,1.6)
+   for(const side of [1,-1])hold(P,side,curve([-150,side*76,high(body,1200)],[at[0]*.6,side*70,high(body,1240)],[at[0]-40,at[1]+side*56,at[2]+84],f),w,1.6)
   },
-  shove(P,u,{at}){
+  shove(P,u,{at,body}){
    const load=ease(0,1.2,u)*(1-ease(1.35,1.7,u)),f=ease(1.35,1.75,u),back=ease(2.5,3.8,u),w=ease(0,.9,u)*(1-back)
    P.bend+=-.10*load+.34*f*(1-back);P.drop+=70*w;P.back+=(-50*load+62*f)*(1-back)
-   for(const side of [1,-1])hold(P,side,lerp([120,side*205,650],[at[0]-88,at[1]+side*104,at[2]],f),w,.12)
+   for(const side of [1,-1])hold(P,side,lerp([120,side*205,high(body,650)],[at[0]-88,at[1]+side*104,at[2]],f),w,.12)
   },
-  block(P,u,{side}){
+  block(P,u,{side,body}){
    const w=ease(0,.7,u)*(1-ease(2.5,3.6,u)),jolt=ease(1.0,1.2,u)*(1-ease(1.2,2.4,u))
    P.bend+=.10*w-.16*jolt;P.drop+=60*w+30*jolt;P.back-=34*jolt;P.twist-=side*.16*jolt
-   hold(P,1,[185-40*jolt,62,930],w);hold(P,-1,[215-40*jolt,-50,850],w)
+   hold(P,1,[185-40*jolt,62,high(body,930)],w);hold(P,-1,[215-40*jolt,-50,high(body,850)],w)
   },
   // The blow goes through the whole body and takes seconds to leave it.
-  reel(P,u,{side,power=1}){
+  reel(P,u,{side,power=1,body}){
    const v=power*(u<.6?ease(0,.6,u):Math.exp(-(u-.6)*.95)*(1-ease(2.6,3.4,u))),rock=Math.cos(Math.max(0,u-.6)*2)
    P.bend-=.46*v*rock;P.back-=70*v;P.twist-=side*.58*v*rock;P.sway-=side*52*v;P.nod-=.35*v;P.drop+=46*v
-   for(const s of [1,-1])hold(P,s,[-20,s*430,690+60*s*side],.8*v,.4)
+   for(const s of [1,-1])hold(P,s,[-20,s*430,high(body,690)+60*s*side],.8*v,.4)
   },
-  clinch(P,u,{gap,lead}){
+  clinch(P,u,{gap,lead,body}){
    const w=ease(0,1.3,u)*(1-ease(5.1,6,u)),push=Math.sin(u*1.55+.4)*(1-ease(3.5,4.6,u))+ease(4.2,5.2,u)
    P.bend+=(.20+.13*push*lead)*w;P.back+=42*push*lead*w;P.drop+=88*w;P.jaw=Math.max(P.jaw,.6*w)
-   for(const side of [1,-1])hold(P,side,[gap/2-46+38*push*lead,side*(172+14*Math.sin(u*2)),905+44*Math.sin(u*1.4+side)*side*lead],w,.9)
+   for(const side of [1,-1])hold(P,side,[gap/2-46+38*push*lead,side*(172+14*Math.sin(u*2)),high(body,905)+44*Math.sin(u*1.4+side)*side*lead],w,.9)
   },
   // Face to face, and then a roar.
-  stare(P,u,{lead}){
+  stare(P,u,{lead,body}){
    const w=ease(0,1.9,u)*(1-ease(5.2,6.6,u)),roar=ease(lead>0?2.0:3.2,lead>0?2.7:3.9,u)*(1-ease(lead>0?3.4:4.8,lead>0?4.4:5.8,u))
    P.bend+=(.36-.05*roar)*w;P.drop+=66*w;P.jaw=Math.max(P.jaw,roar);P.nod-=.22*roar
-   for(const side of [1,-1])hold(P,side,[-20,side*(400+40*roar),500+70*roar],w*.9,1.5)
+   for(const side of [1,-1])hold(P,side,[-20,side*(400+40*roar),high(body,500)+70*roar],w*.9,1.5)
   },
   // Down on both hands. It stays there and heaves for breath.
   fall(P,u,{floor}){
@@ -277,10 +281,10 @@ globalThis.titanMoves=(()=>{
    P.bend+=(1.02+.03*breath)*q;P.drop+=(232+7*breath)*q;P.back-=46*q;P.nod+=.40*q
    for(const side of [1,-1])hold(P,side,[330,side*245,mix(520,floor(330,side*245)+56,ease(.3,1,q))],ease(.05,.55,q),.25,1)
   },
-  roar(P,u){
+  roar(P,u,{body}){
    const w=ease(0,1.6,u)*(1-ease(6,7.5,u)),shake=Math.sin(u*9)*.012
    P.bend-=(.34+shake)*w;P.drop-=6*w;P.nod-=.34*w;P.jaw=Math.max(P.jaw,w)
-   for(const side of [1,-1])hold(P,side,[-30,side*(505+10*Math.sin(u*3)),985+26*Math.sin(u*2.2+side)],w,1.55)
+   for(const side of [1,-1])hold(P,side,[-30,side*(505+10*Math.sin(u*3)),high(body,985)+26*Math.sin(u*2.2+side)],w,1.55)
   }
  }
  // The whole fight from one number: who strikes when, what the other does,
@@ -302,5 +306,5 @@ globalThis.titanMoves=(()=>{
   script.push({who:won,kind:'slam',side:1,t,final:true},{who:1-won,kind:'fall',t:t+kinds.slam.hit-.1},{who:won,kind:'roar',t:t+7})
   return {won,script,span:t+kinds.slam.hit+kinds.fall.end+1}
  }
- return {slow,helm,track,byPace,bySpan,kinds,carry,turned,within,still,between,act,duel,stoop,wrap}
+ return {slow,helm,track,byPace,bySpan,kinds,carry,squat,turned,within,still,between,act,duel,stoop,wrap}
 })()
