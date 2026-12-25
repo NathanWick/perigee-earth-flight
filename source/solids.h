@@ -103,7 +103,11 @@ template<class F> bool stumps(double x,double y,float w,F see){
  }
  return false;
 }
-// Stumps, what the page lists, what the player has built, planted and left lying, ore.
+}
+#include "garden-solids.h"
+namespace solid {
+// Stumps, what the page lists, what the player has built, planted and left lying,
+// ore, and what stands in the gardens of the zoo.
 template<class F> bool objects(double x,double y,float z,float w,F see,bool dead=true){
  if(stumps(x,y,w,see))return true;
  for(int i=0;i<bigs;i++)if(see(moving[big[i]]))return true;
@@ -113,7 +117,7 @@ template<class F> bool objects(double x,double y,float z,float w,F see,bool dead
    for(int e=heads[seed(i,j)&(squares-1)];e;e=nextOf[e])if(see(moving[shapeOf[e]]))return true;
  }
  return dead&&nature::minds::bodies(x,y,w,see)||hollows::lodes(x,y,w,see)||
-  roadside::posts(x,y,w,[&](float a,float b,float foot,float h,float r,bool,int){return see(post(a,b,foot,h,r));});
+  sanctuary::furnishings(x,y,w,see,[](const Shape &){})||roadside::posts(x,y,w,[&](float a,float b,float foot,float h,float r,bool,int){return see(post(a,b,foot,h,r));});
 }
 // Ore and roadside posts for whatever is moved by the page, each as place, foot,
 // height, radius, whether it stands fast, and its number, -2 for ore.
@@ -128,12 +132,39 @@ API(solidNear) float* solidNear(double x,double y,float range){
  hollows::lodes(x,y,range,[&](const Shape &s){return sq(x-s.x)+sq(y-s.y)<sq(range+s.r)&&add(s.x,s.y,s.z,s.dz,s.r,true,-2);})||roadside::posts(x,y,range,add);
  fixed[0]=n;return fixed;
 }
+// How high somebody stands here who steps onto a low stone, or over the knee-high
+// rail of a pen in the zoo.
+API(rockTread) float rockTread(double x,double y,float z){
+ return sanctuary::tread(x,y,woodland::rockContact(x,y,.085f,-1,z));
+}
+// How high a hoof or a boot steps up onto a stone: 54 cm, and more for a wide
+// body on long legs. A stone that rises more is walked round, whoever it is. One
+// this low is part of the ground (rockTread).
+float stepUp(float w){return mx(.54f,mn(1,1.9f*w));}
+bool boulder(double fromX,double fromY,double x,double y,float z,float w){
+ bool shut=false;
+ woodland::stones(x,y,w,[&](const boulders::Rest &r){
+  if(shut||r.z>z+1.55f)return;
+  float wide=r.wide;
+  if(r.tall<=2.05f){
+   const float rise=z+stepUp(w)-r.z;
+   if(rise>=r.tall*1.3f)return;
+   wide=boulders::flank(r,x,y,rise);
+   if(wide<=0)return;
+  }else if(z>=r.z+r.tall)return;
+  const double d=sq(x-r.x)+sq(y-r.y);
+  if(d>=sq(wide+w))return;
+  const double was=sq(fromX-r.x)+sq(fromY-r.y);
+  shut=was>=sq(wide+w)||d<was-1e-5;
+ });
+ return shut;
+}
 // Would somebody this wide and tall fit at this spot? Asked before anything is
 // put down. 1 in `ask` also counts stones that a walker simply steps over,
 // 2 leaves out builds and beds. Answers what is there, numbered as in `refuses`.
 API(solidHit) int hits(double x,double y,float z,float w,int ask){
  auto touch=[&](const Shape &s){Gap g;return gap(s,x,y,z,1.55f,g)&&g.d<w;};
- return trunks(x,y,w,touch)?1:woodland::rockContact(x,y,w,ask&1?mx(.14f,w*.9f):2.05f,0)>0?2:
+ return trunks(x,y,w,touch)?1:(ask&1?woodland::rockContact(x,y,w,mx(.14f,w*.9f),0)>0:boulder(1e12,0,x,y,z,w))?2:
   objects(x,y,z,w,touch)?3:!(ask&2)&&(orchard::rail(x,y,z,w*.85f)||orchard::crop(x,y,w))?4:0;
 }
 // Is there a tree this close? For shade, shelter and a clear view.
@@ -148,7 +179,7 @@ int refuses(double fromX,double fromY,double x,double y,float z,float w,bool dea
   if(!gap(s,x,y,z,1.55f,g)||g.d>=w)return false;
   return !gap(s,fromX,fromY,z,1.55f,was)||was.d>=w||g.d<was.d-1e-4f;
  };
- return trunks(x,y,w,refuse)?1:woodland::rockContact(x,y,w,2.05f,0)>0?2:
+ return trunks(x,y,w,refuse)?1:boulder(fromX,fromY,x,y,z,w)?2:
   objects(x,y,z,w,refuse,dead)?3:orchard::rail(x,y,z,w*.85f,fromX,fromY)||plants&&orchard::crop(x,y,w,fromX,fromY)?4:0;
 }
 API(solidStep) int solidStep(double fromX,double fromY,double x,double y,float z,float w){
