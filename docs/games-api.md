@@ -32,7 +32,7 @@ Everything is JSON. No account and no sign-in. It can be called from any website
 | `GET /api/games` | The list, 24 at a time. `?sort=new` or `?sort=played`, `?q=word`, `?page=2`. `more` says whether another page follows |
 | `GET /api/games/ID` | One game, with its whole description under `game` |
 | `GET /api/games/examples` | The games that come with No Man's Craft, as JSON to learn from |
-| `GET /api/games/parts` | Every name you can use: looks, shapes, icons, signals, their fields and all animals |
+| `GET /api/games/parts` | Every name you can use: looks, shapes, icons, signals, their fields, sounds and all animals |
 | `POST /api/games/check` | Checks `{"game":{...}}`. Answers `{"fits":true}` or a list of `problems` |
 | `POST /api/games` | Adds `{"game":{...},"author":"...","about":"..."}`. Answers with `id`, `play` and `key` |
 | `PUT /api/games/ID` | Replaces it. Same body, with the header `Authorization: Bearer KEY` |
