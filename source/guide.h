@@ -33,7 +33,8 @@ API(guideScan) float* scan(int layer,int type,float x,float y,int start,int coun
  auto tree=[&](Fir p,U id){
   if(!p.h||sq(p.x-x)+sq(p.y-y)>sq(range)||grove::gone(p.x,p.y)||woodland::blocked(p)||
      history::dead(p.x,p.y)||succession::snag(id,p.x,p.y)||weather::bare(p.x,p.y))return;
-  if(treeKind(p.x,p.y,p.h,id,terrainZ(p.x,p.y))==type)add(p.x,p.y);
+  // Below 0 asks for a tree of any kind.
+  if(type<0||treeKind(p.x,p.y,p.h,id,terrainZ(p.x,p.y))==type)add(p.x,p.y);
  };
  if(layer==Wildlife){
   if(!zoo::enabled(type))return results;
@@ -75,7 +76,9 @@ API(guideScan) float* scan(int layer,int type,float x,float y,int start,int coun
    Fir p;if(firAt(i,j,p))tree(p,seed(i,j));
   }else if(layer==SmallBrush||layer==LargeBrush){
    woodland::Patch p;
-   if(woodland::patchAt(i,j,layer-SmallBrush,p,range,x,y,false)&&p.size>.05f&&p.rock==bool(type)&&!p.ore)
+   // 0 is a bush and 1 a bare rock. 2 to 4 are rocks with one copper, iron or
+   // quartz ore.
+   if(woodland::patchAt(i,j,layer-SmallBrush,p,range,x,y,false)&&p.size>.05f&&(type>1?p.rock&&p.ore==type-1:p.rock==bool(type)&&!p.ore))
     add(p.x,p.y,i,j);
   }else if(layer==Outcrops){
    float a,b,dx,dy;U id;
