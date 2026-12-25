@@ -49,7 +49,14 @@ for(const [k,v] of cells(600,0,32).entries())assert(Math.abs(v.z-m.elevation(600
 draw(60,-3560);const savanna=patch(60,-3560)
 assert(mean(savanna,'height')>mean(meadow,'height')*1.3,'savanna grass is tall')
 assert(mean(savanna,'dry')>mean(meadow,'dry')+.3,'and dry')
-assert(savanna[0].leaf[0]>savanna[0].leaf[1],'and golden');assert(meadow[0].leaf[1]>meadow[0].leaf[0],'a meadow is green')
+// One field is never one colour: straw on poor ground, green where it is good.
+const straw=v=>v.leaf[0]>v.leaf[1],share=list=>{const l=list.filter(v=>v.cover);return l.filter(straw).length/l.length}
+assert(meadow[0].leaf[1]>meadow[0].leaf[0],'a meadow is green')
+const span=()=>{const l=[];for(let j=0;j<256;j+=16)l.push(...cells(60,-3560+j,256));return l}
+const summer=share(span());season(1);draw(60,-3560);const winter=share(span());season(6);draw(60,-3560)
+assert(summer>.1&&summer<.8,'a savanna is part straw, part green '+summer);assert(winter>summer+.1&&winter<.97,'more straw in winter, never all of it '+winter)
+// Dead grass is straw and tan. Bright yellow has far less blue than red.
+season(11);draw();for(const v of span().filter(v=>v.cover&&straw(v)))assert(v.leaf[2]>.4*v.leaf[0],'no bright yellow '+v.leaf);season(6);draw(60,-3560)
 // The distance sees the same field in wider cells.
 const wide=patch(60,-3560,4,16)
 for(const key of ['height','cover','dry'])assert(Math.abs(mean(wide,key)-mean(savanna,key))<.22,key+' agrees at a distance')
@@ -74,6 +81,8 @@ assert(m.edit(660,8,6,44));assert.equal(here(660,8),0,'cleared ground stays clea
 // The hoe finds clumps where the field stands.
 m.swardLive(1);const found=()=>{const a=new Float32Array(m.memory.buffer,m.rootSites(605,5,0),1+768*8);return Array.from({length:a[0]},(_,k)=>a.slice(1+k*8,9+k*8)).filter(v=>v[0]===6)}
 assert(found().length>3,'clumps for the hoe');m.swardLive(0)
+// A game trims it, and the engine's own tufts follow the same two numbers.
+{draw();const whole=draw().count;m.swardTrim(.5,.3);draw();const less=draw().count;m.swardTrim(1,1);draw();assert(less<whole,'a game thins the tufts');assert.equal(draw().count,whole,'and they come back')}
 // The page: where someone went, the field lies flat, then stands up again.
 let stored=null
 const box={},store={getItem:()=>stored,setItem(k,v){stored=v},removeItem(){stored=null}}
