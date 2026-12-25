@@ -85,13 +85,13 @@ globalThis.shadowMaps=(gl,m,small)=>{
  })
  const cameraRows=new Float32Array(12),slopes=new Float32Array(6)
  const lampSlots=new Int32Array(16),held=Array(slots).fill(null)
- let version=0,frame=0,scenery=0,lastFar=-99,view
+ let version=0,frame=0,scenery=0,lastFar=-99,view,casts=0,flash,folk=false,lately=0
  function sync(){
   let changed=0
   for(let i=0;i<7;i++){
    const [start,count,stamp]=table.subarray(3*i,3*i+3),p=parts[i]
    if(p.stamp===stamp)continue
-   p.stamp=stamp;p.size=count;changed|=1<<i
+   p.stamp=stamp;p.size=count;changed|=1<<i;casts++
    if(!count)continue
    gl.bindBuffer(gl.ARRAY_BUFFER,p.buffer)
    gl.bufferData(gl.ARRAY_BUFFER,points(),gl.DYNAMIC_DRAW,start*12,count*12)
@@ -102,15 +102,15 @@ globalThis.shadowMaps=(gl,m,small)=>{
   view??=gl.getParameter(gl.VIEWPORT)
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.useProgram(use)
  }
- function drawSun(i,s,layers){
-  const v=views[i],span=v.span*(i===2?s.zoom:1),texel=span/size,z=Math.round(s.ground)
+ function drawSun(i,s,layers,v=views[i],fb=frames[i]){
+  const span=v.span*(i===2?s.zoom:1),texel=span/size,z=Math.round(s.ground)
   // Snap to whole texels in the sun's own plane. Edges then stay put
   // when the map follows the player.
   const snap=n=>Math.round(n/texel)*texel
   v.x=(snap(s.x*s.east-s.slope[0]*z)+s.slope[0]*z)/s.east
   v.y=snap(s.y-s.slope[1]*z)+s.slope[1]*z
   v.z=z;v.slope=[...s.slope];v.wide=span;v.live=true
-  open(frames[i],sun.program)
+  open(fb,sun.program)
   gl.viewport(0,0,size,size);gl.clear(gl.DEPTH_BUFFER_BIT)
   gl.uniform2f(sun.slope,...v.slope);gl.uniform2f(sun.zoom,2/span,1/v.tall)
   gl.uniform1i(sun.crowns,9);gl.uniform1i(sun.cards,0);gl.uniform1i(sun.skipWater,0)
@@ -177,6 +177,38 @@ globalThis.shadowMaps=(gl,m,small)=>{
   }
   return changed
  }
+ // The shadows of a flash, thrown by the same silhouettes as those of the sun,
+ // so light that comes in at a window falls where the window lets it. The map
+ // exists only once a flash has been near. `slope` is how far the light moves
+ // sideways for each metre that it climbs.
+ function flashlight(s){
+  if(!s.close||s.slope.some(n=>!Number.isFinite(n))||Math.hypot(...s.slope)>9)return null
+  lately=frame;if(!folk){folk=true;m.flashFolk?.(1)}
+  if(!flash){
+   const texture=gl.createTexture()
+   gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture)
+   gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.DEPTH_COMPONENT16,size,size,1)
+   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+   gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_COMPARE_FUNC,gl.LESS)
+   for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D_ARRAY,f,gl.LINEAR)
+   for(const a of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D_ARRAY,a,gl.CLAMP_TO_EDGE)
+   gl.bindTexture(gl.TEXTURE_2D_ARRAY,null)
+   const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb)
+   gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,texture,0,0)
+   flash={texture,fb,v:{span:40,tall:128}}
+  }
+  const v=flash.v,z=s.ground
+  const shift=v.live?Math.hypot((s.x-v.x)*s.east-(z-v.z)*v.slope[0],s.y-v.y-(z-v.z)*v.slope[1]):1e9
+  const turn=v.live?Math.hypot(s.slope[0]-v.slope[0],s.slope[1]-v.slope[1])/(1+s.slope[0]**2+s.slope[1]**2):1
+  if(shift>3||turn>.0012||flash.casts!==casts||flash.city!==s.city?.stamp||flash.trees!==s.trees?.stamp){
+   const kept=view;view=null
+   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.GEQUAL);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST)
+   drawSun(0,s,null,v,flash.fb)
+   gl.viewport(...view);view=kept
+   Object.assign(flash,{casts,city:s.city?.stamp,trees:s.trees?.stamp})
+  }
+  return {texture:flash.texture,frame:[(s.x-v.x)*s.east,s.y-v.y,s.z-v.z,1/v.wide],tilt:v.slope,texel:v.wide/size,tall:1/(2*v.tall)}
+ }
  function lamplight(list,changed){
   lampSlots.fill(-1)
   if(changed&63)for(const h of held)if(h)h.old=true
@@ -198,10 +230,11 @@ globalThis.shadowMaps=(gl,m,small)=>{
  }
  return {
   sunUnit:SUN,lampUnit:LAMPS,tile,slots,size,views,cameraRows,slopes,lampSlots,
-  get version(){return version},
+  get version(){return version},flash:flashlight,
   // Returns to the caller's framebuffer state only when something drew.
   update(s,layers,fresh,lamps,program){
    frame++
+   if(folk&&frame-lately>30){folk=false;m.flashFolk?.(0)}
    gl.activeTexture(gl.TEXTURE15)
    const changed=sunlight(s,layers,fresh)
    lamplight(lamps,changed|(s.rockStamp!==this.rockStamp?1:0))

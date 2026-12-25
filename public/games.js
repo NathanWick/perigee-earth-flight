@@ -256,7 +256,7 @@ const games=globalThis.games=(()=>{
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
-  if(game.event)travelTo(game.event)
+  if(game.event)travelTo(game.event,game.scene?.town)
   const from=game.place&&{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}
   if(from){goTo(game.place.at,(game.place.facing||0)*Math.PI/180);plan.spots=Object.fromEntries(Object.entries(game.spots||{}).map(([k,p])=>[k,alpine.local({lat:p[0]*Math.PI/180,lon:p[1]*Math.PI/180})]))}
   if(landOf(game))goTo(blankMiddle,0)
@@ -299,7 +299,10 @@ const games=globalThis.games=(()=>{
   return true
  }
  // A simulation takes the player to where and when it happened.
- function travelTo(q){
+ function travelTo(q,town){
+  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
+  // A town of the scene stands before anybody looks at the place.
+  if(town&&globalThis.simWorld)globalThis.townsite?.open(town,alpine.local(s))
   goTo(q.at,s.yaw)
   Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
@@ -665,8 +668,9 @@ const games=globalThis.games=(()=>{
    if(hold.view&&!view){s.third=hold.camera.third;s.walkDistance=hold.camera.far}
    hold.view=view;hold.yaw=s.yaw;globalThis.vantage?.zoom?.(view?.lens)
    if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
+   if(view?.from==='seat'&&view.tilt!==undefined&&!run.mode?.camera)s.tilt=-view.tilt*Math.PI/180
   }
-  offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump})
+  offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump,walk:!hold?.controls||['side','forward','roam'].some(k=>hold.controls[k])})
  }
  function enter(){
   apply()
@@ -830,6 +834,9 @@ const games=globalThis.games=(()=>{
   },
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
+  // Fire in the town of the scene.
+  burn:(share,over)=>globalThis.townsite?.burn(share,over),
   // The player's eyes. About as wide as the picture.
   view(){
    const [x,y]=alpine.local(s),lift=-s.tilt,c=Math.cos(lift),m=alpine.hydro()
@@ -980,7 +987,7 @@ const games=globalThis.games=(()=>{
    if(a.def.person===undefined||a.gone||a.holder?.def.inside)continue
    const v=Math.hypot(a.v[0],a.v[1]),tall=a.def.size;a.pace=(a.pace||0)+(Math.min(1,v/2.45/tall)-(a.pace||0))*(1-Math.exp(-16*dt));a.steps=((a.steps||0)+dt*v*4.25/tall)%(2*Math.PI)
    a.flat=Math.max(0,Math.min(1.54,(a.flat||0)+(a.aloft?6:-2)*dt))
-   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.pace})
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.def.pose&&a.pace<.05?gameCheck.poses.indexOf(a.def.pose)+2:a.pace})
   }
   return list
  }
@@ -991,7 +998,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>beamRows().concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -1086,7 +1093,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();globalThis.forces?.calm()}
+  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)

@@ -157,4 +157,28 @@ void piece(V origin,const float *q){
   coach::sheet(g.at(-.22f,-.13f,0),g.at(.2f,-.16f,.03f),g.at(.13f,.15f,-.02f),g.at(-.12f,.12f,.03f),u,paint);
  }
 }
+// The solid parts of what a game put here stand in the light like the houses.
+// A number for all that are near tells when their shadows have to move.
+bool shades(const float *q){return q[0]>=modelPart&&q[0]!=20&&sq(q[1]-X)+sq(q[2]-Y)<sq(57);}
+U shadeKey(){
+ U key=0;
+ for(int i=0;i<int(pieceRow[0])&&i<pieceMost;i++){
+  const float *q=pieceRow+1+20*i;
+  if(!shades(q))continue;
+  U k=U(q[0])+U(q[13]*64)*31+U(q[14]*64)*1009+U(q[15]*64)*9176;
+  // Whole centimetres and degrees, so that what only trembles stays put.
+  for(int j=1;j<10;j++)k=hash(k*31u+U(fl(q[j]*(j<4?50.f:40.f))));
+  key+=k;
+ }
+ return key;
+}
+void castPieces(){
+ for(int i=0;i<int(pieceRow[0])&&i<pieceMost;i++){
+  const float *q=pieceRow+1+20*i;
+  if(!shades(q))continue;
+  LocalRig rig;space({q[1],q[2],q[3]},0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
+  Supple soft;supple=false;
+  part(pos(0,0,0),q);
+ }
+}
 }

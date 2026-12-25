@@ -885,7 +885,7 @@ globalThis.worldEvents=(()=>{
    // Whatever explodes makes the same wind and the same heat, by its size.
    // A cone that rises out of the ground is slower than a bomb or a rock.
    // forge.js fells the forest by the same sizes (windOf).
-   q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt})?.id
+   q.wave=globalThis.shockwave?.add({x,y,r:kind===3?r*.45:r,burst:q.burst||0,rate:speed,age:q.time-dt,clock:q.clock&&(()=>event&&sites().includes(q)?q.time:null)})?.id
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }

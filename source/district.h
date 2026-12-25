@@ -93,7 +93,7 @@ struct LakeBank {
 Layer survey(float x,float y){
  LakeBank lake;
  Layer l;float axis=99999;
- if(!ready||blank::kind||ab(x)<500&&ab(y)<350)return l;
+ if(!ready||blank::kind||ab(x)<500&&ab(y)<350||quarter::near(x,y))return l;
  const U *table=bytes+4+5*bytes[0],*refs=table+3*bytes[1];
  for(int layer=0;layer<2;layer++){
   if(layer&&(x< -90200||x>41050||y< -41050||y>90200))break;
