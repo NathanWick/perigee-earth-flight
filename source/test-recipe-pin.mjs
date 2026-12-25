@@ -17,7 +17,7 @@ const stub=()=>({children:[],dataset:{},hidden:true,append(...c){this.children.p
 const env={m,gems:Object.keys(goods).filter(k=>goods[k].found),s:{walk:true,feet:NaN,body:0,h:2},place:[0,0],pack,drops,notes,
  $:stub,document:{createElement:stub,body:{classList:{contains:()=>false}}},
  playerSettings:{get:k=>saved.get(k)??null,set:(k,v)=>saved.set(k,v)},
- kit:{has:k=>goods[k].kept?goods[k].kept.count():pack[k]||0,lying:k=>drops[k],open(){},
+ kit:{has:k=>goods[k]?.kept?goods[k].kept.count():pack[k]||0,lying:k=>drops[k],open(){},
   recipe:key=>key==='campfire'?{key,name:'Campfire',ways:campfire}:(r=>r&&{key,name:r.name,ways:[r.needs]})(recipes.find(r=>r.key===key))}}
 Object.assign(globalThis,{groundId:0,wayArrow:{draw:(p,rows)=>arrows.push(rows[0]),away:d=>Math.round(d)+' m'}})
 globalThis.now=0
@@ -39,7 +39,8 @@ function settle(){for(let i=0;i<4000;i++){globalThis.now+=160;pin.frame({});if(c
 
 // Nothing pinned costs nothing and shows nothing.
 pin.frame({});assert.equal(arrows.length,0)
-for(const r of [...recipes,{key:'campfire',needs:campfire.at(-1)}]){
+// What a repair takes depends on the tool in hand (test-tool-care.mjs).
+for(const r of [...recipes.filter(r=>!r.care?.mend),{key:'campfire',needs:campfire.at(-1)}]){
  for(const k in pack)delete pack[k]
  assert(pin.toggle(r.key));assert(pin.is(r.key));assert.equal(saved.get('pinnedRecipe'),r.key)
  const {rows,target,arrow}=settle()
@@ -52,6 +53,10 @@ for(const r of [...recipes,{key:'campfire',needs:campfire.at(-1)}]){
  pin.made('another');assert(pin.is(r.key));pin.made(r.key);assert.equal(pin.key,'')
 }
 for(const k in pack)delete pack[k]
+// Coins lie nowhere, so with only those missing there is no arrow.
+pin.toggle('pickDiamond');Object.assign(pack,{iron:4,Diamond:3,coins:10});globalThis.now+=200;pin.frame({})
+assert(!card().arrow);assert.equal(pin.ready,'');pack.coins=200;globalThis.now+=200;pin.frame({});assert.equal(pin.ready,'pickDiamond')
+pin.toggle('pickDiamond');for(const k in pack)delete pack[k]
 // The arrow leads to a tree that stands there, and to the next one when felled.
 pin.toggle('axe');let t=settle().target
 assert(m.treeNear(...t.at,.1),'a real tree');assert.equal(card().arrow.at()[2],m.elevation(...t.at))

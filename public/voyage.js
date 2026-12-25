@@ -82,7 +82,7 @@ globalThis.voyage=(()=>{
   return {player:s,keys,firstPerson,audio,selectedBody,pace,scale:gpuRender?.scale,
    hull:flightDeck.condition,seen:[...sightings],
    sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
-   modules:{pad:pad.stage,shipCabin:globalThis.shipCabin?.stage}}
+   modules:{pad:pad.stage,shipCabin:globalThis.shipCabin?.stage,markers:globalThis.waymarks?.stage}}
  }
  // Called after every drawn frame of play.
  function step(q,p){
@@ -166,6 +166,7 @@ globalThis.voyage=(()=>{
   skyTime.set(now.sky.utc,now.sky.speed,now.sky.follow,true);skyTime.figures=now.sky.figures
   if(now.modules.pad)pad.stage=now.modules.pad
   if(now.modules.shipCabin&&globalThis.shipCabin)shipCabin.stage=now.modules.shipCabin
+  if(now.modules.markers&&globalThis.waymarks)waymarks.stage=now.modules.markers
   audio=now.audio;soundIcon()
   if(now.scale)gpuRender.scale=now.scale
   resize();displays();draw()
