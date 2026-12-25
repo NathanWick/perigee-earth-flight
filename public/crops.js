@@ -68,6 +68,8 @@ globalThis.harvest=(()=>{
  // Bought or made, it goes to the first store that has room for its kind.
  const room=type=>sources.find(s=>s.add&&(s.room?.(type)??true))
  const add=(type,n)=>!!room(type)?.add(type,n)
+ // Where one stands ripe, for whoever has to go and pick it.
+ const near=type=>sources.map(s=>s.near?.(type)).find(Boolean)
  const byField=field=>cropList.findIndex((c,i)=>more(i).field===field)
  const art=type=>more(type).picture?'<svg viewBox="0 0 48 48">'+more(type).picture+'</svg>':globalThis.garden?.packetArt?.(type)
  function use(type){
@@ -85,6 +87,6 @@ globalThis.harvest=(()=>{
  // A harvest is goods like any other: it can be sold, and a recipe can ask for
  // it. What took longer to grow is worth more.
  cropList.forEach(([name,days],type)=>globalThis.makings?.join(name,{name,one:name.toLowerCase(),worth:1+Math.round(days/25),shelf:'Harvest',tray:cropGroups.find(g=>g[1].includes(type))?.[0],art:()=>art(type),
-  kept:{count:()=>count(type),room:()=>!!room(type),add:n=>add(type,n),take(n){while(n-->0&&take(type));}}}))
- return {join:s=>{sources.push(s)},count,take,add,use,foods,art,more,byField}
+  kept:{near:()=>near(type),count:()=>count(type),room:()=>!!room(type),add:n=>add(type,n),take(n){while(n-->0&&take(type));}}}))
+ return {join:s=>{sources.push(s)},near,count,take,add,use,foods,art,more,byField}
 })()
