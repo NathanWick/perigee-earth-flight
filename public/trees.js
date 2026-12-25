@@ -561,8 +561,21 @@ globalThis.treeline=(()=>{
   // A tree that something pressed down lies with its top the way it is turned.
   // Its slope shares a slot with the snow (lay in source/stand.h).
   bool lies(){return siteD.x>=4.;}
-  float snowed(){return lies()?floor((siteD.x-4.)*.5)/15.:siteD.x;}
-  float slant(){float v=siteD.x-4.;return ((v-2.*floor(v*.5))/1.9-.5)*1.2;}
+  float slot(){return mod(siteD.x-4.,64.);}
+  float snowed(){return lies()?floor(slot()*.5)/15.:siteD.x;}
+  // One that a blast has only just thrown over stands until the front gets
+  // there: 0 upright, 1 on the ground. Two rows per blast: place, height of the
+  // burst and size of the crater, then its age.
+  uniform int blows;uniform vec4 blow[16];
+  float down(){
+   if(siteD.x<68.||blows==0)return 1.;
+   float t=-1e9;vec3 foot=stem();
+   for(int i=0;i<blows;i++){vec4 b=blow[2*i];float d=length(vec3(foot.xy-b.xy,b.z));if(d<8.4*b.w)t=max(t,blow[2*i+1].x-d/343.);}
+   if(t<-1e8)return 1.;
+   t=clamp((t-.5*fract(siteB.w*7.))/(1.1+.035*siteA.w),0.,1.);return t*t*(.8+.2*t);
+  }
+  // The slope of its trunk: against the land at rest, steeper on the way down.
+  float slant(float fell){float v=slot(),e=((v-2.*floor(v*.5))/1.9-.5)*1.2;return fell<1.?tan(mix(1.5,atan(e),fell)):e;}
   vec3 laid(vec3 v,vec2 d,float e){float l=inversesqrt(1.+e*e),a=dot(v.xy,d);return vec3(v.xy+d*(a*(e*l-1.)+v.z*l),v.z*e*l-a*l);}
   float gust(vec2 at){return .62+.38*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
   // The whole trunk leans with the wind, more towards the top.
@@ -619,10 +632,10 @@ globalThis.treeline=(()=>{
    float flex=float(trait.x)/255.,phase=float(trait.y)*.0246+siteB.w;
    if(!posed&&lies()){
     // Branches are crushed against the slope, and the trunk rests on it.
-    vec2 d=vec2(c,s);float e=slant(),thick=stemShape.z*siteC.y*h;
+    vec2 d=vec2(c,s);float fell=down(),e=slant(fell),thick=stemShape.z*siteC.y*h;
     p=laid(p,d,e);n=laid(n,d,e);
-    float soil=dot(p.xy,d)*e,over=p.z-soil;
-    p.z=soil+(trunk?over+.7*thick:over*(over>0.?.3:.06)+.4*thick);
+    float soil=dot(p.xy,d)*e,over=p.z-soil,rests=soil+(trunk?over+.7*thick:over*(over>0.?.3:.06)+.4*thick);
+    p.z=fell<1.?mix(p.z,rests,smoothstep(.75,1.,fell)):rests;
    }else if(!posed||fallen.x<.5){
     p+=lean(up);
     float t=wind.w,power=.25+wind.z;
@@ -798,11 +811,11 @@ globalThis.treeline=(()=>{
     p+=lean(clamp(p.z/h,0.,1.));p.x*=eastRatio;
     if(lies()){
      // The side view of the tree, turned about the trunk to face the eye.
-     vec2 d=vec2(cos(siteB.w),sin(siteB.w));float e=slant();vec3 along=laid(vec3(0.,0.,1.),d,e),low=laid(vec3(d,0.),d,e),side=vec3(-d.y,d.x,0.);
+     vec2 d=vec2(cos(siteB.w),sin(siteB.w));float fell=down(),e=slant(fell);vec3 along=laid(vec3(0.,0.,1.),d,e),low=laid(vec3(d,0.),d,e),side=vec3(-d.y,d.x,0.);
      to=-normalize(base+along*h*ext.z);right=normalize(cross(along,to)+side*1e-4);up=along;to=cross(right,up);
      az=atan(dot(to,side),dot(to,low))/6.2831853*8.;a=floor(az);frame=vec4(mod(a,8.),mod(a+1.,8.),0.,0.);mixing=vec2(smoothstep(.15,.85,az-a),0.);
      float wide=ext.x*siteC.x*h,flat2=mix(1.,.3,abs(right.z));
-     p=along*(h*ext.z+at.y*ext.y*h)+right*at.x*wide*flat2;p.z+=.03*h+abs(right.z)*wide*.26;p.x*=eastRatio;
+     p=along*(h*ext.z+at.y*ext.y*h)+right*at.x*wide*flat2;p.z+=fell*(.03*h+abs(right.z)*wide*.26);p.x*=eastRatio;
     }
     vec3 ray=base+p,heart=base+vec3(0.,0.,h*.5);glow_=fires(heart);mist_=mist(heart);right_=right;up_=up;front_=to;
     leaf_=siteB.rgb/255.;bark_=tint(siteD.z);snow_=snowed();
@@ -1263,6 +1276,14 @@ globalThis.treeline=(()=>{
    gl.uniform1i(at('leaves'),LEAVES);gl.uniform1i(at('barks'),BARK);gl.uniform1i(at('cards'),CARDS)
    gl.uniform4fv(at('wind'),u.wind);gl.uniform1f(at('pixels'),u.pixels)
    gl.uniform1i(at('shocks'),u.shocks||0);if(u.shocks)gl.uniform4fv(at('shock[0]'),u.shock)
+   fronts(use,u.camera[0],u.camera[1],u.east)
+  }
+  // Every blast that still travels, whether or not it bends anything here.
+  const blow=new Float32Array(64)
+  function fronts(use,x,y,east=1){
+   const list=globalThis.shockwave?.waves||[]
+   list.forEach((w,i)=>blow.set([(w.x-x)*east,w.y-y,w.burst,w.r,w.age,0,0,0],8*i))
+   gl.uniform1i(use.at('blows'),list.length);if(list.length)gl.uniform4fv(use.at('blow[0]'),blow)
   }
   function crownPose(use,c,o){
    gl.uniform1i(use.at('posed'),1)
@@ -1397,8 +1418,8 @@ globalThis.treeline=(()=>{
   // The closest map takes real models, the wider ones pictures that face the sun.
   function cast(level,v,east){
    const push=Math.hypot(...v.slope),reach=v.wide*.71+(level<1?30:60)*(1+push)
-   const begin=({program,at})=>{
-    gl.useProgram(program)
+   const begin=use=>{
+    const {program,at}=use;gl.useProgram(program);fronts(use,v.x,v.y,east)
     gl.uniform2f(at('corner'),0,0);gl.uniform1f(at('eastRatio'),east);gl.uniform1f(at('cameraZ'),v.z);gl.uniform4f(at('wind'),0,0,0,0)
     gl.uniform2f(at('slope'),...v.slope);gl.uniform2f(at('zoom'),2/v.wide,1/v.tall)
    }
@@ -1420,6 +1441,11 @@ globalThis.treeline=(()=>{
   const self={draw,lay,boles,cast,outline,tend,stats,bark:BARK,barkSheet:grain,models,squares,
    // Falling trees move their shadow every frame.
    get stamp(){
+    // So does a wood while the front of a blast goes through it.
+    if(view)for(const w of globalThis.shockwave?.waves||[]){
+     const d=w.age*343-Math.hypot(w.x-view.camera[0],w.y-view.camera[1])
+     if(d>-400&&d<2000){stamp++;break}
+    }
     const n=m.standCrownCount();if(n){const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36);let k=n;for(let i=0;i<n;i++)if(c[i*36+28]>0)k=k*31+c[i*36+19]*4096+c[i*36+24]*64+c[i*36+31]|0;if(k!==poseKey){poseKey=k;stamp++}}
     return stamp
    }}

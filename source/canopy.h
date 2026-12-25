@@ -73,11 +73,17 @@ V leafBase(int kind,U id){
  constexpr U palette[]={0x78a13d,0xb9b64c,0x3e7135,0x668947,0xcf602f,0x456c35};
  return rgb(palette[kind-10])*(.82f+.37f*rand1(id+39));
 }
+// Leaves of a tree that broke or came down turn brown, each at its own pace.
+float pace(U id){return .75f+.5f*rand1(id+611);}
+V withering(V leaf,U id,float days){
+ return days<=0?leaf:mix(leaf,mix(rgb(0x7d5a33),rgb(0x9a7440),rand1(id+612)),.9f*sm(1.5f,9,days));
+}
 V treeLeaf(int kind,U id,float x,float y,float z){
  if(walkTrees::baking)return {4096,4096,4096};
  V base=leafBase(kind,id);
  if(climate::enabled&&(kind==6||kind==14))base=mix(base,rgb(0x427835),.78f);
- return succession::foliage(base,id,x,y,z,succession::Tree,kind);
+ base=succession::foliage(base,id,x,y,z,succession::Tree,kind);
+ return history::quiet()?base:withering(base,id,history::tree(x,y).withered*pace(id));
 }
 void canopy(int kind,float x,float y,float z,float ht,float d,U site,bool stump,float transition,U id,float turn){
  // The shape may come from a shared model. Colour belongs to the site.
