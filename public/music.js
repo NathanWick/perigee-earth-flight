@@ -81,7 +81,7 @@ globalThis.music=(()=>{
  let mood='',wanted='',since=0
  // Where the music is: the bar and the eight bars it belongs to, and how
  // many of those are left before it rests.
- let bar=0,barAt=0,verse=0,left=0,form='air',singer=0,resting=false,held=[],home=false
+ let bar=0,barAt=0,verse=0,left=0,form='air',singer=0,resting=false,held=[],home=false,entering=false
  let fear=0,peak=0,lastAt=0,shake=0,bass=0,shine=0,beat=0,count=0,silent=false
  let next=0,swing=0,pattern=0,ticking=null,away=0,fuse=0,runs=0
  let deep,rings=0,struck=0,feel,told={},said={}
@@ -148,7 +148,7 @@ globalThis.music=(()=>{
   // Bowed and sung notes need a moment to speak, so they begin early.
   if(m.pad)hold(m,mode,Math.max(device.currentTime+.02,at-.5),len)
   if(m.low&&b%4===0)note('drone',mode.home===67?31:40,at,m.low*m.level,calm)
-  if(m.grumble&&(b===0||m.grumble>.7&&b===4))note('grumble',mode.home===67?31:b?35:40,at+between(0,.3),m.grumble*m.level,calm)
+  if(m.grumble&&(b===0||entering||m.grumble>.7&&b===4))note('grumble',mode.home===67?31:b?35:40,at+between(0,.3),m.grumble*m.level,calm)
   const root=degree(mode,mode.under[b],-2),chord=[...chordOf(mode,b,-2),...chordOf(mode,b,-1),...chordOf(mode,b,0)].map(p=>root<48?p:p-12)
   if(m.harp)for(const [t,step] of figures[m.harp]){
    // A hand leaves some strings out, and none of them sounds like the last.
@@ -163,6 +163,7 @@ globalThis.music=(()=>{
    for(const [t,d,beats] of tune[home?'theme':form][b])note(voice,degree(mode,d,octaves),at+t*beat-(voice==='cello'?.1:.05)+soft(),m.level*(t?between(.8,.92):1),calm,beats*beat*.96)
   }
   tock(m,at,b)
+  entering=false
  }
  // The clock keeps the beat of the music. It is there for a few bars, then
  // gone for a while, and comes back another way.
@@ -195,7 +196,7 @@ globalThis.music=(()=>{
    else if(resting&&m.soon)barAt=now+m.soon
    else if(resting)barAt=Math.min(barAt,now+between(10,25))
    if(!resting&&left)left=Math.max(left,2)
-   singer=0;mood=name
+   singer=0;mood=name;entering=true
   }
   // Tension takes the calm away. Nothing new starts underneath it.
   if(fear>.3){if(held.length)release(now);barAt=Math.max(barAt,now+1);return}
