@@ -24,6 +24,12 @@ float localOffset(float x,float y){
  return mix(mix(at(i,j).dz,at(i+1,j).dz,x-i),mix(at(i,j+1).dz,at(i+1,j+1).dz,x-i),y-j);
 }
 float offset(float x,float y){return regions::offset(x,y)+localOffset(x,y);}
+// A fill buries the old river, lake or sea under it. The survey still
+// knows their outline, but this ground is ordinary soil now.
+bool filled(float x,float y){
+ float dz=offset(x,y);
+ return dz>.05f&&(land(x,y)>=.93f||baseTerrain(x,y)+dz>.3f);
+}
 }
 #include "strata.h"
 float terrainZ(float x,float y){return strata::ground(x,y);}
@@ -32,6 +38,11 @@ API(soilChange) float soilChange(float x,float y){return sculpt::offset(x,y);}
 API(regionBed) float regionBed(float x,float y){return baseTerrain(x,y)+sculpt::offset(x,y);}
 extern "C" int modified(int,int);
 namespace sculpt {
+// Open banks and dry land take a hand tool. The bed of a river, lake or sea
+// does not, until a fill buries it.
+bool dry(float x,float y){return land(x,y)>=.93f&&shoreDistance(x,y)>=-1.5f;}
+// 0 on land, 1 where a fill buries the bed, 2 on the bed itself.
+API(waterBed) int waterBed(float x,float y){return dry(x,y)?0:filled(x,y)?1:2;}
 // A preview uses the same pending-node plan as the actual edit. The
 // unchanged perimeter closes the interpolated volume at the brush rim.
 API(tilled) int worked(int x,int y){
@@ -67,11 +78,18 @@ int brush(int x,int y,int cm,int id,bool preview=false){
  if(plow){mode=3;r=hoe?0:3;}
  if(id==38)r=3;
  if(id==37)r=10; // Wide aerial backfill only restores missing soil.
+ // Only a stroke centred on a buried bed may work the rest of it, so a
+ // saved stroke on the old bank still replays exactly as it was cut.
+ // Rock columns there are measured from the old waterline, not from the bed
+ // that people stand on, so the scoops themselves go on down through the fill.
+ bool buried=false;
  if(hand){
-  if((cm!=-35&&cm!=-50&&cm!=35&&cm!=50)||land(x,y)<.93f||shoreDistance(x,y)<-1.5f)return 0;
+  if(cm!=-35&&cm!=-50&&cm!=35&&cm!=50)return 0;
+  buried=!dry(x,y);
+  if(buried&&!filled(x,y))return 0;
   if(modified(x,y)||modified(x-1,y)||modified(x,y-1)||modified(x-1,y-1))return 0;
   float dz=at(x,y).dz;
-  if(cm<0&&(dz<=-2.999f||strata::cut(x,y)||rockCover(x,y)<=0))
+  if(cm<0&&((dz<=-2.999f&&!buried)||strata::cut(x,y)||rockCover(x,y)<=0))
    return preview?0:strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,33);
   if(cm>0&&strata::cut(x,y))
    return preview?0:strata::excavate(x,y,int(fl(terrainZ(x,y)*100+.5f))+cm,35);
@@ -87,7 +105,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
    d=root(sq(i-x-centre)+sq(j-y-centre))/(trench*.5f);
   }
   if(d>=1||modified(i,j)||modified(i-1,j)||modified(i,j-1)||modified(i-1,j-1))continue;
-  if(hand&&(land(i,j)<.93f||shoreDistance(i,j)<-1.5f))continue;
+  if(hand&&!dry(i,j)&&!(buried&&filled(i,j)))continue;
   float b=baseTerrain(i,j)+regions::offset(i,j),old=at(i,j).dz,h=b+old;
   float delta=mode==0?1.2f:-1.2f;
   if(mode==2){
@@ -112,7 +130,7 @@ int brush(int x,int y,int cm,int id,bool preview=false){
    // A boot-width flat centre, rounded shoulders and shallow scoops.
    // Older backfill strokes stop at the base soil line. Fill can raise it.
    float next=old+cm*.01f*(1-sm(.34f,.91f,d));
-   dz=id==38?mn(90,next):cm<0?mn(old,mx(-3,next)):mx(old,mn(0,next));
+   dz=id==38?mn(90,next):cm<0?mn(old,mx(buried?-60:-3,next)):mx(old,mn(0,next));
    if(cm<0&&rockCover(i,j)<=0)continue;
   }
   if(!plow&&ab(dz-old)<.0001f)continue;
