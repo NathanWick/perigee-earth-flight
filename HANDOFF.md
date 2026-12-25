@@ -101,6 +101,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Rock in a dry bed: every closed patch of ground in the river looks like a wall to `split`. `alone` in `source/backwater.h` checks whether there is only one. If not, `barrier` (`source/dam-chain.h`) finds the wall that really parts the river, and only that wall's shores count. Before this, a rock below a dam could be taken for the dam, and the whole river came back. Blocks in a dried bed lose the old river like the ground around them (`sunk` in drainage.h). That loss is taken at the metre points, where the solver knows its water: taken between them it left a film all over the bed. Test: `source/test-dry-bed.mjs`. Not changed: a hole dug below the old bed still holds water up to that bed.
 - Overhead pages: a stroke marks the pages it touches as wrong, not just old. A wrong page is painted first, and cleared after 120 ms so the mesh shows. Before this, a page with the old river stayed blue on top of a new dam. `detailShape` in `source/overhead.h` tells wrong pages from pages that only drift with light or season.
 
+## The drop pod
+
+- `public/drop-pod.js` owns it. While `s.pod` is set (`{body,lat,lon,yaw,h,…}`, where the ship waits), the pilot's own craft is the pod, flying as `s` or parked as `s.ship`, so landing, boarding, recalling and trips need no second kind of craft. Docking clears `s.pod`.
+- `dropPod.step` runs in `advance` in `physics.js`: 3.4 s of falling clear, then the ordinary guided landing (`auto` with `fast`), and `up` for the way back. Steering or thrust takes over in both. Flown by hand within 260 m of the ship, it docks.
+- From another planet `back` starts the trip first (`arriving`), then climbs.
+- The shape is built in code (`model()`, the same 16 bytes a corner as `hull.bin`) and stands on the ship's legs. It is drawn in four places: `scene.js` in orbit (also the waiting ship, up to 40 km), `alpine.js` near the ground, `spaceship()` in the engine for software drawing and shadows (`dropPod(first,size)`), and `sketch` without a flight renderer. The engine's hull buffer holds 140,000 corners for both.
+- The ship's place is not in a save. `remember` and `recall` keep it in this tab's session storage, because another planet can load the page again. Friends see a normal ship.
+- Run `node source/test-drop-pod.mjs`.
+
 ## The parked ship is solid where it looks solid
 
 - `shipOutlines` in `public/universe.js` lists nine boxes (hull, wings, fins) and three legs with their links. The old 4.6 m pillar around the ship is gone, and so are its two copies in buggy.js. If the hull or the landing gear changes, change `shipBoxes` and `shipLegs` with it.

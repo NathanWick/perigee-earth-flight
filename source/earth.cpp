@@ -3183,6 +3183,10 @@ static float nozzleTilt,driveGlow;
 API(vectorDrive) void vectorDrive(float angle,float power){
  nozzleTilt=angle;driveGlow=power;
 }
+// The player's own craft may be the drop pod. Its hull lies behind the ship's
+// in `craft`. Friends always arrive in the ship. See public/drop-pod.js.
+static int podFirst,podCount;
+API(dropPod) void dropPod(int first,int size){podFirst=first;podCount=first+size<=140000?size:0;}
 void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false,float altitude=0,float *flightPose=nullptr){
  float d=root(sq(x-X)+sq(y-Y));
  if(d>1600||(!shadowPass&&!visible({x,y,z},12)))return;
@@ -3225,10 +3229,12 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
  float open=chase||guest?0:grove::pilot[16];
  cockpit::Bay bay(base,r,f,u,open);
  if(open>0)bay.interior();
+ const bool pod=!guest&&podCount;
+ const int from=pod?podFirst:0,till=pod?podFirst+podCount:nHull;
  bool parked=quick&&!gpu&&!chase&&!shadowPass&&!open;
- if(parked&&bodyCount==nHull&&lastHeading==a&&ab(lastWet-wet)<.05f&&
+ if(parked&&bodyCount==till&&lastHeading==a&&ab(lastWet-wet)<.05f&&
     dot(lastLight-sun,lastLight-sun)<.0001f&&dot(lastEye-base,lastEye-base)<9){
-  for(int i=0;i+2<nHull;i+=3){
+  for(int i=from;i+2<till;i+=3){
    if(craft[i].gear)continue;
    auto p=body+i;
    tri(projectRay(base+p[0].p),projectRay(base+p[1].p),projectRay(base+p[2].p),p[0].c,p[1].c,p[2].c);
@@ -3243,8 +3249,8 @@ void spaceship(float x,float y,float z,float a,bool chase=false,bool guest=false
  auto point=[&](const Hull& v){
   return v.nozzle?(r*v.x+jetF*v.y+jetU*v.z)*.00025f+swivel:(r*v.x+f*v.y+u*v.z)*.00025f;
  };
- if(parked){bodyCount=nHull;lastEye=base;lastHeading=a;lastLight=sun;lastWet=wet;}
- for(int i=0;i+2<nHull;i+=3){
+ if(parked){bodyCount=till;lastEye=base;lastHeading=a;lastLight=sun;lastWet=wet;}
+ for(int i=from;i+2<till;i+=3){
   if(craft[i].gear)continue;
   if(open>0&&bay.cut(i))continue;
   if(shadowPass&&!chase){

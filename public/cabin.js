@@ -17,7 +17,7 @@ globalThis.shipCabin=(()=>{
   keys={};drag=null;joyX=joyY=0;flightTap=null
   releaseSteering()
  }
- let touch,viewTouch
+ let touch,viewTouch,podTouch
  function touchLabels(inside){
   if(typeof requestResize==="function")requestResize()
   if(!touch)return
@@ -32,10 +32,18 @@ globalThis.shipCabin=(()=>{
   touch.onclick=toggle
   viewTouch=document.createElement('button')
   viewTouch.textContent='View';viewTouch.onclick=switchView
-  $('touch').append(touch,viewTouch)
+  podTouch=document.createElement('button')
+  podTouch.className='podTouch';podTouch.hidden=true;podTouch.onclick=()=>dropPod.press()
+  $('touch').append(touch,viewTouch,podTouch)
   touchLabels(false)
  }
  function sync(){
+  if(podTouch){
+   const label=globalThis.dropPod?.label(s)||s.pod&&s.landed&&!s.walk,text=s.pod?'To ship':'Drop pod'
+   if(podTouch.hidden===!!label)podTouch.hidden=!label
+   if(podTouch.textContent!==text)podTouch.textContent=text
+   if(touch.hidden!==!!s.pod)touch.hidden=!!s.pod
+  }
   // Do not re-enter on the next boarding after an external warp, landing
   // request or world switch.
   if(host&&!active()){if(host===s&&!s.walk)firstPerson=!third;host=null;touchLabels(false)}
@@ -53,6 +61,7 @@ globalThis.shipCabin=(()=>{
    reset();host=null;firstPerson=!third;touchLabels(false)
    notify(s.steady?'At the helm · Speed kept · Thrust to take over':'At the helm · Manual controls');return
   }
+  if(s.pod&&!s.walk)return notify('The pod has no cabin · Return to your ship first')
   if(s.walk||s.trip||s.homing||s.exitHop||s.launch||s.auto)return notify('Board the ship and finish guidance first')
   host=s;third=!firstPerson;firstPerson=true;reset();touchLabels(true)
   adrift=s.v<highDrift(s)*.3;sped=adrift?0:s.v
