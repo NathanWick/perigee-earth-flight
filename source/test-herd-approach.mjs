@@ -8,7 +8,15 @@ c.set([1,-.6,-.42,.67,1,.45,-.6,-.42,.67],170)
 function approach(type,walking,charisma=0){
  m.charisma(charisma)
  m.resetWorld();m.seedVillage();m.territory(type)
- const x=c[150],y=c[151]
+ let x=c[150],y=c[151]
+ // Walk at the herd itself, wherever its round has taken it.
+ c.set([x,y-13,1.72,129.9,0,-1,1.235,1,0,0,0,0,1,0,1,0,0]);c[21]=m.walkHeight(x,y-13);c[129]=0;c[147]=type+1
+ m.prepareFrame(320,180,1,0);m.visualPass(1)
+ {
+  const f=new Float32Array(m.memory.buffer,m.trailTargets(),m.trailCount()*5),g=new Uint32Array(f.buffer,f.byteOffset,f.length),at=[]
+  for(let j=0;j<f.length;j+=5)if(g[j+1]===type)at.push([f[j+2],f[j+3]])
+  const near=at.filter(a=>Math.hypot(a[0]-x,a[1]-y)<20);if(near.length){x=near.reduce((s,a)=>s+a[0],0)/near.length;y=near.reduce((s,a)=>s+a[1],0)/near.length}
+ }
  const herd=new Map(),fled=new Set(),moved=new Set()
  for(let i=0;i<=55;i++){
   const camera=y-13+i*.3,feet=walking?camera:y-13

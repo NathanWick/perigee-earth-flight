@@ -10,7 +10,7 @@ const data=new Map()
 const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const els={},$=id=>els[id]??=stub()
 const lib=['physics','universe','wild','lives','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
- .replace('return {flush:save,attach','return {flush:save,actors:()=>actors,hurt,readAnimals,attach')
+ .replace('return {flush:save,attach','return {flush:save,actors:()=>actors,downed:id=>down.get(id)>clock,hurt,readAnimals,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 const engineClock=read('public/alpine.js','utf8').match(/ let clockStart=0\n function engineClock[\s\S]*?\n }\n/)[0]
 let wall=0
@@ -134,7 +134,7 @@ console.log(bold.size+' large kinds move at once when struck')
  const beds=new Float32Array(m.memory.buffer,m.cropData(),1+8*400),logs=new Float32Array(m.memory.buffer,m.stemData(),16)
  for(const what of ['one plant','a thick bed','a log']){
   s.time+=60;play(-3600,-3600,30)
-  const herd=near(-3600,-3600,60).filter(o=>o.type===2&&(o.k||1)>.75&&!hit.has(o.id)),o=herd[0];assert(o,'a bison for '+what);hit.add(o.id)
+  const herd=near(-3600,-3600,60).filter(o=>o.type===2&&(o.k||1)>.75&&!hit.has(o.id)&&!trail.downed(o.id)),o=herd[0];assert(o,'a bison for '+what);hit.add(o.id)
   if(what==='a log'){const z=m.terrainLevel(o.x,o.y);logs.set([o.x-3,o.y,z+.2,o.x+3,o.y,z+.2,.3,0x675832,4,0,0,0,0,0,0,0]);m.stemSize(1,1)}
   else{
    let n=0;for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)if(what!=='one plant'||!i&&!j){const x=o.x+.8*i,y=o.y+.8*j;beds.set([x,y,m.terrainLevel(x,y),.8,.6,0,0,0],1+8*n++)}
@@ -143,8 +143,9 @@ console.log(bold.size+' large kinds move at once when struck')
   frame(o.x+1.8,o.y)
   const row=plight(o.id);assert(row[25]===9,what+' is named: '+row[25])
   if(what==='one plant')assert(row[27]===12,'every way is open from a plant: '+row[27])
-  const from=trail.readAnimals(o.id)[0];trail.hurt(from,true,0);let far=0
-  for(let i=0;i<90;i++){frame(from.x+1.8,from.y);const v=trail.readAnimals(o.id)[0];if(!v){far=9;break}far=Math.max(far,Math.hypot(v.x-from.x,v.y-from.y))}
+  // Metres walked, as one that fights back leaps away and comes again.
+  const from=trail.readAnimals(o.id)[0];trail.hurt(from,true,0);let far=0,last=from
+  for(let i=0;i<90;i++){frame(from.x+1.8,from.y);const v=trail.readAnimals(o.id)[0];if(!v){far=9;break}far+=Math.hypot(v.x-last.x,v.y-last.y);last=v}
   assert(far>2,what+' held a struck animal: '+far)
   beds[0]=0;m.stemSize(0,1);play(-3600,-3600,3)
  }
@@ -153,7 +154,7 @@ console.log(bold.size+' large kinds move at once when struck')
 s.time+=60;play(-3600,-3600,30)
 // 3. A crew mate whose game stands still hands the animals back.
 joined=true
-const o=near(-3600,-3600,90).find(o=>o.type===2),row=[o.id,o.x,o.y,o.a,.5,0,0,1]
+const o=near(-3600,-3600,90).find(o=>o.type===2&&!trail.downed(o.id)),row=[o.id,o.x,o.y,o.a,.5,0,0,1]
 const mate=now=>peers.set('a',{at:now,ticked:peers.get('a')?.ticked??now,from:{},a:{7:50,20:[row]}})
 mate(performance.now());play(-3600,-3600,15)
 assert(Math.hypot(trail.readAnimals(o.id)[0].x-o.x,trail.readAnimals(o.id)[0].y-o.y)<.01,'a playing mate leads')
