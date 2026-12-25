@@ -38,16 +38,16 @@ for(const [k,list] of Object.entries({cut:gameCheck.person.cut,hat:gameCheck.per
 // A flat field without a picture. The storm of this stage comes over the farm
 // when the record says that it does.
 const steps=5
-function play(as,{storm=true,help}={}){
- const mode=tristate.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],plan=narration(tristate,mode),scene=copy(tristate.scene)
+function play(as,{storm=true,help,after,game=tristate,wind}={}){
+ const mode=game.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],plan=narration(game,mode),scene=copy(game.scene)
  plan.unseen=!!mode.camera
  // What games.js makes of a person or an animal: legs that carry it.
  for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people,d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags.includes('stock')?400:15})
  const blow=()=>storm&&run.vars.t>=108&&run.vars.t<128?[60,20,14]:null
- const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike(o,p){struck.push(o);return {at:p,r:300,begun:true,over:false,stop(){}}},wind:blow}
+ const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike(o,p){struck.push({...o});return {at:p,r:300,begun:true,over:false,stop(){}}},wind:wind||blow,cut:(o,p)=>{struck.push(o);if(p)player.p=[...p,1];return true}}
  let run;const cast=createCast(scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},7,plan)
- run=gameRun(tristate,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
- const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});help?.({run,cast,player})}}
+ run=gameRun(game,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
+ const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});after?.(steps/60);help?.({run,cast,player})}}
  return {run,cast,player,heard,struck,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
 }
 const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
@@ -72,6 +72,34 @@ const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
   if(t>=46&&t<60||t>=62&&t<85){const c=o.cast.whereIs('cellar');o.player.p=[c[0],c[1]+1,1]}
   if(t===90)near(o,'cellar','enter')}})
  b.until(200);assert.deepEqual([b.run.vars.saved,b.run.vars.loose,b.run.vars.caught],[6,2,0]);assert.equal(b.run.over.title,'Everyone answered')
+}
+
+// The bomb of 1953: the real wave reaches each thing when and as hard as it
+// did, the house falls, the shelter holds, and who stands up is knocked down.
+Function(file('shockwave'))()
+const nevada={...JSON.parse(own.nevada53),id:'nevada53'}
+{
+ const wrong=change=>{const g=copy(nevada);change(g.modes[2].rules[0].do[0]);return gameCheck.check(g,species).join('\n')}
+ assert.match(wrong(d=>{delete d.fuse}),/belong together/);assert.match(wrong(d=>{d.strike='meteor'}),/nuclear burst/)
+ const cut=change=>{const g=copy(nevada);change(g.modes[2].rules.flatMap(r=>r.do||[]).find(d=>d.cut));return gameCheck.check(g,species).join('\n')}
+ assert.match(cut(d=>{d.cut='1953-03-17T10:00Z'}),/later moment/);assert.match(cut(d=>{d.cut='1953-05-17T10:00Z'}),/later moment/);assert.match(cut(d=>{d.cut='soon'}),/later moment/)
+ assert.match(problems(g=>{delete g.event;g.rules.push({on:'beat',wait:3,do:[{cut:'1953-03-17T14:30Z'}]})}),/needs a simulation/)
+ const blast=as=>{
+  shockwave.clear();let lit=false
+  const set=nevada.modes.find(m=>m.id===as),t=play(as,{game:nevada,wind:(p,r)=>shockwave.passed(p[0],p[1],0,.3),after(dt){
+   const q=t.struck.find(o=>o.strike);if(!q)return
+   q.left??=q.fuse;q.left-=dt
+   if(q.left<=0&&!lit){lit=true;q.zero=t.run.vars.t;shockwave.add({x:q.p?.[0]||0,y:q.at[1],r:350,burst:q.high})}
+   shockwave.step({walk:false},dt)
+  }});return t
+ }
+ const w=blast('watch');w.until(44);assert(w.one('house')&&w.one('tower')&&!said(w).length);w.until(47)
+ assert(Math.abs(w.struck[0].zero-45)<=1,'the bomb goes off when the count is over');assert(w.one('singed')&&!w.one('tower'),'the paint burns before the wave comes')
+ w.until(52);assert(w.one('wreck')&&!w.one('house')&&!w.one('singed'),'the house falls');assert(w.one('flatcar')&&w.one('lying')&&w.one('plank'));assert(w.one('shelter')&&w.one('far'),'the shelter and the second house stand')
+ w.until(151);assert(w.struck.some(o=>o.cut));assert.equal(w.run.over.title,'17 March 1953')
+ const up=blast('trench');up.until(75);assert.equal(up.run.vars.fell,1);up.until(151);assert.equal(up.run.over.title,'You were on your feet')
+ const low=blast('trench');low.until(40);low.player.p=[...low.one('trench').p];low.run.hear('act',low.cast.about(low.one('trench'),{value:'down'}));low.cast.settle()
+ low.until(58);assert.equal(low.one('trench').held.length,10,'everybody is down in time');low.until(100);assert.equal(low.run.vars.fell,0,'the trench keeps the wave off');assert(!said(low).some(k=>['sergeant','private','reporter'].includes(k)));low.until(151);assert.equal(low.run.over.title,'17 March 1953')
 }
 
 // ---- The tables and the API -----------------------------------------------

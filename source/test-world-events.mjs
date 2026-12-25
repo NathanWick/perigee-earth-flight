@@ -563,5 +563,14 @@ for(let k=0;k<9;k++)for(const site of [dry,sea,wood]){
 }
 s.rain=0;quiet=false;reset();api.select(5);assert(cast(dry));advance(2);assert(s.eventStorm)
 assert(api.recall()&&!s.eventStorm&&!api.active,'a storm can be sent away')
+// A bomb with a height waits there for its fuse, without an aircraft, and has
+// a size between those of the menu.
+{
+ globalThis.ownWorld=true;reset();const holes=craters.length,q=api.stage({kind:'nuclear burst',x:dry[0],y:dry[1],kilotons:16,high:91,fuse:20})
+ assert(q&&!q.begun&&!q.over);assert(Math.abs(q.due-20)<.1)
+ assert(q.r>=350&&q.r<370,'16 kilotons: '+q.r)
+ advance(19);assert(!q.begun);advance(2);assert(q.begun&&!q.over)
+ assert.equal(craters.length,holes,'no crater');q.stop();assert(q.over&&!api.active,'called off with its cloud');delete globalThis.ownWorld
+}
 delete globalThis.godMode
 console.log('Quick casts, overlapping bursts, recall, grouped undo and starting anywhere passed')

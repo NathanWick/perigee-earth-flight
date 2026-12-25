@@ -154,6 +154,17 @@ globalThis.shockwave=(()=>{
  // The front that reached the player since the last call. Several steps can
  // pass between two frames.
  function take(){const hit=struck;struck=null;return hit}
+ // The hardest wind of a front that came by here in the last `span` seconds,
+ // [east, north, up], or null. The push itself lasts less than a second, so
+ // whoever looks only now and then, or on a slow computer, would miss it.
+ function passed(x,y,h=0,span=.3){
+  let best=null,top=0
+  for(const w of everything()){
+   const d=range(w,x,y,h),t=(w.age-d/speed)/(w.rate||1),wind=peak(w.r,d)
+   if(t>=0&&t<=span&&wind>top){top=wind;best=[wind*(x-w.x)/Math.max(1,d),wind*(y-w.y)/Math.max(1,d),0]}
+  }
+  return best
+ }
  // Whether air may be moving here now. Cheap enough to ask for every object.
  function near(x,y,h=0){
   for(const w of everything()){
@@ -215,5 +226,5 @@ globalThis.shockwave=(()=>{
   }
   return out.sort((a,b)=>b[0]-a[0]).slice(0,most).map(e=>e[1])
  }
- return {add,step,clear,crossed,carried,sweep,born,take,near,due,rings,bends,peak,shreds,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
+ return {add,step,clear,crossed,passed,carried,sweep,born,take,near,due,rings,bends,peak,shreds,push,reach,speed,linger,get active(){return waves.length>0},get waves(){return waves},get echoes(){return echoes}}
 })()

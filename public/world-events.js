@@ -435,14 +435,24 @@ globalThis.worldEvents=(()=>{
   show()
   return true
  }
+ // The size of any yield, between the five of the menu, and the nearest of them.
+ const tons=[15,100,1000,10000,50000],sizesOf=[350,650,1100,1800,2750]
+ function ofYield(kt){
+  const l=Math.log(kt),i=Math.max(0,Math.min(3,tons.findLastIndex(n=>n<=kt))),a=Math.log(tons[i]),f=(l-a)/(Math.log(tons[i+1])-a)
+  return {power:1+i+(f>.5?1:0),r:Math.round(sizesOf[i]*(sizesOf[i+1]/sizesOf[i])**f)}
+ }
  // A disaster that a game or a simulation asks for (forces.js): which one,
  // where and how strong. A meteor and a bomb take `fall` seconds to come down.
  // A storm may be told which way it goes, a tornado also how fast and how wide.
  // The rest is the same event a player can call, and it joins those that are
- // still going on. The answer is a handle on it.
- function stage({kind,x,y,power:strong=3,heading,pace:along=0,wide=1,life=0,fall=12,clock=null}){
+ // still going on. The answer is a handle on it. A bomb with a height, `high`,
+ // waits there for `fuse` seconds, on a tower or in the air, and no aircraft
+ // comes. `kilotons` gives it any size between those of the menu.
+ function stage({kind,x,y,power:strong=3,heading,pace:along=0,wide=1,life=0,fall=12,high=0,fuse=0,kilotons=0,clock=null}){
   const i=names.findIndex(n=>n.toLowerCase()===kind)
   if(i<0||s.trip)return null
+  const sized=i===1&&kilotons>0&&ofYield(kilotons)
+  if(sized)strong=sized.power
   const kept=[selected,power,speed,harm,realEntry]
   ;[selected,power,speed,harm,realEntry]=[i,strong,1,false,false]
   let q
@@ -453,8 +463,10 @@ globalThis.worldEvents=(()=>{
   if(!q)return null
   q.staged=true;q.cast=++casts
   for(const p of parts(q))p.cast=q.cast
+  if(sized)Object.assign(q,{r:sized.r,yieldLabel:kilotons<1000?kilotons+' kt':+(kilotons/1000).toFixed(1)+' Mt'})
   if(q.kind===1&&!q.shower)q.duration=fall
-  if(q.kind===2)for(const p of parts(q)){p.age=p.duration-fall;p.time=-fall}
+  if(q.kind===2&&high>0)Object.assign(q,{waits:true,fuse:high,burst:high,age:-fuse,time:-Math.max(.05,fuse),clock:clock&&(()=>clock()-fuse)})
+  else if(q.kind===2)for(const p of parts(q)){p.age=p.duration-fall;p.time=-fall}
   if(event?.quick)makeRoom(q)
   if(event?.quick){
    const [a,b]=alpine.local(s)
@@ -845,7 +857,12 @@ globalThis.worldEvents=(()=>{
  // Contact falls somewhere inside a step of dt seconds.
  function impact(q,m,dt=0){
   const {x,y,kind,r,power,speed}=q
-  if(kind===1||kind===2){
+  // Beside a bomb that waited at its height the ground is only pressed in.
+  // The wind still fells what trees there are, and a simulation isn't saved.
+  if(q.waits&&globalThis.ownWorld){
+   const before=m.worldRevision?.()
+   if(m.blowDown?.(x,y,r,Math.max(0,Math.floor(globalThis.garden?.days||0))))alpine.surfaceEdit?.(before,x,y,7*r)
+  }else if(kind===1||kind===2){
    const id=forge.godEdit(x,y,r,44,null,true)
    if(!id)return false
    if(q.cast)globalThis.godMode?.record?.(id,q.cast)
@@ -971,9 +988,9 @@ globalThis.worldEvents=(()=>{
   const prev=q.time
   // One that belongs to a story keeps to the story's clock. On a slow
   // computer the two would drift apart. It glides there and never goes back.
-  if(q.clock&&prev>=0)dt=Math.max(0,dt+(q.clock()-prev-dt)*Math.min(1,2*dt))
+  if(q.clock&&(prev>=0||q.waits))dt=Math.max(0,dt+(q.clock()-prev-dt)*Math.min(1,2*dt))
   let drop=null
-  if(q.kind===2&&prev<0){
+  if(q.kind===2&&prev<0&&!q.waits){
    drop=payload(q,m,dt)
    if(drop)q.time=Math.min(-.001,q.age-q.duration)
   }else{
@@ -1039,9 +1056,9 @@ globalThis.worldEvents=(()=>{
    }
   }
   if(t>(kind===2?29:sliding(q)?9:1.2)&&kind!==6)q.aim=false
-  const path=drop||q.direction,rangeArg=kind===2&&t<leaving?q.height:toward
-  if(q!==lead){if(kind<=3)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
-  else m.eventPose(kind>=8?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
+  const path=drop||q.direction,rangeArg=kind===2&&t<leaving&&!q.waits?q.height:toward
+  if(q!==lead){if(kind<=3&&!q.waits)m.showerPose(q.x,q.y,q.z,...path,r,t,rangeArg,q.water,kind)}
+  else m.eventPose(kind>=8||q.waits?0:kind,q.x,q.y,q.z,...path,r,t,rangeArg,q.water)
   if(kind===2&&rangeArg)m.eventPlane(planeAlong(q)*q.approach-(q.planeOffset||0),q.approach,canopyAt(q.age))
   const range=Math.hypot(d,ground+(t>=0&&q.burst||0))
   // Light arrives on contact. The sound, visible front and optional
@@ -1354,7 +1371,7 @@ globalThis.worldEvents=(()=>{
  const luminous=q=>q.kind===2||q.kind===1&&!q.wild&&solid()
  function exposure(p){
   const main=event?.sites?[event,...event.sites].find(q=>luminous(q)&&!q.gone&&q.time>=0):event
-  if(!main||!luminous(main)||main.time<0||!p.walk||p.mirror||!p.basis||globalThis.godMode?.active)return
+  if(!main||!luminous(main)||main.time<0||!p.walk&&!p.vantage||p.mirror&&!p.vantage||!p.basis||globalThis.godMode?.active)return
   // As much longer as the fireball itself (blast.js).
   const t=main.time/main.speed/1.5
   if(t<1.6){
@@ -1495,7 +1512,7 @@ globalThis.worldEvents=(()=>{
   const [x,y]=alpine.local(p),z=camera?m.terrainLevel(x,y)+camera.h:alpine.height(s)+(s.walk?1.72+(s.jump||0):s.h)
   let near=null,count=0
   for(const site of event.sites?[event,...event.sites]:[event])for(const q of [site,...site.children||[]]){
-   if(q.kind!==2||q.gone||q.time>leaving)continue
+   if(q.kind!==2||q.gone||q.waits||q.time>leaving)continue
    count++
    let late=0,e,n,u,d
    const place=()=>{
@@ -1527,7 +1544,7 @@ globalThis.worldEvents=(()=>{
  // the land comes back as loose puffs.
  function atmosphere(p){
   const q=event,layers=[],puffs=[]
-  if(!q||suspended||(!p.walk||p.mirror)&&!p.godSurvey||!p.basis)return
+  if(!q||suspended||(!p.walk||p.mirror)&&!p.godSurvey&&!p.vantage||!p.basis)return
   const finish=()=>({sheets:layers.filter(Boolean),puffs})
   if(solid()){
    // Volumes draw the blasts themselves. Sprites keep the trail of whatever

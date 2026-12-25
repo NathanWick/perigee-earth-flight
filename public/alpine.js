@@ -2241,7 +2241,7 @@ const alpine=(()=>{
   warmBlasts=sea=>{if(blast){blast.warm(earthBoot.state.level,sea);gl.useProgram(program);gl.bindVertexArray(vao)}}
   blastReady=()=>!!blast&&!blast.failed
   function drawBlasts(p,x,y,w,h){
-   if(!blast||p.diveView||(p.body||0)!==(globalThis.groundId||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey)return
+   if(!blast||p.diveView||(p.body||0)!==(globalThis.groundId||0)||p.mapPose||(p.mirror||p.tune)&&!p.godSurvey&&!p.vantage)return
    const list=blastModel.all()
    if(!list.length)return
    const east=chartScale(p)
@@ -4144,7 +4144,7 @@ const alpine=(()=>{
   const shot=!p.diveView&&cost('strikes',()=>globalThis.worldEvents?.atmosphere(p)),burning=cost('wildfire',()=>globalThis.wildfire?.layer(p)),powder=!p.diveView&&cost('slides',()=>globalThis.slides?.layer(p))
   const banks=!p.diveView&&cost('clouds',()=>globalThis.atmosphere?.layer?.(p,w,h,true))
   const airs=!p.diveView&&typeof giants!=='undefined'&&cost('titans',()=>giants.airs?.(p,w,h,!renderer))
-  const bombs=!p.diveView&&globalThis.gameBlasts?.list.length?gameBlasts.layer(p,w,h,{x:renderX-(p.shoulder?.[0]||0),y:renderY-(p.shoulder?.[1]||0),z:config[21]+p.h},!renderer):null
+  const bombs=!p.diveView&&globalThis.gameBlasts?.busy?gameBlasts.layer(p,w,h,{x:renderX-(p.shoulder?.[0]||0),y:renderY-(p.shoulder?.[1]||0),z:config[21]+p.h},!renderer):null
   const layer=p.diveView?[]:mistOrder(shot?.sheets||[],[shot?.puffs,burning,powder,banks,airs,bombs],!!renderer)
   const soil=!p.diveView&&globalThis.garden?.soilLayer?.(p,w,h)
   m.diveView?.(+p.diveView)

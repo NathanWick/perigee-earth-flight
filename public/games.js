@@ -48,7 +48,7 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
  function finish(){
   recount()
   const row=[...mode?.results||[],...game.results||[]].find(r=>all(r.if,vars))||{title:'Game over',text:''}
-  over={title:row.title,text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
+  over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
  const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good)}
@@ -296,11 +296,13 @@ const games=globalThis.games=(()=>{
   goTo(q.at,s.yaw)
   Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
+  // The sun stands where it stood, also for somebody who plays in endless day.
+  if(skyRules.dayLock)skyRules.set(s,'dayLock',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
  // The frame, the opening shots and whose eyes these are.
  function openUp(game,mode){
-  const q=game.cinema,spot=p=>{
+  const q=mode.cinema||game.cinema,spot=p=>{
    if(Array.isArray(p)){const [e,n]=cast.frame.way(p[0],p[1]),o=cast.frame.o;return [o[0]+e,o[1]+n,p[2]]}
    const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
   }
@@ -561,7 +563,7 @@ const games=globalThis.games=(()=>{
  // Which way the body looks, for whatever it does with its hands.
  const facingNow=()=>hold?.view?.from==='above'?hold.facing??s.yaw:s.yaw
  // ---- Sections, buttons, questions and the laws ------------------------------
- let told=0
+ let told=0,gap=.3
  let counted='',fresh=0,laws=null,roused=false,cleared=false,merry=false,pulled=null,offers=[],waits=new Map()
  const screen=()=>globalThis.gameScreen
  // Everything a section may set, put in force. What it leaves out is the game's.
@@ -728,6 +730,13 @@ const games=globalThis.games=(()=>{
  const voices=new Map(),sea=[0,0,0,0,0]
  let motion=null
  const around={
+  // Some time later: the picture goes dark, and when it opens the sun stands
+  // where it stood then and what the disaster left in the air is gone.
+  cut(o,p,way){
+   if(!globalThis.simWorld)return false
+   const go=()=>{if(!run)return;globalThis.forces?.calm();globalThis.shockwave?.clear();skyTime.set(Date.parse(o.cut),1,false,true);if(p&&!run.mode?.camera){move(...p);s.yaw=Math.atan2(way[0],way[1]);s.tilt=0}}
+   globalThis.vantage?.dark?vantage.dark(go,o.title,o.text):go();return true
+  },
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
   // The player's eyes. About as wide as the picture.
@@ -744,12 +753,15 @@ const games=globalThis.games=(()=>{
    s.yaw=Math.atan2(e,n);s.tilt=-Math.max(-1,Math.min(1,Math.atan2(z,Math.hypot(e,n)||.01)));if(hold)hold.yaw=s.yaw
   },
   sound:(name,p)=>globalThis.gameSounds?.play(name,p),
-  // Only a storm that is near enough moves a game's things. The wide wind of
+  // Only a storm that is near enough moves a game's things, or the wave of a
+  // bomb, also when it came by since the last frame. The wide wind of
   // a hurricane takes only what says how hard it holds on.
   wind(p,r,grip){
    if(!globalThis.forces?.running.length)return null
+   const wave=globalThis.shockwave?.passed(p[0],p[1],0,gap)
+   if(wave)return wave
    const q=alpine.funnel
-   if(q?Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3]:grip==null||s.eventStorm?.kind!==9)return null
+   if(!globalThis.shockwave?.active&&(q?Math.hypot(q[0]-p[0],q[1]-p[1])>90*q[3]:grip==null||s.eventStorm?.kind!==9))return null
    return alpine.flow(p[0],p[1],p[2]-r,{tall:2*r,dry:true})?.air||null
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
@@ -834,7 +846,7 @@ const games=globalThis.games=(()=>{
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
   if(resting()||run?.asking)return
-  globalThis.vantage?.step(dt)
+  gap=Math.max(.3,Math.min(2,dt*1.5));globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt)}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
@@ -1192,5 +1204,5 @@ const games=globalThis.games=(()=>{
   }
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()
