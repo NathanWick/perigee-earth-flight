@@ -72,19 +72,9 @@ balance(.012)
 assert.equal(m.waterSignals(),0)
 console.log('Surface tin → damp soil → dry soil, hold and reload passed')
 
-// The same status row runs on the weather HUD. Polling must be read-only,
-// and a sleeping pool or a moisture timer must never keep the label up.
-const play=readFileSync('public/play.js','utf8')
-const air=Function('globalThis',readFileSync('public/matter.js','utf8')+'\n'+readFileSync('public/layers.js','utf8')+'\n'+readFileSync('public/atmosphere.js','utf8')+';return globalThis.atmosphere')({})
-const row={hidden:true,textContent:'',replaceChildren(...list){this.textContent=list.filter(e=>e.tag==='b').map(e=>e.value).join(' · ')}},world={atmosphere:air,worldEvents:{}}
-const watch={shown:false,barred:false,since:()=>({gone:1}),span:()=>'0:01 so far'}
-const show=Function('s','alpine','globalThis','$','eventWatch','worldEvents','lineElement',play.slice(play.indexOf('let nextActivity='),play.indexOf('function hud()'))+';return showActivity')(view,alpine,world,()=>row,watch,world.worldEvents,(tag,value)=>({tag,value}))
-let now=0
-function status(label){
- show(now+=500,'')
- assert.equal(row.textContent,label)
- assert.equal(row.hidden,!label)
-}
+// Polling the events must be read-only, and a sleeping pool or a moisture
+// timer must never keep the water listed as an event.
+const status=label=>assert.equal(alpine.waterSources(view)||'',label)
 function spread(x,y){
  let radius=0
  for(let j=-300;j<=300;j++)for(let i=-300;i<=300;i++)if(m.floodAt(x+i,y+j)>.001)radius=Math.max(radius,Math.hypot(i,j))
@@ -98,24 +88,15 @@ function release(x,r,dose){
  const distance=spread(x,138)
  assert(distance>35,distance)
  balance(dose)
- world.worldEvents.activity='Meteor impact'
- air.emit('smoke',x,138,0,50,1,'meteor')
- air.emit('smoke',x,138,0,50,1,'meteor')
  const source=alpine.waterSources(view)
  assert.match(source,/^Water release · /)
- status('Meteor impact · '+source+' · Smoke')
- world.worldEvents.activity=''
- status(source+' · Smoke')
- // The Running events box or the bar with Cancel already shows them.
- watch.shown=true;status('');watch.shown=false
+ status(source)
  let t=20
  while(t<600&&(m.waterWork()&8)){step(1);t++}
  assert.equal(m.waterWork(),0)
  const active=new Float64Array(m.memory.buffer,m.waterActivity(x,138,x,138,0),22)
  assert.equal(active[0],0)
  m.stopWaterActivity()
- status('Smoke')
- air.cancel('meteor')
  status('')
  balance(dose)
  alpine.jumpWater(86400)

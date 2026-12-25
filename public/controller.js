@@ -175,6 +175,7 @@ const pad=(()=>{
   if(action==='lessons')return globalThis.lessons?.open()
   if(action==='games')return globalThis.games?.open()
   if(action==='phone')return globalThis.fieldPhone?.toggle()
+  if(action==='viewer')return globalThis.eventViewer?.toggle()
   if(action==='marker')return globalThis.waymarks?.open()
   if(action==='pocket')return trail.select(16)
   if(globalThis.shipCabin?.active){

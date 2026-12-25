@@ -483,9 +483,26 @@ void bones(const Wear &w,const Joints &j,const Pose &p,Bone4 *b){
   b[EyeR+k]=carry(c+eyes,X,Y,Z,b[Head](c+eyes),er*(e*root(dot(p.head.r,p.head.r))),g*e,eu*(e*root(dot(p.head.u,p.head.u))));
  }
 }
+// The air that moves the clothes and the hair of the person being drawn: the
+// way it blows, seen from the eye, and how much, 0 to 1. Cloth ripples where
+// it lies loose, more behind than before. Hair that stands off the skull is
+// carried along. The body under it stays where the bones have it.
+struct Air {V way={};float power=0;} air;
+V blown(const Point &q,V at,V n){
+ const V p=q.at;const int b=q.bone[0];
+ if(b>=FootR)return at;
+ const float t=T,run=p.z*21+p.x*13;
+ if(b==Head){
+  const float loose=sm(.085f,.20f,-p.y);
+  return loose>0?at+air.way*(air.power*loose*(.045f+.016f*sin1(t*13+run)))+V{0,0,.014f*air.power*loose*sin1(t*17+p.x*30)}:at;
+ }
+ const float back=.45f+.55f*sat(.5f+dot(n,air.way)),limb=b>=ArmR&&b<=ForeL?.8f:b>=ThighR?.7f:1;
+ const float wave=.6f*sin1(run-t*(9+9*air.power))+.4f*sin1(p.x*37-p.z*29-t*(17+8*air.power));
+ return at+n*(.0085f*air.power*back*limb*(.55f+wave));
+}
 // Draw a model with its bones. The only place where a person becomes triangles.
 void draw(const Model &m,const Bone4 *b,float blink,float smile,float dust=0){
- if(bodyChip::open()&&dust<=0){
+ if(bodyChip::open()&&dust<=0&&air.power<=.02f){
   bodyChip::Limb limbs[Bones];for(int i=0;i<Bones;i++)limbs[i]={b[i].x,b[i].y,b[i].z,b[i].at,{}};
   if(bodyChip::wearModel(m,limbs,Bones,Pelvis,blink,smile,1,false))return;
  }
@@ -500,7 +517,7 @@ void draw(const Model &m,const Bone4 *b,float blink,float smile,float dust=0){
    at=n={};
    for(int k=0;k<3;k++)if(q->weight[k]){const float w=q->weight[k]*(1/255.f);const Bone4 &c=b[q->bone[k]];at=at+c(p)*w;n=n+c.turn(q->n)*w;}
   }
-  n=norm(n);
+  n=norm(n);if(air.power>.02f)at=blown(*q,at,n);
   // Dust lies thickest on the boots and thins out up the shin.
   const V col=dust>0&&q->at.z<.34f?mix(q->col,dustTone,dust*.9f*sm(.34f,.02f,q->at.z)):q->col;
   posed[i]=bead(at,sheen(n,col),n);

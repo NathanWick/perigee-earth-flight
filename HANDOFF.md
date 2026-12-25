@@ -1,5 +1,15 @@
 # No Man’s Craft
 
+## One wind
+
+- `public/breeze.js` is the wind near the ground: one direction and one strength for the grass, bushes, trees, rain, rounds, villagers and the player. It takes the direction of `atmosphere.wind`, which also carries clouds and smoke, and turns at most .0015 rad/s, because the gust waves are laid out from far away. After a journey or a skipped night it starts with the new direction. Shared rooms use the room's clock.
+- Strength is `strength(rain, storm, t)`: about .15 to .45 on a calm day, 1 to 1.2 in heavy rain, at most 1.8. `metres` makes that metres a second (about 2 to 5, 10 to 11, 16.6), `pace` adds the gust, high ridges and height above the ground. Storm and blast wind comes on top from `alpine.flow`, times `squall`, because storms there blow slower than they push. In a hurricane or behind a dust front the plants turn to that wind too, within about a minute, and the engine adds it to the rain (`everyStorm` in storms.h).
+- `leaves` gives `[east, north, strength, time]` to all that grows. The first two stay a unit direction. The gust in `gust` is the same wave as in sward.js and plants.js: change them together, `source/test-breeze.mjs` compares them.
+- What the player feels never moves or slows them (Nathan's rule from build 405). `pose` writes seven numbers to the suit rig, slots 69 to 75: lean right and ahead, the arm raised against a wind in the face, cloth, the way it is blown (two), and the push. `camp.h` bends only the chest and arms, `settleBoots` keeps the last word on hips and boots. `person.h` ripples cloth and loose hair (`Air`). Villagers and trolls read `Felt` from `storms.h`.
+- `sway` moves the lens. On foot it only rolls, so the reticle stays on its target. "Steady camera" and the sight turn it off. `sound` pans the flutter at the ears to the side the wind comes from. `draw` shows leaves, sand, snow, dust or, in fast flight, streaks, and breath in the cold.
+- Without air there is nothing, thin air pushes less, and walls, caves and cabins keep it out (`shelter`).
+- A new thing that the wind should move asks `breeze.at(q, x, y, z)`. Don't add a second wind.
+
 ## Casts: characters, objects and abilities as records
 
 - **[docs/casts.md](docs/casts.md) is the guide, and it comes before any new character, NPC, object, part or ability.** A cast is a set of records that games share. A new one needs no build. `source/test-one-offs.mjs` fails when a new one is written into the code (`source/known-one-offs.json` lists the old ones).
@@ -41,6 +51,13 @@ A player shares a house as a link and somebody else places it in another world. 
 - Look-ahead work (`surveyAhead` in alpine.js) runs after the frame through `surveyLater`: a browser shows a picture only when the frame's work is over. Don't add spare work inside the frame.
 - Left to wait on purpose, because one button does two things: L1 and R1 act on release, R3 waits 110 ms, L3 in the air acts on release (a hold is the slam), and X with something in hand sets it down after the double-tap time.
 - Measure: `node source/bench-input.mjs [another build's public folder]`. Tests: `node source/test-glide.mjs` and `node source/test-hill-view.mjs`.
+
+## The event viewer
+
+- Belt hand 20, `public/event-viewer.js`, Shift + O, a mode of the Phone place on the tool wheel, and World on the quick wheel. Like Diagnostics it is never written into a save and also opens in the ship.
+- It names no event. The list, places, times and texts come from `event-atlas.js` (`read`, `where`, `fill` with `plain`, `fade`, `brief`), and the weather overhead from `eventAtlas.sky()`. Add a new kind of event there and it shows up here.
+- The row of running events that always stood under the minimap (`#worldActivity`) is gone. `#severe` still warns of storms and quakes, the bar with Cancel still belongs to an event the player set off, and Always on for the Running events box still works; that box steps aside while the viewer is out.
+- Run `node source/test-event-atlas.mjs` and `node source/test-event-viewer-play.mjs [address] [folder]`.
 
 ## Markers
 
@@ -399,7 +416,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 
 - One engine for rules: `gameRun` and `createCast` now also play records of the open world (`public/directors.js`, data in `public/director-list.js`). `games.host(cast)` lets `games.js` draw, aim at and move the things they bring; `casts()` there is the list of who is on stage. They are off stage while a game runs.
 - New signals: `first` (`sight` in `wild.js`, silent while a save loads), `saw` (`onlookers` in `signals.js`, reads `wildMotives.of`), `wet`, `dry`, `due` and `reached` for `narrator.watch` (`game-cast.js`), `event` (`event-atlas.js` for world events, `happenings.js` for named ones).
-- Named events are shown only through `event-watch.js`, `event-atlas.js` and the row under the map. Don't build another display.
+- Named events are shown only through `event-watch.js`, `event-atlas.js` and the event viewer. Don't build another display.
 - `signals.sample` has one driver at a time: `games.step` while a game plays, otherwise `directors.step`.
 - Format and limits: docs/games.md, "One thing sets off another" and "Rules outside a game". Test: `node source/test-directors.mjs`. Nothing is saved.
 
@@ -471,6 +488,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `public/rain-chip.js` works out every drop and splash in the vertex shader. It repeats `falling`, `landing` and `impact`, with the same hash, so a drop lands where the processor would put it. Change both together. Underwater, on the plain renderer and for the village's flurries the processor's version is used.
 - `node source/bench-rain.mjs` times both. In the cloud the heaviest rain fell from about 1.9 ms to 0.05 ms of processor time a frame, 0.2 ms at 40 m/s. Not measured on a real graphics card yet.
 - Use this pattern for effects that are only drawn. Whatever the game has to ask about needs a coarse copy on the processor, because reading a picture back from the card stalls.
+- Rain slants with the one wind: `rainWind` in storms.h gives `ride` (how far it has drifted) and `slant` to both renderers.
 - Test: `source/test-rain-chip.mjs`.
 
 ## Car bodies · smooth shapes from numbers
@@ -656,7 +674,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 
 ## Long-range rifle
 
-- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The marks in the sight come from the same integrator, so change the constants in one place only.
+- `public/marksman.js` flies each round (700 m/s, drag, gravity, 100 m zero) in 1/120 s steps. `trail.js` supplies the world: `shotStep` tests one straight piece against bodies, then cover, and `shotEnd` applies the result. The first 0.08 s resolves with the trigger, so close shots stay instant. The drag works against the moving air (`breeze.at`), so a round drifts downwind: about 0.1 m at 200 m, 0.5 m at 500 m and 1.9 m at 900 m in heavy rain, hardly at all on a calm day, never on the Moon. The marks in the sight know only the drop. The trees show the rest. The marks in the sight come from the same integrator, so change the constants in one place only.
 - `huntRange(m)` widens the wildlife search to a wedge along the view: 700 m with the rifle drawn, 1,500 m through the sight or while a round flies. The circle around the player is unchanged. `wildlifeView::settle` pulls the far end in where a frame gets crowded, and weak computers ask for less (`huntView` in `public/giants.js`).
 - A species drawer must take its cut-off and shrinking from `wildlifeView::rigRange` and `rigSize`. A fixed distance there makes animals that can be hit but not seen.
 - Far animals stand on `drawHeight`, the coarse ground the player sees, and rounds stop at that same ground.
@@ -806,6 +824,16 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 - `public/fps-counter.js` is the small number above the map. It counts drawn scenes in `reportFrame` and in God mode, and changes one text node at most twice a second. Keep readings, graphs and causes out of it: those belong to F3 and the diagnostics tool. It sits in the 16 px margin, is firm in `public/hud-room.js`, and `dockMap` in `public/chart.js` skips it so the map stays put. Run `node source/test-fps-counter.mjs`.
 - `public/speedometer.js` writes the flight display (`#pilotHud` in `source/shell.html`, styles in `public/pilot-hud.css`), the green strip under the tool belt. `speed` gives mph and how many times real life it is: `compare` names the real thing for each way of moving, so a new vehicle or way to move adds a line there. `height` picks altitude, land elevation or depth. `displays` in `public/flight.js` calls it, at most about seven times a second, and only changed words touch the page. Place, mode and clock are still written by `public/expedition.js` and `public/flight.js`. `--lift` is how far the belt, and what stands on it, moves up for the strip: anything new at the bottom centre needs it. `#fieldStatus` under the map holds only storms and events, and is gone when there are none. The digits are DSEG7 (`public/dseg-license.txt`), which has no letters or commas. Run `node source/test-speedometer.mjs`.
+
+## Avalanches, mudslides and hurricanes
+
+- `source/slides.h` moves loose material over the real land on sparse 8 by 8 tiles (2 m squares, 4 m for strong ones). Snow, mud and rock are rows of `table`: density, friction, drag, how much they gather, their kind of ground, whose `settle` in `matter.soils` says how fast a heap melts or packs away. Each step is gravity along the surface minus friction, then the material moves with its speed. At a cliff it only pushes off the edge (`wall`), and a toppling term keeps neighbours from piling up in towers. At most four slides and 1,536 tiles; a slide of 200 tiles costs under 1 ms a step.
+- What breaks loose, what is scoured on the way and what comes to rest are strokes: `slideWant` offers one, the page makes an ordinary terrain edit of it (44 cut, 45 fill), and `slideGive` lowers or raises the material so that the surface stays where it was. Fills keep a thin cover, so no bare patches show.
+- `public/slides.js` starts and stops slides, refuses strokes near timber, blocks and roads (`clear`), draws the powder with `matter.gas`, hurts whoever stands in fast material and lists each slide in `eventSources`. Never in shared rooms.
+- The edit id is `51de0ff5`, six digits of day, 14 of the stroke, two for the direction, two for the number (`slipOn` in `public/forge.js`). Older pages read it as a plain hole or mound. One undo takes the whole slide, and trees felled by it (`Slid` in `source/history.h`) lie along the direction. `history::torn` shows bare earth there, over snow too, until grass closes it in 20 to 75 days.
+- `flowAt` returns 14 numbers: 10 and 11 are the speed of the slide at that place, 12 the share of the body in it, 13 its density. `alpine.flow` passes them on as `mass` and `deep`, so everybody who asks about wind and water is also carried by slides.
+- A hurricane is weather kind 9, only as `s.eventStorm` with `strength` 0 to 1. Eye 150 m, wall 260 m, reach 1,900 m stand in `source/storms.h` and in `cyclonePath` in `public/physics.js`; `source/test-hurricane.mjs` compares them. `public/hurricane.js` draws the volume, `weather::hurricane()` the plain sheets for slow computers.
+- Tests: `source/test-slides.mjs`, `source/test-hurricane.mjs`.
 
 ## God mode: no cuts, dropped disasters and living hands
 

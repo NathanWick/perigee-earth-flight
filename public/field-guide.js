@@ -140,7 +140,7 @@ globalThis.fieldGuide=(()=>{
   const life=isAnimal(c)?lifeProfiles[c.type]:null
   return fold([c.name,c.kind,c.kind==='animal'?(c.mystical?'mystical':'real'):'',c.description,c.job?.ranger,c.set,c.biomes?.join(' '),
    ...life?[life.family,reserves[life.area][0],life.habitat,life.tracks,life.response,life.food,life.home,life.form,life.territorial?'territorial':'',
-    {night:'nocturnal night',day:'diurnal day',dawn:'crepuscular dawn dusk'}[life.active]]:[]].join(' '))
+    {night:'nocturnal night',day:'diurnal day',dawn:'crepuscular dawn dusk'}[life.active],globalThis.lore?.words(c.name)]:[]].join(' '))
  }
  const get=id=>cards.find(c=>c.id===id)
  function localFit(card,weather){
@@ -193,9 +193,10 @@ globalThis.fieldGuide=(()=>{
   notes.replaceChildren()
   actions.hidden=!c
   if(!c)return
-  const portrait=landscape(c),head=node('div','fg-info')
+  const portrait=landscape(c),head=node('div','fg-info'),told=c.kind==='animal'&&globalThis.lore?.get(c.name)
   const family=c.kind==='animal'?(c.mystical?'Mystical':c.type===143?'Extinct · speculative':'Real'):status(c)
   head.append(node('small',null,family+'  /  '+(c.job?.ranger||c.set||c.biomes?.[0]||c.pack||'World')),node('h3',null,c.name))
+  if(told){const kind=node('p','fg-kind',told.group);if(told.latin)kind.append(' · ',node('i',null,told.latin));head.append(kind)}
   const stats=node('div','fg-stats')
   function stat(name,value){
    if(value==null||value==='')return
@@ -229,9 +230,10 @@ globalThis.fieldGuide=(()=>{
   if(c.kind==='gear')for(const [k,v] of Object.entries(c.stats||{}))stat(label(k),'+'+v)
   if(c.gem)stat('In pack',c.gem.owned)
   if(stats.children.length)head.append(stats)
-  line('',c.description)
+  if(!told||c.description!==animal?.habitat)line('',c.description)
+  if(told)for(const [k,title] of lore.parts)line(title,told[k])
   if(animal){
-   if(c.description!==animal.habitat)line('Habitat',animal.habitat)
+   if(!told&&c.description!==animal.habitat)line('Habitat',animal.habitat)
    line('Routine',[label(c.active||animal.active),animal.form,c.food||animal.food,c.response||animal.response,animal.home].join(' · '))
    line('Signs',animal.tracks)
   }
@@ -476,6 +478,7 @@ globalThis.fieldGuide=(()=>{
   $('menu').close()
   if(typeof panel!=='undefined'&&panel)openPanel('')
   refresh();enterDefaults()
+  if(globalThis.lore&&!lore.get(species[0]))lore.load().then(()=>{if(root.open&&lore.get(species[0]))render(true)})
   const w=climate(),where=part('where'),place=globalThis.marketPlace?.name(w.x,w.y)
   where.firstChild.textContent=[place||w.region,w.biome,Number.isFinite(w.temperature)?Math.round(w.temperature)+'°C':''].filter(Boolean).join(' · ')
   where.lastChild.textContent=[w.weekday,w.date,w.time,w.season].filter(Boolean).join(' · ')
