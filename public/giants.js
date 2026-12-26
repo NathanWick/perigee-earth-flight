@@ -424,20 +424,25 @@ const giants=(()=>{
  }
  function drift(o,t,dt){
   const a=o.aloft,h=Math.min(dt,.1),holding=s.time-a.held<.3,own=[o.x,o.y,o.z]
-  if(o.mover&&!holding){
-   // Its own wings, or the ground it swims in, take it back.
-   const away=a.at.map((v,i)=>v-own[i]),far=Math.hypot(...away)
-   if(far<.5||!o.hp){o.aloft=null;return}
-   if(own[2]<m.terrainLevel(own[0],own[1])+60*o.k&&away[2]>0)a.vel[2]-=9.81*h
-   else{const pace=Math.min(90,.25*far+2),k=1-Math.exp(-h*.8);a.vel=a.vel.map((v,i)=>v+(-away[i]/far*pace-v)*k)}
-   a.at=a.at.map((v,i)=>v+a.vel[i]*h)
-   if(away[2]>0&&a.at[2]<=own[2]&&a.vel[2]<-12)comeDown(o,t,-a.vel[2])
-   if(a.at[2]<own[2]){a.at[2]=own[2];a.vel[2]=0}
+  if(holding)a.back=null
+  else if(o.mover)a.back??={falls:own[2]<m.terrainLevel(own[0],own[1])+60*o.k}
+  if(a.back&&!a.back.falls){
+   // Its own wings, or the ground it swims in, take it back beside its path.
+   // What is left between the two shrinks, however fast it goes itself.
+   const off=a.back.off??=a.at.map((v,i)=>v-own[i]),slow=Math.exp(-.8*h)
+   a.vel=a.vel.map(v=>v*slow)
+   const far=Math.hypot(...off),left=1-Math.min(1,Math.min(90,.25*far+4)*h/(far||1))
+   for(const i of [0,1,2])off[i]=(off[i]+a.vel[i]*h)*left
+   a.at=own.map((v,i)=>v+off[i])
+   if(a.back.dug)a.at[2]=own[2]+m.terrainLevel(a.at[0],a.at[1])-m.terrainLevel(own[0],own[1])
+   else a.at[2]=Math.max(a.at[2],Math.min(own[2],m.terrainLevel(a.at[0],a.at[1])+90*o.k))
+   if(Math.hypot(...off.slice(0,a.back.dug?2:3))<1&&Math.hypot(...a.vel)<4||!o.hp){o.aloft=null;return}
   }else{
    a.vel[2]-=9.81*h;a.at=a.at.map((v,i)=>v+a.vel[i]*h)
    const floor=m.terrainLevel(a.at[0],a.at[1])-(o.mover?0:(small(o)?22*o.k:22))
    if(a.at[2]<=floor){
     const fall=-a.vel[2];a.at[2]=floor;a.vel[2]=Math.max(0,a.vel[2])
+    if(a.back){a.back={falls:false,dug:true};a.vel=[0,0,0];comeDown(o,t,fall,a.at)}
     if(!holding&&!o.mover){
      a.stand.x=a.at[0];a.stand.y=a.at[1]
      const here={x:a.at[0],y:a.at[1],b:a.stand.b};a.stand.place=()=>here
@@ -454,9 +459,9 @@ const giants=(()=>{
   for(const n of ['face','eye','saddle'])if(o[n])o[n]=moved(o[n])
   for(const n of ['tips','feet','points'])if(o[n]&&Array.isArray(o[n][0]))o[n]=o[n].map(moved)
  }
- function comeDown(o,t,speed){
+ function comeDown(o,t,speed,at=[o.x,o.y]){
   const [x,y]=camera?[camera.x,camera.y]:[o.x,o.y],power=sat(speed/70)
-  if(speed>3)burst(o,t,[o.x,o.y],(150+230*power)*o.k,false,x,y,.5+1.6*power)
+  if(speed>3)burst(o,t,[at[0],at[1]],(150+230*power)*o.k,false,x,y,.5+1.6*power)
  }
  // Whoever is on a line of sight, limb by limb, for things.loose. One of that
  // size can be meant from as far away as it is tall.
