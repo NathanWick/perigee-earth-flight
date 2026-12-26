@@ -42,12 +42,15 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 
 ## Held from afar
 
-`things.loose(line, far)` lists whatever lies loose along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
+`things.loose(line, far)` lists whatever somebody very strong could lift along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
 
 - `key`, `name`, `kg` and an outline as in "Pointing at things". `things.beside(line, far, x, y, z, r)` tells whether it is near the line at all.
-- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls.
+- What is tall or has many limbs gives the outline that was aimed at and says where the rest is: `mid` `[x, y, z, r]` is the middle of the whole thing and how far it reaches, `low` how far its underside is below that. `limit` lets something big be meant from farther away than `far`, and `open` skips the test for a free way.
+- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls, and `blows` that it deals every blow by itself.
 - The owner keeps the body, its fall, its contacts and what is saved. The beam only pushes. Never move or save a thing anywhere else.
-- Now: logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
+- Lifting changes no save format. A rooted tree is felled at its foot and its stump cleared, by the edits an axe makes, before it leaves the ground (`uproot` in camp.js). People and animals are off their feet, hang limp, get up 2 seconds after they land, and a fall of about 7 metres hurts them (`loose` in trail.js; pets are spared). A Titan is one rigid body while it is up, and walks back to its way from where it came down; Umbra and the worm drift back to their own path (`lift` and `drift` in giants.js).
+- Not yet: buildings, street things, bushes, fish, animals in the zoo, characters of a running game and the city's dragon.
+- Now: people and animals (trail.js), Titans (giants.js), rooted trees, logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
 - Test: `node source/test-lodestone.mjs`.
 
 ## What things are and what they are made of

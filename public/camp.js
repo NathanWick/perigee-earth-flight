@@ -528,7 +528,7 @@ const fieldcraft=(()=>{
  function stumpLog(x,y,op){
   // Clear the remaining wood. Drop each section on its own side.
   const k=point(x,y)
-  leave('stump','cut',0,(i,lies)=>scatter(x,y,m.elevation(x,y),lies,(op===53?1:-1)*(1+.4*i),scope()?undefined:cuts.get(k)?.[2]))
+  if(!pulling)leave('stump','cut',0,(i,lies)=>scatter(x,y,m.elevation(x,y),lies,(op===53?1:-1)*(1+.4*i),scope()?undefined:cuts.get(k)?.[2]))
   if(!scope()&&op===53&&cuts.delete(k))saveCuts()
  }
  // What a thing turns into. Logs and ore wait on the ground, where `lay` puts
@@ -1450,7 +1450,34 @@ const fieldcraft=(()=>{
    const p=aloft.get(t.key)?.pose||trunkPose(t)
    if(near(p))list.push({key:t,name:'Felled tree',kg:treeWeight(t),bone:[...p.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(p[2],p[5])-t.r,hold:()=>loft(t)})
   }
-  return list
+  return scope()?list:list.concat(rooted(line,far))
+ }
+ // Trees that still stand come out of the ground, roots and all. For the
+ // journal that is a tree felled at its foot and a stump cleared, so a world
+ // needs nothing new to remember it.
+ const ROOT=.18
+ function rooted(line,far){
+  const seen=new Map()
+  for(let d=2;d<far+3;d+=4){
+   const x=line.x+line.u*d,y=line.y+line.v*d
+   for(const o of woodNear(x,y,m.terrainLevel(x,y)))if(!o.tree.stump&&o.tree.h>ROOT+.4&&!fallen.has(o.key))seen.set(o.key,o)
+  }
+  return [...seen.values()].map(o=>{
+   const {tree:t,bone:b}=o,k=t.h*.9/Math.max(.3,b[5]-b[2]),low=t.h/2
+   return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
+    mid:[t.x,t.y,o.foot+low,low],low,hold:()=>uproot(t)}
+  })
+ }
+ const trunkRadius=h=>h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
+ let pulling=false
+ function uproot(t){
+  const [x,y]=alpine.local(s)
+  if(fallen.has(t.key)||!fellWhole({...t,angle:Math.atan2(t.y-y,t.x-x)},ROOT,undefined,s.time))return
+  const log=fallen.get(t.key);if(!log)return
+  landing.delete(t.key)
+  pulling=true;try{forge.campEdit(t.x,t.y,0,53)}finally{pulling=false}
+  if(audio)trailSound('timber',1)
+  return loft(log,true)
  }
  const strikeTimber=(t,...hit)=>looseTimber(t)?dynamics.strike(t,...hit):null
  // Wake the changed members and anything they were supporting. Keep
@@ -1804,11 +1831,12 @@ const fieldcraft=(()=>{
  // trunk. As with one that is carried, the journal hears of it once, when it
  // lies still, so it can never be lost or doubled on the way.
  const aloft=new Map()
- function loft(t){
+ function loft(t,upright=false){
   if(!haulable(t)&&!aloft.has(t.key))return
   if(!aloft.has(t.key)){
-   const p=trunkPose(t).slice(),len=t.h-t.cut
-   aloft.set(t.key,{t,len,at:geo.mid(p),lean:Math.asin(Math.max(-1,Math.min(1,(p[5]-p[2])/len))),pose:p,vel:[0,0,0],time:s.time,held:s.time})
+   const p=trunkPose(t).slice(),len=t.h-t.cut,b={t,len,upright,tip:0,at:geo.mid(p),lean:Math.asin(Math.max(-1,Math.min(1,(p[5]-p[2])/len))),pose:p,vel:[0,0,0],time:s.time,held:s.time}
+   if(upright){b.lean=tau/4;b.at=[t.x,t.y,m.terrainLevel(t.x,t.y)+t.cut+len/2];b.pose=treeAt(b,b.at)}
+   aloft.set(t.key,b)
    if(tree?.key===t.key)tree=focus=null
    dirty=true
   }
@@ -1829,26 +1857,38 @@ const fieldcraft=(()=>{
    const n=Math.max(1,Math.ceil(dt*60)),h=dt/n
    for(let i=0;i<n&&dt;i++){
     b.vel[2]=Math.max(-40,b.vel[2]-thrownGravity(b.vel[2])*h)
-    const to=b.at.map((v,k)=>v+b.vel[k]*h),level=z=>[-.35,0,.35].some(f=>m.torchSolid(to[0]+f*b.len*Math.cos(t.angle),to[1]+f*b.len*Math.sin(t.angle),z))
+    const to=b.at.map((v,k)=>v+b.vel[k]*h),wide=b.len*Math.cos(b.lean),level=z=>[-.35,0,.35].some(f=>m.torchSolid(to[0]+f*wide*Math.cos(t.angle),to[1]+f*wide*Math.sin(t.angle),z))
     if(level(b.at[2]+.1)){to[0]=b.at[0];to[1]=b.at[1];b.vel[0]*=-.25;b.vel[1]*=-.25}
     b.at=to
    }
    const run=b.len*Math.cos(b.lean)/2,at={...t,x:b.at[0]-run*Math.cos(t.angle),y:b.at[1]-run*Math.sin(t.angle),pose:null,rev:-1}
    const spot=[at.x,at.y].map(v=>Math.round(v*50)).join()+'/'+m.worldRevision()
    if(b.spot!==spot){b.spot=spot;b.rest=trunkPose(at).slice()}
-   const rest=b.rest,floor=(rest[2]+rest[5])/2,lean=Math.asin(Math.max(-1,Math.min(1,(rest[5]-rest[2])/b.len)))
-   b.lean+=(lean-b.lean)*(1-Math.exp(-3*dt))
-   const down=b.at[2]<=floor
-   if(down){b.at[2]=floor;b.lean=lean}
+   const rest=b.rest,lean=Math.asin(Math.max(-1,Math.min(1,(rest[5]-rest[2])/b.len))),holding=now-b.held<.3
+   let floor=(rest[2]+rest[5])/2
+   if(b.upright){
+    // It hangs as it stood. Let go, it comes down on its foot and topples
+    // about it, slowly at first, like any tall thing.
+    if(holding){b.tip=0;b.lean+=(tau/4-b.lean)*(1-Math.exp(-3*dt))}
+    else{
+     const was=Math.cos(b.lean);b.tip=Math.max(.35,b.tip)+1.5*9.81/b.len*was*dt;b.lean=Math.max(lean,b.lean-b.tip*dt)
+     if(b.stood){const go=b.len*(Math.cos(b.lean)-was)/2;b.at[0]+=go*Math.cos(t.angle);b.at[1]+=go*Math.sin(t.angle)}
+    }
+    floor=Math.max(floor,m.terrainLevel(at.x,at.y)+t.r+b.len*Math.sin(b.lean)/2)
+   }else b.lean+=(lean-b.lean)*(1-Math.exp(-3*dt))
+   const touch=b.at[2]<=floor,down=touch&&(!b.upright||holding||b.lean<=lean+.01)
+   b.stood=touch&&!holding
+   if(touch&&!down){b.at[2]=floor;b.vel=[b.vel[0]*Math.exp(-6*dt),b.vel[1]*Math.exp(-6*dt),Math.max(0,b.vel[2])]}
+   if(down){b.at[2]=floor;if(!holding)b.lean=lean}
    b.pose=treeAt(b,b.at)
    if(!down)continue
-   const blow=-b.vel[2]
+   const blow=Math.max(-b.vel[2],holding?0:b.tip*b.len/3)
    b.vel=[b.vel[0]*.5,b.vel[1]*.5,Math.max(0,b.vel[2])]
    if(blow>2.5&&audio)trailSound('timber',1.1,Math.hypot(b.at[0]-alpine.local(s)[0],b.at[1]-alpine.local(s)[1])*.5)
    const free=!treeProblem(at,rest,b.pose,0)
    if(free)b.good=at
    // A beam that still holds it gets to lift it off again.
-   if(now-b.held<.3)continue
+   if(holding)continue
    aloft.delete(key)
    if(!b.good||!layTree(t,b.good))notify('No room · Tree left where it was')
   }
