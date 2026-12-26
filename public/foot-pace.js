@@ -14,7 +14,7 @@ globalThis.footPace=(()=>{
  // True while the keys ask for the ordinary run rather than a sprint. The
  // start of a press still counts, so a tap never lurches into the sprint.
  function jog(k){
-  if(!afoot()||!(k.KeyW||k.KeyA||k.KeyS||k.KeyD))return false
+  if(!afoot()||!(k.KeyW||k.KeyA||k.KeyS||k.KeyD||k.KeyQ||k.KeyE))return false
   if(k.ShiftLeft||k.ShiftRight)return !!press&&!k.quick&&performance.now()-press.at<short
   return running&&!s.ducking&&!s.scoped
  }
@@ -24,7 +24,7 @@ globalThis.footPace=(()=>{
    if(e.repeat)return
    if(press)press.used=true // both Shift keys
    else press={code:e.code,at:performance.now(),used:!!s.ducking}
-  }else if(press&&!/^(Key[WASD]|Arrow\w+|Space)$/.test(e.code))press.used=true
+  }else if(press&&!/^(Key[WASDQE]|Arrow\w+|Space)$/.test(e.code))press.used=true
  },true)
  window.addEventListener('pointerdown',()=>{if(press)press.used=true},true)
  window.addEventListener('blur',()=>{press=null;tapped=false})

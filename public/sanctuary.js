@@ -350,7 +350,7 @@ const park=(()=>{
   const action=local&&civic.action?.(s,x,y)
   if(b.dataset)b.dataset.civic=action||display||stall||entrance?'1':'0'
   if(action||display||stall||entrance){
-   const text=(action?action.label:stall?'Juniper market · Trade':entrance?'Wildhaven · Find an animal':display.code+' · '+species[display.type]+'  /  Zoo guide')+(pad.using?pad.legend(' · Y'):mobileDisplay?'  ›':' · E')
+   const text=(action?action.label:stall?'Juniper market · Trade':entrance?'Wildhaven · Find an animal':display.code+' · '+species[display.type]+'  /  Zoo guide')+(pad.using?pad.legend(' · Y'):mobileDisplay?'  ›':' · Y')
    b.hidden=false
    if(b.textContent!==text)b.textContent=text
    return

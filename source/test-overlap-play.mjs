@@ -78,7 +78,7 @@ function helpers(){
 // What the player is doing. Each starts from standing outside, empty-handed.
 const places={
  standing:'',laser:'trail.select(8)',shovel:'trail.select(6)',rifle:'trail.select(4)',wings:'s.wings=true;s.jump=3',
- diagnostics:'trail.select(14)',events:'trail.select(20)',hoe:'garden.onFoot()',seeds:"garden.onFoot();garden.key('KeyQ')",
+ diagnostics:'trail.select(14)',events:'trail.select(20)',hoe:'garden.onFoot()',seeds:"garden.onFoot();garden.key('Backquote')",
  log:"fieldcraft.reward(1,20);fieldcraft.key('KeyZ');makelog.click()",
  driving:"buggy.toggle('truck')",
  water:"waterLab.active||handlers.Period()",

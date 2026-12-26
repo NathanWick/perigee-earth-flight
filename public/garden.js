@@ -447,7 +447,7 @@ globalThis.garden=(()=>{
    }
   }
   $('seedGuide').textContent=typeof pad!=='undefined'&&pad.using?pad.legend(page>=0?'D-pad Choose · A Select · B Back':tilling?'RT Till · LT + R Seeds':'RT Plant · LT + R Seeds'):
-    (page>=0?'Arrows · Enter · Esc':tilling?'Q Seeds · Click to till':'Q Seeds · Click to plant')
+    (page>=0?'Arrows · Enter · Esc':tilling?'` Seeds · Click to till':'` Seeds · Click to plant')
  }
  // A free pointer can also drag the camera. Wait for a deliberate
  // hold or a completed tap before the first stroke in that mode.
@@ -475,9 +475,9 @@ globalThis.garden=(()=>{
   else if(k==='Escape'){if(!back())leave()}
   else if(k==='KeyX'&&!s.wings)press('key')
   else if(dialKey(k))return true
-  else if(k==='KeyQ')arrange(page<0?0:-1)
+  else if(k==='Backquote')arrange(page<0?0:-1)
   else{
-   if(/^Digit|^Key[ZE]/.test(k)||k==='Tab')leave()
+   if(/^Digit|^Key[ZY]/.test(k)||k==='Tab')leave()
    return false
   }
   return true

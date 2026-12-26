@@ -35,7 +35,7 @@ go(3);near(s.y,24);near(s.feet,12);assert(mounts.rig.settle===1&&s.climb.eye<1)
 // It turns with the view of its passenger, who can still look around.
 s.yaw=.5;go(.05);heading=.3;go(.05);near(s.yaw,.8)
 go(1,{look:.1});near(s.yaw,1,.03)
-mounts.key('KeyQ');go(3);near(s.y,32);near(s.feet,7);assert(/Back/.test(notes.at(-1)))
+mounts.key('Backquote');go(3);near(s.y,32);near(s.feet,7);assert(/Back/.test(notes.at(-1)))
 // A jump leaves with upward speed, from that height.
 mounts.key('Space');assert(!mounts.active&&s.climb===null);near(s.jump,7);assert(s.jv>0)
 // Blown up under its passenger.

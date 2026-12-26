@@ -62,7 +62,7 @@ let input={side:0,forward:0},out
 const run=t=>{for(let i=0;i<t*5;i++){clock+=200;for(let k=0;k<12;k++){out=games.rein(s,input);games.frame(1/60)}games.step()}}
 const of=k=>games.cast.actors.find(a=>a.kind===k),place=k=>games.cast.frame.of(of(k).p),shown=k=>seen.list.find(o=>o.name===k)
 assert.deepEqual(games.bring([game]),['t']);assert(games.start('t'));run(.4)
-assert.deepEqual(seen.list.map(o=>o.name),['Stick','Bar','Gun','Health','Hearts']);assert.equal(shown('Hearts').count,2);assert.equal(shown('Gun').key,'E')
+assert.deepEqual(seen.list.map(o=>o.name),['Stick','Bar','Gun','Health','Hearts']);assert.equal(shown('Hearts').count,2);assert.equal(shown('Gun').key,'Y')
 assert(games.pointer&&!document_.pointerLockElement,'the mouse is free to take hold of things')
 assert.equal(of('bar').set[0],0,'a slider that stays begins where its number is')
 // The stick by keys, and the same by hand. The player stands still.
@@ -76,9 +76,14 @@ seen.hands.drag(of('bar').id,[.5,0]);run(1.5);seen.hands.drag(of('bar').id,null)
 seen.hands.drag(of('bar').id,[1,0]);run(.4);assert.equal(shown('Sign').title,'Now 0');run(3);assert(!of('sign'),'it leaves by itself')
 // Pressed by finger, key and controller, and again while it is held.
 seen.hands.press(of('gun').id,true);run(1);seen.hands.press(of('gun').id,false);const n=games.active.vars.score;assert(n>=4&&n<=6,n);run(1);assert.equal(games.active.vars.score,n)
-assert(of('shell').v[1]===9);assert(games.key('KeyE',false));run(1);assert(games.key('KeyE',true));listeners.keyup({code:'KeyE'});const m=games.active.vars.score;assert(m>=n+4,m);run(1);assert.equal(games.active.vars.score,m)
+assert(of('shell').v[1]===9);assert(games.key('KeyY',false));run(1);assert(games.key('KeyY',true));listeners.keyup({code:'KeyY'});const m=games.active.vars.score;assert(m>=n+4,m);run(1);assert.equal(games.active.vars.score,m)
 const pressed=Array(16).fill(false),held=[...pressed];pressed[0]=held[0]=true;games.pad(pressed,held);assert.equal(pressed[0],false);run(.6);games.pad(Array(16).fill(false),Array(16).fill(false));const k=games.active.vars.score;assert(k>=m+3,k);run(.6);assert.equal(games.active.vars.score,k)
 // Rules reach them like anything else.
 games.cast.act([{all:'tank',to:{hp:1}},{all:'gun',to:{kind:'sign'}}],{});run(.2);assert.equal(shown('Health').number,'25%');assert(!shown('Gun')&&shown('Sign'))
 games.stop();assert.deepEqual(seen.list,[]);assert.equal(games.pointer,false)
+// A game whose own words name the key E was made before E stepped sideways. It
+// keeps that button. Any other leaves E to the feet.
+{games.stop();const old=copy(game);old.id='old';old.intro='Press E to fire';assert.deepEqual(games.bring([old]),['old']);assert(games.start('old'));run(.4)
+ assert.equal(shown('Gun').key,'E');assert(games.key('KeyE',false)&&!games.key('KeyY',false));listeners.keyup({code:'KeyE'});games.stop()
+ games.bring([game]);assert(games.start('t'));run(.4);assert(!games.key('KeyE',false)&&!games.mutes('KeyE')&&!games.mutes('KeyQ')&&games.mutes('Backquote'));games.stop()}
 console.log('Things of the screen: the check, casts, sticks, sliders, buttons, steering and clean exit passed')

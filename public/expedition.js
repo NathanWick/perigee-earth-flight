@@ -33,7 +33,7 @@ function surfaceMode(){
    const temp={...s};displace(temp,11*Math.sin(s.yaw),11*Math.cos(s.yaw))
    s.ship={lat:temp.lat,lon:temp.lon,yaw:s.yaw}
    const name=s.pod?'pod':'ship'
-   notify(pad.using?pad.legend((s.pod?'Pod':'Ship')+' recalled · Hold LB + RB and choose Board '+name):(s.pod?'Pod':'Ship')+' recalled · E to board')
+   notify(pad.using?pad.legend((s.pod?'Pod':'Ship')+' recalled · Hold LB + RB and choose Board '+name):(s.pod?'Pod':'Ship')+' recalled · Y to board')
   }else if(animate&&wingTransfer(s,true))notify('Boarding · '+titleOf(s.body))
   else{board(s);boarded()}
 
@@ -48,7 +48,7 @@ function boarded(){
 }
 function walkInput(){
  const k=keys,jog=!!globalThis.footPace?.jog(k)
- return {jog,handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD?1:0)-(k.KeyA?1:0)+joyX,
+ return {jog,handbrake:!!(s.rover&&(k.Space||k.upWing)),forward:(k.KeyW?1:0)-(k.KeyS?1:0)-joyY,side:(k.KeyD||k.KeyE?1:0)-(k.KeyA||k.KeyQ?1:0)+joyX,
  look:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),vertical:(k.ArrowDown?1:0)-(k.ArrowUp?1:0),
  lift:s.wings||s.swim||s.rover?.sub||globalThis.mounts?.flies?Number(!!(k.Space||k.upWing))-Number(!!(k.KeyC||k.KeyX||k.downWing)):0,
  boost:k.ShiftLeft||k.ShiftRight||k.dash||jog,quick:!!(k.quick&&(k.ShiftLeft||k.ShiftRight))}
@@ -664,4 +664,4 @@ $('stick').onpointermove=e=>{
  e.currentTarget.firstElementChild.style.transform='translate('+joyX*25+'px,'+joyY*25+'px)'
 }
 $('stick').onlostpointercapture=e=>{joyX=joyY=0;if(globalThis.phoneScreen?.on)keys.dash=false;e.currentTarget.classList.remove('fast');e.currentTarget.firstElementChild.style.transform=''}
-Object.assign(handlers,{KeyE:surfaceMode,KeyN:()=>togglePanel('atlas'),KeyO:()=>togglePanel('party'),KeyQ:()=>togglePanel('guideBook')})
+Object.assign(handlers,{KeyY:surfaceMode,KeyN:()=>togglePanel('atlas'),KeyO:()=>togglePanel('party')})

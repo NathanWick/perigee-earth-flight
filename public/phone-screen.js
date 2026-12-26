@@ -60,7 +60,7 @@ globalThis.phoneScreen=(()=>{
   apply()
  }
  // A notice without the parts that name a key or a mouse button.
- const keys=/\b([Cc]lick|Space(?! [Ss]tation)|Shift|Ctrl|Enter|Esc|Tab|Backspace|WASD|Left-drag)\b|(^|\b(?:[Pp]ress|[Hh]old|[Uu]se|or|and|then) )[B-Z](?=\s|$)/
+ const keys=/\b([Cc]lick|Space(?! [Ss]tation)|Shift|Ctrl|Enter|Esc|Tab|Backspace|WASD|Left-drag)\b|(^|\b(?:[Pp]ress|[Hh]old|[Uu]se|or|and|then) )[B-Z`](?=\s|$)/
  const words=text=>String(text).split(/\s+·\s+/).filter(part=>!keys.test(part)).join(' · ')
  const api={on:false,refresh,words}
  touch.addEventListener?.('change',apply)
