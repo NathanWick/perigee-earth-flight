@@ -436,6 +436,7 @@ float basinDepth(float x,float y,float edge,bool sea){
  return depth;
 }
 API(waterDepth) float waterDepth(float x,float y);
+API(terrainLevel) float freeSurface(float x,float y);
 #include "orifice.h"
 namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 namespace hollows{void boulder(V,V,V,U,int);} // underground.h
@@ -479,40 +480,52 @@ API(pile) int pile(int x,int y,int top){
 API(startSurge) int startSurge(int x,int y,int strength,int rate,int far,int heaves){
  using namespace runoff::surge;
  if(strength<1||strength>5||rate<1||rate>4)return 0;
+ follow();
  const bool open=heaves&&land(x,y)<.12f,wells=open||waterDepth(x,y)<.3f;
  const float wide=mx(2+strength,mn(900,far)/float(half));
- const bool joins=active&&last==revision&&sprung<springs&&rate==scale&&wide<=spacing+.01f&&mx(ab(x-cx),ab(y-cy))<spacing*(half-mound);
+ Wave *into=nullptr;
+ for(auto &w:waves)if(!into&&w.on&&w.sprung<springs&&rate==w.scale&&wide<=w.spacing+.01f&&mx(ab(x-w.cx),ab(y-w.cy))<w.spacing*(half-w.mound))into=&w;
+ const bool joins=into;
  if(!joins){
-  if(active)stop();
-  cx=x;cy=y;scale=rate;spacing=wide;age=remaining=hold=rest=0;sprung=0;
+  for(auto &w:waves)if(!w.on){into=&w;break;}
+  // Every grid is taken: the calmest water makes room.
+  if(!into){into=waves;for(auto &w:waves)if(w.high<into->high)into=&w;into->stop();}
+  auto &w=*into;
+  w.cx=x;w.cy=y;w.scale=rate;w.spacing=wide;w.age=w.remaining=w.hold=w.rest=w.high=0;w.sprung=0;
   // The front keeps its size on wider columns.
-  mound=mx(3,11*(2+strength)/spacing);
-  drag=(open?.05f:.21f)*sq((2+strength)/spacing);
+  w.mound=mx(3,11*(2+strength)/wide);
+  w.drag=(open?.05f:.21f)*sq((2+strength)/wide);
  }
- const float a=(x-cx)/spacing+half,b=(y-cy)/spacing+half;
- spring[sprung++]={a,b,age,wells?(open?1.5f:1.f)*(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
- rest=mx(rest,age);
- const float core=6*(2+strength)/spacing,inner=core/6;
+ auto &w=*into;
+ const float a=(x-w.cx)/w.spacing+half,b=(y-w.cy)/w.spacing+half;
+ w.spring[w.sprung++]={a,b,w.age,wells?(open?1.5f:1.f)*(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
+ w.rest=mx(w.rest,w.age);
+ const float core=6*(2+strength)/w.spacing,inner=core/6;
+ // Other waves are no part of the level of rest.
+ still=true;
  for(int j=0;j<n;j++){
   const float dx=j%side-a,dy=j/side-b;
-  auto &c=grid[j];
+  auto &c=w.grid[j];
   if(!joins){
-   const float u=cx+(j%side-half)*spacing,v=cy+(j/side-half)*spacing;
+   const float u=w.cx+(j%side-half)*w.spacing,v=w.cy+(j/side-half)*w.spacing;
    c={freeSurface(u,v),waterDepth(u,v),0,0,0,0};
   }
   const float d=root(sq(dx)+sq(dy)),k=wells||d>=core?0:sm(core,inner,d)*(1.1f+.42f*strength)*root(mn(c.depth,20))*mn(c.depth,18)/mx(d,inner);
   c.u+=k*(dx+.5f);c.v+=k*(dy+.5f);
  }
- last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
+ still=false;
+ if(!joins){w.on=true;++active;}
+ latest=into;last=revision;world=planet::id;w.stamp=++runoff::epoch;++runoff::layout;
  return joins?2:1;
 }
 // More water keeps coming behind the wave that has just begun, for so long.
 API(feedSurge) int feedSurge(int seconds){
  using namespace runoff::surge;
- if(!active||!sprung||seconds<1||seconds>600)return 0;
- auto &w=spring[sprung-1];
- if(age>w.born)return 0;
- w.hold=age+seconds;hold=mx(hold,w.hold);rest=mx(rest,hold);
+ if(!latest||!latest->on||!latest->sprung||seconds<1||seconds>600)return 0;
+ auto &w=*latest;
+ auto &q=w.spring[w.sprung-1];
+ if(w.age>q.born)return 0;
+ q.hold=w.age+seconds;w.hold=mx(w.hold,q.hold);w.rest=mx(w.rest,w.hold);
  return 1;
 }
 // The heat of an explosion on the water around it. Everything within `full`
@@ -1301,7 +1314,7 @@ float chartWater(float x,float y,runoff::Sample flow){
 V breaking(float x,float y,V water){
  namespace wave=runoff::surge;
  if(runoff::busy||!wave::near(x,y))return water;
- const float reach=wave::spacing,high=wave::displacement(x,y);
+ const float reach=wave::columns(x,y),high=wave::displacement(x,y);
  auto at=[&](float u,float v){return wave::near(u,v)?wave::displacement(u,v):0;};
  const float east=(at(x+reach,y)-at(x-reach,y))/(2*reach),north=(at(x,y+reach)-at(x,y-reach))/(2*reach),steep=root(sq(east)+sq(north));
  if(steep<.002f&&ab(high)<.02f)return water;

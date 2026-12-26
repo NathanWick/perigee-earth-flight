@@ -92,12 +92,14 @@ const alpine=(()=>{
  // projections need a stable snapshot between simulation updates.
  // Moving water reaches the ground mesh through short surveys between
  // frames. Each redraw then waits for a change that is large enough to see.
- let waterTime=0
+ let waterTime=0,surveyed=0
  function surveyWater(){
   waterTime=0
   if(!m.waterSlice)return
-  const start=performance.now()
-  while(m.waterSlice(64)&&performance.now()-start<1.8);
+  // Slow frames are few, so each one does more, or far water stays behind.
+  const start=performance.now(),most=Math.min(8,Math.max(1.8,.06*(start-surveyed)))
+  surveyed=start
+  while(m.waterSlice(64)&&performance.now()-start<most);
   waterTime=performance.now()-start
   if(typeof costScope!=='undefined'&&costScope.on)costScope.measure('Water survey',performance.now()-start)
  }

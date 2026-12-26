@@ -49,7 +49,7 @@ API(waterEvents) Event *waterEvents(){
    add(flood::pool[k].natural?flood::Pond:flood::Surface,a.x*8+(k&7),a.y*8+((k>>3)&7));
   }
  }
- if(surge::active)add(7,int(surge::cx),int(surge::cy));
+ for(auto &w:surge::waves)if(w.on)add(7,int(w.cx),int(w.cy));
  for(int j=0;j<regions::active;j++){
   auto &s=regions::list[regions::moving[j]];
   auto &p=regional::pools[s.component];
