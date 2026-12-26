@@ -61,6 +61,16 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - How fast it goes is a row in `gaitRows` of the same file: its walk and its run in metres a second, from real animals. `source/gaits.h` gives every single one its own pace within that, by age and build. A kind without a row does not pass the check, unless it flies (`wingRows`).
 - Check with `node source/test-kinds.mjs`.
 
+## Elbow room
+
+Nobody on foot stands inside somebody else. That is a property of everyone, so don't write a check for one character or one game.
+
+- `public/elbow-room.js` is the rule for whoever the page moves: residents, city walkers, friends who come along, and the people and animals of every game. `part(list, dt, step)` moves those who overlap apart. Whoever walks goes round whoever stands, the light make way for the heavy, and with a wall behind one the other goes.
+- `clear(...)` finds a free place side by side for somebody who appears where another one stands. `waits(who, left)` lets someone who wants to stop near a place stand still once it is taken by others.
+- Wild animals have the same rule in `neighbours` (`source/minds.h`), herds in `herd.js` and pets in `companions.js`. Birds in the air and fish in the water are left out there.
+- City walkers beyond 120 m are placed by their day alone. `walk` in `routines.js` gives each one a line of their own on the pavement and a place of their own to wait for the light.
+- Test: `node source/test-elbow-room.mjs`.
+
 ## Solid shapes
 
 Do not write a collision rule for a kind. List its shapes, and every mover meets them.

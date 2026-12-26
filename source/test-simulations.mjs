@@ -8,7 +8,7 @@ import {simulations,simulationsPage,parts,forget} from '../worker/simulations.js
 import {publicGames} from '../worker/public-games.js'
 import {species as listed} from '../worker/species.js'
 const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild')),{gameCheck}=globalThis
-Function(file('makings'))()
+Function(file('makings'))();Function(file('elbow-room'))()
 const {createCast,narration}=Function(file('game-cast')+'\nreturn {createCast,narration}')(),gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
 const copy=o=>structuredClone(o)
 

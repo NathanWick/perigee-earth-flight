@@ -47,7 +47,7 @@ import {m as wild} from './earth-fixture.mjs'
 {
  const m=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports;m.prepare();m.bake()
  const c=new Float32Array(m.memory.buffer,m.config(),256)
- const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const lib=['physics','universe','alpine','wild','aiming','forge','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','companions','characters','jobs','elbow-room','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  const stub=()=>({children:[],querySelector:stub,after(){},style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){}},append(...e){this.children.push(...e)},replaceChildren(...e){this.children=e},setAttribute(){},addEventListener(){},focus(){},showModal(){},close(){}})
  const el={},$=id=>el[id]??=stub();$('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map([['perigee.bonds.v1',JSON.stringify({pets:[[1,103,.7,'Rex',0],[2,3,.8,'Dora',1],[3,103,.7,'Bo',2]],eggs:[]})]])

@@ -257,6 +257,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
   if(def.nature)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
+  // Two that arrive at one place take places side by side.
+  if(globalThis.elbowRoom&&!def.fixed&&standsApart(a)){
+   const [x,y,z]=a.p,at=elbowRoom.clear(x,y,z,girth(def,a.r),actors.filter(o=>standsApart(o)&&!passes(a,o)&&!passes(o,a)).map(stander),(u,v)=>!world.fits||world.fits(u,v,world.floor(u,v,z+1),a.r))
+   if(at[0]!==x||at[1]!==y){a.p=[...at,z+world.floor(...at,z+1)-world.floor(x,y,z+1)];a.old=[...a.p]}
+  }
   actors.push(a);made++;peak=Math.max(peak,actors.length)
   return a
  }
@@ -755,7 +760,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(!to)continue
    if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
-   const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),near=row.flee||own?.flee||row.pull?1:Math.max(0,Math.min(1,(l-(row.stop??own?.stop??0))/2))
+   const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),stop=row.stop??own?.stop??0,off=row.flee||own?.flee||row.pull
+   const near=off?1:stop&&legs(a)&&globalThis.elbowRoom?.waits(a,l-stop)?0:Math.max(0,Math.min(1,(l-stop)/2))
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
    // Legs carry a body where it looks, so one on foot only sets out a course.
@@ -962,15 +968,20 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   tell('touch',f)
  }
  const passes=(a,b)=>!!a.def.passes?.some(tag=>b.tags.includes(tag))
- // Two bodies on legs don't stand in each other. The lighter one gives way.
- function part(a,b){
-  const x=a.p[0]-b.p[0],y=a.p[1]-b.p[1],d=Math.hypot(x,y),deep=a.r+b.r-d
-  if(deep<=0||a.leap||b.leap)return
-  const l=d||1,go=Math.min(deep,1.5*STEP),k=b.kg/(a.kg+b.kg)
-  for(const [o,n] of [[a,k],[b,k-1]])if(!o.def.fixed){
-   const at=[o.p[0]+(d?x/l:1)*go*n,o.p[1]+y/l*go*n],z=world.walk?world.walk([o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],...at,o.r):world.floor(...at,o.p[2])
-   if(z!==null)o.p=[...at,z+(o.def.hover||0)]
-  }
+ // Nobody on legs stands inside somebody else, whatever `solid` says
+ // (elbow-room.js). `r` is how far off a thing is met, which may be far more
+ // than its body, so a pig that is easy to reach doesn't clear the yard.
+ const girth=(def,r)=>def.nature?r:Math.min(r,def.person!==undefined?.33*(def.size??1):.1+.43*(def.size??1))
+ const standsApart=a=>legs(a)&&!a.gone&&!a.holder&&!a.def.ghost&&!a.leap&&!a.aloft&&!a.adrift
+ const stander=a=>({who:a,x:a.p[0],y:a.p[1],z:a.p[2],r:girth(a.def,a.r),kg:a.kg,vx:a.v[0],vy:a.v[1],fixed:!!a.def.fixed})
+ function aside(o,x,y){
+  const foot=[o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],z=world.walk?world.walk(foot,x,y,o.r):world.floor(x,y,foot[2])
+  if(z===null)return false
+  o.p=[x,y,z+(o.def.hover||0)];return true
+ }
+ const spaced=Object.values(kinds).some(def=>legs({def}))
+ function makeRoom(){
+  if(spaced)globalThis.elbowRoom?.part(actors.filter(standsApart).map(stander),STEP,aside,(a,b)=>passes(a,b)||passes(b,a))
  }
  let now=new Map(),centre=[0,0,0]
  function contacts(){
@@ -988,7 +999,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   // Earliest first, so of two shots the one that got there counts.
   hits.sort((p,q)=>p[0]-q[0]||p[1].id-q[1].id)
-  for(const [t,a,b] of hits){contact(a,b,t);if(a.wits&&b.wits)part(a,b)}
+  for(const [t,a,b] of hits)contact(a,b,t)
   touching=now
  }
  // One thing that breaks doesn't end the game for everybody. It goes back to
@@ -1026,7 +1037,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    try{move(a,STEP);turnBody(a,STEP)}catch(e){mend(a,e)}
   }
   skills?.step();if(beams.length&&beams[0].until<=clock)beams=beams.filter(b=>b.until>clock)
-  contacts();settle()
+  contacts();makeRoom();settle()
   for(let i=actors.length;i--;)if(actors[i].gone||!actors[i].p.every(Number.isFinite))actors.splice(i,1)
  }
  function advance(dt){

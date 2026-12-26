@@ -97,6 +97,8 @@ scene:{
 
 **Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone`, `camp`, or one of three small aliens, `bell`, `walker` and `lantern` (shapes in `source/pieces.h`), a model of the game's own, or the exact name of any land animal or bird in `public/wild.js`, such as `Grey wolf`. An animal gets its own size, weight and gait, walks round trees, rocks and houses, and lies down for a while when it loses its last `hp`. It belongs to the game: it is not one of the wild ones and never joins them. `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `passes` lists tags it never meets. `mark` shows a name and distance over it.
 
+**Elbow room.** People and animals of a game never stand inside each other, also with `solid:false`, which only says that they don't bump into things. Several that are laid out on one spot, or that all follow the player, take places side by side. Use `passes:['tag']` or `ghost:true` for those who should overlap. Two that are `fixed` stay exactly where you put them.
+
 **Models.** A game brings its own look as data: `scene.models` holds up to 40 models of up to 24 solid parts, and a kind names one in `look`.
 
 ```js

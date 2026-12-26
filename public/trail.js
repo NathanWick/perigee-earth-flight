@@ -965,6 +965,7 @@ const trail=(()=>{
   const d=distance(o,x,y)
   if(online()||d>90){o.follows=false;notify(o.name+' turned back');return null}
   o.mode='With you'
+  if(globalThis.elbowRoom?.waits(o,d-2.1)){o.speed=0;return 0}
   return walkActor(o,x,y,d>6?Math.max(traitsOf(o).run,5.2):Math.max(traitsOf(o).walk,2.4),dt,2.1)
  }
  // Somebody or a game asked for this, see urges.js. How much it matters
@@ -1644,10 +1645,30 @@ const trail=(()=>{
    'Hunt a wild '+species[g.type].toLowerCase()+' with your sword or Longshot.'
   return {id:'ranger.'+goal,name:g.title,goal:task,target}
  }
+ // Residents keep out of each other, and make way for the people of a game.
+ function sidle(o,x,y){
+  const low=m.footing(x,y,o.z+.53),z=Math.max(low,m.rockTread?.(x,y,low)??low)
+  if(Math.abs(z-o.z)>=.54||m.ceiling(x,y,z)<=z+1.82||m.solidStep?.(o.x,o.y,x,y,z,.25))return false
+  o.x=x;o.y=y;o.z=z;return true
+ }
+ let players=[]
+ function makeRoom(dt){
+  if(!globalThis.elbowRoom||!(dt>0))return
+  const list=[]
+  for(const o of actors){
+   if(o.windHeight||down.get(o.id)>clock)continue
+   const v=o.speed||0,a=o.facing||0
+   // Beyond 120 m nobody is followed step by step, so there they stay put.
+   list.push({who:o,x:o.x,y:o.y,z:o.z,r:.33*(o.tall||1),kg:things.mass('person',o),vx:v*Math.cos(a),vy:v*Math.sin(a),fixed:guards.get(o.id)!==o})
+  }
+  if(list.length)for(const o of players)if(o.gait>=0)list.push({who:o,x:o.x,y:o.y,z:o.z,r:.33,kg:75,vx:0,vy:0,fixed:true})
+  elbowRoom.part(list,dt,sidle)
+ }
  // Leave the rangers and sentinels in place while a film visits the village.
  // People of a game walk, stand and fall like everybody else.
  function troupe(x,y,count){
-  for(const o of globalThis.games?.people(x,y)||[]){
+  players=globalThis.games?.people(x,y)||[]
+  for(const o of players){
    if(count>=64)break
    if(actorKeys)actorKeys[count]=0
    if(phases)phases[count]=o.phase
@@ -2677,6 +2698,7 @@ const trail=(()=>{
    }
    if(state.hand)$('chop').hidden=true
   }
+  makeRoom(dt)
   let count=0,rangerSlot=-1;actors=[]
   actorKeys?.fill(0)
   const crowd=globalThis.routines?.crowd(x,y,(a,b)=>m.footing(a,b,m.terrainLevel(a,b)+.5),dt,occupied)||[],gone=new Set(strangers)
