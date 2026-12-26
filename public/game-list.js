@@ -800,8 +800,57 @@ const gameList=(()=>{
     {title:'Lost up there',text:'{score} points. The valley is downhill: follow the gully'}]}
  })()
 
+ // Skyhook: a rope, balloons and a long way down. How far somebody gets is up
+ // to when they let go.
+ const skyhook=(()=>{
+  const box=(at,size,color,more)=>({shape:'box',at,size,color,...more}),tube=(at,size,color,more)=>({shape:'tube',at,size,color,...more}),ball=(at,size,color,more)=>({shape:'ball',at,size,color,...more})
+  const meM={parts:[box([0,0,-.1],[.34,.46,.62],'#f28c28'),ball([0,0,.4],.32,'#e8b48c'),ball([0,0,.47],[.36,.36,.26],'#5a3a22'),box([.13,0,.43],[.08,.32,.1],'#26344a'),box([-.24,0,-.05],[.18,.34,.44],'#7a4a2a'),
+   ...[.24,-.24].flatMap(y=>[box([.02,y,.42],[.14,.13,.66],'#f28c28'),ball([.02,y*.55,.8],.14,'#e8b48c')]),...[.13,-.13].flatMap(y=>[box([-.08,y,-.62],[.18,.17,.56],'#26344a',{turn:[0,-18,0]}),box([-.16,y,-.94],[.28,.16,.13],'#5a3a22')]),
+   box([-.5,.06,.22],[.75,.05,.16],'#d6404a',{turn:[8,10,0]})]}
+  const balloon=(a,b)=>({parts:[ball([0,0,2.1],[3,3,3.5],a),...[0,60,120].map(t=>ball([0,0,2.1],[3.05,.85,3.53],b,{turn:[t,0,0]})),tube([0,0,.32],[.9,.9,.3],b),box([0,0,-.02],[.5,.5,.4],'#8a5a34'),...[45,135].map(t=>box([0,0,-.34],[.7,.06,.06],'#d9b34a',{turn:[t,0,0]}))]})
+  const starM={parts:[ball([0,0,0],.9,'#ffd84a',{glow:true}),...[0,60,120].map(t=>box([0,0,0],[.22,2.1,.32],'#ffb41f',{turn:[90,0,t],spin:0,glow:true}))]}
+  const hold=(look,more)=>({name:'Balloon',look,r:1.4,fixed:true,solid:false,tags:['hold'],...more})
+  return {id:'skyhook',name:'Skyhook',note:'Swing from balloon to balloon above a deep valley',icon:'dash',solo:true,equip:-1,
+   intro:'Hold to throw your rope to a balloon, swing, and let go at the right moment. Stay above the ground',
+   place:{at:[28.6568,83.587],facing:135},world:{weather:false,animals:false,month:10,hour:9.2,festive:false},
+   view:{from:'behind',on:'me',distance:12,tilt:-6,at:[0,0,1.5]},
+   screen:{bare:true,card:false,quiet:9,color:'#ffcf6a',paper:'#1d2433d8',ink:'#fff7e6'},
+   scene:{measures:{far:['me','begin'],high:['me','ground']},models:{meM,redM:balloon('#d6404a','#f7efe0'),blueM:balloon('#5b88c9','#f7efe0'),paleM:balloon('#c9b8ae','#a89a92'),goldM:balloon('#f0b428','#fff2c4'),starM,dotM:{parts:[ball([0,0,0],.05,'#ffffff')]}},player:{holds:0},
+    kinds:{me:{name:'You',look:'meM',r:.7,kg:60,weight:1.35,hangs:{reach:50,reel:4.5,short:8,push:6,drag:.0028,color:'#f7e6c0',marks:'hold',steady:.7},mind:[{steer:'player'}]},
+     begin:{name:'Start',look:'dotM',r:.1,fixed:true,solid:false},
+     red:hold('redM'),blue:hold('blueM'),gold:hold('goldM',{name:'Golden balloon',tags:['hold','lifter']}),
+     used:hold('paleM',{grows:{into:'burst',after:'$stay'}}),lift:hold('goldM',{fixed:false,weight:-.28,grows:{into:'burst',after:3.2}}),
+     burst:{name:'Burst balloon',look:'dotM',r:.3,fixed:true,solid:false,life:.2},
+     star:{name:'Star',look:'starM',r:3.2,fixed:true,solid:false,worth:50},
+     tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Score','{score}'],['Flown','{far} m'],['Above the ground','{high} m']]}},
+     meter:{name:'Height',screen:{form:'meter',dock:'top',size:[50,5],label:'Height',value:'$high',most:200,color:'#ffcf6a'}},
+     how:{name:'What to do',life:10,screen:{form:'board',dock:'bottom',shift:[0,5],size:[88,14],title:'Hold to hook a balloon, let go to fly',text:'Space, click or A. Let go on the way up. Used balloons burst, and the ground is the end',color:'#ffcf6a',paper:'#1d2433e0',ink:'#fff7e6',round:18}},
+     grab:{name:'Rope',screen:{form:'button',dock:'bottom right',label:'Rope'}}},
+    rules:[]},
+   narrator:{field:{radius:400,facing:135},controls:{side:true,forward:true,turn:true,tilt:true},
+    setup:{start:[{kind:'me',at:[0,0,110]},{kind:'begin',at:[0,0,110]},{kind:'red',at:[0,22,135],level:true},{kind:'blue',at:[5,60,136],level:true},{kind:'red',at:[-5,100,136],level:true},{kind:'tally'},{kind:'meter'},{kind:'how'},{kind:'grab'}]},
+    keep:[...['red','blue'].map((kind,i)=>({kind,near:'player',ring:[34,112],arc:i?[-4,30]:[-30,4],level:true,up:[-7,11],count:5,after:3})),{kind:'gold',near:'player',ring:[70,120],arc:[-20,20],level:true,up:[-8,4],count:1,after:9},{kind:'star',near:'player',ring:[25,100],arc:[-12,12],level:true,up:[-14,2],count:6,after:3}]},
+   vars:{score:0,stars:0,hooks:0,stay:4.5,next:100,down:0},
+   modes:[{id:'morning',name:'Morning air',note:'Balloons hold for a few seconds'},{id:'thin',name:'Thin skins',note:'Balloons burst almost at once',set:{stay:2.4}}],
+   show:[['Score','{score}'],['Flown','{far} m']],medals:[1500,5000,12000],chain:{seconds:7,most:5},
+   rules:[{on:'ready',wait:3600,do:[{hook:'me',to:'hold'}]},
+    {on:'act',when:{value:'grab'},do:[{hook:'me',to:'hold'}]},
+    {on:'release',when:{value:'grab'},do:[{unhook:'me'}]},
+    {on:'hooked',when:{what:'lifter'},add:{score:40,hooks:1},pop:'Up you go!',sound:[523,784],do:[{change:'what',to:{kind:'lift'}}]},
+    {on:'hooked',when:{what:['red','blue']},add:{score:10,hooks:1},sound:'creak',do:[{change:'what',to:{kind:'used'}}]},
+    {on:'touch',when:{who:'me',what:'star'},add:{score:'otherWorth',stars:1},pop:'Star!',sound:[880,1175],do:[{remove:'what'}]},
+    {on:'grown',when:{who:'burst'},sound:'snap',more:true},
+    {on:'beat',every:{seconds:.2},if:{far:{min:'$next',below:9000}},add:{score:100,next:100},say:'{far} metres!',sound:[659,880],more:true},
+    {on:'beat',every:{seconds:12},if:{stay:{min:1.8}},add:{stay:-.2},more:true},
+    {on:'landed',when:{who:'me',value:'ground'},set:{down:1},sound:'crash'}],
+   end:[{if:{down:1}}],
+   results:[{if:{far:{min:1000}},title:'A kilometre on a rope',tone:'good',text:'{score} points, {far} m and {stars} stars from {hooks} balloons'},
+    {if:{far:{min:300}},title:'Well swung',tone:'good',text:'{score} points, {far} m and {stars} stars. Golden balloons carry you up'},
+    {title:'Down you are',text:'{score} points, {far} m. Let go when you swing up and forward, then hook the next one early'}]}
+ })()
+
  return [
-  hush,twister,mountain,withy,
+  hush,twister,mountain,skyhook,withy,
   farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',

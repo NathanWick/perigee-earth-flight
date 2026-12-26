@@ -139,9 +139,23 @@ view:{from:'behind',on:'sled',follows:true,distance:6.5,tilt:-14,at:[0,0,1.1]},
 kinds:{sled:{name:'You',look:'sled',r:.5,rests:0,kg:90,weight:1,coasts:{rub:.05,drag:.009,turn:1.7,grip:3.2,brake:5,push:3},mind:[{steer:'player'}]}}
 ```
 
-Gravity pulls it down the ground as it is there, so the steepest way is the fastest. Left and right turn it, forward leans into the wind and kicks off when it is slow, back brakes. `rub` is the friction of the runners, `drag` the air, `turn` how fast it turns (radians a second), `grip` how soon it stops sliding sideways: 1 is ice, 8 is rails. `brake` and `push` are metres a second each second. Where the land falls away faster than it does, it flies. `landed` then tells `seconds` in the air with `value:'ground'`. Against a trunk or a rock it tells `value:'solid'` with the `speed`, and glances off. Low stones it runs over. `follows:true` in a `view` turns the camera with the thing and tips it with the slope. A slope of 20 to 40 percent is quick, 60 is wild.
+Gravity pulls it down the ground as it is there, so the steepest way is the fastest. Left and right turn it, forward leans into the wind and kicks off when it is slow, back brakes. `rub` is the friction of the runners, `drag` the air, `turn` how fast it turns (radians a second), `grip` how soon it stops sliding sideways: 1 is ice, 8 is rails. `brake` and `push` are metres a second each second. Where the land falls away faster than it does, it flies. `landed` then tells `seconds` in the air with `value:'ground'`. Against a trunk or a rock it tells `value:'solid'` with the `speed`, and glances off. Low stones it runs over. `follows:true` in a `view` turns the camera with the thing and tips it with the slope, `follows:'turn'` only turns it. A slope of 20 to 40 percent is quick, 60 is wild.
 
-**Measuring.** `measures:{speed:'sled',gap:['sled','avalanche'],togo:['sled','goal']}` in the `scene` keeps numbers of the game up to date by themselves: how fast a thing is in metres a second, or how many metres lie between two things, edge to edge. `player`, a kind, a tag or a force of nature can stand there, and 9999 means that there is none. An avalanche or a mudslide is measured to its nearest moving snow, not to its middle. A meter, a rule and an `end` read them like any number.
+**Hanging from a rope.** A kind with `hangs` can throw a rope at things and swing from them:
+
+```js
+kinds:{me:{name:'You',look:'climber',r:.7,kg:60,weight:1.35,hangs:{reach:50,reel:4.5,short:8,push:6,steady:.7,marks:'hold'},mind:[{steer:'player'}]},
+ grab:{name:'Rope',screen:{form:'button',dock:'bottom right',label:'Rope'}}},
+…
+{on:'act',when:{value:'grab'},do:[{hook:'me',to:'hold'}]},
+{on:'release',when:{value:'grab'},do:[{unhook:'me'}]}
+```
+
+`{hook:'me',to:'hold'}` finds the best thing with that tag within `reach` metres, rather ahead (where the player looks) and above than behind, and `hooked` tells which (`what`, `metres`). A new `hook` lets go of the old one. `{unhook:'me'}` lets go, and so does the rope itself when its thing is gone or changes into a kind without the tag: `unhooked` tells `speed`, `up` (metres a second) and `seconds`. The swing is only its weight and the taut rope, so what counts is when somebody lets go. `reel` pulls the rope in, so many metres a second down to `short`, `push` is how hard the hand can push in the air, `steady` takes sideways sway out, `color` is the rope's. The thing with the tag in `marks` that the rope would catch now stands out. Things to hang from are best `fixed`, and may well float in the air. One with a small `weight` below 0 that is not `fixed` pulls whoever hangs on it up. `landed` tells when it meets the ground. The built-in `skyhook` is this.
+
+**As long as a button is held.** A button of the screen tells `act` when it goes down and `release` when it comes up, with the `seconds` it was held, by finger, key, mouse or controller. Where the player can't jump, the space bar and the A button are the first button too.
+
+**Measuring.** `measures:{speed:'sled',gap:['sled','avalanche'],togo:['sled','goal']}` in the `scene` keeps numbers of the game up to date by themselves: how fast a thing is in metres a second, or how many metres lie between two things, edge to edge. `player`, a kind, a tag or a force of nature can stand there, `['me','ground']` is the height above the ground, and 9999 means that there is none. An avalanche or a mudslide is measured to its nearest moving snow, not to its middle. A meter, a rule and an `end` read them like any number.
 
 **Growing and shrinking.** `{grow:'who',to:'$size'}` makes one thing larger or smaller than its kind, over about a second. `by:1.2` is so many times what it is now. `grow` is `who`, `what`, or a kind or tag. What it touches with, its weight and its picture grow alike, the camera of a `view` behind it moves away, and one that the player steers gets faster with the root of its size, as real things do. The built-in `twister` is this and the next paragraph.
 
@@ -173,6 +187,8 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
 | `heard` | `who`, a kind with `hears`, makes out a noise of `what`. See "Being heard" |
+| `hooked`, `unhooked` | A rope caught `what`, or let go of it: `metres`, `speed`, `up`, `seconds` |
+| `release` | A button of the screen came up: `value`, `seconds` it was held |
 | `swept` | Snow or mud that runs, deep and fast enough, has taken `who`: `speed`, `depth` |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `launched` | `who`, a boat on ropes, was let down until the water carried it |
@@ -528,7 +544,7 @@ narrator:{
 
 **`setup`** holds layouts by name. `start` runs by itself. A rule runs any of them with `{setup:'rack',after:2}`. A layout that is laid again takes away what is left of the last time first, without an `ended`. `count:'$next'` reads the game's numbers at that moment, so one layout serves every round. Each reports `ready` with its name as `value`.
 
-**`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start.
+**`keep`** is how many there should always be, never an endless supply. All of them are there at the start, spread evenly around the player. Whoever is lost is replaced `after` that many seconds (10 if left out), out of the player's sight. Whoever is left far behind is let go, and somebody new turns up near the player. Each arrival reports `placed`, with `again:true` after the start. With an `arc`, whoever was passed makes room for somebody new ahead, so a row of things goes on for as long as the player does. `level:true` in a layout or in `keep` counts `up` from the height of the middle, such as a player high in the air, and not from the ground.
 
 **Rows.** `kind` is an actor of the scene. `animal` is a real wild animal by its exact name: it eats, flees, fights and falls like any other, and `when` chooses who it is, with the fields of the `animal` signal. `at:[right, ahead, up]` in metres from where the player starts, or `ring:[near, far]` with `up:[low, high]`, around the start for `setup` and around the player for `keep`. `steep:.22` with a ring looks for a place that lies at most that much higher or lower for each metre, so it can be walked to. `near` names another middle. `rack:5` is a triangle of five rows and `grid:[8,4]` is ranks and files, `gap` metres apart, each rank `rise` metres higher than the one before. `turn` faces it that many degrees to the right of ahead. `move:[right, ahead, up]` is the speed it starts with, in metres a second. `{kind:'player',at:[0,0]}` puts the player back where the game began, for a new round. `most` caps a counted row. A `name` can be used later as a place.
 
