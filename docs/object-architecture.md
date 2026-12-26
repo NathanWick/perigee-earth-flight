@@ -131,11 +131,13 @@ Keep the words that exist. When one of these gets a direction that it lacks, it 
 | Is held or inside | `holder`, `held`, `holds`, `berths` | Goes along, and is let go when the holder ends |
 | Belongs to | `by`, `purse`, `home` | Credit, goods, where it returns to |
 | Is on the side of | `team`, `tags`, `group` | Who is a friend, who is prey |
-| Moves in the frame of | `aboard` (`decks.js`), `hull.local`, `m.metroLoad`, `screen` | Its place is worked out from another's |
+| Moves in the frame of | `rest` (`public/frames.js`): `{of, at, turn, level}`. Engine: `adrift.h`, `m.metroLoad` | Its place is worked out from another's |
 
 Never use one for another. A stolen crate changes `holder`, not `team`. A sailor on deck is in the ship's frame and doesn't belong to it.
 
-*Live:* rooms on movers, buildings that were carried off, things on the screen, planets as separate grounds. *Partly:* each has its own code for the frame. *Planned:* one rule, "this sits on or in that, so it moves with it": one `frame` of an object, `{of, at, turn}`, that all of these read, whatever carries and whatever is carried. The kinds move over one at a time, and the code that each has today goes when it does. None may be left behind (Nathan, 2026-12-26).
+*Live:* one rule in `public/frames.js`, "this sits on or in that, so it moves with it". Read and written by players on a deck, whoever steers, animals and cargo aboard, what a hand or a back carries, things on the screen, and anything loose that comes to lie on something with floors (`aboard`). The carrier may be a ship, a cart, a lift or a creature, and may be carried itself. `frames.rest` ties, `frames.follow` places, `frames.lie` and `frames.take` are for what lies there loosely, `frames.free` lets go and keeps the speed. Don't work out a place from another's place and axes anywhere else in new code.
+
+*Partly:* whole buildings that were carried off keep a shift of their own in the engine (`source/adrift.h`, `source/metro.h`), seats of vehicles, Titans and animals come from their own bodies through `things.seats`, and a vehicle's load bed carries nothing loose yet. They move over one at a time, and the code each has now goes away with the move. None may be left behind (Nathan, 2026-12-26).
 
 ## Exchanges
 

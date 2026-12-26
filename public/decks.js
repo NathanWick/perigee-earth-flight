@@ -146,10 +146,8 @@ globalThis.decks=(()=>{
  }
 
  // ---- The player ------------------------------------------------------------
- const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
- const pose=a=>a.shown||a,world=(a,p)=>{const {p:o,axes}=pose(a);return o.map((n,i)=>n+axes[0][i]*p[0]+axes[1][i]*p[1]+axes[2][i]*p[2])}
- const local=(a,w)=>{const {p:o,axes}=pose(a),d=w.map((n,i)=>n-o[i]);return axes.map(x=>dot(x,d))}
- const course=a=>{const f=pose(a).axes[0];return Math.atan2(f[0],f[1])}
+ // Where a deck is, and who goes along with it, is frames.js.
+ const {world,local,course,pose}=frames,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
  let on=null
  const gone=a=>!a||a.gone||a.holder||!a.def.aboard||!globalThis.games?.ships?.().includes(a)
  function leave(q){
@@ -157,7 +155,7 @@ globalThis.decks=(()=>{
   if(!a||q.wings||q.climb)return
   const z=(q.feet??0)+(q.jump||0);q.feet=undefined
   const base=alpine.height(q);q.jump=Math.max(0,z-base);q.falling=q.jump>.02
-  q.east=(q.east||0)+a.v[0];q.north=(q.north||0)+a.v[1]
+  const [e,n]=frames.pace(a,[...alpine.local(q),z]);q.east=(q.east||0)+e;q.north=(q.north||0)+n
   if(!q.falling)q.jump=0
  }
  // Is there one to step onto, or one in the way?
@@ -178,7 +176,7 @@ globalThis.decks=(()=>{
    on={a,f,r,u:land?top:Math.min(top,u),yaw:course(a),skid:[0,0],shove:a.body?.shove}
    if(land)landOnFoot(q)
    Object.assign(q,{swim:false,dive:0,jump:0,jv:0,falling:false})
-   q.east-=a.v[0];q.north-=a.v[1]
+   const [e,n]=frames.pace(a,[x,y,feet]);q.east-=e;q.north-=n
    if(typeof notify==='function')notify('Aboard · '+(a.def.name||'Ship'))
    return true
   }
@@ -254,5 +252,5 @@ globalThis.decks=(()=>{
  }
  // The camera stays in the room with whoever it follows.
  const lens=(from,off,k)=>on&&!gone(on.a)?Math.min(k,Math.max(.12,sight(on.a.def,local(on.a,from),pose(on.a).axes.map(x=>dot(x,off.map(n=>n*k))))*k)):k
- return {boxes,floor,ceiling,clear,sight,berths,nook,settle,helm,world,local,course,step,put,lens,get on(){return on?.a||null},get covered(){return !!on&&!gone(on.a)&&ceiling(on.a.def,on.f,on.r,on.u)<1e9},get at(){return on&&[on.f,on.r,on.u]},lean,rides:q=>!!on&&q===s,forget(){on=null}}
+ return {boxes,floor,ceiling,clear,sight,berths,nook,settle,helm,step,put,lens,get on(){return on?.a||null},get covered(){return !!on&&!gone(on.a)&&ceiling(on.a.def,on.f,on.r,on.u)<1e9},get at(){return on&&[on.f,on.r,on.u]},lean,rides:q=>!!on&&q===s,forget(){on=null}}
 })()

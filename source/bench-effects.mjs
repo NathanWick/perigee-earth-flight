@@ -3,7 +3,7 @@
 //   node source/bench-effects.mjs [folder of the checkout]
 import {existsSync,readFileSync as read} from 'node:fs'
 const root=process.argv[2]||new URL('..',import.meta.url).pathname,file=n=>read(root+'/public/'+n+'.js','utf8')
-for(const n of ['makings','elbow-room','effects','game-check','cast-body','cast-skills','cast-check','weighing','cast-mind'])if(existsSync(root+'/public/'+n+'.js'))Function(file(n))()
+for(const n of ['makings','elbow-room','frames','effects','game-check','cast-body','cast-skills','cast-check','weighing','cast-mind'])if(existsSync(root+'/public/'+n+'.js'))Function(file(n))()
 const createCast=Function(file('game-cast')+'\nreturn createCast')(),known=!!globalThis.effects
 function run(n,kinds,place,rules,secs=20){
  const player={p:[500,500,1],v:[0,0,0],yaw:0};let hurt=0

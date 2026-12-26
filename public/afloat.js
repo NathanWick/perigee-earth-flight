@@ -221,5 +221,5 @@ globalThis.afloat=(()=>{
   const b=a.body,yaw=b.yaw+b.spin*dt
   return {p:[a.p[0]+a.v[0]*dt,a.p[1]+a.v[1]*dt,a.p[2]+a.v[2]*dt],axes:dt?frame(yaw,b.pitch+b.nod*dt,b.roll+b.sway*dt):a.axes,yaw}
  }
- return {has,box,weight,step,outline,ahead,near:(a,x,y,r)=>Math.hypot(a.p[0]-x,a.p[1]-y)<=r+Math.hypot(a.body?.L||0,a.body?.W||0)}
+ return {has,box,weight,begin,step,outline,ahead,near:(a,x,y,r)=>Math.hypot(a.p[0]-x,a.p[1]-y)<=r+Math.hypot(a.body?.L||0,a.body?.W||0)}
 })()

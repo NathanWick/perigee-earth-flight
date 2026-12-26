@@ -1098,20 +1098,20 @@ const games=globalThis.games=(()=>{
   const a=o.actor
   if(!a?.def){const q=casts().flatMap(c=>c.actors).find(a=>a.id===o.id&&!a.gone&&!a.holder);return q?[{name:'On top',at:[q.p[0],q.p[1],q.p[2]+.8*q.r]}]:[]}
   if(a.gone||a.holder||!casts().some(c=>c.actors.includes(a)))return []
-  return [{name:'Helm',at:decks.world(a,seatOf(a)),yaw:decks.course(a),stand:true}]
+  return [{name:'Helm',at:frames.world(a,seatOf(a)),yaw:frames.course(a),stand:true}]
  }
  // Forward and back are the throttle, left and right the rudder. The view
  // turns with the bow, and looking around is free.
  function reins(o){
   const a=o.actor
   if(!a?.def?.steer)return null
-  let yaw=decks.course(a)
+  let yaw=frames.course(a)
   const inside=globalThis.decks?.on===a?decks.at.slice():null
   return {
    rise:0,words:{move:'steer',hammer:'',sweep:'',stomp:'',both:''},
    steer(dt,input){
     const c=casts().find(c=>c.actors.includes(a));if(!c||a.gone)return false
-    const now=decks.course(a);s.yaw=bend(s.yaw+bend(now-yaw));yaw=now
+    const now=frames.course(a);s.yaw=bend(s.yaw+bend(now-yaw));yaw=now
     a.helm={forward:near(input.forward||0,[-1,1]),side:near(input.side||0,[-1,1]),until:c.clock+.4};a.asleep=false
     return true
    },
@@ -1121,8 +1121,8 @@ const games=globalThis.games=(()=>{
    speed:()=>Math.hypot(a.v[0],a.v[1]),
    lens(p,third,eye){
     const [x,y]=alpine.local(p)
-    if(!third){const q=decks.world(a,seatOf(a));return [q[0]-x,q[1]-y,q[2]+1.72-eye]}
-    const f=p.basis[2],b=a.body.box,top=decks.world(a,[(b.front+b.back)/2,(b.left+b.right)/2,b.top]),far=(6+1.15*(b.front-b.back)+.6*(b.top-b.keel))*near((s.walkDistance||3.75)/3.75,[.6,2.2])
+    if(!third){const q=frames.world(a,seatOf(a));return [q[0]-x,q[1]-y,q[2]+1.72-eye]}
+    const f=p.basis[2],b=a.body.box,top=frames.world(a,[(b.front+b.back)/2,(b.left+b.right)/2,b.top]),far=(6+1.15*(b.front-b.back)+.6*(b.top-b.keel))*near((s.walkDistance||3.75)/3.75,[.6,2.2])
     const u=top[0]-far*f[0],v=top[1]-far*f[1],z=Math.max(top[2]+.6+.1*far-far*f[2],around.floor(u,v,1e4)+1.2,(alpine.hydro().terrainLevel(u,v)||0)+1.2)
     return [u-x,v-y,z-eye]
    }

@@ -387,12 +387,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function berth(o,a){
   if(!a.berths||a.berthsOf!==a.def){a.berthsOf=a.def;a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]}
   const q=berthOf(o,a)
-  const {p,axes:[f,r,u]}=a.shown||a,up=q[2]+foot(o)
-  const df=q[0]+(o.slid?.[0]||0),dr=q[1]+(o.slid?.[1]||0)
-  o.p=p.map((v,i)=>v+f[i]*df+r[i]*dr+u[i]*up)
-  // It leans with the deck it stands on.
-  const c=Math.cos(q[3]||0),s=Math.sin(q[3]||0);o.axes=[f.map((v,i)=>v*c+r[i]*s),r.map((v,i)=>v*c-f[i]*s),u];o.v=[0,0,0]
+  frames.follow(frames.rest(o,a,[q[0]+(o.slid?.[0]||0),q[1]+(o.slid?.[1]||0),q[2]+foot(o)],q[3]||0));o.v=[0,0,0]
   o.want=o.lies>clock||!(o.scramble>.02)&&o.id%3===0?'rest':'stand'
+ }
+ // On board at a place of its own, or in the hands or on the back of a holder.
+ function along(o,a){
+  if(a.def.aboard)berth(o,a)
+  else frames.follow(frames.rest(o,a,[0,0,(a.guest?.4:-.55)-.28*a.held.indexOf(o)],0,true))
  }
  // Animals, people and cargo only stand there. The rest is built in.
  const loose=o=>o.def.beast!==undefined||o.def.person!==undefined||o.def.carried===true
@@ -775,7 +776,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function soak(){
   for(const a of [you,...actors]){
    if(a.gone||a.force||a.holder)continue
-   if(a.body){const wet=a.body.wet>(a.wet?.01:.04);if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+(a.body.wet*(a.def.floats||1)).toFixed(2)}));a.wet=wet;continue}
+   if(a.body&&sails(a)){const wet=a.body.wet>(a.wet?.01:.04);if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+(a.body.wet*(a.def.floats||1)).toFixed(2)}));a.wet=wet;continue}
    const depth=world.depth(a.p[0],a.p[1])||0,over=a.p[2]-(a.guest?.95:a.def.hover||a.r)>world.floor(a.p[0],a.p[1],a.p[2])+depth+.3,wet=!over&&(a.wet?depth>.04:depth>.12)
    if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+depth.toFixed(2)}))
    a.wet=wet
@@ -886,6 +887,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // while the water is too deep to stand in.
  const sails=a=>!!world.sea&&!!globalThis.afloat?.has(a.def)&&!a.def.fixed&&(!legs(a)||!!a.adrift),steers=a=>afoot(a)||sails(a)
  const sweepWay=[.45,.9,1.35,1.8,2.3,2.8]
+ // How high it stands there, or null where something is in the way.
+ function onto(a,foot,x,y){
+  const z=a.free>clock||a.rest?world.floor(x,y,foot[2]):world.walk(foot,x,y,a.r)
+  return carriers.length&&(a.rest||z!==null)?footing(a,x,y,foot[2],z):z
+ }
  function stride(a,dt){
   // A leap keeps the way it set out on, faster than legs, and comes down again.
   const leap=a.leap&&(clock-a.leap.from)/a.leap.length
@@ -906,14 +912,15 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    let done=false
    for(const w of [0,...sides.flatMap(q=>sweepWay.map(n=>n*q))]){
     const x=foot[0]+Math.cos(want+w)*speed*dt,y=foot[1]+Math.sin(want+w)*speed*dt
-    const z=a.free>clock?world.floor(x,y,foot[2]):world.walk(foot,x,y,a.r)
+    const z=onto(a,foot,x,y)
     if(z===null)continue
     a.v[0]=Math.cos(want+w)*speed;a.v[1]=Math.sin(want+w)*speed
     if(w){a.side=Math.sign(w);a.sideUntil=clock+2;a.blocked=true}
     a.p=[x,y,z+(a.def.hover||0)+a.air];done=true;break
    }
    if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
-  }else a.p[2]=world.floor(...foot)+(a.def.hover||0)+a.air
+  }else a.p[2]=onto(a,foot,foot[0],foot[1])+(a.def.hover||0)+a.air
+  if(carriers.length||a.rest){onto(a,[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)-a.air],a.p[0],a.p[1]);settleOn(a,(a.def.hover||0)+a.air)}
   a.v[2]=0;facing(a,dt)
  }
  function facing(a,dt){
@@ -923,6 +930,52 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Nothing with legs turns on the spot in one frame.
   const from=Math.atan2(a.axes[0][1],a.axes[0][0]),gap=Math.atan2(f[1],f[0])-from,turn=from+Math.max(-7*dt,Math.min(7*dt,Math.atan2(Math.sin(gap),Math.cos(gap))))
   const e=[Math.cos(turn),Math.sin(turn),0];a.axes=[e,[e[1],-e[0],0],[0,0,1]]
+ }
+ // ---- On something that moves -----------------------------------------------
+ // Whatever has floors (`aboard`) carries what comes to lie or stand on them:
+ // a ship, a cart, a lift, a beast with a tower on its back (frames.js).
+ // `HOLD` is how firmly a thing lies there, as a share of its weight.
+ const HOLD=.3
+ let carriers=[]
+ // One that neither floats nor is steered has a box as well.
+ function stand(a){
+  const b=a.body||=afloat.begin(a.def,a.axes),[f,r]=a.axes,yaw=Math.atan2(f[1],f[0]),d=yaw-b.yaw
+  b.spin=Math.atan2(Math.sin(d),Math.cos(d))/STEP;b.yaw=yaw;b.pitch=Math.asin(Math.max(-1,Math.min(1,f[2])));b.roll=Math.asin(Math.max(-1,Math.min(1,r[2]/Math.max(.1,Math.cos(b.pitch)))))
+ }
+ const aboveDeck=(c,at,r=0)=>{const {back,front,left,right,keel}=c.body.box;return at[0]>back-r&&at[0]<front+r&&at[1]>left-r&&at[1]<right+r&&at[2]>keel-.5}
+ // The floor under a foot at x, y, z: [height, whose floor it is], the ground's
+ // own when nothing carries.
+ let deck=null
+ function footing(a,x,y,z,ground){
+  deck=null
+  for(const c of carriers)if(c!==a&&c.body&&afloat.near(c,x,y,0)&&!frames.on(c,a)){
+   const at=frames.local(c,[x,y,z]),top=aboveDeck(c,at)?decks.floor(c.def,...at):null
+   if(top!==null){const h=frames.world(c,[at[0],at[1],top])[2];if(h>ground){ground=h;deck=c}}
+  }
+  return ground
+ }
+ const floorOf=(a,x,y,z,low)=>carriers.length?footing(a,x,y,z-low,world.floor(x,y,z)):(deck=null,world.floor(x,y,z))
+ // Before it moves by itself, what carries it moves it.
+ function ride(a){
+  const c=a.rest.of
+  if(c.gone||c.holder||c.aloft||!c.body){frames.free(a);a.asleep=false;return}
+  frames.take(a)
+  const b=c.body,g=world.gravity(),fall=[-Math.sin(b.pitch)*g,-Math.sin(b.roll)*g]
+  a.rest.slips=Math.hypot(...fall)>HOLD*g&&!legs(a)
+  if(a.rest.slips){
+   const [f,r]=c.axes;a.asleep=false
+   for(let i=0;i<2;i++)a.v[i]+=(f[i]*fall[0]+r[i]*fall[1])*STEP
+  }
+ }
+ function hold(a,dt){const l=Math.hypot(a.v[0],a.v[1]),k=l?Math.max(0,1-HOLD*world.gravity()*dt/l):0;a.v[0]*=k;a.v[1]*=k}
+ // After it has moved: does it lie on a floor of something, and stay inside?
+ function settleOn(a,low){
+  if(!deck){if(a.rest)frames.free(a);return}
+  if(a.rest?.of===deck&&!a.def.ghost){
+   const at=frames.local(deck,a.p),[f,r]=decks.clear(deck.def,at[0],at[1],at[2]-low,Math.min(.5,a.r),Math.max(.8,2*a.r))
+   if(f!==at[0]||r!==at[1]){a.p=frames.world(deck,[f,r,at[2]]);a.v[0]*=.3;a.v[1]*=.3}
+  }
+  frames.lie(a,deck)
  }
  function turnBody(a,dt){
   const angle=size(a.w)*dt
@@ -971,7 +1024,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(a.force)return blow(a,dt)
   a.old=[...a.p]
   if(world.wind&&carried(a,dt)){a.body=undefined;return}
-  if(a.def.fixed||a.asleep)return
+  if(a.def.fixed)return
+  if(a.rest){if(a.rest.loose)ride(a);else a.rest=undefined}
+  if(a.asleep)return
   if(field)outlook(a)
   if(a.def.floats!==undefined&&legs(a)&&world.sea&&clock>(a.sound||0)){
    a.sound=clock+.2;const deep=(world.depth?.(a.p[0],a.p[1])||0)>a.def.floats*(a.adrift?.9:1)
@@ -1000,20 +1055,26 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    }
   }
   a.p=to
-  const floor=world.floor(a.p[0],a.p[1],a.p[2])
+  const low=a.def.hover||a.r*(a.def.rests??1),floor=floorOf(a,a.p[0],a.p[1],a.p[2],low)
   if(a.def.hover){
    const z=floor+a.def.hover+a.lift;a.p[2]=!legs(a)?a.p[2]+(z-a.p[2])*(1-Math.exp(-4*dt)):z;a.v[2]=0
+   if(deck||a.rest)settleOn(a,low)
+   // What has no will of its own stands on the deck like cargo.
+   if(a.rest&&!a.mind&&!legs(a))hold(a,dt)
    facing(a,dt)
    return
   }
-  const rest=floor+a.r*(a.def.rests??1)
+  const rest=floor+low
+  if(a.rest&&(!deck||a.p[2]>rest+.35))frames.free(a),deck=null
+  if(a.rest||deck&&a.p[2]<rest+.02)settleOn(a,low)
   if(a.p[2]<rest){
    a.p[2]=rest
+   if(a.rest)a.rest.at=frames.local(a.rest.of,a.p)
    if(a.v[2]<0){
     const speed=-a.v[2];a.v[2]=speed*(a.def.bounce??world.laws?.()?.bounce??.3)
-    if(pulled){for(let i=0;i<2;i++)a.v[i]*=.8;a.w=a.w.map(q=>q*.7)}
+    if(pulled){if(a.rest)hold(a,dt);else for(let i=0;i<2;i++)a.v[i]*=.8;a.w=a.w.map(q=>q*.7)}
     if(a.def.breaks)tell('landed',fact(a,null,{speed}))
-    if(pulled&&speed<.7&&Math.hypot(a.v[0],a.v[1])<.3){a.v=[0,0,0];a.w=[0,0,0];a.asleep=true}
+    if(pulled&&speed<.7&&Math.hypot(a.v[0],a.v[1])<.3&&!a.rest?.slips){a.v=[0,0,0];a.w=[0,0,0];a.asleep=true}
    }
   }
   const b=scene.bounds
@@ -1054,7 +1115,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   now.set(key,clock)
   const pa=a.old.map((q,i)=>q+(a.p[i]-q)*t),pb=b.old.map((q,i)=>q+(b.p[i]-q)*t)
   let n=pa.map((q,i)=>q-pb[i]);const l=size(n)||1;n=n.map(q=>q/l)
-  const speed=Math.max(0,-dot(a.v.map((q,i)=>q-b.v[i]),n)),soft=(o,q)=>o.def.aboard&&(q.guest||legs(q))||q.guest&&!!o.body&&o.kg>300,solid=(o,q)=>o.def.solid!==false&&!o.holder&&!soft(o,q)&&!soft(q,o)
+  const speed=Math.max(0,-dot(a.v.map((q,i)=>q-b.v[i]),n)),soft=(o,q)=>o.def.aboard&&(q.guest||legs(q)||q.rest?.of===o||!!o.body&&aboveDeck(o,frames.local(o,q.p)))||q.guest&&!!o.body&&o.kg>300,solid=(o,q)=>o.def.solid!==false&&!o.holder&&!soft(o,q)&&!soft(q,o)
   let push=0
   if(solid(a,b)&&solid(b,a)&&speed>0){
    // The blow is shared by weight, once. The rules only hear of it.
@@ -1077,7 +1138,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const standsApart=a=>legs(a)&&!a.gone&&!a.holder&&!a.def.ghost&&!a.leap&&!a.aloft&&!a.adrift
  const stander=a=>({who:a,x:a.p[0],y:a.p[1],z:a.p[2],r:girth(a.def,a.r),kg:a.kg,vx:a.v[0],vy:a.v[1],fixed:!!a.def.fixed})
  function aside(o,x,y){
-  const foot=[o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],z=world.walk?world.walk(foot,x,y,o.r):world.floor(x,y,foot[2])
+  const foot=[o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],z=world.walk?onto(o,foot,x,y):world.floor(x,y,foot[2])
   if(z===null)return false
   o.p=[x,y,z+(o.def.hover||0)];return true
  }
@@ -1121,17 +1182,19 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(world.wind)swept()
   if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
+  carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
+  for(const a of carriers)if(!sails(a))stand(a)
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP
-   if(a.holder?.def.aboard){a.old=a.p;berth(a,a.holder);continue}
    if(a.def.screen){
-    a.old=a.p=[...you.p]
+    if(!a.rest)frames.rest(a,you,[0,0,0],0,true)
+    frames.follow(a);a.old=a.p
     if(a.age>a.ends)end(a,a.by,'time')
     else if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
     continue
    }
-   if(a.holder){a.old=a.p;a.p=[a.holder.p[0],a.holder.p[1],a.holder.p[2]+(a.holder.guest?.4:-.55)-.28*a.holder.held.indexOf(a)];continue}
+   if(a.holder){a.old=a.p;along(a,a.holder);continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
@@ -1148,6 +1211,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Whoever stands on a ship sees every jerk of it, so ships are shown where
   // they are at this very moment.
   for(const a of actors)if(a.body&&!a.gone&&!a.holder){a.shown=afloat.ahead(a,lag);if(a.def.aboard)for(const o of a.held)berth(o,a)}
+  if(carriers.length)for(const a of actors)if(a.rest?.loose&&!a.gone&&!a.rest.of.gone)a.p=frames.world(a.rest.of,a.rest.at)
  }
  // The narrator is one more actor. It has no body, so nothing meets it.
  const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,board,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors.filter(a=>!a.force),
