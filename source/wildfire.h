@@ -48,6 +48,9 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
   n++;fuel[1]+=t.h;
  };
  woodland::every(x,y,half*1.42f,[&](Fir t,U){add(t);return n>=treeLimit;});
+ // Giants stand far apart. What carries a fire from one to the next is the
+ // deep litter of needles and shed boughs that covers the soil of such woods.
+ if(!sequoia::none(x,y)&&!history::charred(x,y))fuel[1]=mx(fuel[1],18*sm(.1f,.5f,sequoia::country(x,y)));
  // Garden beds burn like the bushes they are.
  if(x*x+y*y<sq(95+half))woodland::gardenNear(x,y,half*1.42f,[&](const garden::Plant &t){
   if(t.n>=garden::manor||ab(t.p.x-x)>half||ab(t.p.y-y)>half)return;

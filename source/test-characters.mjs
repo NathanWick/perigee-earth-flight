@@ -131,5 +131,21 @@ function crowd(id,d=6){
 const usual=crowd(''),masked=crowd('mira')
 assert.notEqual(masked,usual,'guests wear it too');assert(masked<190000,'a room of masks '+masked);assert.equal(crowd(''),usual)
 for(const id of ['ann','baldhood'])crowd(id)
+// A look made in the character creator belongs to nobody and is worn like the
+// others, by this player or, sent as numbers, by a friend in a room.
+{
+ const look={hair:0xd8434e,cut:'curls',hat:'cap',coat:0x2f5fb3},rows=characters.pack(look);characters.make('toon.1',look,'Pip')
+ assert.equal(rows.length,29);assert(rows.every((v,i)=>i<10?Number.isInteger(v)&&v>=0&&v<=0xffffff:v>=0&&v<=20),'the server takes it')
+ const toon=shot('toon.1');assert(![plainSuit,...seen].includes(toon));assert.equal(shot(look),toon);assert.equal(shot(rows),toon);assert.equal(shot(''),plainSuit)
+ assert(!characters.list.some(p=>p.who==='toon.1'));assert(!characters.looks().some(p=>p.who==='toon.1'));assert.equal(characters.find('toon.1').name,'Pip')
+ assert.throws(()=>characters.make('mira',look));assert.throws(()=>characters.make('toon.2',{cut:'mohawk'}))
+ for(let i=1;i<=12;i++)assert.equal(characters.signed(characters.sign('toon.'+i)),'','no toon passes for somebody else on an older page')
+ characters.wear(0,'mira');for(let k=1;k<12;k++)characters.wear(k,characters.pack({...look,coat:k}))
+ characters.redress();characters.wear(0,'');assert.equal(shot('toon.1'),toon)
+ for(let k=1;k<12;k++)characters.wear(k,'')
+ // The creator looks closer, and leaves the picture as it was.
+ m.portraitLens(.04,3.3);assert.notEqual(shot('toon.1'),toon);m.portraitLens(.77,1);assert.equal(shot('toon.1'),toon)
+ characters.make('toon.1',null);assert(!characters.find('toon.1'))
+}
 console.log('Any look can be worn, alone and by a full room:',usual,'vertices, or',masked,'with masks')
 `)(m,c,$,{createElement:stub,body:stub()},{setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)},assert,read)

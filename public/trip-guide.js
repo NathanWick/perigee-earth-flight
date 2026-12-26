@@ -90,7 +90,7 @@ globalThis.tripGuide=(()=>{
  }
  const minutes=t=>{const m=Math.ceil(t/60);return m>1?m+' minutes':'1 minute'}
  const sights=[
-  ['Grand Canyon',36.06,-112.14,'mountain'],['Hawaii',19.6,-155.5,'mountain'],['New York',40.7,-74,'city'],['Amazon rainforest',-3.4,-62.2,'forest'],
+  ['Giant redwoods, California',41.3,-124,'forest'],['Grand Canyon',36.06,-112.14,'mountain'],['Hawaii',19.6,-155.5,'mountain'],['New York',40.7,-74,'city'],['Amazon rainforest',-3.4,-62.2,'forest'],
   ['London',51.5,-.12,'city'],['Paris',48.86,2.35,'city'],['Pyramids of Egypt',29.98,31.13,'mountain'],['Mount Everest',27.99,86.93,'mountain'],
   ['Tokyo',35.68,139.7,'city'],['Great Barrier Reef',-18.3,147.7,'forest'],['Antarctica',-78,40,'mountain']
  ]

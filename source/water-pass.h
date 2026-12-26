@@ -115,14 +115,15 @@ API(waterSlice) int slice(int amount){
  called=true;
  if(!live)return 0;
  const U now=runoff::bedVersion();
- static int turn;
- int id=-1;
- for(int k=0;k<3;k++)if(band[k].busy)id=k;
- // The near band goes first whenever it is due. The others take turns.
- if(id<0)for(int k=0;k<3&&id<0;k++){
-  int j=k?1+(turn+k)%2:0;auto &b=band[j];
-  if(b.epoch!=now&&(T<b.started||T-b.started>=interval(j)))id=j;
- }
+ static int turn,beat;
+ auto due=[&](int j){auto &b=band[j];return b.busy||(b.epoch!=now&&(T<b.started||T-b.started>=interval(j)));};
+ // The near band gets most of the work whenever it is due, but every third
+ // slice goes to the two farther ones, which take turns. On a slow computer the
+ // near one is due again before it is done. If it always went first, a flood
+ // would never show from a distance.
+ int id=band[1].busy?1:band[2].busy?2:-1;
+ for(int k=1;k<3&&id<0;k++)if(int j=1+(turn+k)%2;due(j))id=j;
+ if(due(0)&&(id<0||++beat%3))id=0;
  if(id<0)return 0;
  auto &b=band[id];
  const int first=mx(firstRing,id==0?0:id==1?4:6),last=id==0?4:id==1?6:11;
