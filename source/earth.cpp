@@ -2606,16 +2606,30 @@ bool firAt(int i,int j,Fir &p){
 #include "adrift-view.h"
 #include "walk-stands.h"
 #include "wayside.h"
+// The line on which a trunk of this length comes to rest, from its foot: it
+// bridges hollows, tips over a crest to its heavier side and digs in a little.
+struct Rest {float z,slope;};
+Rest restOf(float x,float y,float dx,float dy,float ht){
+ constexpr int n=8;constexpr float heavy=.42f*n; // where it balances
+ const float step=.95f*ht/n;float land[n+1];
+ for(int i=0;i<=n;i++)land[i]=terrainZ(x+dx*step*i,y+dy*step*i);
+ float high=-1e9f;int a=0,b=n;
+ for(int i=0;i<heavy;i++)for(int j=n;j>heavy;j--){
+  const float at=land[i]+(land[j]-land[i])*(heavy-i)/(j-i);
+  if(at>high){high=at;a=i;b=j;}
+ }
+ const float slope=mx(-1.5f,mn(1.5f,(land[b]-land[a])/((b-a)*step))),foot=high-slope*heavy*step;
+ return {foot-mn(.03f*ht,.5f*mx(0,foot-land[0])),slope};
+}
 // A tree pressed flat, for computers without a graphics card. The engine lays
 // down the model it draws anyway.
 void pressedPine(float x,float y,float ht,U id,float ground){
  const auto f=history::tree(x,y,id);
  if(f.laid<0)return;
- const float z=ground==-1e8f?terrainZ(x,y):ground;
  // Street trees are tended and come without a sapling's size.
  ht*=succession::fallenScale(id,f)/succession::treeScale(id,x,y);
  ht=mn(ht,21);
- const float far=.7f*ht,slope=mx(-.6f,mn(.6f,(terrainZ(x+f.dx*far,y+f.dy*far)-z)/far)),l=1/root(1+slope*slope);
+ const auto [z,slope]=restOf(x,y,f.dx,f.dy,ht);const float l=1/root(1+slope*slope);
  // Upright until the front of the blast gets here, then over it goes.
  const float t=f.laid<1?weather::struck(x,y):9,down=t<=0?0:mn(1,t*t*.35f);
  const float sunk=.09f*ht*sm(.55f,1,f.laid/f.lies)-.02f*ht;
@@ -2623,6 +2637,11 @@ void pressedPine(float x,float y,float ht,U id,float ground){
  grove::sine=l;grove::cosine=slope*l;grove::bank=slope;grove::crushed=down>=1;
  if(down<1){const float a=down*(PI*.5f-slope*l);grove::sine=sin1(a);grove::cosine=cos1(a);}
  pineModel(x,y,ht,id,z-sunk,false,0,&f);
+ // The foot of the trunk, torn out of the soil.
+ if(!shadowPass){
+  const V foot=V{x-modelTile.x,y-modelTile.y,z-sunk-.44f};
+  rod(foot-V{0,0,.05f},foot+V{0,0,.12f},.022f*ht,.026f*ht,rgb(0x6b4a30),9,true);
+ }
  grove::bend=grove::crushed=false;
 }
 void pine(float x,float y,float ht,U id,float ground=-1e8f){

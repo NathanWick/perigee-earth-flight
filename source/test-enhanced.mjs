@@ -61,7 +61,7 @@ for(const id of ['enhancedLook','lookCompare'])assert(shell.includes('id="'+id+'
 // cover them, so the clouds come first and the last step adds none.
 // The Effects Studio times these passes through `part`, which changes no order.
 {const alpine=read('public/alpine.js','utf8').replace(/part\('\w+',\(\)=>(draw\w+\(.*\))\)$/gm,'$1'),look=read('public/enhanced.js','utf8')
- const after=['drawRain(p','drawMist(layer','drawDust()','drawStorm(p','drawBlasts(p','finishLook(p']
+ const after=['drawRain(p','drawMist(layer','drawDust(p','drawStorm(p','drawBlasts(p','finishLook(p']
  let turns=0
  for(let at=alpine.indexOf('   drawClouds(p,w,h)');at>0;at=alpine.indexOf('   drawClouds(p,w,h)',at+1),turns++){
   let last=at;for(const name of after){const next=alpine.indexOf('   '+name,at);assert(next>last&&next<at+700,name+' is drawn after the clouds');last=next}
