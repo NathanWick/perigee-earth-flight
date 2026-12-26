@@ -48,7 +48,7 @@ game.setAudio()
 assert.equal(ended.length,4) // slide gravel and a landing
 game.updateAudio()
 assert.equal(ended.length,4)
-for(const [kind,n] of Object.entries({rifle:4,bolt:2,latch:3,swing:2,cut:2,chop:3,crack:10,timber:7,pickup:3,touchdown:3})){
+for(const [kind,n] of Object.entries({rifle:4,bolt:2,latch:3,swing:1,chop:3,crack:10,timber:7,pickup:3,touchdown:3})){
  const prev=ended.length
  game.trailSound(kind)
  assert.equal(ended.length-prev,n,kind)

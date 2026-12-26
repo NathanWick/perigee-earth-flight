@@ -1879,7 +1879,7 @@ const trail=(()=>{
   swing=hands-preload*windup.span;struck=false
   // Through the air, until it meets something.
   m.toolBite?.(0)
-  if(audio)trailSound('cut',long?.72:style===2?.85:1)
+  if(audio)trailSound('swing',long?.85:1.15,null,null,Math.max(0,windup.span*(.164/.49-preload)-.09))
  }
  function lightStyle(){return windup?.style===0&&hands-swing<(long?1.6:1.27)?1:0}
  function bladeFrame(){
@@ -2504,7 +2504,7 @@ const trail=(()=>{
    }
    if(hands-swing>.46/toolPace()){
     swing=hands;struck=true
-    if(state.hand!==5)fieldcraft.swish();else if(audio)trailSound('cut',.62)
+    if(state.hand!==5)fieldcraft.swish();else if(audio)trailSound('swing',.95,null,null,.07/toolPace())
     if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
     else fieldcraft.useCraft(state.hand,sling?'Sling':'Place')
    }
