@@ -129,7 +129,8 @@ const trail=(()=>{
       distance(o,x,y)<=1.05+.77*o.k&&clear(o,x,y)){
     const health=wounds.get(id),part=(id+Math.floor(clock*3))%6
     const {work,sense}=things.able(planOf(o),health?.condition),strength=(.4+.6*sense)*(.65+.35*work)
-    playerHit((traits[o.type].damage||Math.min(18,4+9*o.k))*strength,part,species[o.type])
+    const bite=(traits[o.type].damage||Math.min(18,4+9*o.k))*strength*effects.passes('damage',lifeProfiles[o.type]?.effects)
+    if(bite>0)playerHit(bite,part,species[o.type])
    }
    scanAt=clock+.39
    return
@@ -2176,7 +2177,10 @@ const trail=(()=>{
   const max=maxHealth(o),record=(visitor?o.ref.injury:injuries.get(o.id))||{hp:max,condition:things.whole(planOf(o))}
   // In a shared world everybody's sword is the plain one, so all agree.
   by??=rifle?things.hit('rifle'):mine&&!online()&&state.hand===1?bladeBlow(heavy):things.hit('sword',heavy?1.75:1)
-  const hit=things.harm(planOf(o),record.condition,part,by,max)
+  // How much of a blow this kind gets (`effects` in its record).
+  const share=o.kind?1:effects.passes('damage',null,lifeProfiles[o.type]?.effects)
+  if(share!==1)by={...by,force:by.force*share}
+  const hit=share?things.harm(planOf(o),record.condition,part,by,max):{name:'Not hurt',lost:0,broke:false}
   record.hp=Math.max(0,record.hp-hit.lost)
   const health=record.hp
   if(!o.ref&&!o.kind){

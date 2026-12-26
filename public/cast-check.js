@@ -8,8 +8,8 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds']
- const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds','effects']
+ const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life','effects'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -31,7 +31,7 @@ globalThis.castCheck=(()=>{
  const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4}
  // What a change to a built-in animal leaves alone: homes, saves and drawings go by it.
  const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
- const layers=['nature','drives','abilities','lore','life']
+ const layers=['nature','drives','abilities','lore','life','effects']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
  // are made of it (source/ecology.mjs). A list is one of these words, a pair the
@@ -200,6 +200,7 @@ globalThis.castCheck=(()=>{
    if(t.nature!==undefined){if(!plain(t.nature))bad(at+'.nature','must be an object');else for(const [k,v] of Object.entries(t.nature)){
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
     else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
+   if(t.effects!==undefined)effects.check(t.effects,at+'.effects',bad)
    if(t.life!==undefined)checkLife(t.life,at+'.life',bad)
    if(t.kind==='change'){
     if(t.is!==undefined)bad(at+'.is','a change stands alone')

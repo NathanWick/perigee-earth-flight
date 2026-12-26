@@ -248,10 +248,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const heading=deg=>{const a=deg*Math.PI/180,f=frame.way(Math.sin(a),Math.cos(a));return [[f[0],f[1],0],[f[1],-f[0],0],[0,0,1]]}
  // What floats weighs as much as the water it pushes aside, unless it says so.
  const heft=def=>def.kg??(globalThis.afloat?.has(def)?afloat.weight(def):1)
+ // What each kind gives and gets (effects.js), worked out once.
+ const powers=Object.fromEntries(Object.entries(kinds).map(([k,d])=>[k,effects.of(d.effects)]))
  function make(kind,o={}){
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
-  const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,
+  const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,effects:powers[kind],
    p:[...o.p],old:[...o.p],v:[...o.v||[0,0,0]],axes:heading(o.turn||0),w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:heft(def),age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
    home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
@@ -282,7 +284,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
-  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
+  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
   if(def.nature)enliven(a);else a.skills=a.wits=undefined
   a.holder=def.screen?glass:a.holder===glass?null:a.holder
   if(def.screen){a.push||=[0,0];a.set||=[0,0]}
@@ -291,7 +293,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(def.fixed){a.v=[0,0,0];a.w=[0,0,0];if(torn)a.p[2]=world.floor(a.p[0],a.p[1],a.p[2])+(def.hover||0)}
  }
  // The player takes part like everyone else, but moves by the real world.
- const you={id:0,kind:'player',def:{name:'You',group:'person',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,
+ const you={id:0,kind:'player',def:{name:'You',group:'person',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,effects:effects.of(scene.player?.effects),
   p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  // Somebody who only watches has no body: nothing meets, sees or harms them.
  if(plan.unseen)you.holder={def:{}}
@@ -337,8 +339,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}
   tell('ended',fact(a,null,{by,why}))
  }
- function harm(a,points,by){
-  if(!a||a.gone||a.force||!(points>0))return
+ // The only place where anything of a game loses health. `from` is whoever
+ // does it, if anybody. What one gives and the other gets is multiplied in.
+ function harm(a,points,by,from){
+  if(!a||a.gone||a.force)return
+  points*=effects.passes('damage',from?.effects,a.effects)
+  if(!(points>0))return
   a.hp-=points
   if(a.guest)return tell('hurt',fact(a,null,{by,lost:points}))
   a.hp>0?tell('hurt',fact(a,null,{by,lost:points,left:a.hp})):end(a,by,'harm')
@@ -522,7 +528,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const doing={
   setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
   spawn:(o,f,value)=>spawn(o,f,value),
-  harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by),
+  harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by,f.actors?.[o.harm==='who'?'what':'who']),
   remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
   take:(o,f,value)=>take(f.actors?.[o.take],f.actors?.[o.for||'who'],o.berth===undefined?undefined:value(o.berth)),
   drop(o,f){for(const a of ['who','what'].includes(o.drop)?[f.actors?.[o.drop]]:actors.filter(a=>!a.gone&&a.tags.includes(o.drop)))if(a)release(a)},
@@ -621,6 +627,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function turn(a,to){
   if(to.kind&&!a.guest)become(a,to.kind)
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
+  if(to.effects)a.effects=effects.over(a.effects,to.effects)
   if(to.learn)learn(a,to.learn)
   if(to.forget)forget(a,to.forget)
  }
@@ -635,7 +642,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // are the ones that everything else in a game uses.
  let beams=[]
  const feats={
-  harm(a,o,d){if(!o||o.gone)return;harm(o,d.harm,a.by||a.kind);if(o.gone&&castMind.eats(a,o))castMind.fed(a)},
+  harm(a,o,d){if(!o||o.gone)return;harm(o,d.harm,a.by||a.kind,a);if(o.gone&&castMind.eats(a,o))castMind.fed(a)},
   push(a,o,d){if(!o||o.guest||o.def.fixed)return;const l=Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1])||1;o.v[0]+=(o.p[0]-a.p[0])/l*d.push;o.v[1]+=(o.p[1]-a.p[1])/l*d.push;o.asleep=false},
   leap(a,o,d){if(o)a.leap={from:clock,length:.65,speed:d.leap,way:Math.atan2(o.p[1]-a.p[1],o.p[0]-a.p[0])}},
   beam(a,o,d){if(!o)return;if(beams.length>=24)beams.shift();beams.push({a,o,from:[...a.p],to:[...o.p],color:parseInt(d.beam.slice(1),16),jagged:!!d.jagged,born:clock,until:clock+(d.jagged?.35:.22),seed:Math.floor(roll()*1e5)});tell('struck',fact(a,o,{by:a.by||a.kind}))},
@@ -674,7 +681,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const d=a.p.map((q,i)=>q-p[i]),l=Math.hypot(...d),near=1-Math.max(0,l-a.r)/size
    if(near<=0)continue
    if(push&&!a.guest&&!a.def.fixed){const k=push*near/(l||1);a.v=a.v.map((q,i)=>q+d[i]*k+(i===2?push*near*.5:0));a.asleep=false}
-   if(points)harm(a,Math.max(1,Math.round(points*(.25+.75*near))),by)
+   if(points)harm(a,Math.max(1,Math.round(points*(.25+.75*near))),by,who)
   }
  }
  // Two hand things over, by the one rule for that in makings.js. What each
@@ -1142,7 +1149,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // anything else.
  function shot(a,way,speed,kg=.0097,kind='round'){
   if(a.gone)return
-  const round={id:-1,kind,tags:kind==='round'?['round','shot']:[kind],def:{name:kind==='round'?'Round':'Blade',damage:scene[kind]??1},team:you.team,by:'player',held:[],p:a.p.map((q,i)=>q-way[i]*a.r),kg,axes:you.axes}
+  const round={id:-1,kind,tags:kind==='round'?['round','shot']:[kind],def:{name:kind==='round'?'Round':'Blade',damage:scene[kind]??1},team:you.team,by:'player',effects:you.effects,held:[],p:a.p.map((q,i)=>q-way[i]*a.r),kg,axes:you.axes}
   const push=kg*speed
   if(!a.def.fixed){a.v=a.v.map((q,i)=>q+way[i]*push/a.kg);a.asleep=false}
   tell('touch',fact(round,a,{speed,push,n:way}));settle()

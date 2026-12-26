@@ -1,6 +1,7 @@
 // The page at /games and the instructions at /games/guide.md. The guide joins
 // docs/games-api.md with the field reference in docs/games.md, so there is one
 // description of a game for everybody.
+import '../public/effects.js'
 import '../public/game-check.js'
 import '../public/game-list.js'
 import {limits} from './public-games.js'

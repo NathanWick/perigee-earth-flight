@@ -75,7 +75,7 @@ A capability is a field in a record, the check for that field, and one piece of 
 
 *Live.* An individual's own nature is drawn from the ranges of its type with the seed of the game (`castMind.born`), so the same seed gives the same twenty villagers.
 
-*Planned:* **packages.** A record has one parent. To give some villagers a science package today, write a type for it (`is:'villager'`) or teach each ability with a rule. The plan is `has:['science','medicine']`, a list of abstract records laid over the type in that order before the record's own fields, worked out in the same place. Don't build a second way to mix types.
+*Planned:* **packages.** A record has one parent. To give some villagers a science package today, write a type for it (`is:'villager'`) or teach each ability with a rule. The plan is `with:['science','medicine']`, a list of abstract records laid over the type in that order before the record's own fields, worked out in the same place. Don't build a second way to mix types.
 
 *Partly:* a kind written inside a game has no `is`. It inherits only through a `look` from the game's cast.
 
@@ -93,7 +93,7 @@ What was changed belongs to the individual and ends with it. `kind` turns it int
 
 ## Effects: giving and getting
 
-*Live* for `damage`. *Planned* as rows of the same table for the others.
+*Live* for `damage`: in games and directors, for the player of a game and for blows and bites of the built-in animals. Vehicles, Titans and street things follow in step 5. *Planned* as rows of the same table for the others.
 
 ```json
 {"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
@@ -103,7 +103,7 @@ What was changed belongs to the individual and ends with it. `kind` turns it int
 - What arrives is `points * gives of the one * gets of the other`. At 0 nothing arrives: no health is lost and no `hurt` is told. The contact itself still happens, pushes, and is told as `touch`.
 - An effect never switches anything else off. Something that gets no damage still collides, falls, burns fuel, trades and thinks. To let things pass through it, use `solid`, `passes` or `ghost`.
 - **Conditions** are rules, not a second language in the field: `{on:'stay',when:{who:'player',what:'shrine'},do:[{change:'who',to:{effects:{damage:{gets:0}}}}]}`.
-- Whoever has no source, such as a fall or the clock, gives 1.
+- Whoever has no source, such as a fall or the clock, gives 1. A shot or a shard is a thing of its own and gives what its own kind says, not what the one who shot it says.
 - Values are resolved when a definition is loaded. Objects that say nothing all share one frozen default, so they cost no memory and no search.
 
 Which way each effect goes today, and the words that already do it:
@@ -134,7 +134,7 @@ Keep the words that exist. When one of these gets a direction that it lacks, it 
 
 Never use one for another. A stolen crate changes `holder`, not `team`. A sailor on deck is in the ship's frame and doesn't belong to it.
 
-*Live:* rooms on movers, buildings that were carried off, things on the screen, planets as separate grounds. *Partly:* each has its own code for the frame. *Planned:* one `frame` of an object, `{of, at, turn}`, that all of these read.
+*Live:* rooms on movers, buildings that were carried off, things on the screen, planets as separate grounds. *Partly:* each has its own code for the frame. *Planned:* one rule, "this sits on or in that, so it moves with it": one `frame` of an object, `{of, at, turn}`, that all of these read, whatever carries and whatever is carried. The kinds move over one at a time, and the code that each has today goes when it does. None may be left behind (Nathan, 2026-12-26).
 
 ## Exchanges
 
@@ -156,6 +156,12 @@ Damage is not a deal. Health that is lost doesn't arrive anywhere, and a blow mu
 
 *Partly:* the rule is written three times: `source/drives.h`, `natures.weigh` for the page and `castMind.weigh` for games. The first two share their numbers, the third leans them differently. Don't add a fourth, and don't give a kind a function of its own to think with.
 
+*Planned:* one weighting, with inputs that are open. Characters may choose differently because of it: that is the point (Nathan, 2026-12-26).
+
+- An input is a name and a share from 0 to 1: hunger, fear, distance, or something that only one game knows, such as how full a hold is. Nothing in the rule knows the names.
+- Each of the character's possible choices says which inputs speak for it and against it. The rule makes one priority of them, and the strongest choice wins.
+- Urgency climbs steeply near the limit. At 99 percent thirst an animal walks past what it fears. A plain average would water that down with ten calm inputs, so inputs are never averaged away.
+
 A better mind later replaces the choice between the same options. It gets the needs and the options and returns one of them, and may answer late. Nothing else about the object changes.
 
 ## Performance
@@ -167,7 +173,8 @@ A better mind later replaces the choice between the same options. It gets the ne
 5. Keep the participant set that the job already has. Damage has contacts and blasts, so it needs no list of its own. Build a list, a mask or a packed array only when a measurement shows that the search costs more than keeping it up.
 6. A search for neighbours goes through the sorted line of `contacts`, an index of the engine or a fixed budget (`castSkills.runner`). Never everybody against everybody in each step.
 7. Measure before and after with a crowd that uses the capability and one that doesn't. `node source/bench-effects.mjs` does it for effects. More than noise for those who don't use it is a fault.
-8. What needs a second thread gets a copy or a handover, never shared changes to one object.
+8. What is far away or changes slowly is worked out less often and in larger amounts, for example once in 4 seconds, and the total stays right. What is even with its surroundings costs nothing.
+9. What needs a second thread gets a copy or a handover, never shared changes to one object.
 
 ## Records, saves and older pages
 
@@ -195,7 +202,7 @@ A better mind later replaces the choice between the same options. It gets the ne
 - turn something off by removing its weight, its health or its shape
 - call something live in a guide before a test shows it
 
-`source/test-one-offs.mjs` fails on a new species in code, a new script that thinks for one character, a new file that takes health by itself and a new file with its own gravity. The known ones are in `source/known-one-offs.json`. That list only gets shorter.
+`source/test-one-offs.mjs` fails on a new species in code, a new script that thinks for one character, a new file that takes health by itself and a new file with 9.8 written into it. The known ones are in `source/known-one-offs.json`. That list only gets shorter.
 
 ## Roadmap
 
@@ -205,12 +212,12 @@ In this order, one release each. Every step must leave old saves, games and spee
 | --- | --- | --- | --- |
 | 1 | `effects.damage` | Smallest whole path from record to rule | Low |
 | 2 | One gravity: every mover asks `physicalBodies.gravity`. Then `effects.gravity.gets` for what the page moves | Thrown animals, fishing lines and Titans fall as on Earth everywhere | Low |
-| 3 | Packages (`has`), worked out in `castCheck.complete` | Villagers with a trade, without a type for each mix | Low. Format grows |
-| 4 | One `weigh` for page and games | Removes a copy of the decision rule | Medium. Game characters choose differently unless their numbers are carried over |
+| 3 | Packages (`with`), worked out in `castCheck.complete` | Villagers with a trade, without a type for each mix | Low. Format grows |
+| 4 | One `weigh` for page and games, with open inputs | One place that decides, for needs nobody has thought of yet | Medium. Characters choose differently, as intended |
 | 5 | `effects.damage` for vehicles, Titans and street things, through their row in `kinds.js` | Same field everywhere | Low |
-| 6 | One frame for decks, carried buildings and the screen | People, animals and goods on any mover | High. Move one at a time |
-| 7 | Floating: vehicles and loose parts on `afloat.js` | Removes the second solver | Medium. Feel of driving in water |
-| 8 | Warmth as a quantity that is given and got | Fires that warm, ice that melts beside them | Medium. Must sleep |
+| 6 | One frame for decks, carried buildings, held things and the screen | Anything on or in anything | High: a fault shakes the picture. Move one at a time and delete the old code each time |
+| 7 | Floating: one calculation from mass and buoyancy for boats, vehicles and loose parts. Keel, sail and motor are parts with numbers of their own | No typed-in draft, no second solver | Medium. Today's cars may handle a little differently in water |
+| 8 | Warmth as a quantity that is given and got | Fires that warm, ice that melts beside them | Medium. Far or slow things take large steps, even ones none |
 | 9 | Records of kind `world` in casts, then the sea and the air as objects | One format for the World builder's planets, below | Low for the kind. Keeping worlds changes saves: ask first |
 | 10 | What an individual has learnt or become, kept over a reload | Lasting characters | Saves: ask first |
 

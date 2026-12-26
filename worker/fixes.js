@@ -2,6 +2,7 @@
 // with FIX_PASSWORD, then every note goes straight to the owner's Claude
 // project. Both secrets live in Cloudflare. Without them the feature is off.
 // An answer can bring a game, as data, for the owner's linked computers.
+import '../public/effects.js'
 import '../public/game-check.js'
 const hex=/^[a-f0-9]{32}$/,states=['working','question','live','closed']
 const pictureLimit=1200000,textLimit=6000,tries=10,wait=15*60000,mostGames=40,linkLife=365*86400000,pictureLife=60*86400000,hourly=25

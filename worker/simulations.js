@@ -4,6 +4,7 @@
 // when it changes: the whole record once, and its characters, moments, roles
 // and facts as rows of their own, so they can be found by kind and name.
 // The files stay the original. Nobody can change a simulation from outside.
+import '../public/effects.js'
 import '../public/game-check.js'
 import {cors,reply,no,hash} from './public-games.js'
 const code=/^[a-z0-9]{8}$/,kinds=['actor','moment','role','fact']

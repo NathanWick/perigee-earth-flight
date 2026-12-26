@@ -30,7 +30,7 @@ assert(Math.abs(throws(studioDice(3),20000).reduce((a,b)=>a+b)/20000-.5)<.01)
 close(studioUsual([1,1,1,1,1,1,1,400]),1,'one hitch does not count');close(studioUsual([5]),5,'one value');assert.equal(studioUsual([]),0)
 
 // ---- Every force of nature has a size for the camera ----------------------
-Function(file('game-check'))()
+Function(file('effects'))();Function(file('game-check'))()
 const spans=source.match(/const spanOf=\{([^]*?)\n const cast/)[1]
 for(const k of gameCheck.strikes)assert(new RegExp("(^|[\\s,{])'?"+k+"'?:").test(spans),k+' needs a line in spanOf')
 

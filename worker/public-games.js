@@ -2,6 +2,7 @@
 // can add a game. A game is data that public/game-check.js knows, so nothing
 // a stranger sends is ever run as code. Whoever adds one gets a key, shown
 // once, that changes or removes it. docs/games-api.md explains it to them.
+import '../public/effects.js'
 import '../public/game-check.js'
 import '../public/game-list.js'
 const hex=/^[a-f0-9]{32}$/,code=/^[a-z0-9]{8}$/

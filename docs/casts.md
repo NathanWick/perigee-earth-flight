@@ -47,6 +47,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `hunts` | The groups it eats. Never a species |
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
+| `effects` | How strongly it gives an effect and how strongly it gets one, below |
 | `floats`, `aboard`, `steer`, `holds`, `berths` | It floats with that draft in metres, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
@@ -56,6 +57,20 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `life` | How a kind lives in the wild, below. The engine's own animals are made of it |
 | `lore` | What players learn about it, below. Every creature needs it |
 | `wild` | The exact name of a built-in animal, which the engine then draws. Instead of a `body` |
+
+### Giving and getting: `effects`
+
+```json
+{"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
+```
+
+`gives` multiplies the damage it does and `gets` the damage done to it, each from 0 to 100. `false` is 0, `true` is 1, and what is left out is 1. So this sentinel hits twice as hard and nothing can hurt it, `{"gives":0}` is harmless and can be destroyed, and a thing that says nothing behaves as ever.
+
+- At 0 no health is lost and no `hurt` is told. It still collides, is pushed, falls, trades and thinks. To let things pass through it, use `solid`, `passes` or `ghost` of a game's kind.
+- Types hand it down one number at a time. A game's own kind may say it too and then wins, also one number at a time.
+- A rule changes it for one of them: `{change:'who',to:{effects:{damage:{gets:0}}}}`. Conditions are such rules.
+- For one of the built-in animals, a record of kind `change` says how blows and bites count, `{"wild":"Lion","effects":{"damage":{"gives":0}}}`. Falls, vehicles, floods and other animals act on wild ones as ever.
+- `effects` in `GET /api/casts/parts` lists every effect there is.
 
 ### Which fields a record needs
 
@@ -133,7 +148,7 @@ A record of kind `change` says what is different about one of the game's own ani
 ```
 
 - It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others it does nothing.
-- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives` and `life`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
+- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives`, `life` and `effects`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
 - Everybody's prey is worked out again, so a lighter elephant gets new hunters. That takes about a millisecond, once.
 - `public/animal-kinds.js` does it, with the same code that `source/ecology.mjs` and `source/natures.mjs` use for the build, and `source/given.h` takes the numbers in the engine. The page loads it only when a change is asked for.
 

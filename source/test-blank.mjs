@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 globalThis.naturalLand=true
 const {m}=await import('./earth-fixture.mjs')
-await import('../public/makings.js');await import('../public/game-check.js')
+await import('../public/makings.js');await import('../public/effects.js');await import('../public/game-check.js')
 const {gameCheck}=globalThis
 
 // ---- What a game may ask for ----------------------------------------------

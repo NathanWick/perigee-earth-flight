@@ -6,7 +6,7 @@ import {readFileSync as read} from 'node:fs'
 import {species as listed} from '../worker/species.js'
 const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild'))
 Function(file('makings'))();Function(file('elbow-room'))();Function(file('game-sounds'))()
-for(const n of ['game-check','game-list'])Function(file(n))()
+for(const n of ['effects','game-check','game-list'])Function(file(n))()
 const {gameList,gameCheck,gameSounds}=globalThis
 const createCast=Function(file('game-cast')+'\nreturn createCast')()
 const eyes=(yaw=0,clear=()=>true)=>({eye:[0,0,1.6],way:[Math.sin(yaw),Math.cos(yaw),0],cos:.68,clear})
