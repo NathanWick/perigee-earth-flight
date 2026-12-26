@@ -87,12 +87,16 @@
  $('try').onclick=()=>{
   // The tab has to open with the press itself, or a browser blocks it.
   const game=current();if(!game)return
-  const tab=window.open('','_blank')
+  // With a controller it opens in this tab, which can go back again.
+  const tab=globalThis.sitePad?.using?null:window.open('','_blank')
   busy($('try'),async()=>{
    try{await call('/check','POST',body(game))}catch(e){tab?.close();throw e}
    if(!write(draftStore,game)){tab?.close();throw Error('This browser doesn’t let the page keep a draft.')}
    if(tab)tab.location=new URL('./?game=draft',location.href).href
-   else location.href='./?game=draft'
+   else{
+    try{sessionStorage.setItem('nmc.gameTry',JSON.stringify({text:code.value,author:$('author').value,about:$('about').value,editing,name:keys()[editing]?.name}))}catch{}
+    location.href='./?game=draft'
+   }
    say('It opens in the world. Come back here to change it or add it to the list.','good')
   })
  }
@@ -170,5 +174,10 @@
    li.querySelector('small').textContent+=', '+g.reports+' reports'+(g.hidden?', hidden':'');return li
   }))
  }
+ // Back from trying a game in this tab.
+ try{
+  const kept=JSON.parse(sessionStorage.getItem('nmc.gameTry'));sessionStorage.removeItem('nmc.gameTry')
+  if(kept){code.value=kept.text;$('author').value=kept.author;$('about').value=kept.about;if(kept.editing)edit(kept.editing,kept.name)}
+ }catch{}
  fill();load();showMine();review()
 })()
