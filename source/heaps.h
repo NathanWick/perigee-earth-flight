@@ -18,7 +18,7 @@ int under(float x,float y,bool standing){
  int best=0;float least=1e9f;
  for(int i=1;i<framewood::assemblyLimit;i++){
   auto &q=lots[i];
-  if(!q.kind||q.razed||x<q.west||x>q.east||y<q.south||y>q.north||(standing&&q.lost()))continue;
+  if(!q.kind||q.razed||x<q.west||x>q.east||y<q.south||y>q.north||(standing&&q.fallen()))continue;
   const float area=(q.east-q.west)*(q.north-q.south);
   if(area<least){least=area;best=i;}
  }
@@ -41,7 +41,7 @@ void scatter(int id){
   p.w=p.t?mn(p.w,.62f):mn(p.w,.2f);p.t=p.t?mx(.05f,mn(p.t,.11f)):0;
   p.axis={cos1(a)*cos1(lean),sin1(a)*cos1(lean),sin1(lean)};
   p.side={-sin1(a),cos1(a),0};p.normal=cross(p.axis,p.side);
-  p.center={(q.west+q.east)*.5f+w*r*cos1(TAU*rand1(s+4)),(q.south+q.north)*.5f+d*r*sin1(TAU*rand1(s+4)),0};
+  p.center={(q.west+q.east)*.5f+q.shift.x+w*r*cos1(TAU*rand1(s+4)),(q.south+q.north)*.5f+q.shift.y+d*r*sin1(TAU*rand1(s+4)),0};
   // The pile is highest in the middle, where the roof came down on the rest.
   p.center.z=terrainZ(p.center.x,p.center.y)+(p.t?p.t:p.w)+length*.5f*ab(sin1(lean))+(1-r/.42f)*.75f*rand1(s+6);
   p.length=length;p.a=p.center-p.axis*(length*.5f);p.b=p.center+p.axis*(length*.5f);
@@ -50,11 +50,27 @@ void scatter(int id){
  }
  pile.last=count;
 }
+// The towns are about to be laid out again. No number is good until settle().
+void unsettle(){
+ for(int k=0;k<adrift::size;k++){
+  auto &o=adrift::houses[k];auto &q=lots[o.id];
+  if(o.id)q.moved=q.out=false,q.shift={};
+  o.id=0;
+ }
+}
 // The places are claimed in order each time the buildings are laid out, so
 // a world, its undo and a rebuilt town agree.
 void settle(){
+ unsettle();
  for(auto &q:lots)q.razed=false;
  count=piles=0;
+ for(int k=0;k<adrift::size;k++){
+  auto &o=adrift::houses[k];o.id=under(o.x,o.y,false);
+  auto &q=lots[o.id];
+  if(!o.id||q.moved)o.id=0;
+  else q.moved=q.out=true,q.shift=o.shift;
+ }
+ adrift::index();
  for(int i=0;i<size;i++)if(int k=under(fallen[i].x,fallen[i].y,false)){lots[k].razed=true;scatter(k);}
  ++impactRevision;
 }
@@ -66,7 +82,7 @@ bool raze(float x,float y){
  return true;
 }
 bool over(const Heap &p,float x,float y){
- const auto &q=lots[p.id];return x>q.west-2&&x<q.east+2&&y>q.south-2&&y<q.north+2;
+ const auto &q=lots[p.id];x-=q.shift.x;y-=q.shift.y;return x>q.west-2&&x<q.east+2&&y>q.south-2&&y<q.north+2;
 }
 template<class F> void each(float x,float y,F f){
  for(int i=0;i<piles;i++)if(over(heap[i],x,y))for(int k=heap[i].first;k<heap[i].last;k++)
@@ -83,14 +99,17 @@ float ceiling(float x,float y,float feet,float sky){
 }
 }
 // What the page asks about a building: the bounds, height and kind of one, how
-// many are kept, and which one has a wall, floor or roof at a point.
+// many are kept, and which one has a wall, floor or roof at a point. The last
+// three numbers say how far it was moved. houseUnder and edit 236 go by where a
+// building was built.
 API(houseRoom) int houseRoom(){return heaps::limit-heaps::size;}
-float houseCard[8];
+float houseCard[11];
 API(houseInfo) float *houseInfo(int i){
  if(U(i)>=U(framewood::assemblyLimit)||!framewood::lots[i].kind)return nullptr;
  auto &q=framewood::lots[i];
- const float v[]={q.west,q.south,q.east,q.north,q.low,q.high,float(q.kind),float(q.lost())};
- for(int k=0;k<8;k++)houseCard[k]=v[k];
+ const V d=q.shift;
+ const float v[]={q.west+d.x,q.south+d.y,q.east+d.x,q.north+d.y,q.low+d.z,q.high+d.z,float(q.kind),float(q.fallen()),d.x,d.y,d.z};
+ for(int k=0;k<11;k++)houseCard[k]=v[k];
  return houseCard;
 }
 API(houseUnder) int houseUnder(float x,float y){return heaps::under(x,y,true);}
@@ -98,7 +117,8 @@ API(houseUnder) int houseUnder(float x,float y){return heaps::under(x,y,true);}
 API(houseNear) int houseNear(float x,float y,float r,int after){
  for(int i=mx(0,after)+1;i<framewood::assemblyLimit;i++){
   auto &q=framewood::lots[i];
-  if(q.kind&&x>q.west-r&&x<q.east+r&&y>q.south-r&&y<q.north+r&&!q.lost())return i;
+  const float u=x-q.shift.x,v=y-q.shift.y;
+  if(q.kind&&u>q.west-r&&u<q.east+r&&v>q.south-r&&v<q.north+r&&!q.fallen())return i;
  }
  return 0;
 }

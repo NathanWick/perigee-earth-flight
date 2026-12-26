@@ -2580,6 +2580,7 @@ bool firAt(int i,int j,Fir &p){
 #include "motorcar-view.h"
 #include "portrait.h"
 #include "timber-town.h"
+#include "adrift-view.h"
 #include "walk-stands.h"
 #include "wayside.h"
 // A tree pressed flat, for computers without a graphics card. The engine lays

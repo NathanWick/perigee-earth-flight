@@ -46,7 +46,7 @@ Roof &block(int bi,int bj,int step){
  float x=west+width*.5f,y=south+width*.5f,cell=float(step)/parts;
  bool town=framewood::total&&ab(x)<460+width*.5f&&ab(y)<460+width*.5f,built=false;
  if(commons::ready)for(int i=0;i<commons::nSites;i++)built|=commons::apron(x,y,commons::sites[i])<40+width*.5f;
- if(!town&&!built)return r;
+ if(!town&&!built&&!adrift::size)return r;
  for(auto &z:top)z=-1e9f;
  if(built)for(int i=0;i<commons::size;i++){
   if(i%commons::batch==0){
@@ -64,6 +64,20 @@ Roof &block(int bi,int bj,int step){
   ages::Wearing coat(q.tint?ages::Painted:ages::Timber,i*9871,town&&ages::shown()?1-dryland(x,y):0,q.style==5||q.style==6?regions::day:0);
   V color=q.tint?ages::worn(rgb(q.tint)):grove::heartwood(q.bark);
   stamp(q,color*(.89f+.19f*rand1(i*9871)),west,south,cell);
+ }
+ // Buildings that were carried here.
+ for(int k=0;k<adrift::size;k++){
+  auto &o=adrift::houses[k];if(!adrift::stands(o))continue;
+  const auto &b=framewood::lots[o.id];
+  if(b.west+o.shift.x>x+width*.5f||b.east+o.shift.x<x-width*.5f||b.south+o.shift.y>y+width*.5f||b.north+o.shift.y<y-width*.5f)continue;
+  for(int j=o.first;j<o.last;j++){
+   framewood::Timber q=*adrift::list[j];const bool stock=adrift::own(*adrift::list[j]);const int i=int(adrift::list[j]-(stock?framewood::parts:commons::parts));
+   if(adrift::gone(q)||(stock?q.style==6:q.style==commons::Leaf||q.style==commons::Inside||q.style==commons::Proxy))continue;
+   q.center=q.center+o.shift;q.a=q.a+o.shift;q.b=q.b+o.shift;
+   if(!stock){stamp(q,commons::aged(q,i),west,south,cell,q.style==commons::Foliage);continue;}
+   ages::Wearing coat(q.tint?ages::Painted:ages::Timber,i*9871,0,0);
+   stamp(q,(q.tint?ages::worn(rgb(q.tint)):grove::heartwood(q.bark))*(.89f+.19f*rand1(i*9871)),west,south,cell);
+  }
  }
  for(int j=0;j<side;j++)for(int i=0;i<side;i++){
   V sum={};int hits=0;

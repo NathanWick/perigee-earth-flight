@@ -8,6 +8,7 @@
 globalThis.collapse=(()=>{
  const code=236,limit=8
  let puffs=[],last=0,rammed=-9,told=-9
+ const air=new Map() // houses off the ground, by number
  const city=()=>globalThis.civic?.city
  const allowed=()=>typeof forge!=='undefined'&&!forge.shared&&(s.body||0)===(globalThis.groundId||0)
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -53,8 +54,8 @@ globalThis.collapse=(()=>{
  function house(id){
   const m=city()?.mesh,p=id&&m?.houseInfo?.(id)
   if(!p)return
-  const [w,s,e,n,low,high,kind,lost]=new Float32Array(m.memory.buffer,p,8)
-  return {house:id,x:(w+e)/2,y:(s+n)/2,w:e-w,d:n-s,z:Math.max(low,m.terrainLevel((w+e)/2,(s+n)/2)),height:high-low,kind:kinds.buildings[kind],lost:!!lost}
+  const [w,s,e,n,low,high,kind,lost,dx,dy,dz]=new Float32Array(m.memory.buffer,p,11)
+  return {house:id,shift:[dx,dy,dz],low,x:(w+e)/2,y:(s+n)/2,w:e-w,d:n-s,z:Math.max(low,m.terrainLevel((w+e)/2,(s+n)/2)),height:high-low,kind:kinds.buildings[kind],lost:!!lost}
  }
  // A shed goes in a few blows, a tower like the lighthouse in some twenty.
  const thickOf=b=>5*Math.round(clamp(3+b.height*.55+b.w*b.d*.02,5,24))
@@ -146,11 +147,12 @@ globalThis.collapse=(()=>{
   things.worn.delete(o.key)
   return forge.smash(o.thing.x,o.thing.y,4)
  }
- // The edit keeps a square metre that only this house stands on.
+ // The edit keeps a square metre that only this house stands on, where it was
+ // built, also when it was carried off since.
  function drop(b,how){
   const m=city().mesh,spot=()=>{
    for(let r=0;r<=.5;r+=.1)for(let k=0;k<8;k++){
-    const x=Math.floor(b.x+b.w*r*Math.cos(k*Math.PI/4)),y=Math.floor(b.y+b.d*r*Math.sin(k*Math.PI/4))
+    const x=Math.floor(b.x-b.shift[0]+b.w*r*Math.cos(k*Math.PI/4)),y=Math.floor(b.y-b.shift[1]+b.d*r*Math.sin(k*Math.PI/4))
     if(m.houseUnder(x+.5,y+.5)===b.house)return [x,y]
    }
   },at=spot()
@@ -319,13 +321,83 @@ globalThis.collapse=(()=>{
    random(-1,1),random(-1,1),random(.8,2.4)*Math.sqrt(b.height)*.3,size*random(.8,1.3),size*random(1.4,2.6),random(12,22),random(-.08,.08),b.z)
   if(puffs.length>320)puffs=puffs.slice(-320)
  }
+ // -------------------------------------------------------------- carried off
+ // A whole house in the beam (things.loose). It keeps its walls, doors and
+ // furniture, see source/adrift.h, and stays upright. Put down it is a house
+ // like before, dropped from high up it is a heap.
+ const smash=13,pack={wood:55,stone:150}
+ const inside=b=>{const [x,y]=alpine.local(s),z=(s.feet??b.z)+(s.jump||0);return Math.abs(x-b.x)<b.w/2+.4&&Math.abs(y-b.y)<b.d/2+.4&&z>b.low-2&&z<b.low+b.height+.5}
+ function loose(line,far){
+  const m=city()?.mesh
+  if(!m?.houseLift||!allowed())return []
+  const hit=side([line.x,line.y,line.z],[line.u,line.v,line.w],far),b=hit&&house(hit.house)
+  if(!b||b.lost)return []
+  const kg=b.w*b.d*b.height*(pack[b.kind.material]||90)
+  return [{key:'house/'+b.house,name:b.kind.name,kg,ball:[...hit.point,.2],limit:far,open:true,mid:[b.x,b.y,b.low+b.height/2,Math.hypot(b.w,b.d,b.height)/2],low:b.height/2,
+   why:inside(b)?'Step outside first':'',hold:()=>raise(b.house)}]
+ }
+ function raise(id){
+  const m=city().mesh,b=house(id)
+  if(!b||inside(b)||!air.has(id)&&!m.houseLift(id))return
+  if(!air.has(id))air.set(id,{at:b.shift.slice(),vel:[0,0,0],held:s.time,off:[b.x-b.shift[0],b.y-b.shift[1],b.low-b.shift[2]+b.height/2]})
+  const a=air.get(id)
+  return {kind:'house',alive:()=>air.get(id)===a,at:()=>a.at.map((n,i)=>n+a.off[i]),velocity:()=>[...a.vel],pull:()=>thrownGravity(a.vel[2]),
+   push(d){a.vel=a.vel.map((n,i)=>n+d[i]);a.held=s.time}}
+ }
+ function afloat(dt){
+  const m=city().mesh
+  for(const [id,a] of air){
+   const holding=s.time-a.held<.3&&s.time>=a.held,n=Math.max(1,Math.ceil(dt*60)),h=dt/n
+   if(!house(id)){air.delete(id);continue}
+   let blow=0,down=false
+   for(let i=0;i<n&&dt>0;i++){
+    a.vel[2]=Math.max(-60,a.vel[2]-thrownGravity(a.vel[2])*h)
+    const to=a.at.map((v,k)=>v+a.vel[k]*h)
+    let rest=m.houseRest(id,...to)
+    // A cliff, or the wall of something higher, stops it.
+    if(rest>a.at[2]+2.5){blow=Math.max(blow,Math.hypot(a.vel[0],a.vel[1]));to[0]=a.at[0];to[1]=a.at[1];a.vel[0]*=-.2;a.vel[1]*=-.2;rest=m.houseRest(id,...to)}
+    down=to[2]<=rest
+    if(down){
+     blow=Math.max(blow,-a.vel[2]);to[2]=rest
+     const slow=Math.exp(-(holding?1:5)*h);a.vel=[a.vel[0]*slow,a.vel[1]*slow,Math.max(0,a.vel[2])]
+    }
+    a.at=to
+   }
+   m.houseMove(id,...a.at)
+   if(holding)continue
+   if(blow>smash){land(id,a);const b=house(id);drop(b,'came down hard')}
+   else if(down&&Math.hypot(a.vel[0],a.vel[1])<.5)land(id,a,blow)
+   else if(blow>2)thud(house(id),blow)
+  }
+ }
+ function thud(b,blow){
+  const [x,y]=alpine.local(s);b.far=Math.hypot(b.x-x,b.y-y)
+  if(blow>2){sound(b,'land',.55);shake_(b)}
+  for(let i=0;i<14;i++){
+   const e=Math.random()<.5,u=e?random(-.5,.5):Math.random()<.5?-.5:.5,v=e?Math.random()<.5?-.5:.5:random(-.5,.5)
+   puff(s.time+random(0,.1),b.x+u*b.w,b.y+v*b.d,b.z+.2,u*random(2,5),v*random(2,5),random(.2,.8),.5,2.2,random(1.6,3),.05,b.z)
+  }
+ }
+ function land(id,a,blow=0){
+  const m=city().mesh
+  air.delete(id);m.houseSet(id)
+  const b=house(id);if(!b)return
+  if(blow)thud(b,blow)
+  // What stood there lies flat, as under a Titan's foot, and grows back.
+  const wide=Math.min(b.w,b.d)/2,long=Math.max(b.w,b.d)/2-wide
+  for(let d=-long;d<=long;d+=Math.max(1,wide))m.pressDown?.(b.x+(b.w>b.d?d:0),b.y+(b.w>b.d?0:d),wide*1.2)
+  // Whoever stood under it is on its floor now, not in it.
+  if(inside(b)&&s.feet!=null){const [x,y]=alpine.local(s),up=m.footing(x,y,s.feet+1.4);if(up>s.feet)s.feet=up}
+ }
  const heapHeight=b=>Math.min(7.5,.6+b.height*.085)
  // Once per drawn frame, for every renderer.
  function frame(){
   const c=city(),t=s.time
   if(t<last-1)puffs=[]
+  const dt=clamp(t-last,0,.1)
   last=t
   if(!c?.mesh)return
+  if(air.size)afloat(dt)
   for(const q of c.falls){
    const k=clamp((t-q.start)/q.time,0,1),go=clamp((k-.12)/.88,0,1)
    // A shudder first. Then the floors give way and it gathers speed.
@@ -353,7 +425,7 @@ globalThis.collapse=(()=>{
   const force=clamp(1.2-q.far/(20+q.height*1.4),0,1)*clamp(q.height/40,.25,1)
   if(force>.05&&!globalThis.worldEvents?.soft)globalThis.instruments?.quake?.(force)
  }
- function clear(){things.mend();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0;for(const q of c.tips)c.mesh.metroHold?.(q.x,q.y,0);c.tips.length=0}}
+ function clear(){things.mend();air.clear();city()?.mesh?.housesHome?.();puffs=[];const c=city();if(c?.mesh){for(const q of c.falls)c.mesh.metroFall?.(q.lot,-1);c.falls.length=0;for(const q of c.tips)c.mesh.metroHold?.(q.x,q.y,0);c.tips.length=0}}
  // ---------------------------------------------------------------- the dust
  function attach(gl,compile){
   const program=gl.createProgram()
@@ -425,5 +497,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.house?!!house(hit.house)?.lost:hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,aim,title,house,jolt,finished,strike,fuel,burn,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
+ return {code,loose,aim,title,house,jolt,finished,strike,fuel,burn,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()
