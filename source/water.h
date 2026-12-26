@@ -158,6 +158,11 @@ bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regi
  if(fresh)if(auto p=ponds::at(x,y))if(p->n)if(const float d=ponds::edge(*p,x,y);d<6)
   a.ink=float(pack(ponds::tint(*p,x,y,mn(-.1f,d),noise(.13f*x,.13f*y),0))&0xffffff);
  if(fresh&&quarter::near(x,y))a.ink=float(pack(quarter::water(x,y,{}))&0xffffff);
+ // White water on a wave that crosses the open sea.
+ if(soil<.12f&&!planet::id&&!quarter::near(x,y)){
+  const V calm=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed)),now=breaking(x,y,calm);
+  a.ink=dot(now-calm,now-calm)>4?float(pack(now)&0xffffff):0;
+ }
  if(a.ink>0)a.local=!a.wide;
  if(flow.depth>0){
   a.current=runoff::current(x,y,z);
