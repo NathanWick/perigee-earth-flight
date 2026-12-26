@@ -1197,8 +1197,11 @@ void dropZone(V diver){
  }
 }
 // The player's hands are bare human hands in the chosen skin, whatever suit
-// or outfit is worn. Only hand armor covers them, with gloves in its finish.
+// or outfit is worn. Hand armor covers them, with gloves in its finish, and so
+// does a game that dresses the player in a suit with its own air.
+bool sealed(int style,V &hide,V &cuff); // person-player.h
 figure::Glove gloves(int style,bool fine){
+ V hide,cuff;if(sealed(style,hide,cuff))return {hide,mix(hide,cuff,.35f),cuff,1.12f,fine};
  if(auto h=equipment::kit[equipment::Hands])return {h.dark(),h.shell(),h.trim(),1.12f,fine};
  V skin=rgb(skinTone(style,pilot[40]));
  return {skin,mix(skin,rgb(0xd8483a),.16f),mix(skin,rgb(0xffe3da),.28f),1.04f,fine,true};

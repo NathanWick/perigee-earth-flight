@@ -682,8 +682,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
    }
   }else{
    float lod=max(0.,log2(max(1.,arc/4400.)));
-   ht=heightAt(offset,coord,shore,lod)*amplitude;
-   ground=heightAt(tile,state.zy,eyeSoil,0.)*amplitude;
+   // From low over the Moon the land all around is the one the engine draws,
+   // with swells of some 100 m. What shows behind it must not tower over it.
+   float calm=world.x==1.?mix(.1,1.,smoothstep(3000.,40000.,h)):1.;
+   ht=heightAt(offset,coord,shore,lod)*amplitude*calm;
+   ground=heightAt(tile,state.zy,eyeSoil,0.)*amplitude*calm;
    if(world.x==0.){
     ground*=1.-smoothstep(5500.,24000.,h);
     if(survey.z>0.)ground=mix(ground,survey.w,survey.z);

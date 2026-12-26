@@ -3,7 +3,7 @@
 namespace people {
 // Only add to the end: public/characters.js names these by number.
 enum Hair {Short,Ponytail,Curls,Bob,Bun,Cropped,Braids,Swept,Bald,Spikes,Beehive,Jagged};
-enum Hat {Bare,Brim,Knit,Goggles,Helmet,Headset,Cap,Hood};
+enum Hat {Bare,Brim,Knit,Goggles,Helmet,Headset,Cap,Hood,Dome};
 struct Look {
  U skin,hair,streak,iris,coat,lining,shirt,trousers,boots,trim;
  int cut,hat,beard; // beard: 0 none, 1 stubble-length, 2 full, 3 moustache

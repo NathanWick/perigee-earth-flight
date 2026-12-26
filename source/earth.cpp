@@ -166,6 +166,7 @@ float cubic(float a,float b,float c,float d,float f){
 }
 #include "atoll.h"
 #include "quarter.h"
+#include "clearing.h"
 float land(float x,float y){
  if(planet::id||!coastReady)return 1;
  if(blank::bare())return blank::soil(x,y);
@@ -2877,7 +2878,7 @@ void flora(){
    const int first=count;
    boulders::draw(V{x-modelTile.x,y-modelTile.y,groundAt(x,y)}+V{0,0,.04f*k},lie.wide*f,lie.tall*f,lie.shape,{rock,rock*1.08f,0},!gpu?0:d<14?3:d<40?2:1,lie.dx,lie.dy);
    boulders::grain(first);
-   if(id%4==0)for(int j=0;j<3;j++){
+   if(id%4==0&&!clearing::plain)for(int j=0;j<3;j++){
     V base=pos(.34f*j-.34f,.1f*sin1(id%23+j),.35f);
     rod(base,base+axisZ*(.33f+.38f*rand1(id+7+j))+axisX*((j-1)*.15f),k*.14f,.012f,planet::kind==2?rgb(0xfbb664):rgb(0x87d8ee),5);
    }

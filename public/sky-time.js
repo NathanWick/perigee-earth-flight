@@ -41,6 +41,11 @@ const skyTime=(()=>{
  // Another moment for the eye alone: a game may show its own season and hour.
  // The world's clock, its gardens and its saves go on with the real one.
  const stage=ms=>{staged=Number.isFinite(ms)?ms:null}
+ function moonAxes(t){
+  const spin=Astronomy.RotationAxis(Astronomy.Body.Moon,t),pole=xyz(spin.north),a=spin.ra*Math.PI/12,w=spin.spin*Math.PI/180
+  const node=[-Math.sin(a),Math.cos(a),0],side=cross(pole,node),near=add(mul(node,Math.cos(w)),side,Math.sin(w))
+  return [near,cross(pole,near),pole]
+ }
  function frame(q,when=staged??utc){
   const tick=Math.trunc(when)
   if(!clock||clock.tick!==tick){
@@ -65,12 +70,13 @@ const skyTime=(()=>{
    return mul(v,1/Math.max(1e-15,au))
   }
   if(q.body===1){
-   // A tidally locked lunar frame. Zero longitude faces Earth. Use the
+   // The lunar frame. Zero longitude faces Earth on average. Use the
    // same geocentric vectors for illumination on both legs of the trip.
    const t=(tick-at)/60000
    const system=previous.map((v,id)=>id?v.map((a,i)=>mix(a,following[id][i],t)):[0,0,0])
-   const near=unit(mul(system[1],-1)),east=unit(cross([0,-.3978,.9175],near))
-   const axes=[near,east,cross(near,east)],toSky=v=>fromBasis(axes,v)
+   // The spin is the real one, so the Earth sways a little in the lunar sky
+   // (libration) and the Sun stands as high as it did on that day.
+   const axes=moonAxes(clock.t),toSky=v=>fromBasis(axes,v)
    const eye=add(system[1],toSky(q.pos),1/149597870700)
    const targets=system.map((v,id)=>id===1?null:direction(id,add(v,eye,-1)))
    const sun=toBasis(axes,targets[9])

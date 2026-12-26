@@ -314,7 +314,10 @@ const games=globalThis.games=(()=>{
   // Grass is short and thin in a game, so things in it are easy to see.
   globalThis.sward?.trim({tall:.5,thick:.6,...game.world?.grass})
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
-  apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
+  apply();dawn(1e4);cast?.begin(run)
+  // Nothing wild stands where the scene asks for open ground.
+  if(cast&&(scene.clear||game.world?.crystals===false))globalThis.townsite?.clear((scene.clear||[]).map(([r,f,wide])=>[...cast.frame.way(r,f).slice(0,2),wide]),cast.frame.o,game.world?.crystals===false)
+  openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
   last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;if(!game.cinema)chime(660,880)
@@ -365,7 +368,7 @@ const games=globalThis.games=(()=>{
    const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
   }
   if(!globalThis.vantage)return
-  if(q)vantage.frame({bars:q.bars!==false,lens:q.lens})
+  if(q)vantage.frame({bars:q.bars!==false,lens:q.lens,light:q.light})
   if(mode.camera){const c=mode.camera,p=spot(c.at||[0,-8,3]);p[2]+=around.floor(p[0],p[1],1e4);vantage.roam({at:p,reach:c.reach??300,high:c.high??150});seated=-1}
   if(q?.shots&&cast)vantage.shots(q.shots,spot,()=>{if(run?.game===game&&!run.over)tell(game.intro,'',7000)})
  }
@@ -373,7 +376,7 @@ const games=globalThis.games=(()=>{
  const seatOn=(on,[r,a,u]=[0,0,0])=>()=>{
   const o=cast?.whereIs(on,true);if(!o)return null
   const [f,w]=o.axes?[o.axes[0],o.axes[1]]:[[...cast.frame.way(0,1),0],[...cast.frame.way(1,0),0]],p=o.p||o
-  const x=p[0]+f[0]*a+w[0]*r,y=p[1]+f[1]*a+w[1]*r;return [x,y,Math.max(around.floor(x,y,p[2])+.25,p[2]+u)]
+  const up=o.axes?.[2]||[0,0,1],[x,y,z]=[0,1,2].map(i=>p[i]+(f[i]||0)*a+(w[i]||0)*r+up[i]*u);return [x,y,Math.max(around.floor(x,y,p[2])+.25,z)]
  }
  // The camera goes round the seats of its game, and then flies free again.
  let seated=-1
@@ -975,6 +978,13 @@ const games=globalThis.games=(()=>{
   // Something of a game that breaks stands still for a moment, and the game goes on.
   broke(a,e){console.error('Part of a game broke: '+(a.def.name||a.kind),e)},
   gravity:()=>physicalBodies.gravity(),
+  // Thrust close to the ground: loose dust flies off flat where there is no
+  // air to stop it, and rolls out in a low bank everywhere else.
+  wash(p,floor,force){
+   if(laws?.world==='none')return
+   if(noAir())globalThis.bootDust?.blow(p[0],p[1],floor,force,s.time)
+   else globalThis.gameBlasts?.wash(p[0],p[1],floor,force,around.depth(p[0],p[1])>.1)
+  },
   put:(x,y)=>{move(x,y);if(hold)s.yaw=hold.yaw},
   // things.js answers for trunks, rocks, vehicles, people and giants alike.
   sweep:(a,b,r)=>laws?.world&&laws.world!=='all'?null:things.sweep(a,b,r,['actor']),
@@ -1025,6 +1035,18 @@ const games=globalThis.games=(()=>{
  // unseen, while a game runs, so a game always has its field to itself.
  let troupe=[]
  const host=c=>{troupe.push(c)},dismiss=c=>{troupe=troupe.filter(o=>o.cast!==c)}
+ // ---- What hums as it goes --------------------------------------------------
+ const noAir=()=>typeof kind==='function'&&[1,3].includes(kind(s.body))
+ // Whatever the player sits in or looks out of is heard from inside.
+ function humming(){
+  if(!globalThis.hums)return
+  const quiet=paused||!audio||resting()||!run||run.over||typeof fxBus==='undefined'||!fxBus
+  const list=quiet?[]:cast?.actors.filter(a=>a.def.hums&&!a.gone&&!a.holder&&!(a.def.hums==='rocket'&&a.trip?.over))||[]
+  if(!list.length)return hums.running&&hums.step([],{})
+  const eye=globalThis.vantage?.view,[x,y]=alpine.local(eye||s),on=eye&&(run.mode?.camera?.seats?.[seated]?.on||(run.mode?.camera?null:held()?.view?.on)),from=on&&cast.whereIs(on,true),floor=around.floor(x,y,1e4)
+  const inside=a=>a.held.includes(cast.you)||aboard()===a||from===a
+  hums.step(list.map(a=>({key:a.id,name:a.def.hums,p:a.p,v:a.v,loud:a.def.loud,inside:inside(a)})),{p:[x,y,eye?eye.anchor+eye.h:floor+(s.jump||0)+1.6],yaw:eye?.yaw??s.yaw,v:list.find(inside)?.v},{ac,out:fxBus,air:!noAir()})
+ }
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
  // Lightning and rays, from one middle to the other, turned as they run.
  const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
@@ -1035,12 +1057,13 @@ const games=globalThis.games=(()=>{
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
-  if(resting()||run?.asking)return
+  if(resting()||run?.asking)return humming()
   gap=Math.max(.3,Math.min(2,dt*1.5));if(!globalThis.effectStudio?.active)globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   dawn(dt)
   if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);wake()}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
+  humming()
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
   if(fallen[0]?.age>20)fallen.shift()
  }
@@ -1200,7 +1223,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.forces?.calm()}
+  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)

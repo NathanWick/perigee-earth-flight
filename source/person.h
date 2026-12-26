@@ -17,7 +17,7 @@ enum Slot {Coat,Lining,Shirt,Trousers,Boots,Trim,Skin,Ink,Sole,Brass,Lips,Scalp,
 // What is drawn. A suit replaces the jacket, shirt and trousers.
 enum Part {Clothes=1,Legs=2,Suit=4,Face=8,Low=16,All=Clothes|Legs|Face}; // Low: from the waist down, as you see yourself
 // What a person carries on their body. The first five are outposts::Gear.
-enum Gear {Spear,Satchel,Binoculars,Rope,None,Pack};
+enum Gear {Spear,Satchel,Binoculars,Rope,None,Pack,Air};
 // Everything a model depends on. Plain numbers only: it is its own key.
 struct Wear {
  Look look;Shape shape;
@@ -354,7 +354,7 @@ void visage(const Wear &w,int level){
    const V d=norm(v[k]-Middle);v[k]=v[k]+raise(v[k],d,q.slot);}
   skull[skulls++]={v[0],v[1],v[2]};skull[skulls++]={over(v[0]),over(v[2]),over(v[1])};
  }
- if(l.hat&&l.hat!=people::Hood){ // The skin under a hat gives way to it.
+ if(l.hat&&l.hat!=people::Hood&&l.hat!=people::Dome){ // The skin under a hat gives way to it.
   float top=0;for(int i=from;i<np;i++)top=mx(top,P[i].at.z);
   for(int i=from;i<np;i++){V &q=P[i].at;const float k=1-.09f*sm(.40f*top,.52f*top,q.z);q.x*=k;q.y=Middle.y+(q.y-Middle.y)*k;}
  }
@@ -397,7 +397,7 @@ void visage(const Wear &w,int level){
   const float full=mix(1.12f,.78f,w.woman)*(w.look.build>.7f?1.1f:1)*(id==11?.74f:1);
   const float high[]={.0034f,.0042f,.0040f,.0031f,.0009f};
   const int step=level>1?1:2,m=level>1?5:3;
-  for(int k=1;k>=-1&&level&&l.hat!=people::Helmet;k-=2){
+  for(int k=1;k>=-1&&level&&l.hat!=people::Helmet&&l.hat!=people::Dome;k-=2){
    V p[5],o[5];float ws[5],ts[5];
    for(int i=0;i<m;i++){
     const V b=w.doll?dollSkin(toward(.24f+.075f*i*step,.235f-.012f*sq(i*step-1.7f)),.0010f):wide(f.brow[i*step]);p[i]=V{b.x*k,b.y+.0016f,b.z+.0042f*(1-sm(0,2.6f,i*step))-.0012f*(i*step==4)}+shift;
@@ -591,10 +591,11 @@ void hand(const Wear &w,V wrist,V elbow,int k,V palm,float curl,V handle,float r
 // -1 reads it from the hair and beard.
 Wear dress(const Look &l,const Shape &shape,float open,float hem,int gear,int face=-1,float woman=-1){
  using namespace people;
- Wear w;w.look=l;w.shape=shape;w.gear=gear;w.gloved=gear==Spear;
+ Wear w;w.look=l;w.shape=shape;w.gear=gear;w.gloved=gear==Spear||gear==Air;
+ if(gear==Air){w.parts=Suit|Face;} // A pressure suit in one piece.
  w.open=mn(1,open*1.9f);w.hem=mx(.02f,mn(.52f,hem));
  w.woman=woman>=0?woman:!l.beard&&(l.cut==Ponytail||l.cut==Bob||l.cut==Bun||l.cut==Braids||l.cut==Beehive);
- w.heavy=mn(1,.55f*sm(.35f,1,l.build)+.45f*shape.belly);
+ w.heavy=gear==Air?1:mn(1,.55f*sm(.35f,1,l.build)+.45f*shape.belly);
  if(face<0){
   const V c=rgb(l.skin);const float tone=dot(c,{.3f,.6f,.1f});const U pick=(l.skin*31u^l.hair*17u^l.iris)>>3;
   const bool grey=dot(rgb(l.hair),{.3f,.6f,.1f})>150&&ab(rgb(l.hair).x-rgb(l.hair).z)<40;
