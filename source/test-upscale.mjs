@@ -84,11 +84,16 @@ console.warn=warn
  // A photo in between neither uses nor disturbs what was gathered.
  const before=c.calls.length;pass.begin(1337,808);pass.nudge(false);pass.finish(2400,1451)
  assert(!c.calls.slice(before).some(q=>q[1]==='went'));frame(view(900,{place:1,axes:[-1,0,0,0,0,1,0,-1,0]}));assert.equal(fresh(),0)
+ // Raindrops are in no two frames at one place: they are left out and laid on top.
+ const since=c.calls.length,rainy=()=>c.calls.slice(since).filter(q=>q[0]==='uniform1f'&&q[1]==='rainy').map(q=>q[2])
+ frame(view(900,{place:1,rain:true}));assert.deepEqual(rainy(),[1,1,0],'and the last pass is dry again for the next frame')
+ frame(view(900,{place:1}));assert.deepEqual(rainy(),[1,1,0,0])
  u.preview('off');pass.begin(1337,808);assert.equal(c.live.size,0,'off gives all memory back');u.preview(null)
  // A graphics chip that cannot store it draws as before.
  c=context();pass=load().attach(c.gl);pass.begin(1337,808);assert.equal(pass.nudge(true),null)
 }
 // Every pass that comes back to the visible picture goes through `stage`.
+assert(read('public/rain-chip.js','utf8').includes('254./255.')&&read('public/upscale.js','utf8').includes('255.-254.'),'both know a drop by the same mark')
 const alpine=read('public/alpine.js','utf8')
 assert(!/page\.live\.fb:null/.test(alpine))
 assert.equal(alpine.match(/conclude\(\)/g).length,3)
