@@ -9,8 +9,8 @@
 // `act` carries out what a rule does to actors, `count` says how many are left.
 // A game may have sections, such as a farm and a market. One is open at a time.
 // Its rules, screen, controls and buttons come first and count only then.
-const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
- const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{})
+const gameRun=(game,mode,{act,count,owns,now,loud,measure}={})=>{
+ const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{}),measured=Object.entries(scene.measures||{})
  // What things do to each other, then what it is worth. Each sheet answers
  // on its own, so the goal can change while the world stays the same.
  const parts=game.sections||{},names=Object.keys(parts)
@@ -53,7 +53,7 @@ const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
   over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
- const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(measure)for(const [k,what] of measured)vars[k]=Math.round(measure(what));if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
  // Rules are tried in order. The first that fits answers, unless it lets
  // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
@@ -301,7 +301,7 @@ const games=globalThis.games=(()=>{
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene&&globalThis.remember&&Object.values(scene.kinds||{}).some(d=>d.lasts))scene.known=remember.of(lastingName(game))
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
-  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,measure:cast.measure,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
@@ -385,8 +385,16 @@ const games=globalThis.games=(()=>{
  // and farther back when the thing has grown.
  const chase=view=>()=>{
   const o=cast?.whereIs(view.on,true);if(!o)return null
-  const p=o.p||o,k=o.grown||1,far=(view.distance??8)*k**.85,c=Math.cos(s.tilt),up=(view.at?.[2]??0)*k
+  const p=(o.shown||o).p||o,k=o.grown||1,far=(view.distance??8)*k**.85,c=Math.cos(s.tilt),up=(view.at?.[2]??0)*k
   const x=p[0]-Math.sin(s.yaw)*c*far,y=p[1]-Math.cos(s.yaw)*c*far;return [x,y,Math.max(around.floor(x,y,1e4)+.4,p[2]+up+Math.sin(s.tilt)*far)]
+ }
+ // `follows` turns the view with the thing, and tips it with the slope. Looking
+ // round still works, and comes back.
+ function ridden(dt){
+  const view=held()?.view,o=view?.follows&&view.on&&cast?.whereIs(view.on,true);if(!o?.axes)return
+  const f=o.axes[0],k=1-Math.exp(-3.2*dt)
+  s.yaw=bend(s.yaw+bend(Math.atan2(f[0],f[1])-s.yaw)*k)
+  s.tilt+=(-(view.tilt||0)*Math.PI/180-.85*Math.asin(near(f[2],[-1,1]))-s.tilt)*k
  }
  const afar=view=>!!view&&(view.from==='seat'||!!view.on),lensOf=view=>view?.from==='seat'?seatOn(view.on,view.at):view?.on?chase(view):null
  // The camera goes round the seats of its game, and then flies free again.
@@ -952,6 +960,7 @@ const games=globalThis.games=(()=>{
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
   depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
+  slide:(x,y)=>globalThis.slides?.active?slides.over(x,y):null,
   date:()=>globalThis.worldClimate&&typeof skyTime!=='undefined'?{utc:skyTime.utc,hour:worldClimate.calendar(s).hour}:null,
   laws:()=>laws,blast:(p,size)=>globalThis.gameBlasts?.add(p,size),
   floor(x,y,z){
@@ -1078,7 +1087,7 @@ const games=globalThis.games=(()=>{
   gap=Math.max(.3,Math.min(2,dt*1.5));if(!globalThis.effectStudio?.active)globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   dawn(dt)
-  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);wake()}}
+  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);ridden(dt);wake()}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   humming()
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}

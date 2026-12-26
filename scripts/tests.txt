@@ -535,4 +535,5 @@ test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
 test-whirl.mjs | 1
+test-sled.mjs | 1
 test-remember.mjs | 1

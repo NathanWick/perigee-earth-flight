@@ -186,6 +186,16 @@ globalThis.slides=(()=>{
  }
  ;(globalThis.eventSources??=[]).push({id:'slides',name:'Avalanche or mudslide',active:()=>list.length>0,
   detail:()=>report().map(e=>e.name+(e.moving?' · '+e.speed.toFixed(0)+' m/s':' · at rest')).join(', '),timing,hold(on){held=!!on}})
- return {start,step,stop,layer,report,rumble,rows,over:(x,y)=>{const m=engine();return list.length&&m?.slideAt?[...read(m,m.slideAt(x,y),4)]:null},
+ // How far it is from a place to the nearest deep snow or mud that still runs.
+ const rings=[0,4,8,12,17,23,30,39,50,64,82,105,135,170]
+ function near(x,y){
+  const m=engine();if(!list.some(q=>q.moving)||!m?.slideAt)return 999
+  for(const d of rings)for(let i=0;i<(d?18:1);i++){
+   const a=i*Math.PI/9,[h,u,v]=read(m,m.slideAt(x+d*Math.sin(a),y+d*Math.cos(a)),3)
+   if(h>.3&&Math.hypot(u,v)>1.5)return d
+  }
+  return 200
+ }
+ return {start,step,stop,layer,report,rumble,rows,near,over:(x,y)=>{const m=engine();return list.length&&m?.slideAt?[...read(m,m.slideAt(x,y),4)]:null},
   get active(){return list.length>0},get moving(){return list.some(q=>q.moving)},get list(){return list},get timing(){return timing()},get held(){return held},get cost(){return spent},get cloud(){return puffs.length}}
 })()
