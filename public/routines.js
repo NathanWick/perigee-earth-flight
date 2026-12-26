@@ -70,7 +70,7 @@ globalThis.routines=(()=>{
  const kept=(i,n,find)=>{const k=addresses[2*i+n];return k?k-2:(addresses[2*i+n]=find()+2)-2}
  const homeOf=i=>kept(i,0,()=>pick(homes,i,0,2)),workOf=i=>kept(i,1,()=>closest(works,homeOf(i),7,i,0,40))
  function recount(){
-  lost=Uint8Array.from(lots,q=>+!!mesh.metroLost(q.k));addresses=new Int32Array(people*2)
+  lost=Uint8Array.from(lots,q=>+!!(mesh.metroGone||mesh.metroLost)(q.k));addresses=new Int32Array(people*2)
  }
  function dayOf(i,d){
   const r=k=>dice(i,d+11,k),home=homeOf(i),kind=life(i),trips=[],hour=3600

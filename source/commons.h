@@ -323,6 +323,7 @@ void hang(){
 // The building whose own wall, floor or roof fills this point.
 API(houseAt) int houseAt(float x,float y,float z){
  if(int moved=adrift::at(x,y,z))return moved;
+ if(int load=metro::loadAt(x,y,z))return load;
  auto fills=[&](const framewood::Timber &q){
   float a,b;return q.lot&&framewood::lots[q.lot].kind&&q.interval(x,y,a,b)&&a<=z&&b>=z;
  };

@@ -33,6 +33,8 @@ globalThis.lodestone=(()=>{
   const from=[line.x,line.y,line.z],reach=held.r+held.reach,at=plus(from,[line.u*k,line.v*k,-down],reach),m=alpine.hydro()
   const floor=Math.max(m.terrainLevel(at[0],at[1]),m.footing(at[0],at[1],at[2]+.3))
   at[2]=Math.max(at[2]+held.raise,floor+held.low+.12)
+  // Something wide goes over the roofs in its way, not only over the middle.
+  at[2]=Math.max(at[2],held.body.above?.(at)??-Infinity)
   return at
  }
  function grab(){
@@ -47,7 +49,7 @@ globalThis.lodestone=(()=>{
   // Something tall is taken where the player aims, low on a trunk or a leg, and
   // keeps the rest of it above that.
   const near0=clamp(Math.min(gap,start),near,longest),raise=o.mid?Math.max(0,z-line.z-line.w*(r+near0)):0
-  held={body,key:o.key,name:o.name,kg,r,low:o.low??r*.55,raise,reach:near0,since:s.time,first:gap+r,stuck:0,gap:Infinity}
+  held={body,key:o.key,name:o.name,kg,r,low:o.low??r*.55,raise,reach:near0,since:s.time,first:gap+r,stuck:0,gap:Infinity,rise:0}
   target=null;pulse={at:s.time,out:false}
   if(typeof trailSound==='function')trailSound('latch',.55)
   globalThis.instruments?.buzz('pump')
@@ -126,8 +128,9 @@ globalThis.lodestone=(()=>{
   add[2]+=body.pull()*dt
   body.push(add)
   // Behind a wall or under a load it strains for a moment, then lets go.
-  const late=far>1.8+.35*held.r&&held.gap-far<.35*dt
-  held.gap=far;held.stuck=late?held.stuck+dt:Math.max(0,held.stuck-2*dt)
+  // Climbing over what is in the way is no strain.
+  const high=Math.abs(x[2]),late=far>1.8+.35*held.r&&held.gap-far<.35*dt&&!(high>1&&held.rise-high>.35*dt)
+  held.gap=far;held.rise=high;held.stuck=late?held.stuck+dt:Math.max(0,held.stuck-2*dt)
   if(held.stuck>1.6||size(less(at,[...alpine.local(s),at[2]]))>held.reach+4*held.r+60+Math.max(0,held.first-(s.time-held.since)*8))letGo('Something holds it · Let go')
  }
  // What leaves the beam still strikes what it meets. A body whose own physics

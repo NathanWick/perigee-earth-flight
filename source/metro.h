@@ -51,6 +51,14 @@ struct Index {
  }
 };
 struct Room {float u0,v0,u1,v1;int use,shop;};
+// Craters dug since a building was put down somewhere else.
+bool struck(float x,float y,float halfWidth,float halfDepth,int since){
+ for(int j=since;j<damage::count;j++){
+  const auto &p=damage::area[j];
+  if(sq(mx(0,ab(x-p.x)-halfWidth))+sq(mx(0,ab(y-p.y)-halfDepth))<sq(p.r))return true;
+ }
+ return false;
+}
 struct Building {
  float x,y,w,d,floorHeight,entry,corridor,door;
  U key,wall,trim;
@@ -60,6 +68,8 @@ struct Building {
  mutable U checked;
  mutable bool collapsed;
  bool razed; // brought down by hits, from edit 236
+ bool moved; // carried off, see Load
+ int since;V shift;
  float reach()const{return turn&1?d*.5f:w*.5f;}
  float depth()const{return turn&1?w*.5f:d*.5f;}
  float level(int i)const{return i?entry+(i-1)*floorHeight:0;}
@@ -68,9 +78,11 @@ struct Building {
  bool lost()const{
   if(razed)return true;
   if(!damage::count)return false;
-  if(checked!=impactRevision){checked=impactRevision;collapsed=impactBox(x,y,reach(),depth());}
+  if(checked!=impactRevision){checked=impactRevision;collapsed=moved?struck(x+shift.x,y+shift.y,reach(),depth(),since):impactBox(x,y,reach(),depth());}
   return collapsed;
  }
+ // Is its own lot empty?
+ bool gone()const{return moved||lost();}
 };
 Building lots[maxLots];
 struct Fall {int lot;float sink;} falling[8];
@@ -901,6 +913,21 @@ struct Mark {
 struct Broken {int x,y;B state;bool used;};
 constexpr int brokenSlots=16384,brokenLimit=12000;
 Broken broken[brokenSlots];int brokenCount;U brokenVersion,stamps[columns*rows];
+// What somebody carried off (public/collapse.js), a building or a thing of the
+// street. As in adrift.h it keeps the places it was built at and one shift, and
+// whoever asks about a place asks in its own frame. `items` are the porch of a
+// building, or the whole thing. The page counts these numbers after those of the
+// buildings of single members.
+constexpr int cityIds=1<<20,thingIds=1<<21,loadCap=8+16,loadItems=224;
+struct Load {
+ int id,lot,x,y,what;V shift;bool flying;int count;
+ float x0,y0,x1,y1,high; // at home, all of it
+ Item items[loadItems];
+};
+Load loads[loadCap];int loadCount;
+Load *loadOf(int id){for(int k=0;k<loadCount;k++)if(loads[k].id==id)return loads+k;return nullptr;}
+bool awayFrom(int x,int y){for(int k=0;k<loadCount;k++)if(loads[k].lot<0&&loads[k].x==x&&loads[k].y==y)return true;return false;}
+int thingsAway(){int n=0;for(int k=0;k<loadCount;k++)n+=loads[k].lot<0;return n;}
 Broken &brokenAt(int x,int y){
  U k=hash(U(x)*73856093u^U(y)*19349663u)&(brokenSlots-1);
  while(broken[k].used&&(broken[k].x!=x||broken[k].y!=y))k=(k+1)&(brokenSlots-1);
@@ -993,9 +1020,12 @@ void curbLine(float length,float margin,float lane,float walk,Dice &r,bool busy,
  }
  for(float a=margin+6;a<length-margin-6;a+=5.7f)if(r(100)<(busy?68:45)){Within q(a,-lane,r(12)?1:3);car(r);}
 }
-void frontage(int id){
+// What stands before a building: the porch belongs to it, the garden to its lot.
+enum Front {Porch=1,Garden};
+void frontage(int id,int parts=Porch|Garden){
  const Building &b=lots[id];
  if(b.lost())return;
+ if(!(parts&Porch)&&b.kind!=Rowhouse&&b.kind!=House)return;
  // Its own dice, so that a fallen building leaves its neighbours alone.
  Dice r{hash(b.key+77)};
  Frame old=at;
@@ -1013,29 +1043,36 @@ void frontage(int id){
   loose(-1.8f,1.8f,-1.5f,0,3,3.16f,b.trim,Metal);
  }else if(b.kind==Rowhouse||b.kind==House){
   const float d=b.door;
-  put(d-.8f,d+.8f,-1.1f,0,-.1f,plinth,0xb9b2a4,Concrete);
+  if(parts&Porch)put(d-.8f,d+.8f,-1.1f,0,-.1f,plinth,0xb9b2a4,Concrete);
   if(b.kind==House){
+   if(parts&Porch){
    put(-w,d+2,-1.9f,0,2.45f,2.62f,b.trim,Shingle);
    for(int s=0;s<2;s++){float a=s?d+1.85f:-w+.15f;put(a-.08f,a+.08f,-1.8f,-1.64f,0,2.45f,b.trim,Wood);}
    put(-w,d+2,-1.9f,-1.1f,-.1f,.1f,0xb9b2a4,Concrete);
+   }
+   if(parts&Garden){
    // Drive and hedge beside the house.
    auto &q=loose(w+.4f,w+3.4f,-7.4f,b.d*.5f,-.1f,.035f,0xa9a59b,Concrete);q.data[0]=1;
    if(r(3)){Within z(w+1.9f,-1.5f+r(3));car(r);}
    for(int k=0;k<4;k++)hedge(d+3.15f+k*1.05f,-.55f,.55f,.4f,-.1f,.85f,k*31);
    {Within z(-w-1.6f+r(2),-3.6f);tree(r,1.1f);}
    {Within z(w-2,b.d+6+r(3));tree(r,1.25f);}
+   }
   }else{
-   loose(d-.75f,d+.75f,-.8f,0,2.5f,2.62f,b.trim,Concrete);
+   if(parts&Porch)loose(d-.75f,d+.75f,-.8f,0,2.5f,2.62f,b.trim,Concrete);
+   if(parts&Garden){
    put(d+.95f,w-.05f,-1.5f,-1.42f,0,.8f,0x2f3438,Metal,Box,0,1);
    for(int k=0;k<3;k++)hedge(d+1.8f+k*1.1f,-.8f,.6f,.5f,0,.7f,k*47);
    put(w-.05f,w+.05f,b.d,b.d+13,0,1.7f,0xa8845c,Wood);
    if(r(3)==0){Within z(0,b.d+7);tree(r,.9f);}
+   }
   }
  }else{
   loose(b.door-2,b.door+2,-1.8f,0,3,3.18f,b.trim,Metal);
   if(b.kind==Church||b.kind==Museum||b.kind==Library)for(int i=0;i<4;i++)for(int s=-1;s<=1;s+=2)if(b.kind!=Church||i<2){
    float a=s*(2.4f+i*3.1f);put(a-.42f,a+.42f,-2.2f,-1.36f,0,b.height()-1.4f,b.trim,Stone,Pillar);}
  }
+ if(!(parts&Porch)){at=old;base=ground;return;}
  // Balconies step up the front of apartment houses.
  if(b.kind==Flats&&(b.key>>7&1)){
   int n=mx(1,int(b.w/3.2f+.5f));float bay=b.w/n;
@@ -1146,7 +1183,7 @@ Street &compose(Street &q,int i,int j,bool standing){
   auto &s=loose(-.7f,.7f,-.02f,.02f,3.75f,4,0x1f6b4a,Sign,Box,0xffffff);s.data[0]=64+(n?j+1:j)%32;
   auto &t=loose(-.02f,.02f,-.7f,.7f,4.05f,4.3f,0x1f6b4a,Sign,Box,0xffffff);t.data[0]=96+(e?i+1:i)%32;
  }
- for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k);
+ for(int k=firstLot[cell];k<firstLot[cell+1];k++)frontage(k,lots[k].moved?Garden:Porch|Garden);
  at={x,y,0};base=ground;
  if(block.zone==Park){
   for(int k=0;k<26;k++){
@@ -1172,7 +1209,7 @@ Street &compose(Street &q,int i,int j,bool standing){
  if(!standing)settle(q);
  if(q.era)decay(q);
  // An impact clears whatever stood on its crater and apron.
- if(damage::count||((brokenCount||q.era)&&!standing)){
+ if(damage::count||((brokenCount||q.era||loadCount)&&!standing)){
   int kept=0,t=0,start=0;
   for(int k=0;k<=listSize;k++){
    for(;t<q.things&&q.list[t].first+q.list[t].count<=k;t++)q.list[t].count=kept-mn(kept,start),q.list[t].first=start;
@@ -1205,6 +1242,7 @@ void settle(Street &q){
  for(int k=0;k<q.things;k++){
   auto &t=q.list[k];const auto &b=brokenAt(fl(t.x),fl(t.y));
   const Fate f=fate(t.what,fl(t.x),fl(t.y));
+  if(awayFrom(fl(t.x),fl(t.y))){t.state=cleared;for(int n=0;n<t.count;n++)q.items[t.first+n].flags=255;continue;}
   if(!b.used&&!f)continue;
   t.state=f==Gone?cleared:b.used?b.state:lean(q,t);
   bool going=t.state==cleared;
@@ -1267,7 +1305,7 @@ void shell(int id){
 }
 API(metroStart) int  metroStartApi(float x,float y,float z){
  west=x-columns*pitchX*.5f;south=y-rows*pitchY*.5f;ground=z;
- total=shellCount=0;ready=false;falls=0;
+ total=shellCount=0;ready=false;falls=loadCount=0;
  for(auto &p:plans)p.count=0;
  for(auto &q:streets)q.count=0;
  for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
@@ -1304,11 +1342,12 @@ int plotAt(float x,float y){
  for(int k=firstLot[c];k<firstLot[c+1];k++)if(lots[k].covers(x,y))return k;
  return -1;
 }
-int lotAt(float x,float y){int k=plotAt(x,y);return k>=0&&lots[k].lost()?-1:k;}
+int lotAt(float x,float y){int k=plotAt(x,y);return k>=0&&lots[k].gone()?-1:k;}
+void forget(int x,int y);
 // Edit 236. The journal keeps the place, never the address of a building.
 bool raze(float x,float y){
  if(!ready||!inside(x,y))return false;
- int k=lotAt(x,y);if(k<0)return false;
+ int k=plotAt(x,y);if(k<0||lots[k].lost())return false;
  lots[k].razed=true;++impactRevision;
  return true;
 }
@@ -1363,16 +1402,13 @@ const Sprout *trunkAt(const Street &q,float x,float y){
  }
  return nullptr;
 }
-float floor(float x,float y,float below,float z){
- if(!inside(x,y))return z;
- int c=cellAt(x,y);if(c<0)return z;
- int k=plotAt(x,y);
- if(k>=0&&lots[k].lost()){
+// The highest surface of a building below this height, or z.
+float storey(int k,float x,float y,float below,float z){
+ if(lots[k].lost()){
   auto &p=plan(k,Ruin);
   p.index.at(p.items,x,y,[&](const Item &q){float t=q.z+q.hz;if(t<=below+.0001f)z=mx(z,t);});
   return z;
  }
- if(k>=0){
   auto &b=lots[k];int top=highest(b,x,y);
   float roof=ground+plinth+b.level(top);
   // Only a search from the sky (elevation) may stop at the bare roof. A body
@@ -1389,22 +1425,51 @@ float floor(float x,float y,float below,float z){
    if(best>-1e7f)return mx(z,best);
   }
   return z;
+}
+// Everything that stands here after it was carried off, asked in its own frame.
+template<class F> void loadsAt(float x,float y,F f){
+ for(int k=0;k<loadCount;k++){
+  auto &o=loads[k];const float u=x-o.shift.x,v=y-o.shift.y;
+  if(!o.flying&&u>o.x0&&u<o.x1&&v>o.y0&&v<o.y1)f(o,u,v);
  }
+}
+float lowest(int k,float x,float y,float feet,float sky);
+float loadFloor(float x,float y,float below,float z){
+ loadsAt(x,y,[&](const Load &o,float u,float v){
+  const float under=below-o.shift.z;float best=-1e9f;
+  if(o.lot>=0&&lots[o.lot].covers(u,v))best=storey(o.lot,u,v,under,best);
+  if(o.lot<0||!lots[o.lot].lost())for(int i=0;i<o.count;i++){auto &q=o.items[i];const float t=q.z+q.hz;if(q.flags&Solid&&t<=under+.0001f&&q.covers(u,v))best=mx(best,t);}
+  z=mx(z,best+o.shift.z);
+ });
+ return z;
+}
+float loadCeiling(float x,float y,float feet,float sky){
+ loadsAt(x,y,[&](const Load &o,float u,float v){
+  const float from=feet-o.shift.z;float best=1e9f;
+  if(o.lot>=0&&lots[o.lot].covers(u,v))best=lowest(o.lot,u,v,from,best);
+  if(o.lot<0||!lots[o.lot].lost())for(int i=0;i<o.count;i++){auto &q=o.items[i];if(q.flags&Solid&&q.z+q.hz>from+.001f&&q.covers(u,v))best=mn(best,q.z-q.hz);}
+  sky=mn(sky,best+o.shift.z);
+ });
+ return sky;
+}
+bool near(float x,float y){bool yes=false;loadsAt(x,y,[&](const Load&,float,float){yes=true;});return yes;}
+float floor(float x,float y,float below,float z){
+ if(loadCount)z=loadFloor(x,y,below,z);
+ if(!inside(x,y))return z;
+ int c=cellAt(x,y);if(c<0)return z;
+ int k=plotAt(x,y);
+ if(k>=0)return lots[k].moved?z:storey(k,x,y,below,z);
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){float t=q.z+q.hz;if(t<=below+.0001f)z=mx(z,t);});
  if(auto t=trunkAt(s,x,y)){float top=ground+t->h*.55f;if(top<=below+.0001f)z=mx(z,top);}
  return z;
 }
-float ceiling(float x,float y,float feet,float sky){
- if(!inside(x,y))return sky;
- int c=cellAt(x,y);if(c<0)return sky;
- int k=plotAt(x,y);
- if(k>=0&&lots[k].lost()){
+float lowest(int k,float x,float y,float feet,float sky){
+ if(lots[k].lost()){
   auto &p=plan(k,Ruin);
   p.index.at(p.items,x,y,[&](const Item &q){if(q.z+q.hz>feet+.001f)sky=mn(sky,q.z-q.hz);});
   return sky;
  }
- if(k>=0){
   auto &b=lots[k];int top=highest(b,x,y);
   if(feet>ground+plinth+b.level(top)+4)return sky;
   for(int l=mx(0,mn(top,levelAt(b,feet))-1);l<=top;l++){
@@ -1413,7 +1478,13 @@ float ceiling(float x,float y,float feet,float sky){
    if(best<1e7f)return mn(sky,best);
   }
   return sky;
- }
+}
+float ceiling(float x,float y,float feet,float sky){
+ if(loadCount)sky=loadCeiling(x,y,feet,sky);
+ if(!inside(x,y))return sky;
+ int c=cellAt(x,y);if(c<0)return sky;
+ int k=plotAt(x,y);
+ if(k>=0)return lots[k].moved?sky:lowest(k,x,y,feet,sky);
  auto &s=scene(c%columns,c/columns);
  s.index.at(s.items,x,y,[&](const Item &q){if(q.z+q.hz>feet+.001f)sky=mn(sky,q.z-q.hz);});
  if(auto t=trunkAt(s,x,y))if(ground+t->h*.55f>feet+.001f)sky=mn(sky,ground);
@@ -1527,7 +1598,7 @@ API(metroLampsOut) unsigned short* metroLampsOutApi(){
    for(int k=0;k<n;k++){
     // The same steps as curbLine, so that both land on the same square metre.
     Within lamp((k+.5f)*(length/n),.55f,2);
-    if(!brokenAt(fl(at.x),fl(at.y)).used&&!fate(LampPost,fl(at.x),fl(at.y))&&!(damage::count&&impactArea(at.x,at.y)))continue;
+    if(!brokenAt(fl(at.x),fl(at.y)).used&&!awayFrom(fl(at.x),fl(at.y))&&!fate(LampPost,fl(at.x),fl(at.y))&&!(damage::count&&impactArea(at.x,at.y)))continue;
     mask|=1u<<(first+int(((vertical?at.y:at.x)-start)*n/length));
    }
   };
@@ -1562,6 +1633,7 @@ API(metroLotAt) int  metroLotAtApi(float x,float y){return inside(x,y)?lotAt(x,y
 API(metroLevel) int  metroLevelApi(int lot,float z){return U(lot)<U(total)?levelAt(lots[lot],z):0;}
 API(metroLevelHeight) float  metroLevelHeightApi(int lot,int level){return ground+plinth+lots[lot].level(level);}
 API(metroLost) int  metroLostApi(int lot){return U(lot)<U(total)&&lots[lot].lost();}
+API(metroGone) int  metroGoneApi(int lot){return U(lot)<U(total)&&lots[lot].gone();}
 API(metroFirst) int  metroFirstApi(int cell){return firstLot[int(mx(0,mn(columns*rows,cell)))];}
 API(metroLotSize) int  metroLotSizeApi(){return sizeof(Building);}
 API(metroTotal) int  metroTotalApi(){return total;}
@@ -1584,4 +1656,55 @@ API(metroWhere) Where* metroWhereApi(int lot,float x,float y,float z){
 }
 API(metroRooms) Room* metroRoomsApi(int lot,int level){return plan(lot,level).room;}
 API(metroRoomCount) int  metroRoomCountApi(int lot,int level){return plan(lot,level).rooms;}
+// --------------------------------------------------------- carried off
+// The same questions the page asks about a building of single members (see
+// houseInfo in heaps.h), for a load. The kind is -1 for a building of the city
+// and -2 less the row in kinds.street for a thing.
+bool loadInfo(int id,float *v){
+ const Load *o=loadOf(id);if(!o)return false;
+ float x0=o->x0,y0=o->y0,x1=o->x1,y1=o->y1,high=o->high;
+ if(o->lot>=0){auto &b=lots[o->lot];x0=b.x-b.reach();x1=b.x+b.reach();y0=b.y-b.depth();y1=b.y+b.depth();high=ground+b.height();}
+ const V d=o->shift;
+ const float card[]={x0+d.x,y0+d.y,x1+d.x,y1+d.y,ground+d.z,high+d.z,o->lot>=0?-1.f:-2.f-o->what,float(o->lot>=0&&lots[o->lot].lost()),d.x,d.y,d.z};
+ for(int k=0;k<11;k++)v[k]=card[k];
+ return true;
+}
+// Which load has a wall, floor or roof here? The glass of a front is wall.
+int loadAt(float x,float y,float z){
+ int id=0;
+ loadsAt(x,y,[&](const Load &o,float u,float v){
+  const float w=z-o.shift.z;
+  auto solid=[&](const Item &q){if(q.covers(u,v)&&ab(w-q.z)<q.hz)id=o.id;};
+  if(o.lot<0||!lots[o.lot].lost())for(int i=0;i<o.count;i++)solid(o.items[i]);
+  if(o.lot<0||id||!lots[o.lot].covers(u,v)||w<ground-.4f)return;
+  auto &b=lots[o.lot];
+  if(b.lost()){auto &p=plan(o.lot,Ruin);p.index.at(p.items,u,v,solid);return;}
+  const int l=levelAt(b,w);
+  const float ux=axis[b.turn],uy=axis[(b.turn+3)&3],dx=u-b.x,dy=v-b.y,along=dx*ux+dy*uy,deep=-dx*uy+dy*ux+b.d*.5f;
+  if(l<b.levels){
+   const Extent e=extent(b,l);
+   if(along<e.u0||along>e.u1||deep<e.v0||deep>e.v1)return;
+   if(mn(mn(along-e.u0,e.u1-along),mn(deep-e.v0,e.v1-deep))<.3f){id=o.id;return;}
+  }
+  for(int n=mx(0.f,l-1.f);n<=mn(b.levels,l+1);n++){auto &p=plan(o.lot,n);p.index.at(p.items,u,v,solid);}
+ });
+ return id;
+}
+int loadUnder(float x,float y){
+ const int k=ready&&inside(x,y)?plotAt(x,y):-1;
+ return k>=0&&lots[k].moved&&!lots[k].lost()?cityIds+k:0;
+}
+int loadNear(float x,float y,float r,int after){
+ int best=0;
+ for(int k=0;k<loadCount;k++){
+  auto &o=loads[k];const float u=x-o.shift.x,v=y-o.shift.y;
+  if(o.id>after&&(!best||o.id<best)&&u>o.x0-r&&u<o.x1+r&&v>o.y0-r&&v<o.y1+r&&!(o.lot>=0&&lots[o.lot].lost()))best=o.id;
+ }
+ return best;
+}
+// The roof over a place, as far as buildings on their own lots go.
+float roofAt(float x,float y){
+ const int k=ready&&inside(x,y)?lotAt(x,y):-1;
+ return k<0?-1e9f:ground+plinth+lots[k].level(highest(lots[k],x,y));
+}
 }
