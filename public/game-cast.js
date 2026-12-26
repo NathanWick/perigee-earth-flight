@@ -218,6 +218,7 @@ const narration=(game,mode)=>{
 //  depth(x,y), date()  water there, and {utc,hour} of the world (optional)
 //  view()           where the player looks: {eye,way,cos,clear(a,b)} (optional)
 //  face(p)          turns the player's view to a place (optional)
+//  rain()           how hard it rains, 0 to 1; it drowns footsteps (optional)
 //  sound(name,p)    a sound from there, by the names in game-check.js (optional)
 //  event(o)         puts a named event on the maps (optional)
 //  sea(x,y,z)       [waterline, depth, east, north, bed] for what floats (optional)
@@ -295,7 +296,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  // Somebody who only watches has no body: nothing meets, sees or harms them.
  if(plan.unseen)you.holder={def:{}}
- function follow(){const q=world.player();if(q){you.p=q.p;you.v=q.v;you.yaw=q.yaw}}
+ function follow(){
+  const q=world.player();if(!q)return
+  // Who comes down from a jump or a ledge lands with a thump.
+  you.air=q.air||0;if(you.air>.02)you.fell=Math.max(you.fell||0,q.fall||0);else{if(you.fell>2)din(q.p,4*you.fell,you);you.fell=0}
+  you.p=q.p;you.v=q.v;you.yaw=q.yaw;you.low=!!q.low
+ }
 
  // ---- Facts -------------------------------------------------------------
  // One fact tells one side of what happened: `who` did or met `what`.
@@ -522,6 +528,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
  const doing={
+  // Something is heard from here, however it came about: a bone that cracks.
+  noise(o,f,value){const {who,what}=f.actors||{},at=spot(o.noise,f,who,what),by=o.noise==='what'?what:o.noise==='player'?you:who;if(at)din(at,value(o.loud??20),by||you)},
   setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
   spawn:(o,f,value)=>spawn(o,f,value),
   harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by),
@@ -733,6 +741,44 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
  const watched=Object.values(kinds).some(d=>d.sight)
+ // ---- Hearing ---------------------------------------------------------------
+ // Everybody who moves makes a noise, by one rule: faster, heavier and loaded
+ // is louder, crouching is quieter, and so is rain on the leaves. How loud is
+ // told in metres: as far as an ordinary ear (`hears:1`) can make it out. A
+ // stroll is heard at 6 metres and a sprint at 40. Nobody asks where it came
+ // from: a game, the player and a rolling stone are all the same to an ear.
+ const eared=Object.values(kinds).some(d=>d.hears!==undefined)||!!scene.player?.loud
+ // `audible`: how near the player is to being heard. From 1 on somebody does.
+ let echoes=[],listened=0,audible=0
+ function din(p,loud,by){if(eared&&loud>0){if(echoes.length>=24)echoes.shift();echoes.push({p:[...p],loud,by,until:clock+.5})}}
+ function loudness(a){
+  if(a.gone||a.force||a.def.fixed||a.def.ghost||a.asleep||a.holder||!a.guest&&!legs(a)&&a.def.hover)return 0
+  if(a.guest&&you.air>.3)return 0
+  const go=Math.hypot(a.v[0],a.v[1]),load=a.held.reduce((n,o)=>n+o.kg,0)
+  return 1.15*go**1.5*Math.cbrt(Math.min(50,(a.kg||75)/75))*(1+load/25)*(a.guest&&you.low?.4:1)*(1-.5*(world.rain?.()||0))
+ }
+ // How loud the player is now: steps, or something that just went off by them.
+ const own=()=>echoes.reduce((n,e)=>e.by===you?Math.max(n,e.loud):n,loudness(you))
+ function listen(){
+  const mine=own();audible=0;echoes=echoes.filter(e=>e.until>clock)
+  const steps=[you,...actors].map(a=>({p:a.p,loud:loudness(a),by:a})).filter(e=>e.loud>.5)
+  for(const a of actors){
+   if(a.def.hears===undefined||a.gone||a.holder)continue
+   const ear=value(a.def.hears);let best=null,most=0
+   audible=Math.max(audible,ear*mine/Math.max(.5,size(you.p.map((n,i)=>n-a.p[i]))-a.r))
+   for(const e of [...steps,...echoes]){
+    if(e.by===a||e.by.kind===a.kind&&e.by!==you)continue
+    const far=ear*e.loud,d=Math.hypot(e.p[0]-a.p[0],e.p[1]-a.p[1],e.p[2]-a.p[2])-a.r
+    // 0 at the very edge of what it can hear, 1 right beside it.
+    const near=far>0?1-Math.max(0,d)/far:0
+    if(near>most){most=near;best=e}
+   }
+   const was=!!a.heard;a.heard=!!best
+   if(best)a.noise=best.p.slice()
+   if(best||was)tell('heard',fact(a,best?.by||a.heardBy||you,{by:best?.by.by,outcome:best?was?'holds':'began':'ended',...best&&{at:best.p.slice()},value:+most.toFixed(2),seconds:best?.25:0,metres:Math.round(size(a.p.map((n,i)=>n-(best||you).p[i])))}))
+   a.heardBy=best?.by
+  }
+ }
  // Water reaches a thing, or leaves it. Four looks a second.
  function soak(){
   for(const a of [you,...actors]){
@@ -814,11 +860,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.turn){turnBack(a,row);continue}
    if(row.steer){if(steered(a,row,dt))return;continue}
    if(row.go==='on'){keepOn(a,row,dt);return}
-   if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen)continue
+   if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen||row.if==='heard'&&!a.heard||row.if==='unheard'&&a.heard)continue
+   // It lies down where it is, until another wish comes first.
+   if(row.go==='rest'){a.want='rest';a.v[0]*=Math.exp(-6*dt);a.v[1]*=Math.exp(-6*dt);return}
    // `about`: whatever its own drives say.
    const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
-   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
+   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
    if(!to)continue
    if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
@@ -1098,6 +1146,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   narrator.mind()
   if(world.wind)swept()
   if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
+  if(eared&&clock>=listened){listened=clock+.25;listen()}
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   for(const a of actors){
    if(a.gone)continue
@@ -1229,6 +1278,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
