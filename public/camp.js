@@ -6803,7 +6803,7 @@ const fieldcraft=(()=>{
  $('controlDock').append(usePrompt)
  let lastTools='',outOfView=false
  // A tap clears one target. A held stroke also samples between frames.
- let target=null,flashAt=-10,lastSculpt=-10
+ let target=null,flashAt=-10,lastSculpt=-10,drillGap=.17
  const removeBar=document.createElement('div')
  removeBar.id='removeBar';removeBar.hidden=true
  const removeLabel=document.createElement('span'),restore=document.createElement('button')
@@ -6936,6 +6936,9 @@ const fieldcraft=(()=>{
   }
   return points.length
  }
+ // What the laser takes with the ground. Dig fells trees. Drill never stops
+ // for anything that grew or lies there by nature. Builds stop both.
+ const melts=(mode,kind)=>kind===2&&mode==='Dig'||mode==='Drill'&&[2,7,8].includes(kind)
  let felled=false
  function removeTarget(repeat=false,quiet=false){
   if(globalThis.fieldItems?.priority)return false
@@ -6954,6 +6957,17 @@ const fieldcraft=(()=>{
    return struck
   }
   if(hit.area)return removeArea(hit.area,repeat)
+  if(hit.sculpt&&hit.mode==='Drill'){
+   const dt=s.time-lastSculpt
+   if(repeat&&dt>=0){
+    // New ground takes a while to lay. The first frame after a step tells how
+    // long, and a slow computer gets fewer, larger steps, never past Dig's.
+    drillGap??=Math.min(.17,Math.max(.045,2.5*dt))
+    if(dt<drillGap)return false
+   }
+   lastSculpt=s.time;drillGap=null
+   return forge.drillStroke(hit.sculpt,repeat&&dt>=0?Math.min(.25,dt):.1)
+  }
   if(hit.sculpt){
    if(repeat&&s.time>=lastSculpt&&s.time-lastSculpt<.17)return false
    lastSculpt=s.time
@@ -6961,8 +6975,8 @@ const fieldcraft=(()=>{
    flashAt=s.time
    return true
   }
-  if(trail.beamMode&&trail.beamMode!=='Clear'&&(trail.beamMode!=='Dig'||hit.data[0]!==2))return false
-  if(!forge.campEdit(...hit.ids,hit.data,235))return false
+  if(trail.beamMode&&trail.beamMode!=='Clear'&&!melts(trail.beamMode,hit.data[0]))return false
+  if(!forge.campEdit(...hit.ids,hit.data,235,trail.beamMode==='Drill'?forge.drillId():undefined))return false
   if(!hit.a){flashAt=s.time;beamCache=remoteCache=null}
   if(!repeat||s.time>=nextZap){sound(hit.a?212:repeat?570:740,.11,.064);nextZap=s.time+.065}
   if(!repeat)notify(hit.a?'Joint detached · Both pieces kept':hit.label+' removed')
@@ -7246,7 +7260,7 @@ const fieldcraft=(()=>{
      hit=null;break
     }
    }
-   if(firing&&hit&&!range&&(!sculpt||mode==='Dig'&&hit.data[0]===2)&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
+   if(firing&&hit&&!range&&(!sculpt||melts(mode,hit.data[0]))&&(arc>.002||trail.sweeping))hits.set(hit.data+'@'+hit.ids,hit)
    if(k===steps)target=hit
   }
   // A building in the way takes the beam itself, in every mode.
@@ -7298,13 +7312,13 @@ const fieldcraft=(()=>{
   if(sculpt){
    if(wall)status=''
    else if(occluded){
-    if(target&&(mode!=='Dig'||target.data[0]!==2)){status=target.label+' · Blocked';target=null}
+    if(target&&!melts(mode,target.data[0])){status=target.label+' · Blocked';target=null}
    }else if(!hits.size){
     const t=forge.beamGround(p,mode,null,ground)
     if(t){
      target={mode,sculpt:t,label:t.wide?'Soil':'Rock'}
      if(firing&&trail.sweeping)removeTarget(true,true)
-    }else if(!status)status=mode==='Dig'?'Aim at earth or rock':'Aim at open ground'
+    }else if(!status)status=mode==='Dig'||mode==='Drill'?'Aim at earth or rock':'Aim at open ground'
    }
   }else status=''
   if(status)globalThis.instruments?.reject(status)
