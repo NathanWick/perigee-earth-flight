@@ -3672,8 +3672,15 @@ void explorers(){
 // The graphics card paints the everyday clouds itself (public/enhanced.js).
 bool openAir;
 API(openAir) void airOpen(int on){if(openAir!=(on>0)){openAir=on>0;viewChanged=true;}}
-V skyAt(float x,float y){
- V d=norm(front+right*x+up*y);
+// A colour over the whole sky and its haze (public/sky-mood.js): brighter low
+// down, as a sky that burns or lies under soot is.
+namespace mood {V tone={};float share=0;bool fresh=false;
+API(skyMood) void skyMood(float r,float g,float b,float much){tone={r,g,b};share=much;fresh=true;}
+V over(V sky,float z){return share>0?mix(sky,tone*(1.12f-.42f*sm(0,.7f,z)),share):sky;}
+}
+V clearSky(V d);
+V skyAt(float x,float y){V d=norm(front+right*x+up*y);return mood::over(clearSky(d),d.z);}
+V clearSky(V d){
  if(planet::barren()){
   float glow=sat(dot(d,grove::star));
   V zenith=planet::kind==1||planet::kind==3?rgb(0x030510):mix(planet::tint,rgb(0x181b44),.7f);
@@ -4294,6 +4301,8 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=weather::frontVolume?0:.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(planet::barren())haze=planet::airless()?rgb(0x05060b):mix(planet::tint,rgb(0xfce4bc),.42f);
+ if(mood::fresh){mood::fresh=false;changedLight=true;stored=false;}
+ if(mood::share>0)haze=mood::over(haze,-1);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),weather::frontVolume?.1f*(1-weather::lifted):.14f*(1-weather::lifted)+.84f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
  dive::active=dive::requested&&hardware!=3;

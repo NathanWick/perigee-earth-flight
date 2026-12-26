@@ -2526,6 +2526,7 @@ const alpine=(()=>{
    else{
    skylight[0]=.15+.85*day+.23*dusk;skylight[1]=.235+.765*day+.05*dusk;skylight[2]=.405+.595*day-.06*dusk
    }
+   globalThis.skyMood?.shade(skylight)
    gl.uniform3fv(ambient,skylight)
    gl.uniform4fv(lightVectors,emitters)
    lamps.length=0
@@ -4130,12 +4131,14 @@ const alpine=(()=>{
   if(climate===6&&s.climate===6&&!s.eventStorm&&!p.mapPose&&age>=twisterPath.life)stormPassed(6)
   if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
   if(climate===5)config[4]=0
-  config[131]=+!festive;config[132]=+(climate===1);config[128]=+!!p.walk;config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
+  config[131]=+!festive;config[132]=+(climate===1);config[128]=+(!!p.walk&&!(p.crouch>.9));config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0
   // Keep the shadow projection finite through sunset without reversing it.
   const sun=p.sun,sign=1
   const lamp=unit([sun[0]*sign,sun[1]*sign,Math.max(.11,sun[2])])
   config.set([1,...sun,smooth(-.096,.122,sun[2]),(p.solar.days%1)*TAU,...lamp,1-smooth(0,.157,Math.abs(sun[2]))],170)
+  // Soot in the air takes the daylight away (sky-mood.js).
+  const mood=globalThis.skyMood?.tell(m);if(mood)config[174]*=Math.min(1,mood.light)
   m.spawnPressure?.(!joined&&!p.tune&&!p.mirror&&!panel&&typeof ambientLoad!=='undefined'?ambientLoad.level:0)
   m.editView?.(+(!!p.walk&&!p.mirror&&!p.tune&&!panel&&typeof trail!=='undefined'&&!!trail.editView))
   if(typeof lunarSky!=='undefined')lunarSky.surface(m,p)

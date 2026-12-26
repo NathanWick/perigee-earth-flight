@@ -573,6 +573,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
+  // A colour over the whole sky, and how much light comes through.
+  sky(o,f,value){
+   const go=()=>world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2))
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   // Fire goes through the fallen houses of the scene's town.
   burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Something that is already there turns up somewhere else. `hidden` never
@@ -818,7 +823,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.go==='on'){keepOn(a,row,dt);return}
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen)continue
    // `about`: whatever its own drives say.
-   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors.filter(o=>!o.force)]}):null
+   const own=row.go==='about'&&a.wits?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
    if(!to)continue
