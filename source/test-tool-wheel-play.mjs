@@ -39,7 +39,7 @@ const shot=(p,n)=>out&&p.screenshot({path:out+'/tool-wheel-'+n+'.png'})
  assert(!await shown(p));assert.equal(await tool(p),'-1')
  // The laser, turned to Trench before it is taken.
  const yaw=await p.evaluate(()=>s.yaw)
- await set(LB,true);await wait(p,450);await point(2);await press(LT);await press(LT);await shot(p,'pad')
+ await set(LB,true);await wait(p,450);await point(2);await press(LT);await press(LT);await press(LT);await shot(p,'pad')
  assert.equal(await p.evaluate(()=>document.querySelector('#toolWheel .modes [aria-pressed=true]').textContent),'Trench')
  assert.equal(await tool(p),'-1','nothing is taken yet')
  await set(LB,false);await wait(p,300);assert.equal(await tool(p),'8 Trench')

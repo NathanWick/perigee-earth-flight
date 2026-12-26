@@ -651,7 +651,7 @@ int wildSpecies(int i,int j,float x,float y,U id,int kind,float &share,int hunte
  bool trees=kind==9||forest(x,y)>.54f;
  // Open habitats in the American badger's range. Territories are denser
  // in the upper Midwest and absent on other continents at this latitude.
- float latitude=33.31f+y*.000008993216f,longitude=-111.7462f+x*(.000008993216f/.835711526f);
+ float latitude=33.31f+y*recipe::degrees,longitude=-111.7462f+x*(recipe::degrees/.835711526f);
  if(hunter<0&&!trees&&!kind&&latitude>28&&latitude<52&&longitude>-124&&longitude<-83){
   bool prairie=latitude>39&&latitude<50&&longitude>-105&&longitude<-86;
   if(hash(id+2261)%(prairie?19:71)==0){share=prairie?1/19.f:1/71.f;return 137;}

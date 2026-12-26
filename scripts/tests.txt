@@ -38,6 +38,7 @@ test-build-reach.mjs | 1
 test-build-up.mjs | 1
 test-builds.mjs | 1
 test-built-ages.mjs | 1
+test-built-world.mjs | 6
 test-burning.mjs | 1
 test-button-labels.mjs | 1
 test-cabin.mjs | 2
@@ -78,6 +79,7 @@ test-commons.mjs | 3
 test-confluences.mjs | 15 | water
 test-contact.mjs | 3
 test-course.mjs | 1
+test-courses.mjs | 1
 test-crag-land.mjs | 6
 test-crashes.mjs | 4
 test-crater-scope.mjs | 1 | water
@@ -104,6 +106,7 @@ test-divine.mjs | 1 | water
 test-doors.mjs | 1
 test-downstream.mjs | 9 | water
 test-dragon.mjs | 3
+test-drill.mjs | 5
 test-driven-posts.mjs | 1
 test-drop-pod.mjs | 1
 test-dry-bed.mjs | 37 | water
@@ -517,4 +520,3 @@ test-wild-social.mjs | by hand
 test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
-test-courses.mjs | 1

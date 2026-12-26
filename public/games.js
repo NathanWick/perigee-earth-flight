@@ -286,7 +286,7 @@ const games=globalThis.games=(()=>{
   }
   stop()
   // What changes the land happens in a world of its own, never in a save.
-  if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode)
+  if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||globalThis.builtWorld||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
@@ -311,7 +311,7 @@ const games=globalThis.games=(()=>{
   if(game.world?.festive===false&&typeof festive!=='undefined'&&festive){festive=false;merry=true}
   apply();dawn(1e4);cast?.begin(run)
   // Nothing wild stands where the scene asks for open ground.
-  if(cast&&(scene.clear||game.world?.crystals===false))globalThis.townsite?.clear((scene.clear||[]).map(([r,f,wide])=>[...cast.frame.way(r,f),wide]),cast.frame.o,game.world?.crystals===false)
+  if(cast&&(scene.clear||game.world?.crystals===false))globalThis.townsite?.clear((scene.clear||[]).map(([r,f,wide])=>[...cast.frame.way(r,f).slice(0,2),wide]),cast.frame.o,game.world?.crystals===false)
   openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
