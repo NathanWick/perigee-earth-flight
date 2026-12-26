@@ -127,6 +127,7 @@ test-expressions.mjs | 21
 test-far-effects.mjs | 1
 test-far-fires.mjs | 13
 test-far-parts.mjs | 5
+test-steady-motion.mjs | 4
 test-far-timber.mjs | 31
 test-farm-crops.mjs | 3
 test-farm.mjs | 1

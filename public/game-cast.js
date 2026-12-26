@@ -361,7 +361,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function take(o,a,want){
   if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
   if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
-  o.holder=a;a.held.push(o);o.ends=Infinity;o.slid=o.slip=o.nook=undefined;o.lies=o.scramble=0;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
+  o.holder=a;a.held.push(o);o.ends=Infinity;o.slid=o.slidOld=o.slip=o.nook=undefined;o.lies=o.scramble=0;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
  }
  // A ship lets go of what it holds in front of its bow, not through its floor.
  function ashore(a,o,i){
@@ -384,10 +384,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  const foot=o=>o.def.hover||(o.def.model?-afloat.box(o.def).keel:o.r)
  const berthOf=(o,a)=>a.berths[(o.place??a.held.indexOf(o))%(a.berths.length||1)]||[0,0,0,0]
  // Whoever is on board stands at a place of their own and moves with the ship.
- function berth(o,a){
+ // `part` is how much of a step has passed since the last one, for a picture.
+ function berth(o,a,part=1){
   if(!a.berths||a.berthsOf!==a.def){a.berthsOf=a.def;a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]}
   const q=berthOf(o,a)
-  frames.follow(frames.rest(o,a,[q[0]+(o.slid?.[0]||0),q[1]+(o.slid?.[1]||0),q[2]+foot(o)],q[3]||0));o.v=[0,0,0]
+  const [x,y]=o.slid||[0,0],[x0,y0]=o.slidOld||[x,y]
+  frames.follow(frames.rest(o,a,[q[0]+x0+(x-x0)*part,q[1]+y0+(y-y0)*part,q[2]+foot(o)],q[3]||0));o.v=[0,0,0]
   o.want=o.lies>clock||!(o.scramble>.02)&&o.id%3===0?'rest':'stand'
  }
  // On board at a place of its own, or in the hands or on the back of a holder.
@@ -409,6 +411,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // down the deck, up to a wall, a fence or each other. An animal that slid
  // lies down to hold on, and walks back to its place once it is calm.
  function slide(a){
+  for(const o of a.held)o.slidOld=o.slid&&[...o.slid]
   const b=a.body,g=world.gravity(),fall=[-Math.sin(b.pitch)*g,-Math.sin(b.roll)*g],lean=Math.hypot(...fall),jolt=Math.hypot(...b.kick)>.5?b.kick:null
   a.calm=lean<.08*g&&!jolt?(a.calm||0)+STEP:0
   if(lean>.1*g||jolt||a.astir){
@@ -1253,6 +1256,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  }
  function step(){
   clock+=STEP;budget=perTick;pairs=bursts=0
+  // A step works with where things are, a picture with where they are `shown`.
+  for(const a of actors){a.shown=null;if(a.rest)a.rest.was=a.rest.at}
   you.old=[...you.p];follow()
   if(Math.hypot(...you.p.map((q,i)=>q-you.old[i]))>10)you.old=[...you.p]
   for(let i=later.length;i--;)if(later[i].time<=clock){const [q]=later.splice(i,1);q.go?q.go():q.plan?put(q.plan):narrator.lay(q.name)}
@@ -1265,7 +1270,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   heats()
   for(const a of actors){
    if(a.gone)continue
-   a.age+=STEP
+   a.age+=STEP;a.axesOld=a.axes
    if(a.def.screen){
     if(!a.rest)frames.rest(a,you,[0,0,0],0,true)
     frames.follow(a);a.old=a.p
@@ -1284,13 +1289,41 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   contacts();makeRoom();settle()
   for(let i=actors.length;i--;)if(actors[i].gone||!actors[i].p.every(Number.isFinite))actors.splice(i,1)
  }
+ // The game goes in even steps, and a picture falls anywhere between two of
+ // them. Where a thing is drawn: on its way from the last step to this one, so
+ // it glides at any frame rate and never enters what it has to stop at.
+ function glide(a,part){
+  const from=a.old,was=a.axesOld||a.axes,far=Math.hypot(a.p[0]-from[0],a.p[1]-from[1],a.p[2]-from[2])
+  if(!(far>1e-6&&far<10)&&was===a.axes)return null
+  const mixed=(u,v)=>u.map((q,i)=>q+(v[i]-q)*part),unit=v=>{const l=Math.hypot(...v)||1;return v.map(q=>q/l)}
+  let axes=a.axes
+  if(was!==axes&&dot(was[0],axes[0])>.3&&dot(was[2],axes[2])>.3){
+   const f=unit(mixed(was[0],axes[0])),up=mixed(was[2],axes[2]),d=dot(up,f),u=unit(up.map((q,i)=>q-d*f[i]))
+   axes=[f,[f[1]*u[2]-f[2]*u[1],f[2]*u[0]-f[0]*u[2],f[0]*u[1]-f[1]*u[0]],u]
+  }
+  return {p:far<10?mixed(from,a.p):a.p,axes}
+ }
+ // All that stands on a ship, also in a pen or a cabin that is itself on board.
+ function settled(a,part){for(const o of a.held){berth(o,a,part);o.shown=null;if(o.def.aboard)settled(o,part)}}
  function advance(dt){
   lag=Math.min(.25,lag+dt)
   while(lag>=STEP){lag-=STEP;step()}
   // Whoever stands on a ship sees every jerk of it, so ships are shown where
   // they are at this very moment.
-  for(const a of actors)if(a.body&&!a.gone&&!a.holder){a.shown=afloat.ahead(a,lag);if(a.def.aboard)for(const o of a.held)berth(o,a)}
-  if(carriers.length)for(const a of actors)if(a.rest?.loose&&!a.gone&&!a.rest.of.gone)a.p=frames.world(a.rest.of,a.rest.at)
+  const part=lag/STEP
+  for(const a of actors)if(!a.gone&&!a.holder&&!a.rest){
+   a.shown=a.body?afloat.ahead(a,lag):glide(a,part)
+   if(a.body&&a.def.aboard)settled(a,part)
+  }
+  // What goes along is drawn where its carrier is drawn.
+  for(const a of actors)if(!a.gone&&(a.holder||a.rest)){
+   if(a.def.screen||a.holder&&(a.holder.guest||a.holder.def.aboard))a.shown=null
+   else if(a.rest){
+    const {at,was=at}=a.rest
+    a.shown=frames.seen(a,at.map((q,i)=>was[i]+(q-was[i])*part))
+    if(a.body&&a.def.aboard)settled(a,part)
+   }
+  }
  }
  // The narrator is one more actor. It has no body, so nothing meets it.
  const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,board,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors.filter(a=>!a.force),

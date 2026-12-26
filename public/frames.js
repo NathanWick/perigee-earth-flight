@@ -3,7 +3,7 @@
 // whatever is thought of next. Nothing here knows what carries or is carried.
 //
 // A carrier has a place `p` and three `axes`, forward, right and up. One that
-// is drawn between two steps has them in `shown`. What rests on it keeps
+// is drawn between two steps has them in `shown`, and none while a step runs. What rests on it keeps
 //  rest={of,at,turn,level}
 // `at` in metres forward, right and up from the carrier's middle, `turn` in
 // radians against its heading, and `level` for what hangs upright, however the
@@ -23,14 +23,16 @@ globalThis.frames=(()=>{
  }
  // From now on it goes along. A carrier that is carried itself is no matter.
  function rest(o,of,at,turn=0,level=false){o.rest={of,at,turn,level};return o}
- // Puts it where its carrier has taken it.
- function follow(o){
-  const {of,at,turn,level}=o.rest
-  if(level){const {p}=pose(of);o.p=[p[0]+at[0],p[1]+at[1],p[2]+at[2]];return o}
+ // Where its carrier has taken it, at its own place or at another one.
+ function seen(o,at=o.rest.at){
+  const {of,turn,level,loose}=o.rest
+  if(level){const {p}=pose(of);return {p:[p[0]+at[0],p[1]+at[1],p[2]+at[2]],axes:o.axes}}
+  if(loose)return {p:world(of,at),axes:o.axes}
   const [f,r,u]=pose(of).axes,c=Math.cos(turn),s=Math.sin(turn)
-  o.p=world(of,at);o.axes=[f.map((v,i)=>v*c+r[i]*s),r.map((v,i)=>v*c-f[i]*s),u]
-  return o
+  return {p:world(of,at),axes:[f.map((v,i)=>v*c+r[i]*s),r.map((v,i)=>v*c-f[i]*s),u]}
  }
+ // Puts it there.
+ const follow=o=>Object.assign(o,seen(o))
  // A loose thing on a carrier: it is taken along, and turned, by what the
  // carrier did since `lie`. Its speed `v` is measured on the deck meanwhile.
  function take(o){
@@ -52,5 +54,5 @@ globalThis.frames=(()=>{
  }
  // Does it, by however many steps, rest on that one?
  function on(o,that){for(let q=o,n=0;q?.rest&&n<8;n++){q=q.rest.of;if(q===that)return true}return false}
- return {world,local,course,pace,rest,follow,take,lie,free,on,pose,upright}
+ return {world,local,course,pace,rest,seen,follow,take,lie,free,on,pose,upright}
 })()
