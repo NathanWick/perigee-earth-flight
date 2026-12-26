@@ -728,7 +728,7 @@ const companions=(()=>{
    const scale=housed||r.journey?park.displaySize(r):r.gateExit?.size??r.scale
    const skin=owner===-5?r.skinId??r.id:r.id
    const tint=owner===-5?(r.highlight?-1-(r.fatigue||0):r.fatigue||0):r.coat!=null?0x1000000+r.coat:parseInt(colors[r.color][1].slice(1),16)
-   slots.set([skin&65535,skin>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,tint,owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?surveyZ??r.visualZ:0,placed?r.flat?-2:-1:0,0],j)
+   slots.set([skin&65535,skin>>>16,r.type,r.x||0,r.y||0,r.a||0,scale,r.phase,r.motion,tint,owner,owner!==-5&&r.doze>.01&&!r.sipping?-r.doze:(r.sipping?2:0)+(r.graze||0),r.glance||0,placed?surveyZ??r.visualZ:0,placed?r.lean||(r.flat?-2:-1):0,0],j)
    if(tails){tails[j/8]=(r.x||0)-slots[j+3];tails[j/8+1]=(r.y||0)-slots[j+4]}
    if(watch&&placed&&!r.publicPen)trail.listMember(r,owner)
    if(petKeys)petKeys[j/16]=r.cutKey||r.id||0
