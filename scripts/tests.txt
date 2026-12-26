@@ -79,6 +79,7 @@ test-commons.mjs | 3
 test-confluences.mjs | 15 | water
 test-contact.mjs | 3
 test-course.mjs | 1
+test-courses.mjs | 1
 test-crag-land.mjs | 6
 test-crashes.mjs | 4
 test-crater-scope.mjs | 1 | water

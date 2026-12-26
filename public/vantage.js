@@ -24,6 +24,11 @@ globalThis.vantage=(()=>{
   build();lens=o?.lens||0
   document.body.classList.toggle('cinema',!!o)
   document.body.classList.toggle('cinema-bars',!!o?.bars)
+  // How far the camera opens up, for a scene in low or thin light.
+  // On a world without air the stars are on a canvas of their own, and fade
+  // as it opens for sunlit ground, as they do in a photograph.
+  const bare=typeof kind==='function'&&typeof s!=='undefined'&&[1,3].includes(kind(s.body))
+  for(const id of ['gpu','space']){const c=document.getElementById(id);if(c)c.style.filter=o?.light&&o.light!==1?'brightness('+(id==='gpu'&&bare?Math.min(1,.5/o.light):o.light)+')':''}
   if(!o)say('')
  }
  // A closer or wider look through the player's own camera, in degrees. It

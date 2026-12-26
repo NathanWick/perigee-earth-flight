@@ -74,6 +74,24 @@ const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
  b.until(200);assert.deepEqual([b.run.vars.saved,b.run.vars.loose,b.run.vars.caught],[6,2,0]);assert.equal(b.run.over.title,'Everyone answered')
 }
 
+// Apollo 11: the lander comes down along its course and stays, everything can
+// be set up, and it takes off again, the same for a camera.
+Function(file('courses'))()
+{
+ const moon={...JSON.parse(own.apollo11),id:'apollo11'},high=t=>t.one('upper')?.p[2]
+ const land=play('land',{game:moon,storm:false});land.until(2);assert(high(land)>180,'it starts high up');land.until(120);assert(high(land)>5&&high(land)<30,'and is nearly down after two minutes')
+ land.until(170);assert(high(land)<.5&&Math.hypot(land.one('lower').p[0],land.one('lower').p[1]+5.6)<.5,'it stands where it should');assert.equal(land.run.vars.eva,0)
+ land.until(188);assert.equal(land.run.vars.eva,1,'and then come the first steps')
+ const go=(o,id,kind)=>{const a=o.cast.actors.find(a=>a.kind===kind&&!a.gone);assert(a,kind+' is there');o.player.p=[a.p[0],a.p[1]+1,1];o.run.hear('act',o.cast.about(a,{value:id}));o.cast.settle()}
+ const turns=[['lift','tvcase'],['tvcase','tvspot'],['lift','flagkit'],['flagkit','flagspot'],['lift','seiscase'],['seiscase','seisspot'],['lift','mirrorcase'],['mirrorcase','mirrorspot'],...Array(5).fill([['lift','rock'],['store','rockbox']]).flat()]
+ let last=0;const walk=play('walk',{game:moon,storm:false,help(o){const v=o.run.vars,t=Math.round(v.t);if(t===last)return;last=t
+  if(t===20)o.run.hear('act',{value:'scoop'});if(t>40&&turns.length)go(o,...turns.shift());else if(t>40&&!v.up&&!turns.length)go(o,'climb','lower')}})
+ walk.until(1000);const v=walk.run.vars;assert.deepEqual([v.sample,v.tvup,v.flagup,v.seisup,v.mirrorup,v.rocks,v.tasks],[1,1,1,1,1,5,5]);assert(walk.one('aldrin'),'Aldrin came down too')
+ walk.until(1030);assert(walk.one('rising').p[2]>50&&walk.one('lower').p[2]===0,'the upper half leaves, the lower half stays');assert(walk.one('fallen'),'the flag falls');walk.until(1040);assert.equal(walk.run.over.title,'Splashdown')
+ const seen=play('watch',{game:moon,storm:false});seen.until(275);for(const k of ['flag','seis','mirror','armstrong','aldrin'])assert(seen.one(k),k+' is there without the player');seen.until(1040);assert.equal(seen.run.over.title,'Splashdown')
+ assert.deepEqual(seen.struck.filter(q=>q.cut).map(q=>q.cut),['1969-07-21T02:56Z','1969-07-21T17:54Z'])
+}
+
 // The bomb of 1953: the real wave reaches each thing when and as hard as it
 // did, the house falls, the shelter holds, and who stands up is knocked down.
 Function(file('shockwave'))()

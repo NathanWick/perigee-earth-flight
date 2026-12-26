@@ -36,8 +36,8 @@ person::Wear villager(int who){
 Outfit outfit(const float *q){
  auto col=[&](int i){return U(mx(0,mn(16777215,q[i])));};
  auto in=[&](int i,float a,float b){return q[i]>=a?mn(b,q[i]):a;};
- return {{col(0),col(1),col(2),col(3),col(4),col(5),col(6),col(7),col(8),col(9),int(in(10,0,people::Jagged)),int(in(11,0,people::Hood)),int(in(12,0,3)),in(13,0,1)},
-  {in(18,.6f,2.2f),in(19,.6f,1.6f),in(21,0,1),in(22,.02f,.8f)},in(14,.35f,1.8f),in(15,.6f,2.4f),in(16,.7f,1.5f),in(17,.7f,1.5f),in(20,.45f,1.3f),-in(22,.02f,.8f),in(23,0,.6f),in(25,-1,1),int(in(24,0,None)),q[26]>.5f,int(in(27,0,person::DollFace+1))-1,in(28,0,2)-1};
+ return {{col(0),col(1),col(2),col(3),col(4),col(5),col(6),col(7),col(8),col(9),int(in(10,0,people::Jagged)),int(in(11,0,people::Dome)),int(in(12,0,3)),in(13,0,1)},
+  {in(18,.6f,2.2f),in(19,.6f,1.6f),in(21,0,1),in(22,.02f,.8f)},in(14,.35f,1.8f),in(15,.6f,2.4f),in(16,.7f,1.5f),in(17,.7f,1.5f),in(20,.45f,1.3f),-in(22,.02f,.8f),in(23,0,.6f),in(25,-1,1),int(in(24,0,person::Air)),q[26]>.5f,int(in(27,0,person::DollFace+1))-1,in(28,0,2)-1};
 }
 }
 namespace people=grove::people;

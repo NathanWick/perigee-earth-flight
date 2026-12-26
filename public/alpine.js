@@ -3668,7 +3668,7 @@ const alpine=(()=>{
  }
  function bootGrains(p){
   const dust=globalThis.bootDust
-  if(!dust?.grains.length||p.mirror||p.mapPose||p.h>60||(p.body||0)!==(globalThis.groundId||0))return
+  if(!dust?.grains.length||p.mirror&&!p.vantage||p.mapPose||p.h>200||(p.body||0)!==(globalThis.groundId||0))return
   const [x,y]=local(p)
   dust.draw(p,ctx,{x,y,z:height(p)+p.h,gravity:localGravity(p.body),kind:kind(p.body),light:smooth(-.05,.12,p.sun[2]),project:pointInView})
  }
