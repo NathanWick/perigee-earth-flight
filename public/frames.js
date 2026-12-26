@@ -55,5 +55,42 @@ globalThis.frames=(()=>{
  }
  // Does it, by however many steps, rest on that one?
  function on(o,that){for(let q=o,n=0;q?.rest&&n<8;n++){q=q.rest.of;if(q===that)return true}return false}
- return {world,local,course,pace,rest,seen,follow,take,lie,free,on,pose,upright}
+ // The carrier under a place, the highest there is: {of,at,z}, or nothing. It may
+ // reach `rise` above the place, as for whatever is set down on it. For carriers
+ // that know the height of their top, `top(forward,right)`.
+ function under(list,w,rise=.1){
+  let best=null
+  for(const of of list){
+   const b=of.body?.box;if(!of.top||!b||of.gone)continue
+   const at=local(of,w);if(at[0]>b.front||at[0]<b.back||at[1]>b.right||at[1]<b.left)continue
+   at[2]=of.top(at[0],at[1]);const z=world(of,at)[2]
+   if(z<=w[2]+rise&&!(best?.z>=z))best={of,at,z}
+  }
+  return best
+ }
+ // How well a bed holds what lies on it, as a share of its weight: ribs, rims
+ // and straps included, so a brisk start loses nothing.
+ const grip=.9
+ // One moment of a loose thing on such a carrier: it goes along, slides when
+ // the carrier brakes, turns or leans harder than it grips, and stays on top.
+ // `was` is the carrier's speed the moment before. False once it is over the edge.
+ function lug(o,was,dt,pull){
+  take(o)
+  const {of}=o.rest,v=of.v||[0,0,0],up=pose(of).axes[2]
+  if(dt>0){
+   for(let i=0;i<2;i++)o.v[i]+=was[i]-v[i]+pull*up[i]*dt
+   const speed=Math.hypot(o.v[0],o.v[1]),k=speed?Math.max(0,1-grip*pull*dt/speed):0
+   o.v=[o.v[0]*k,o.v[1]*k,0]
+   // What rises steeply ahead, a cab behind the bed, is a wall to it.
+   const from=o.p,far=Math.hypot(o.v[0],o.v[1])*dt,to=[from[0]+o.v[0]*dt,from[1]+o.v[1]*dt,from[2]]
+   const ahead=under([of],to,9)
+   if(ahead&&far>1e-4&&ahead.at[2]-local(of,from)[2]>.02+.35*far)o.v=[0,0,0]
+   else o.p=to
+  }
+  const on=under([of],[o.p[0],o.p[1],o.p[2]+.3],.3)
+  if(on)o.p[2]=on.z
+  lie(o,of)
+  return !!on
+ }
+ return {grip,under,lug,world,local,course,pace,rest,seen,follow,take,lie,free,on,pose,upright}
 })()
