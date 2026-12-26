@@ -123,7 +123,11 @@ globalThis.upscale=(()=>{
    // Never brighter or darker than the pixels around it: no halos.
    pixel=clamp(sum/total,min(min(f,g),min(j,k)),max(max(f,g),max(j,k)));
   }`
- const SHARPEN=HEAD+`uniform float sharp;
+ // A drop that falls past is in no two frames at one place, so the past would
+ // wash it out. rain-chip.js marks its pixels with a hair less than full cover:
+ // the gathering leaves them out, and the last pass lays them on top.
+ const DROP=`bool drop(vec4 c){return rainy>.5&&abs(c.a*255.-254.)<.5;}`
+ const SHARPEN=HEAD+`uniform float sharp,rainy;uniform sampler2D plain;uniform vec2 shift;${DROP}
   void main(){
    ivec2 o=ivec2(gl_FragCoord.xy),last=textureSize(photo,0)-1;
    vec4 e=texelFetch(photo,o,0);
@@ -134,6 +138,15 @@ globalThis.upscale=(()=>{
    vec3 lobes=max(-under,over);
    float lobe=max(-.1875,min(max(lobes.r,max(lobes.g,lobes.b)),0.))*sharp;
    vec3 c=(lobe*(b+d+f+h)+e.rgb)/(4.*lobe+1.);
+   if(rainy>.5){
+    ivec2 end=textureSize(plain,0)-1;vec2 at=gl_FragCoord.xy/vec2(last+1)*vec2(end+1)+shift-.5,f=fract(at);
+    vec3 wet=vec3(0.);float cover=0.;
+    for(int i=0;i<4;i++){
+     ivec2 q=ivec2(i%2,i/2);vec4 s=texelFetch(plain,clamp(ivec2(floor(at))+q,ivec2(0),end),0);
+     if(drop(s)){float w=(q.x==1?f.x:1.-f.x)*(q.y==1?f.y:1.-f.y);wet+=s.rgb*w;cover+=w;}
+    }
+    c=c*(1.-cover)+wet;
+   }
    // The globe shows through where the canvas is clear. Colour is premultiplied.
    pixel=vec4(clamp(c,0.,e.a),e.a);
   }`
@@ -141,7 +154,7 @@ globalThis.upscale=(()=>{
  // into dots, a field into grain. So every frame looks from a hair to the side
  // (`nudge`), and this pass gathers the last dozen frames into one picture of
  // the canvas size. It finds where each point was a frame ago from its depth.
- const GATHER=HEAD+`uniform sampler2D depth,past,plain;uniform vec2 size,shift,lens,lensWas,wide;uniform mat3 axes,axesWas;uniform vec3 went;uniform float fresh,near_;
+ const GATHER=HEAD+`uniform sampler2D depth,past,plain;uniform vec2 size,shift,lens,lensWas,wide;uniform mat3 axes,axesWas;uniform vec3 went;uniform float fresh,near_,rainy;${DROP}
   vec3 split(vec3 c){return vec3(.25*(c.r+c.b)+.5*c.g,.5*(c.r-c.b),.5*c.g-.25*(c.r+c.b));}
   vec3 whole(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}
   // Five looks at the past, with the weights of a Catmull-Rom curve, keep it crisp.
@@ -155,10 +168,11 @@ globalThis.upscale=(()=>{
   void main(){
    vec2 uv=gl_FragCoord.xy/wide,at=uv*size+shift;ivec2 mid=ivec2(floor(at)),last=ivec2(size)-1;
    vec4 sum=vec4(0.);vec3 mean=vec3(0.),spread=vec3(0.);
-   float total=0.,weigh=0.,close=0.,best=9.;
+   float total=0.,weigh=0.,close=0.,best=9.;bool wet=false;
    for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
     ivec2 q=clamp(mid+ivec2(i,j),ivec2(0),last);
-    vec4 c=texelFetch(photo,q,0);vec2 o=vec2(mid+ivec2(i,j))+.5-at;float r=dot(o,o),w=exp(-2.8*r);
+    vec4 c=texelFetch(photo,q,0);if(drop(c)){wet=true;continue;}
+    vec2 o=vec2(mid+ivec2(i,j))+.5-at;float r=dot(o,o),w=exp(-2.8*r);
     sum+=c*w;total+=w;
     // These weights reach zero where the next pixel takes over, so no blocks show.
     vec3 y=split(c.rgb);vec2 g=max(vec2(0.),1.5-abs(o));float k=g.x*g.y;mean+=y*k;spread+=y*y*k;weigh+=k;
@@ -166,7 +180,10 @@ globalThis.upscale=(()=>{
     close=max(close,texelFetch(depth,q,0).r);
    }
    // This frame alone, its stairs smoothed: all there is where the past fails.
-   vec4 now=sum/total,alone=textureLod(plain,at/size,0.);mean/=weigh;
+   vec4 now=sum/total,alone=textureLod(plain,at/size,0.);
+   // Nothing but rain here: behind it is what was there before.
+   bool hidden=total==0.;if(wet&&!hidden)alone=now;
+   mean/=weigh;
    // Where was this a frame ago? Hands and tools move with the eye.
    vec2 was=uv;
    if(close<=.9){
@@ -181,7 +198,7 @@ globalThis.upscale=(()=>{
     if(dot(b,b)<dot(a,a))was=uv;
    }
    if(fresh>.5||was!=clamp(was,vec2(0.),vec2(1.))){pixel=alone;return;}
-   vec4 old=before(was);
+   vec4 old=before(was);if(hidden){pixel=old;return;}
    spread=sqrt(max(vec3(0.),spread/weigh-mean*mean));
    // What the past may still say: a color near those here now. A resting
    // picture may remember more, or thin lines would come and go.
@@ -213,7 +230,7 @@ globalThis.upscale=(()=>{
    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
    const at=k=>gl.getUniformLocation(program,k)
    const running=gl.getParameter(gl.CURRENT_PROGRAM)
-   gl.useProgram(program);gl.uniform1i(at('photo'),UNIT);if(at('past')){gl.uniform1i(at('depth'),DEPTH);gl.uniform1i(at('past'),PAST);gl.uniform1i(at('plain'),PLAIN)}gl.useProgram(running)
+   gl.useProgram(program);for(const [k,i] of [['photo',UNIT],['depth',DEPTH],['past',PAST],['plain',PLAIN]])if(at(k))gl.uniform1i(at(k),i);gl.useProgram(running)
    return {program,at,ratio:at('ratio'),sharp:at('sharp'),texel:at('texel')}
   }
   function drop(t){
@@ -290,7 +307,7 @@ globalThis.upscale=(()=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,next.fb);gl.viewport(0,0,W,H);gl.useProgram(gather.program)
    for(const [i,t] of [[UNIT,scene.color],[DEPTH,scene.depth],[PAST,past.color],[PLAIN,smooth.color]]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t)}
    gl.uniform2f(u('size'),w,h);gl.uniform2f(u('wide'),W,H);gl.uniform2fv(u('shift'),shift);gl.uniform2fv(u('lens'),view.lens);gl.uniform2fv(u('lensWas'),was.lens)
-   gl.uniformMatrix3fv(u('axes'),false,a);gl.uniformMatrix3fv(u('axesWas'),false,b);gl.uniform3fv(u('went'),went);gl.uniform1f(u('fresh'),+cut);gl.uniform1f(u('near_'),view.near)
+   gl.uniformMatrix3fv(u('axes'),false,a);gl.uniformMatrix3fv(u('axesWas'),false,b);gl.uniform3fv(u('went'),went);gl.uniform1f(u('fresh'),+cut);gl.uniform1f(u('near_'),view.near);gl.uniform1f(u('rainy'),+!!view.rain)
    gl.drawArrays(gl.TRIANGLES,0,3)
    for(const i of [PLAIN,PAST,DEPTH]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,null)}
    gl.activeTexture(gl.TEXTURE0+UNIT);[past,next]=[next,past];seen=view
@@ -305,7 +322,10 @@ globalThis.upscale=(()=>{
     let sum;try{sum=collect(W,H,view)}catch(error){console.warn('Gathering frames',error);gather=null;tired=true}
     if(sum){
      gl.bindTexture(gl.TEXTURE_2D,sum.color);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
-     gl.useProgram(sharpen.program);gl.uniform1f(sharpen.sharp,modes[now()].crisp);gl.drawArrays(gl.TRIANGLES,0,3)
+     gl.useProgram(sharpen.program);gl.uniform1f(sharpen.sharp,modes[now()].crisp)
+     if(view.rain){gl.uniform1f(sharpen.at('rainy'),1);gl.uniform2fv(sharpen.at('shift'),shift);gl.activeTexture(gl.TEXTURE0+PLAIN);gl.bindTexture(gl.TEXTURE_2D,scene.color)}
+     gl.drawArrays(gl.TRIANGLES,0,3)
+     if(view.rain){gl.uniform1f(sharpen.at('rainy'),0);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0+UNIT)}
      gl.bindTexture(gl.TEXTURE_2D,null);gl.enable(gl.DEPTH_TEST);return
     }
    }

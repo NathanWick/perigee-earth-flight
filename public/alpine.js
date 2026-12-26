@@ -2239,6 +2239,7 @@ const alpine=(()=>{
   gl.useProgram(program)
   function drawRain(p,w,h){
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
+   if(sight)sight.rain=true
    gl.useProgram(program);gl.bindVertexArray(vao)
   }
   // A browser that cannot copy the scene's depth keeps the plain dust sheets.
