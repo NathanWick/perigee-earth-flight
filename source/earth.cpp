@@ -593,13 +593,13 @@ V sun={-.62f,-.55f,.56f},haze;
 bool surveyView=false,aerial=true,mapLens=false,shipView=false;
 // Above the haze of the lowlands the air is clear for everyone, also without a
 // ship: otherwise the ground reappears pale when the globe hands over to it.
-float flightClarity(){return mx(shipView?sm(100,1600,h):0,surveyView||planet::airless()?0:sm(500,2000,h));}
+float flightClarity(){return mx(shipView?sm(100,1600,h):0,surveyView||planet::airless()?0:sm(200,900,h));}
 float horizonRange(){return mix(9000,18000,flightClarity());}
 float dustDensity=0;
 float fog(float d){
  if(mapLens||planet::airless())return 0;
  float clarity=flightClarity();
- float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))*(1-.68f*clarity)+.00058f*wet+dustDensity);
+ float q=d*(mix(.000115f,.000067f,sm(120,1650,Z))*(1-.68f*clarity)+.00058f*wet*(1-.75f*clarity)+dustDensity);
  // Optical depth of a low layer of suspended aerosols, clearest above it.
  float veil=aerial?.000041f*(1-.75f*clarity)*d*sm(240,1900,d)*(1-sm(180,3100,Z)):0;
  return 1-(1-sm(7000,14400,d/(1+clarity)))/((1+q+q*q)*(1+veil));
