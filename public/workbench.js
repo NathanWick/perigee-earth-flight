@@ -61,7 +61,8 @@ function describeEdit({op,at,mine},i){
   if([3,6,7,20,25].includes(z[0]))pos=[z[1]/1000,z[2]/1000]
   if(z[0]===4)pos=[z[5]/1000,z[6]/1000]
   if(z[0]===8){kind='Removed';pos=forge.brushSpot(x,y,z[1])}
- }else if(k===232){pos=at;label='Cut wood';kind='Removed'}
+ }else if(k===238){pos=[x+z[1]/1000,y+z[2]/1000];r=z[0]?1:12;label=z[0]?'Moved from a street':'Moved building'}
+ else if(k===232){pos=at;label='Cut wood';kind='Removed'}
  else if(k===233){pos=[Math.floor(x/512)/100,Math.floor(y/256)/100];label='Place wood'}
  else if(k>=50&&k<=63){
   label=['Fell tree','Campfire','Put out fire','Clear stump','Torch','Mine ore','Garden','Trim stump','Mine ore','Mine ore','Torch','Fell tree','Limb tree','Place wood'][k-50]

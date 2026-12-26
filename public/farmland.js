@@ -208,6 +208,8 @@ globalThis.farmland=(()=>{
   const near=(p,q,r=0)=>Math.abs(p-x)<size.v+margin+r&&Math.abs(q-y-size.u)<size.u+margin+r
   const reach=m>=44&&m<=48?Math.abs(Array.isArray(z)?z[0]:z):m===49?z[0]:0
   if(m<50||m===54||m===51||m===55||m===56)return near(a,b,reach)||m===49&&z.slice(3).some((v,i,p)=>i%2===0&&near(v,p[i+1],reach))
+  // A building that was put down here stands here now.
+  if(m===238)return near(a+z[1]/1000,b+z[2]/1000,32)
   // A moved timber lists its position first, then its bearing and size.
   if(m===234&&z?.[0]===3)return near(z[1]/1000,z[2]/1000)
   if(m===61)return near(Math.floor(a/512)/100,b/100)

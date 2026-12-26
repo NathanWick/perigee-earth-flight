@@ -3,6 +3,7 @@
 namespace metro {
 void changed(const Load &o,V shift){
  ++revision;bedCache::brush(fl((o.x0+o.x1)*.5f+shift.x),fl((o.y0+o.y1)*.5f+shift.y),int(mx(o.x1-o.x0,o.y1-o.y0)*.5f)+2);
+ loadsMoved=true;++loadSerial;++regions::happened;
  ++impactRevision;++brokenVersion;for(auto &n:stamps)++n;stored=false;
 }
 void bound(Load &o){
@@ -39,7 +40,7 @@ int lift(int id){
 }
 // The thing whose address is this square metre.
 int liftThing(int x,int y){
- const int c=cellAt(x+.5f,y+.5f);if(!ready||c<0||thingsAway()>=loadCap-8)return 0;
+ const int c=cellAt(x+.5f,y+.5f);if(!ready||c<0||loadCount>=loadCap)return 0;
  auto &q=scene(c%columns,c/columns);
  for(int k=0;k<q.things;k++){
   auto &t=q.list[k];
@@ -72,7 +73,6 @@ void footprint(const Load &o,V shift,float &top,float &low){
 }
 void put(int id){
  Load *o=loadOf(id);if(!o)return;
- o->flying=false;
  if(o->lot>=0){
   auto &b=lots[o->lot];b.since=damage::count;
   // On a slope the low side gets a footing of stone.
@@ -85,7 +85,8 @@ void put(int id){
    q.tint=q.trim=0x8d8a83;q.material=Stone;q.pattern=9;q.flags=Solid;
   }
  }
- changed(*o,o->shift);
+ // Until here it doesn't stand on itself.
+ o->flying=false;changed(*o,o->shift);
 }
 float rest(int id,V shift){
  Load *o=loadOf(id);if(!o)return 0;
@@ -97,12 +98,30 @@ void home(){
  for(int k=0;k<n;k++){auto &o=loads[k];if(o.lot>=0){lots[o.lot].moved=false;lots[o.lot].shift={};}changed(o,o.shift);changed(o,{});}
  loadCount=0;
 }
+// All but what is in the air, before the journal is laid from its start.
+void landed(){
+ int left=0;
+ for(int k=0;k<loadCount;k++){
+  auto &o=loads[k];
+  if(o.flying){if(left!=k)loads[left]=o;++left;continue;}
+  if(o.lot>=0){lots[o.lot].moved=false;lots[o.lot].shift={};}
+  changed(o,o.shift);changed(o,{});
+ }
+ loadCount=left;loadsMoved=true;++loadSerial;
+}
+// The building or thing whose home is this square metre, off the ground if it
+// was still there.
+int from(int x,int y,bool thing){
+ if(!thing){const int k=ready&&inside(x+.5f,y+.5f)?plotAt(x+.5f,y+.5f):-1;return k<0?0:cityIds+k;}
+ for(int k=0;k<loadCount;k++)if(loads[k].lot<0&&loads[k].x==x&&loads[k].y==y)return loads[k].id;
+ return liftThing(x,y);
+}
 // Edit 237 took the thing for good, or a building came down for good.
 void forget(int x,int y){
  for(int k=0;k<loadCount;k++)if(loads[k].lot<0&&loads[k].x==x&&loads[k].y==y){const Load o=loads[k];loads[k]=loads[--loadCount];changed(o,o.shift);return;}
 }
 API(thingLift) int thingLift(int x,int y){return liftThing(x,y);}
-API(thingPlace) int *thingPlace(int id){static int at[2];if(auto o=loadOf(id)){at[0]=o->x;at[1]=o->y;}return at;}
+API(loadRoom) int loadRoom(){return loadCap-loadCount;}
 API(cityHouse) int cityHouse(int lot){return cityIds+lot;}
 struct Told {int id,lot,count,flying,lost;float x,y,z,x0,y0,x1,y1,high;const Item *items;};
 Told told[loadCap+1];

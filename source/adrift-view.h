@@ -47,7 +47,7 @@ void draw(bool flying){
 void refresh(int id,V shift){
  const auto &b=lots[id];
  ++revision;bedCache::brush(fl((b.west+b.east)*.5f+shift.x),fl((b.south+b.north)*.5f+shift.y),int(mx(b.east-b.west,b.north-b.south)*.5f)+3);
- ++grove::woodStamp;stored=false;
+ ++grove::woodStamp;stored=false;moved=true;++serial;++regions::happened;
 }
 // Off the ground. Answers 0 for what isn't a building or has no place of its own.
 API(houseLift) int houseLift(int id){
@@ -69,7 +69,7 @@ API(houseLift) int houseLift(int id){
   o=houses+size++;
   *o={home.x,home.y,{},id,true,0,0,{}};
   refresh(id,{});b.moved=b.out=true;index();
-  if(o->last==o->first){--size;b.moved=b.out=false;index();return 0;}
+  if(o->last==o->first||listed>=most||entries+1>=most){--size;b.moved=b.out=false;index();return 0;}
  }else refresh(id,o->shift);
  o->flying=true;
  return 1;
@@ -103,5 +103,41 @@ API(housesHome) void housesHome(){
  metro::home();
  for(int k=0;k<size;k++)if(houses[k].id){refresh(houses[k].id,houses[k].shift);refresh(houses[k].id,{});}
  heaps::unsettle();size=0;heaps::settle();
+}
+// What stands somewhere else goes home, because the journal is about to be laid
+// from its start and says where everything is. What is in the air stays there.
+API(movesHome) void movesHome(){
+ metro::landed();
+ if(!size)return;
+ for(int k=0;k<size;k++)if(auto &o=houses[k];o.id&&!o.flying){refresh(o.id,o.shift);refresh(o.id,{});}
+ heaps::unsettle();
+ int left=0;
+ for(int k=0;k<size;k++)if(houses[k].flying)houses[left++]=houses[k];
+ size=left;heaps::settle();
+}
+// Where it was built, as the journal names it: a square metre, and whether that
+// is the place of a building or of a thing on a street.
+API(houseHome) int *houseHome(int id){
+ static int at[3];
+ if(auto q=metro::loadOf(id)){
+  if(q->lot<0)at[0]=q->x,at[1]=q->y;else at[0]=fl(metro::lots[q->lot].x),at[1]=fl(metro::lots[q->lot].y);
+  at[2]=q->lot<0;return at;
+ }
+ House *o=id<metro::cityIds?find(id):nullptr;if(!o)return nullptr;
+ at[0]=fl(o->x);at[1]=fl(o->y);at[2]=0;
+ return at;
+}
+// Edit 238: what was built here stands this far away. `now` is the hand that
+// lets go of it. A journal laid again leaves alone what somebody holds.
+API(carryTo) int carryTo(int x,int y,int thing,float dx,float dy,float dz,int now){
+ int id=metro::from(x,y,thing);
+ if(!id&&!thing)id=heaps::under(x+.5f,y+.5f,false);
+ if(!id)return 0;
+ const auto load=metro::loadOf(id);const House *o=id<metro::cityIds?find(id):nullptr;
+ const bool up=load?load->flying:o&&o->flying;
+ if(up&&!now&&!(thing&&!load->shift.x&&!load->shift.y&&!load->shift.z))return 0;
+ if(!up&&!houseLift(id))return 0;
+ houseMove(id,dx,dy,dz);houseSet(id);
+ return id;
 }
 }
