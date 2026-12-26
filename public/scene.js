@@ -1231,14 +1231,14 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   float columnWeight=smoothstep(3500.,20000.,state.x);
   float air=1.-exp(-(min(150000.,column)*.000012+distanceM*.000031*exp(-state.x/2200.))*(1.-columnWeight));
   float horizontal=length(local.xy);
-  float q=horizontal*(.000067+.00058*weather.y);
+  float valleyMix=1.-smoothstep(200.,900.,state.x);
+  float q=horizontal*(.000067+.00058*weather.y*(.25+.75*valleyMix));
   float veil=airLayer*.000041*horizontal*smoothstep(240.,1900.,horizontal)*(1.-smoothstep(180.,3100.,state.x));
   float valley=1.-(1.-smoothstep(5500.,9000.,horizontal))/((1.+q+q*q)*(1.+veil));
   // High clear air reveals distant ridges. Only approach the surface
   // visibility limit once low in the valley, independently of mesh detail.
   // The globe is in view behind the ground from 450 m up. It starts as hazy as
   // the land in front of it and clears slowly, so no height has a pale band.
-  float valleyMix=1.-smoothstep(500.,2000.,state.x);
   air=mix(air,valley,valleyMix*airLayer);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
@@ -1338,9 +1338,9 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    float low=airLayer*(1.-smoothstep(6000.,30000.,state.x));
    if(low>0.){
     float reach=min(1.,distanceM/sqrt(12742000.*max(1.,state.x)));
-    float thick=(1.-smoothstep(500.,2000.,state.x))*smoothstep(4000.,16000.,distanceM);
+    float thick=(1.-smoothstep(200.,900.,state.x))*smoothstep(4000.,16000.,distanceM);
     vec3 air=vec3(.80,.875,.925)*mix(vec3(1.),vec3(.7,.7,.72),weather.y)*mix(vec3(.14,.21,.36),vec3(1.),day);
-    base=mix(base,air,low*max(.94*thick,.9*smoothstep(.12,.8,reach)));
+    base=mix(base,air,low*max(.94*thick,.8*smoothstep(.2,.95,reach)));
    }
   }
   float scatter=exp(-facing*3.35)*(1.-fine)*step(.5,world.x);
@@ -1785,6 +1785,10 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ // Clear from the start. A sheet the browser can't hand over would otherwise
+ // read as solid black, over the whole planet.
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+ const sheets=[]
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
  let effects=null
  let scale=1,last=0,cost=16,index=0,stalls=0,priorLevel=-1
@@ -1801,6 +1805,7 @@ async function buildRenderer(gl,fixedResolution=false){
  }
  function render(p,w,h,showHull){
   const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
+  sheets.length=0
   // A slow GPU can miss every old 160 ms cutoff. Count sustained misses
   // while flying, excluding tab switches. Keep HUD and star chart native.
   if(level!==priorLevel){scale=1;index=stalls=0;cost=16;priorLevel=level}
@@ -1966,6 +1971,9 @@ async function buildRenderer(gl,fixedResolution=false){
   const backdrop=behind||typeof alpine!=='undefined'&&alpine.openSky?.(p)&&alpine.weight(p)===1
   const animals=p.body===0||backdrop?null:habitat.draw(p,width,height)
   function composite(canvas,inverse=0,close=false){
+   const lost=!!canvas.getContext?.('2d')?.isContextLost?.()
+   sheets.push(canvas.width+'×'+canvas.height+(lost?' lost':''))
+   if(lost||!canvas.width||!canvas.height||!Number.isFinite(inverse))return
    if(!inverse)gl.disable(gl.DEPTH_TEST)
    gl.depthMask(false);gl.depthFunc(gl.LEQUAL)
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -2017,5 +2025,11 @@ async function buildRenderer(gl,fixedResolution=false){
  Object.defineProperty(render,'pending',{get:()=>moonPending})
  // How finely a slow computer can afford to draw.
  Object.defineProperty(render,'scale',{get:()=>scale,set(v){scale=v;index=stalls=0}})
+ // What the last picture was made from, for a note about a wrong one. Asking
+ // for errors waits for the graphics card, so only a note may do it.
+ render.report=p=>{
+  const fix=v=>Array.from(v||[],n=>Number.isFinite(n)?+n.toFixed(3):String(n))
+  return {size:gl.canvas.width+'×'+gl.canvas.height,weather:fix(p.weather),sun:fix(p.sun),sheets:sheets.slice(),error:gl.getError(),lost:gl.isContextLost()}
+ }
  return render
 }

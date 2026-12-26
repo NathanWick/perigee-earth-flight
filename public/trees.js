@@ -741,7 +741,7 @@ globalThis.treeline=(()=>{
   const meshVertex=`
    ${place}${posing}${shadowMaps.shader}${lighting}
    uniform mat3 axes;uniform vec2 focal,rimStep;uniform float pixels;out vec3 glow_;out vec2 mist_;
-   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_,twig_,fruit_;flat out float full_,clear_;
+   out float cast_;out vec3 ray,normal_,leaf_;out vec2 uv_;out float shade_,size_,snow_,tone_,open_;flat out uint mat_;flat out vec3 bark_,twig_,fruit_;flat out float full_,few_,clear_;
    void main(){
     vec3 p,n;pose(p,n);vec3 base=stem();fruit_=bushy()&&siteC.y>0.?tint(siteC.y):vec3(-1.);
     p.x*=eastRatio;ray=base+p;normal_=n;uv_=uv/2048.;open_=facing.w;mat_=dress();snow_=snowed();
@@ -751,6 +751,8 @@ globalThis.treeline=(()=>{
     // A whole limb goes bare at one moment. Its sprays follow one by one, and
     // each sheds tuft by tuft, so a limb never changes at a stroke.
     full_=leafMat()&&siteD.y<1.?clamp((leafed()/.05+siteD.y)*1.5-.5-sin(dot(pos-part.xyz,vec3(97.,131.,83.)))*.5,0.,1.):1.;
+    // In a crown that is nearly bare, single leaves are left on a spray.
+    few_=leafMat()&&siteD.y<1.?mix(.50,1.5,smoothstep(.12,.6,siteD.y)):9.;
     // A trunk that the lens stands in gives way, so that none is cut open.
     float girth=stemShape.z*siteC.y*siteA.w;
     clear_=!bushy()&&(trait.w&64u)!=0u&&base.z<0.&&base.z+siteA.w>0.?smoothstep(girth+.02,girth+.2,length(base.xy)):1.;
@@ -781,28 +783,42 @@ globalThis.treeline=(()=>{
    ${barkInk('barks')}`
   const mesh=make(meshVertex,`
    precision highp int;
-   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_,twig_,fruit_;flat in float full_,clear_;
+   in float cast_;in vec3 ray,normal_,leaf_;in vec2 uv_;in float shade_,size_,snow_,tone_,open_;in vec3 glow_;in vec2 mist_;flat in uint mat_;flat in vec3 bark_,twig_,fruit_;flat in float full_,few_,clear_;
    uniform vec2 range;uniform vec4 rimInk;uniform bool samples;
    ${weaving}${lighting}${shadowMaps.shader}${surface}
    out vec4 pixel;
    // Fixed to the leaves, so nothing crawls over them as the view moves.
    float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
+   // One leaf in each cell of a spray, for the last ones that hang on.
+   float lastLeaf(vec2 uv){
+    vec2 q=uv*11.+.35*sin(uv.yx*31.),own=floor(q);vec3 luck=fract(sin(dot(own,vec2(39.35,11.14))+vec3(0.,1.7,4.1))*437.58);
+    vec2 d=fract(q)-.5-.34*(luck.yz-.5);float a=6.283*luck.x,large=.55+.55*luck.y;
+    d=vec2(cos(a)*d.x+sin(a)*d.y,cos(a)*d.y-sin(a)*d.x);
+    return length(d*vec2(1.,1.5+d.x))/large+(luck.z<.3?.4:0.);
+   }
    void main(){
     bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u),w=leafy?fract(tuft(uv_)+tone_*7.3):.5;
+    // Everything that can remove this pixel lowers one number, and a single
+    // discard ends the shader. An Apple chip no longer works out the
+    // neighbours of a pixel after a discard or behind a skipped "or", so
+    // what is taken from them (dFdx, and texture without a level) turns
+    // into noise there: twigs fell apart into specks.
     // Leaves come and go tuft by tuft, wood all at once. Dots would look like
     // grain. The picture is there before the first ones leave.
-    if(w>=smoothstep(range.x,range.x*1.14,size_)||clear_<1.&&weave(gl_FragCoord.xy)>=clear_)discard;
+    float keep=smoothstep(range.x,range.x*1.14,size_)-w;
+    if(clear_<1.)keep=min(keep,clear_-weave(gl_FragCoord.xy));
     vec3 n=normalize(normal_),col;float through=0.;
     if(leafy){
      vec3 ink=leaf_;
-     if(!bare_(id)&&tuft(uv_)>=full_){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
+     if(!bare_(id)&&(tuft(uv_)>=full_||lastLeaf(uv_)>=few_)){id=id>6.5&&id<7.5?13.:12.;ink=twig_;}
      vec4 c=leafInk(uv_,id,ink,tone_,fruit_);
      // A flat spray seen along its edge would look like a blade.
      float edge=abs(dot(normalize(cross(dFdx(ray),dFdy(ray))),normalize(ray)));
      // Leaves right in front of the eyes give way.
-     if(c.a<.42||w>=smoothstep(.35,1.5,length(ray))||edge<(id<3.?.03+.09*w:.09+.17*w))discard;
+     keep=min(min(keep,c.a-.42),min(smoothstep(.35,1.5,length(ray))-w,edge-(id<3.?.03+.09*w:.09+.17*w)));
      col=c.rgb;through=bare_(id)?.3:.75;
     }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.));
+    if(keep<=0.)discard;
     if(rimInk.a>0.){pixel=rimInk;return;}
     float cover=snow_*(leafy?.82:.9)*smoothstep(leafy?.10:.45,leafy?.85:.85,n.z+.5*(tone_-.5)+.35*(dot(col,vec3(.4))-.12));
     col=mix(col,vec3(.90,.93,.97),cover);
@@ -883,11 +899,12 @@ globalThis.treeline=(()=>{
     // Lumps of the crown, never single pixels, come and go.
     vec2 lump=floor(at_*13.+.4*sin(at_.yx*17.));
     float w=fract(sin(dot(lump,vec2(12.99,78.23)))*437.58)*.998+.001;
-    if(w<smoothstep(switchAt*1.12,switchAt*1.28,size_)||w>=near_)discard;
+    float keep=min(w-smoothstep(switchAt*1.12,switchAt*1.28,size_),near_-w-1e-5);
     vec4 t=size_<64.?pick(layer_,w):view(layer_);
     // Twigs are finer than a pixel of the picture. The edge that keeps their
     // crown as full as the model depends on the size, and on the side they show.
-    if(t.a<(solid_>.5?mix(mix(.70,.60,smoothstep(36.,112.,size_)),mix(.36,.16,smoothstep(36.,112.,size_)),smoothstep(.15,.8,front_.z)):solid_))discard;
+    keep=min(keep,t.a-(solid_>.5?mix(mix(.70,.60,smoothstep(36.,112.,size_)),mix(.36,.16,smoothstep(36.,112.,size_)),smoothstep(.15,.8,front_.z)):solid_));
+    if(keep<0.)discard;
     // Undo the neutral backdrop of the photograph.
     vec3 q=clamp((t.rgb-vec3(.75,.5,.5)*(1.-t.a))/max(t.a,.05),0.,1.);
     bool wood=q.r<.5;float bright=max(0.,wood?.96-q.r*2.:q.r*2.-1.04);
@@ -921,9 +938,10 @@ globalThis.treeline=(()=>{
    out vec4 pixel;
    void main(){
     bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&31u))):vec4(texture(barks,vec3(uv_,float(mat_&31u))).r,0.,0.,1.);
-    if(t.a<.42)discard;
     // The same brightness as the model has here, with the shade inside the crown.
-    float b=(leafy?leafLight(t.r,tone_,uv_):.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
+    float light=leafLight(t.r,tone_,uv_);
+    if(t.a<.42)discard;
+    float b=(leafy?light:.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
     if(fine_>.5){b=(.50+.80*t.r)*(.82+.36*tone_)*pow(mix(.42,1.,open_),.75);leafy=true;if(crown_<.5)b*=.5;}
     else if(!leafy&&high_>0.){leafy=true;b*=crown_>.5?1.2:.55;}
     b/=1.5;

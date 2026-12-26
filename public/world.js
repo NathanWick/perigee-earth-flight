@@ -1,4 +1,4 @@
-importScripts('physics.js?v=449','universe.js?v=441','climate.js?v=175')
+importScripts('physics.js?v=455','universe.js?v=441','climate.js?v=175')
 // Compact atlases keep the same geographic extent and repeat periods.
 const compact=self.location.search.startsWith('?mobile')
 const mapWidth=compact?2048:6144, skyWidth=compact?1536:4608, skyHeight=compact?684:2048
