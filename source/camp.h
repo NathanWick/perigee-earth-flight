@@ -610,12 +610,14 @@ void flame(V p,float size,float seedValue){
   rod(m,tip,.093f*size,.002f,rgb(0xff4714)*1.62f,5);
   rod(b,mix(b,m,.68f),.182f*size,.078f*size,rgb(0xffdf63)*1.6f,5);
  }
+ const int sparks=count;
  for(int i=0;i<15;i++){
   float t=T*(.5f+rand1(i)*.39f)+rand1(i+33);t-=fl(t);
   V c=p+V{.24f*sin1(i*7+t*3)+.19f*t,.26f*cos1(i*3+t*5),.18f+t*1.58f}*size;
   rod(c,c+V{.009f,0,.055f}*size,size*.017f*(1-t),.001f,rgb(0xffab42)*1.65f,3);
  }
- for(int j=start;j<count;j++)verts[j].c=(verts[j].c&0xffffff)|0x40000000;
+ for(int j=start;j<count;j++)verts[j].c=(verts[j].c&0xffffff)|(gpu&&j>=sparks?0x3f000000:0x40000000);
+ if(gpu)fleeting::add(sparks,count);
 }
 // Resolve continuous ground and partial blocks, then the same air runs
 // used for the excavated and generated cavern walls.

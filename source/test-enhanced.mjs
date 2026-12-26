@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const page=(name,box={},stored=null)=>{
  box.localStorage={getItem:()=>stored,setItem(k,v){stored=v},removeItem(){stored=null}}
- Function('globalThis','localStorage','document','notify',read('public/'+name+'.js','utf8'))(box,box.localStorage,{getElementById:()=>null},()=>{})
+ Function('globalThis','localStorage','document','notify',read('public/try-out.js','utf8')+read('public/'+name+'.js','utf8'))(box,box.localStorage,{getElementById:()=>null},()=>{})
  box.stored=()=>stored
  return box
 }
@@ -21,7 +21,7 @@ const page=(name,box={},stored=null)=>{
 // Without a choice the computer decides. cost(look) is the length of a frame.
 {const start=(kept={})=>{
   const box={},store={getItem:k=>kept[k]??null,setItem(k,v){kept[k]=v},removeItem(k){delete kept[k]}}
-  Function('globalThis','localStorage',read('public/enhanced.js','utf8'))(box,store)
+  Function('globalThis','localStorage',read('public/try-out.js','utf8')+read('public/enhanced.js','utf8'))(box,store)
   let t=1000;const said=[]
   return {e:box.enhanced,kept,said,play(seconds,cost,o={}){
    let ms=0,turns=0,was=box.enhanced.look
