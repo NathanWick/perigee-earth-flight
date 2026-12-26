@@ -39,9 +39,10 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `id`, `name` | Required. The id is one word that starts with a small letter |
 | `about` | One sentence for people and other agents. Always write it |
 | `is` | The **type** it is one of. It inherits everything from there |
+| `with` | **Packages** laid over the type, such as `["medicine","science"]`, below |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part`, `display`, `ability`, `place` or `change` |
+| `kind` | `creature`, `object`, `part`, `display`, `package`, `ability`, `place` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
@@ -57,6 +58,24 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `life` | How a kind lives in the wild, below. The engine's own animals are made of it |
 | `lore` | What players learn about it, below. Every creature needs it |
 | `wild` | The exact name of a built-in animal, which the engine then draws. Instead of a `body` |
+
+### Packages: what several can have
+
+```json
+{"id":"medicine","name":"Medicine","kind":"package","type":"trade","about":"Knows how to treat wounds",
+ "abilities":{"mend":{"amount":8}},"nature":{"social":[0.7,1]},"effects":{"damage":{"gives":0.5}}},
+{"id":"science","name":"Science","kind":"package","type":"trade","about":"Can't leave anything unexamined",
+ "drives":{"look":{"base":0.4}},"nature":{"curious":[0.8,1]}},
+{"id":"villager","name":"Villager","is":"person","abstract":true,"about":"What all of them share","model":{"parts":[…]}},
+{"id":"healer","name":"Healer","is":"villager","with":["medicine"]},
+{"id":"scholar","name":"Scholar","is":"villager","with":["medicine","science"]}
+```
+
+- A record builds on one type (`is`) and takes up to six packages (`with`). They are laid over what it inherits in the order they are named, and what the record itself says wins. A type hands its packages down.
+- A package has `hp`, `speed`, `turn`, `nature`, `drives`, `abilities`, `habits`, `voice` and `effects`, and nothing about shape. Its habits are added to those of the record. All abilities and habits together are at most 12.
+- Its id is a tag of everybody who has it, so a rule can say `when:{who:'medicine'}`.
+- While a game runs, `{change:'who',to:{learn:'medicine'}}` gives one of them the whole package and `forget` takes it away again. That works for anything, also for a rock, and the others of its kind stay as they are.
+- Twenty of a kind are twenty individuals: each draws its nature from the ranges with the seed of the game.
 
 ### Giving and getting: `effects`
 
@@ -176,8 +195,8 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 ```
 
 - `every`: seconds between two uses, at least .3.
-- `if`: `near` (`prey`, `hunter`, `friend`, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
-- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
+- `if`: `near` (`prey`, `hunter`, `friend`, `patient` for a friend who is hurt, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
+- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal` (itself), `mend` (whoever `near` found), `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability or a package), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
 
 A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
 

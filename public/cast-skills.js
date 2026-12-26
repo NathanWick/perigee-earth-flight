@@ -25,6 +25,8 @@ globalThis.castSkills=(()=>{
    every:'@every',if:{hurt:'@below'},do:[{voice:true},{gather:'@seconds',around:'@range'}]},
   heal:{name:'Heal',about:'Slowly gets its health back',settings:{amount:n(.1,500,3),every:n(.5,120,2)},
    every:'@every',if:{hurt:1},do:[{heal:'@amount'}]},
+  mend:{name:'Mend',about:'Gives health back to the nearest friend who is hurt',settings:{amount:n(.1,500,5),range:n(.5,80,3),every:n(.5,120,2),color:color('#9dffcf')},
+   every:'@every',if:{near:'patient',within:'@range'},do:[{beam:'@color'},{mend:'@amount'}]},
   burst:{name:'Burst',about:'Blows up when nearly beaten',settings:{size:n(1,20,6),damage:n(0,1000,40),below:n(.05,1,.25)},
    every:3600,if:{hurt:'@below'},do:[{blast:'@size',damage:'@damage'}]}}
  // Crafts: what an animal can do with land, water and wood. They have settings
@@ -35,14 +37,14 @@ globalThis.castSkills=(()=>{
   gnaw:{name:'Gnaw',about:'Cuts wood with its teeth. Pace is centimetres of trunk in ten minutes',settings:{pace:n(.1,50,2)}},
   carry:{name:'Carry',about:'Takes one thing along. Kg is the most it can hold, slow what is left of its speed',settings:{kg:n(.01,5000,5),slow:n(.1,1,.7)}},
   place:{name:'Place',about:'Lays what it carries into something it builds',settings:{seconds:n(1,600,35)}}}
- const near=['prey','hunter','friend','player','anyone']
+ const near=['prey','hunter','friend','patient','player','anyone']
  // The words a habit may use: what each takes, with its limits.
- const verbs={harm:n(0,1000),push:n(0,30),leap:n(0,25),beam:color(),scare:n(1,60),gather:n(1,60),heal:n(0,500),blast:n(1,20),voice:{flag:true},learn:{ability:true},forget:{ability:true},strike:{force:true},spawn:{kind:true}}
+ const verbs={harm:n(0,1000),push:n(0,30),leap:n(0,25),beam:color(),scare:n(1,60),gather:n(1,60),heal:n(0,500),mend:n(0,500),blast:n(1,20),voice:{flag:true},learn:{ability:true},forget:{ability:true},strike:{force:true},spawn:{kind:true}}
  const extra={beam:{jagged:{flag:true}},scare:{around:n(1,60)},gather:{around:n(1,200)},blast:{damage:n(0,1000)},strike:{power:n(1,5),ring:n(0,400),life:n(5,600)},spawn:{count:n(1,6)}}
  // The forces of nature by name, the same list as `strikes` in game-check.js.
  const forces=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob','meteor shower','avalanche','mudslide','hurricane','flood','rain','thunderstorm']
  // The ones that need somebody to do it to.
- const aimed=['harm','push','leap','beam']
+ const aimed=['harm','push','leap','beam','mend']
  const hex=/^#[0-9a-f]{6}$/i
 
  function test(q,v,settings){

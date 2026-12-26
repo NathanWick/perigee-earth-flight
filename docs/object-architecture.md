@@ -75,7 +75,7 @@ A capability is a field in a record, the check for that field, and one piece of 
 
 *Live.* An individual's own nature is drawn from the ranges of its type with the seed of the game (`castMind.born`), so the same seed gives the same twenty villagers.
 
-*Planned:* **packages.** A record has one parent. To give some villagers a science package today, write a type for it (`is:'villager'`) or teach each ability with a rule. The plan is `with:['science','medicine']`, a list of abstract records laid over the type in that order before the record's own fields, worked out in the same place. Don't build a second way to mix types.
+*Live:* **packages.** `with:['science','medicine']` lays records of kind `package` over the type, in that order and before the record's own fields, worked out in the same place. A rule teaches one of them a whole package with `learn` and takes it back with `forget` ([casts.md](casts.md)). Don't build a second way to mix types.
 
 *Partly:* a kind written inside a game has no `is`. It inherits only through a `look` from the game's cast.
 
@@ -89,7 +89,7 @@ A capability is a field in a record, the check for that field, and one piece of 
 
 What was changed belongs to the individual and ends with it. `kind` turns it into its next state and takes that kind's values. A built-in animal is changed by a record of kind `change`, for its whole kind.
 
-*Planned:* giving a mind, a purse, speech or a gait to an actor that was made without one (`mind` works already), and keeping what was learnt after a reload. The second changes saves, so ask Nathan first.
+*Planned:* giving a purse or a gait to an actor that was made without one (`mind` works, and a package brings wishes, abilities and a voice), and keeping what was learnt after a reload. The second changes saves, so ask Nathan first.
 
 ## Effects: giving and getting
 

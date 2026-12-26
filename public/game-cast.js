@@ -286,6 +286,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
   Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
   if(def.nature)enliven(a);else a.skills=a.wits=undefined
+  a.packages=a.voice=a.drives=undefined
   a.holder=def.screen?glass:a.holder===glass?null:a.holder
   if(def.screen){a.push||=[0,0];a.set||=[0,0]}
   a.p[2]=foot+(def.hover||0)
@@ -634,10 +635,33 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Anything may come to know an ability while it lives, or lose one.
  function learn(a,name){
   const k=scene.learn?.(name)
-  if(!k||a.guest||(a.skills||=[]).some(q=>q.id===name)||a.skills.length>=10)return
-  a.whole??=a.hp;a.skills.push({...k,ready:clock})
+  if(!k||a.guest)return
+  a.whole??=a.hp;a.skills||=[]
+  if(k.package)return pack(a,k)
+  if(!a.skills.some(q=>q.id===name)&&a.skills.length<12)a.skills.push({...k,ready:clock})
  }
- function forget(a,name){if(a.skills)a.skills=a.skills.filter(k=>k.id!==name)}
+ // A whole package: what it can do, wants and is like, and how it takes part in
+ // effects. It becomes theirs alone, whatever they are. A rock may get one.
+ function pack(a,k){
+  if((a.packages||=[...a.def.packages||[]]).includes(k.id)||a.packages.length>=12)return
+  a.packages.push(k.id);if(!a.tags.includes(k.id))a.tags=[...a.tags,k.id]
+  for(const q of k.skills)if(a.skills.length<12&&!a.skills.some(o=>o.id===q.id))a.skills.push({...q,ready:clock,of:k.id})
+  if(k.effects)a.effects=effects.over(a.effects,k.effects)
+  if(k.nature||k.drives)castMind.gains(a,k,roll)
+  if(k.voice)a.voice=k.voice
+  a.asleep=false
+ }
+ // An ability, or a package with all that came with it. What its kind gives it
+ // stays, and so does a setting that a rule changed since.
+ function forget(a,name){
+  if(a.skills)a.skills=a.skills.filter(k=>k.id!==name&&k.of!==name)
+  if(!a.packages?.includes(name)||a.def.packages?.includes(name))return
+  a.packages=a.packages.filter(k=>k!==name);a.tags=a.tags.filter(k=>k!==name)
+  const k=scene.learn?.(name)
+  if(k?.effects)a.effects=effects.over(a.effects,Object.fromEntries(Object.keys(k.effects).map(e=>[e,powers[a.kind]?.[e]||effects.usual[e]])))
+  if(k?.drives)castMind.loses(a,k)
+  if(k?.voice)a.voice=undefined
+ }
  // What a skill does, in the words of cast-skills.js. Harm, blasts and pushes
  // are the ones that everything else in a game uses.
  let beams=[]
@@ -649,15 +673,16 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   scare(a,o,d){for(const q of crowd(a,'prey',d.around??18))q.urges=[{row:{flee:a.kind,whom:a},until:clock+d.scare},...q.urges||[]].slice(0,4)},
   gather(a,o,d){for(const q of crowd(a,'friend',d.around??60))q.urges=[{row:{seek:a.kind,whom:a,stop:3},until:clock+d.gather},...q.urges||[]].slice(0,4)},
   heal(a,o,d){a.hp=Math.min(a.whole,a.hp+d.heal)},
+  mend(a,o,d){if(o&&!o.gone)o.hp=Math.min(o.whole??o.def.hp??o.hp,o.hp+d.mend)},
   blast(a,o,d){explode([...a.p],{},d.blast,d.damage??40,8,a.by||a.kind,a)},
   // A force of nature or another thing of the game, called by this one: upon
   // whom it means, or else upon itself.
   strike(a,o,d){doing.strike({strike:d.strike,at:'what',power:d.power??2,...d.ring?{ring:[0,d.ring]}:{},...d.life?{life:d.life}:{}},fact(a,o||a),n=>n)},
   spawn(a,o,d){kinds[d.spawn]?spawn({spawn:d.spawn,count:d.count??1,at:'who',ring:[a.r+1,a.r+6],keep:['team','credit']},fact(a)):refuse('no kind '+d.spawn)},
-  voice(a){if(a.def.voice)world.voice?.(a,a.def.voice)},
+  voice(a){const v=a.voice||a.def.voice;if(v)world.voice?.(a,v)},
   learn:(a,o,d)=>learn(a,d.learn),forget:(a,o,d)=>forget(a,d.forget)}
  const crowd=(a,sort,far)=>actors.filter(o=>o!==a&&!o.gone&&!o.guest&&!o.force&&castMind.sorts[sort](a,o)&&Math.hypot(o.p[0]-a.p[0],o.p[1]-a.p[1])<=far)
- const skills=globalThis.castSkills&&Object.values(kinds).some(d=>d.skills)?castSkills.runner({clock:()=>clock,roll,size:()=>actors.length,actors:()=>actors,
+ const skills=globalThis.castSkills&&(scene.learn||Object.values(kinds).some(d=>d.skills))?castSkills.runner({clock:()=>clock,roll,size:()=>actors.length,actors:()=>actors,
   nearest(a,sort,far,beyond){
    let best=null,gap=far
    for(const o of [you,...actors]){

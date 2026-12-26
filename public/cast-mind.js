@@ -9,17 +9,33 @@ globalThis.castMind=(()=>{
  const HOUR=60,LOOK=.5,SIGHT=60,near01=n=>Math.max(0,Math.min(1,n))
  const eats=(a,o)=>!!o.def.group&&!!a.def.hunts?.includes(o.def.group)&&o.kind!==a.kind
  // What `near` in an ability means.
- const sorts={prey:eats,hunter:(a,o)=>eats(o,a),friend:(a,o)=>o.kind===a.kind&&o.team===a.team,player:(a,o)=>o.id===0,anyone:()=>true}
+ const sorts={prey:eats,hunter:(a,o)=>eats(o,a),friend:(a,o)=>o.kind===a.kind&&o.team===a.team,// Somebody on its side who has lost health.
+  patient:(a,o)=>o!==a&&!!a.team===!!o.team&&(a.team?o.team===a.team:o.kind===a.kind)&&o.hp<(o.whole??o.def.hp??0),player:(a,o)=>o.id===0,anyone:()=>true}
  // How a trait leans a drive. Half way changes nothing.
  const leans={safety:['bold',-1],defend:['fierce',1],company:['social',1],look:['curious',1],play:['playful',1],rest:['patient',1]}
  // How much a need of 0 to 1 matters to somebody with this drive.
  const weigh=(d,need)=>{const base=d.base??.1;return base+(1-base)*near01(need)**(d.rise??1)}
  const lean=(a,k)=>{const l=leans[k];return l?1+l[1]*((a.nature[l[0]]??.5)-.5)*1.2:1}
+ // What it wants: as its kind, unless it got something of its own.
+ const wants=a=>a.drives||a.def.drives||{}
+ // It gets the wishes and the nature of a package while it lives, or loses the
+ // wishes again. Its kind stays as it is.
+ function gains(a,k,roll){
+  if(!a.wits)born(a,roll)
+  if(k.drives)a.drives={...wants(a),...Object.fromEntries(Object.entries(k.drives).filter(([,d])=>d).map(([n,d])=>[n,{...wants(a)[n],...d}]))}
+  for(const [n,d] of Object.entries(k.drives||{}))if(d?.hours)a.needs[n]??=.8*roll()
+  for(const [n,q] of Object.entries(k.nature||{}))if(q)a.nature[n]=q[0]+(q[1]-q[0])*roll()
+ }
+ function loses(a,k){
+  if(!a.drives)return
+  const own=a.def.drives||{};a.drives={...a.drives}
+  for(const n of Object.keys(k.drives))if(own[n])a.drives[n]=own[n];else{delete a.drives[n];delete a.needs[n]}
+ }
  // An individual, from the ranges of its type.
  function born(a,roll){
   a.whole=a.hp
   a.nature=Object.fromEntries(Object.entries(a.def.nature||{}).map(([k,[lo,hi]])=>[k,lo+(hi-lo)*roll()]))
-  a.needs=Object.fromEntries(Object.entries(a.def.drives||{}).filter(([,d])=>d.hours).map(([k])=>[k,.8*roll()]))
+  a.needs=Object.fromEntries(Object.entries(wants(a)).filter(([,d])=>d.hours).map(([k])=>[k,.8*roll()]))
   a.wits={next:0,until:0,seen:0,turn:roll()*6.283}
  }
  // Everyone it can see, once, by what they are to it.
@@ -47,10 +63,10 @@ globalThis.castMind=(()=>{
   const w=a.wits,now=cast.clock()
   if(now<w.next)return w.go
   const dt=w.seen?now-w.seen:0;w.seen=now;w.next=now+LOOK*(.8+.4*cast.roll())
-  for(const [k,d] of Object.entries(a.def.drives||{}))if(k in a.needs)a.needs[k]=near01(a.needs[k]+(w.why===k&&w.go?.still||w.met===k?-dt/8:dt/(d.hours*HOUR)))
+  for(const [k,d] of Object.entries(wants(a)))if(k in a.needs)a.needs[k]=near01(a.needs[k]+(w.why===k&&w.go?.still||w.met===k?-dt/8:dt/(d.hours*HOUR)))
   const s=sense(a,cast.all());let best=null,most=0
   for(const [k,way] of Object.entries(ways)){
-   const d=a.def.drives?.[k],o=d&&way(a,s)
+   const d=wants(a)[k],o=d&&way(a,s)
    if(!o)continue
    // What it is doing keeps some hold on it, or it would dither.
    const weight=weigh(d,o.need)*lean(a,k)*(w.why===k?1.2:1)*(w.why===k&&now<w.until?1.35:1)
@@ -75,5 +91,5 @@ globalThis.castMind=(()=>{
  }
  // It has eaten what it caught.
  const fed=a=>{if(a.needs&&'food' in a.needs)a.needs.food=0}
- return {born,wish,weigh,lean,fed,sorts,eats}
+ return {born,gains,loses,wish,weigh,lean,fed,sorts,eats}
 })()
