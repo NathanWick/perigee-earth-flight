@@ -867,6 +867,8 @@ function home(slot=0){
  const pad={...q}
  displace(pad,14.8,5.45)
  // An empty land begins in its middle, and the ship stays where it was.
+ // A simulation on the Moon begins there.
+ if(globalThis.simWorld)q.body=globalThis.groundId||0
  if(globalThis.blankLand)setGeo(q,...blankMiddle.map(v=>v*Math.PI/180),0,0)
  Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.163,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
  if(slot)displace(q,2.1*((slot-1)%3-1),-2.05*Math.ceil(slot/3))

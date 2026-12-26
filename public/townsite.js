@@ -29,5 +29,12 @@ globalThis.townsite=(()=>{
   if(wave)live.wave={u:wave.x-live.x,v:wave.y-live.y,metres:shockwave.speed*Math.max(0,wave.age),ruin:falls(wave.r,live.grip)}
   const w=live.wave;if(w)engine()?.quarterWave(w.u,w.v,wave?w.metres:1e6,w.ruin,live.burnt)
  }
- return {open,close,burn,step,falls,get live(){return live}}
+ // Round places without trees, bushes, rocks and ore, as [east, north, metres],
+ // and whether stones on other worlds are plain, without crystals.
+ let opened=false
+ function clear(list,[x,y],plain=false){
+  const m=typeof alpine==='undefined'?null:alpine.hydro?.();if(!m?.clearingOpen||!list.length&&!plain&&!opened)return
+  new Float32Array(m.memory.buffer,m.clearingPlan(),72).set(list.slice(0,24).flat());m.clearingOpen(x,y,Math.min(24,list.length),plain?1:0);opened=list.length>0||plain
+ }
+ return {open,close,clear,burn,step,falls,get live(){return live}}
 })()

@@ -48,10 +48,29 @@ globalThis.gameBlasts=(()=>{
   }
   return puffs
  }
+ // What thrust blows off the ground under it: a low bank that rolls outward,
+ // brown from dry land and white from water.
+ let swept=[]
+ function wash(x,y,z,force,wet){
+  for(let i=0;i<3;i++)swept.push({x,y,z,a:Math.random()*2*Math.PI,k:force,wet,born:s.time,seed:Math.floor(Math.random()*8)})
+  if(swept.length>90)swept=swept.slice(-90)
+ }
+ function roll(puffs,p,w,h,eye){
+  const put=titanAir.lens(p,w,h,eye,.6),tints=titanAir.lights(p.sun?.[2]??.6),lasts=4.5
+  swept=swept.filter(q=>s.time>=q.born&&s.time-q.born<lasts)
+  for(const q of swept){
+   const t=(s.time-q.born)/lasts,out=4+26*q.k*(1-(1-t)**2.4),wide=1.5+5.5*q.k*Math.sqrt(t)
+   const seen=put(q.x+Math.cos(q.a)*out,q.y+Math.sin(q.a)*out,q.z+.35*wide,wide,.5);if(!seen)continue
+   const thick=(q.wet?.4:.5)*q.k*smooth(0,.08,t)*smooth(1,.3,t)
+   for(const [look,share] of tints)if(share*thick>.012)puffs.push([...seen,thick*share,titanAir.sprite(q.seed%2,1,'smoke'+look),0])
+  }
+  return puffs
+ }
  // Rows for puffs.js.
  function layer(p,w,h,eye){
   if(!p.basis)return null
   const smoke=smokers().length?haze([],p,w,h,eye):[]
+  if(swept.length)roll(smoke,p,w,h,eye)
   if(!list.length)return smoke.length?smoke:null
   for(const q of list)q.time=s.time-q.born
   list=list.filter(q=>q.time>=0&&q.time<q.lasts[1])
@@ -64,5 +83,5 @@ globalThis.gameBlasts=(()=>{
   }
   return puffs.length?puffs:null
  }
- return {add,layer,clear(){list=[]},get list(){return list},get busy(){return list.length>0||smokers().length>0}}
+ return {add,wash,layer,clear(){list=[];swept=[]},get list(){return list},get busy(){return list.length>0||swept.length>0||smokers().length>0}}
 })()

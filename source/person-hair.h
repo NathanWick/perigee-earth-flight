@@ -3,7 +3,7 @@
 // a=0 is ahead and positive to the right, e=0 is level and 1.57 the crown.
 float hairVolume(const Look &l){
  using namespace people;
- if(l.hat==Helmet||l.hat==Hood||l.hat==Knit||l.hat==Cap||l.hat==Brim)return .0045f;
+ if(l.hat==Helmet||l.hat==Hood||l.hat==Knit||l.hat==Cap||l.hat==Brim||l.hat==Dome)return .0045f;
  switch(l.cut){case Cropped:return .0045f;case Curls:return .016f;case Bob:return .013f;case Swept:return .011f;case Beehive:return .012f;case Bun:case Ponytail:case Braids:return .0085f;}
  return .010f;
 }
@@ -243,6 +243,23 @@ void hat(const Wear &w,int level){
    const V m[]={V{W+.006f,.008f,-.026f}+shift,V{W+.002f,.050f,-.062f}+shift,V{.052f,.090f,-.074f}+shift,V{.040f,.102f,-.074f}+shift};const float r[]={.0032f,.0030f,.0030f,.0055f};
    tube(m,r,4,ink*1.2f,level>1?6:4,Head);
   }
+ }else if(l.hat==Dome){ // a closed helmet: a shell, a mirrored visor and the ring it locks to
+  const V c=V{0,mid+.004f,.018f}+shift,shell=rgb(l.hair),size={W+.056f,D+.046f,H+.036f};
+  const int cols=level>1?26:level?14:8,rows=level>1?16:level?9:6;
+  if(room((cols+1)*(rows+1),2*cols*rows)){
+   const int first=np;
+   for(int j=0;j<=rows;j++)for(int i=0;i<=cols;i++){
+    const float g=TAU*i/cols-PI,e=PI*(j/float(rows)-.5f);const V o={sin1(g)*cos1(e),cos1(g)*cos1(e),sin1(e)};
+    // The visor lies a little proud of the shell, with a rim around it.
+    const float in=mx(ab(g)/1.18f,ab(e-.02f)/.74f),glass=1-sm(.90f,.97f,in),rim=sm(.86f,.96f,in)*(1-sm(1.0f,1.12f,in));
+    const V d={o.x*size.x,o.y*size.y,o.z*size.z};
+    const V gold=mix(rgb(l.trim),rgb(0x2a1a08),.72f*sm(.55f,-.5f,o.z))+rgb(0xfff0c0)*(.55f*sm(.93f,.99f,o.x*-.42f+o.y*.72f+o.z*.55f));
+    put(c+d*(1+.035f*glass+.055f*rim),norm(V{o.x/size.x,o.y/size.y,o.z/size.z}),mix(mix(shell,shell*.72f,rim),gold,glass),Head);
+   }
+   for(int j=1;j<=rows;j++)for(int i=0;i<cols;i++){const int p=first+(j-1)*(cols+1)+i,q=p+cols+1;join(p,p+1,q+1);join(p,q+1,q);}
+  }
+  const Turn q[]={{-.030f,.112f,.112f,0,shell*.8f},{-.030f,.122f,.122f,0,b},{.004f,.122f,.122f,0,b},{.004f,.108f,.108f,0,b*.8f}};
+  turned(c+Z*(-H-.026f),X,Y,Z,q,4,n,Head);
  }else if(l.hat==Helmet){
   const Turn q[]={{.14f,1.13f,1.13f,0,t*.9f},{.27f,1.14f,1.14f,0,t},{.40f,1.13f,1.13f,0,t},{.40f,1.09f,1.09f,0,a},{.75f,1.00f,1.00f,0,a},{1.08f,.74f,.76f,0,a},{1.24f,.36f,.38f,0,a},{1.27f,.01f,.01f,0,a}};
   crown(q,8);

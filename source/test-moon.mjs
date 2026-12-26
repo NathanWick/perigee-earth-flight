@@ -61,7 +61,7 @@ assert.equal(s.trip,null);assert.equal(s.body,1);assert(solid(s.body))
 const fromMoon=view(s)
 assert(Math.abs(targetDistance(fromMoon,0)-range)<1e7)
 assert(fromMoon.sun[2]>.95,'full Moon changes phase on arrival')
-assert(fromBasis(fromMoon.basis,toBasis(fromMoon.sky,bodyVector(0,fromMoon.solar)))[2]>.9999,'Earth must be overhead on the near side')
+assert(fromBasis(fromMoon.basis,toBasis(fromMoon.sky,bodyVector(0,fromMoon.solar)))[2]>.98,'Earth must be overhead on the near side, but for its libration of up to 10 degrees')
 `)(globalThis,globalThis,undefined,undefined,undefined,class {},assert,m)
 console.log('Earth to Moon position, illumination, projected visibility and lunar arrival passed')
 

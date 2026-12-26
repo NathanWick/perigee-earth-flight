@@ -27,6 +27,15 @@ const bootDust=(()=>{
   kick(x,y,z,yaw,force,landing,now)
   coat=Math.min(1,coat+(landing?.12+.1*force:.014+.012*force))
  }
+ // Thrust over loose ground without air: every grain leaves flat and fast,
+ // in rays from the foot of the plume, and nothing slows it before it lands.
+ function blow(x,y,z,force,now){
+  for(let i=0,n=Math.round(10+22*force);i<n;i++){
+   const turn=(Math.floor(Math.random()*26)+rand(-.12,.12))*Math.PI/13,v=rand(9,34)*(.35+.65*force),east=Math.sin(turn),north=Math.cos(turn),veil=i%2===0,out=rand(1,4.5)
+   grains.push({x:x+east*out,y:y+north*out,z:z+.05,e:east*v,n:north*v,u:v*rand(.03,.09),size:veil?rand(.35,1.1):rand(.01,.03),veil,flat:veil,born:now})
+  }
+  if(grains.length>most)grains=grains.slice(-most)
+ }
  // Water washes it off. Clean ground and grass brush it away slowly.
  function wear(where,dt,wet,dusty,kind){
   if(dusty)soil=kind
@@ -60,13 +69,13 @@ const bootDust=(()=>{
    const seen=project(p,spot[0]-x,spot[1]-y,spot[2]-z)
    if(!seen)return true
    const [u,v,r]=seen,flight=2*b.u/g,age=t/flight
-   const wide=1+1.8*age,size=b.veil?Math.max(3,r*b.size*wide):Math.max(1.3,r*b.size*2)
+   const wide=1+1.8*age,size=b.veil?Math.max(3,Math.min(260,r*b.size*wide)):Math.max(1.3,r*b.size*2)
    pen.globalAlpha=b.veil?matter.gas.seen(.35,1,wide,1-age**3)*Math.min(1,t*9):.9*Math.min(1,2.6*(1-age))
-   if(pen.globalAlpha>0)pen.drawImage(image,u-size,v-size,2*size,2*size)
+   if(pen.globalAlpha>0)b.flat?pen.drawImage(image,u-2.2*size,v-.5*size,4.4*size,size):pen.drawImage(image,u-size,v-size,2*size,2*size)
    return true
   })
   pen.restore()
  }
- return {press,wear,draw,at,tone,get tint(){return tone(soil)[1]},get coat(){return coat},get grains(){return grains},reset(){grains=[];coat=0}}
+ return {press,blow,wear,draw,at,tone,get tint(){return tone(soil)[1]},get coat(){return coat},get grains(){return grains},reset(){grains=[];coat=0}}
 })()
 if(typeof globalThis!=='undefined')globalThis.bootDust=bootDust
