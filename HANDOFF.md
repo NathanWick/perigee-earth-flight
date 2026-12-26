@@ -643,6 +643,17 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `node source/bench-water-chip.mjs` times both in turn. In the cloud the water pass fell to about half. Not measured on a real graphics card yet. The waves of the atoll test use the engine's version.
 - Test: `source/test-water-chip.mjs`.
 
+## How water looks: waves, foam and wakes
+
+- `public/waves.js` is the one rule for how water looks, near and far. Each frame it draws a tile of 44 waves that each run at their own real speed (slope, height, where they break), and a map of what moves in the water. Both are layers of one texture array on unit 8. `seaAt` reads them, `seaLit` lights them (sky, sun, light through a crest, foam). Only looks: how water flows, floats things and is saved is unchanged.
+- The ground mesh says what is water with vertex alpha codes 2 to 60 (`tint` in earth.cpp): 2 to 42 is the sea, 2 m from the shore a step, 44 to 60 is inland water, 5 m a step. alpine.js reads them into `titanHide` = (water, metres to the shore, inland, foam) and skips everything that belongs to land. Never paint soil, rock or river banks on it: that was the white patches and the dark lines across the sea.
+- The surface near the eye (`water-chip.js` or the engine's) uses the same `seaAt`. Under water the older look stays.
+- Whatever moves in water calls `waves.stir(id,{x,y,yaw,long,wide,go})` once a frame, `yaw` counted from east, `long` and `wide` half sizes, `go` metres a second east and north. Foam at the hull, a bow wave and a wake of 24 seconds follow. Floating things in games, the player's vehicle and a swimmer do it already.
+- Seen straight down, the kept overhead page is painted again about eleven times a second so that waves move, except on the weakest graphics level. That level and phones use a tile of 128 pixels instead of 256.
+- A river takes on the sea's colour over its last few hundred metres (`ink` in water.h).
+- Measured only in the cloud browser without a graphics card: views over water took the same time as before or less, because the ground's own detail is no longer worked out there.
+- Test: `source/test-waves.mjs`.
+
 ## Rain on the graphics card
 
 - Start, Dev lab, Rain switches between the rain on the graphics card (the default where there is one), the processor's older version, and four times the drops. Compare rain runs all three in turn on one spot for 25 seconds and shows FPS, processor time, graphics time where the browser gives it, and which chip sets the pace. The choice stays on the computer (`perigee.rainTrial`). The comparison rains only in the picture.

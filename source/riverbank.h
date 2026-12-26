@@ -93,6 +93,7 @@ void draw(Grid a,Grid b,Grid c,Grid e,int span,int pitch,int rim){
   Grid p;
   p.local=a.local+(e.local-a.local)*f+(side.local-a.local)*g;
   p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
+  p.sea=a.sea+(e.sea-a.sea)*f+(side.sea-a.sea)*g;
   p.local.z+=cragLand::between(x+i*pitch,y+j*pitch,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
   p.p=terrainCam(p.local);
   p.cover=a.cover+(e.cover-a.cover)*f+(side.cover-a.cover)*g;
@@ -272,6 +273,7 @@ void river(Grid a,Grid b,Grid c,Grid e,int span,int rim){
    p.col=mix(p.col,mix(q.color,haze,fog(root(q.d2))),k);
   }
   p.steep=a.steep+(e.steep-a.steep)*f+(side.steep-a.steep)*g;
+  p.sea=a.sea+(e.sea-a.sea)*f+(side.sea-a.sea)*g;
   const float crag=cragLand::between(x0+4*i,y0+4*j,span,a.crest+(e.crest-a.crest)*f+(side.crest-a.crest)*g,rim);
   if(crag!=0){p.local.z+=crag;rough[j][i]=keep=true;}
   p.p=terrainCam(p.local);
