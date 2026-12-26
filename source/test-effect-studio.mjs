@@ -19,7 +19,7 @@ run.cut(1/60);run.rewind();assert.equal(run.struck,false)
 for(let i=0;run.waiting;i++){run.next();if(i===179)run.strike()}
 close(run.time,59/60,'one frame back')
 run.add(1/240);run.next();close(run.time,59/60+1/240,'a quarter of a frame')
-run.cut(1/240);assert.equal(run.length,239);run.cut(100);assert.equal(run.length,0,'never before the start')
+run.cut(1/240);assert.equal(run.length,239);run.cut(100);assert.equal(run.length,0,'never before the start');run.rewind()
 run.add(1);run.next();run.next();run.hold();assert.equal(run.length,2,'stopping drops what was not played')
 
 // ---- Dice and averages ----------------------------------------------------

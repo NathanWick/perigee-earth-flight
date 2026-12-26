@@ -196,6 +196,22 @@ for(let i=0;i<12;i++){const a=i/2
 }
 s.yaw=0
 assert(log.includes('Mira')&&log.includes('HP'),log)
+// A beam lifts whoever stands there (things.loose). They hang, land, get up
+// where they came down, and only a fall that hurts anyone leaves them hurt.
+function lifted(up){
+ const o=trail.people().find(o=>o.name==='Rowan'),x=o.x,y=o.y-6,line={x,y,z:o.z+1,u:0,v:1,w:0};frame(x,y,.1)
+ const row=trail.loose(line,26).find(r=>r.name==='Rowan');assert(row&&row.kg>50,'Rowan is in reach')
+ const b=row.hold(),step=(v,n)=>{for(let i=0;i<n;i++){s.time+=.05;b.push(v.map((n,i)=>n-b.velocity()[i]+(i===2?.49:0)));trail.populate(x,y,.05,()=>{});trail.frame?.(0)}}
+ assert(b.alive()&&!trail.loose(line,26).some(r=>r.name==='Rowan'&&r.key!==row.key))
+ step([0,0,4],up/.2);const top=b.at()[2];assert(top>o.z+up*.8,'lifted to '+top)
+ step([0,-1,0],20);assert(Math.abs(b.at()[2]-top)<.5,'and held there')
+ return {b,x,y}
+}
+{
+ const {b,x,y}=lifted(2)
+ for(let i=0;i<80&&b.alive();i++)frame(x,y,.1)
+ assert(!b.alive(),'back on their feet');assert(trail.people().some(o=>o.name==='Rowan'&&Math.hypot(o.x-x,o.y-y)<9));assert(!log.includes('injured'))
+}
 console.log('Wild deer defeated, ranger hit, armor equipped, three quests returned, rewards '+stowed)
 assert.equal(m.worldRevision(),before)
 assert.deepEqual(trail.state.done,[1,1,1])

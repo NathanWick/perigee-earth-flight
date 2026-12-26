@@ -19,7 +19,7 @@ function game(){
   alpine:{local:()=>[s.x||0,s.y||0],height:()=>0,hydro:()=>({terrainLevel:()=>0,footing:()=>0,torchSolid:()=>false})},
   trail:{beaming:true},trailSound(){},
   things:{
-   loose:()=>loose.filter(o=>o.live).map(o=>o.row()),weight:kg=>kg+' kg',heave:kg=>12/(1+(kg/40)**.35),
+   loose:()=>loose.filter(o=>o.live).map(o=>o.row()),weight:kg=>kg+' kg',heave:kg=>Math.max(1.5,12/(1+(kg/40)**.35)),
    around:()=>near,strike:(o,nx,ny,speed,kg)=>(struck.push([o,speed,kg]),speed*o.mass/(o.mass+kg)),
    reach:(from,dir,length)=>standing.map(o=>({...o,d:(o.y-from[1])/dir[1],point:[0,o.y,1]})).find(o=>o.d>=0&&o.d<=length),
    hit:(tool,scale)=>({tool,scale}),land:(o,blow)=>hits.push([o.name,blow.scale])},
@@ -77,12 +77,21 @@ for(const meets of [false,true]){
  assert.equal(t.struck.length,meets?0:1);if(!meets){assert.equal(t.struck[0][2],110);assert(t.struck[0][1]>20)}
 }
 
-// Too heavy, or fast in the ground: it says so and nothing moves.
+// Nothing is too heavy. A whale comes along, and so does a Titan, taken by one
+// leg: it hangs clear of the player, rises with the look and flies its own size.
 {
- const t=game(),o=t.thing('Whale',30000,0,9,1.5,2);t.run(.1);assert.match(t.beam.hint(),/Too heavy/);t.beam.tap()
- assert(!t.beam.holding&&!o.free);assert.match(t.notes.at(-1),/Too heavy/)
+ const w=game(),whale=w.thing('Whale',30000,0,9,1.5,2);w.run(.1);w.beam.tap();w.run(4);assert(w.beam.holding&&whale.free&&Math.hypot(...whale.v)<.2)
+ const t=game(),R=640,o=t.thing('Titan',1e10,0,900,600,R),row=o.row
+ o.row=()=>({...row(),ball:undefined,bone:[0,o.p[1],o.p[2]-600,0,o.p[1],o.p[2]-300,60,60],foot:null,limit:1300,mid:[...o.p,R],low:600})
+ t.run(.1);t.beam.tap();assert(t.beam.holding,t.beam.answer);t.run(40)
+ assert(t.beam.holding,t.beam.answer);assert(o.p[1]>R&&Math.abs(o.p[2]-600)<20,'it stays upright on the ground, at '+o.p)
+ t.s.tilt=-.4;t.run(40);assert(o.p[2]>800,'and rises with the look, to '+o.p);t.beam.hurl();const from=o.p[1];while(o.p[2]>600&&o.p[1]<9000)t.run(.1)
+ assert(o.p[1]-from>R,'hurled it goes '+(o.p[1]-from))
+}
+// Fast in the ground: it says so and nothing moves.
+{
  const u=game();u.thing('Stone',3,0,9,1.5,.2,{stuck:true});u.run(.1);u.beam.tap();assert(!u.beam.holding)
- const v=game();v.beam.tap();assert.match(v.notes.at(-1),/Nothing loose/)
+ const v=game();v.beam.tap();assert.match(v.notes.at(-1),/Nothing in reach/)
 }
 // Behind a wall it strains, then lets go. So it does when the thing is gone or
 // the tool is put away, and what is let go is not thrown.
@@ -112,5 +121,5 @@ for(const meets of [false,true]){
 }
 // It knows no kinds: every owner lists its own.
 assert(!/['"](animal|limb|actor)['"]\s*\?/.test(read('lodestone')))
-for(const f of ['camp','buggy','pieces','field-items','cargo','games'])assert(/hold(\(\)|:)/.test(read(f)),f+' offers what lies loose')
+for(const f of ['camp','buggy','pieces','field-items','cargo','games','trail','giants'])assert(/hold(\(\)|:|\})/.test(read(f)),f+' offers what lies loose')
 console.log('Lodestone: '+times.map(n=>n.toFixed(1)).join(', ')+' s to bring in 2 kg to 8.5 t, aim, blows, limits, walls and buttons passed')

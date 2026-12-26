@@ -437,7 +437,7 @@ globalThis.things=(()=>{
 
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
- define('animal',{meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
+ define('animal',{loose:(...line)=>typeof trail==='undefined'?[]:trail.loose?.(...line)||[],meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
   home(o){
    const r=o.ref||o,i=r.house??r.journey?.house
    if(i!=null&&typeof park!=='undefined'){const [x,y]=park.center(i);return {x,y}}
@@ -515,7 +515,7 @@ globalThis.things=(()=>{
  // One place, for as long as something still holds it up.
  define('solid',{seats:o=>Math.abs(alpine.hydro().elevation(o.x,o.y)-o.z-o.h)<.6?[{name:'On top',at:[o.x,o.y,o.z+o.h]}]:[]})
  // A walking mountain, in the build of a person but made of stone.
- define('titan',{solid:true,mind:o=>(o.wants?o:giants.lodger(o.id))?.wants||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),reins:o=>giants.reins(o),gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
+ define('titan',{solid:true,mind:o=>(o.wants?o:giants.lodger(o.id))?.wants||[],hosts:()=>typeof giants==='undefined'?[]:giants.hosts?.()||[],seats:o=>giants.seats(o),reins:o=>giants.reins(o),gust:()=>{if(typeof giants!=='undefined')giants.blast?.()},loose:(...line)=>typeof giants==='undefined'?[]:giants.loose?.(...line)||[],near:(x,y,r)=>typeof giants==='undefined'?[]:giants.solids?.(x,y,r)||[],
   parts:o=>bodies[titanKinds.plan(o.kind)].map((p,i)=>({name:p.name,condition:o.condition[i],on:o.condition[i]>0})),
   read:o=>({name:o.name,at:[o.x,o.y,o.z],kg:75*(656*o.k)**3*materials.stone.density/materials.flesh.density,material:'stone',alive:o.hp>0,condition:o.hp/4})})
  // A limb that came off one of the above. It is stone like any boulder now.
