@@ -411,13 +411,13 @@ globalThis.collapse=(()=>{
  function afloat(dt){
   const m=city().mesh
   for(const [id,a] of air){
-   const holding=s.time-a.held<.3&&s.time>=a.held,n=Math.max(1,Math.ceil(dt*60)),h=dt/n
+   const holding=!a.broken&&s.time-a.held<.3&&s.time>=a.held,n=Math.max(1,Math.ceil(dt*60)),h=dt/n
    if(!house(id)){air.delete(id);continue}
    let blow=0,down=false
    for(let i=0;i<n&&dt>0;i++){
     a.vel[2]=Math.max(-60,a.vel[2]-thrownGravity(a.vel[2])*h)
     const to=a.at.map((v,k)=>v+a.vel[k]*h)
-    let rest=m.houseRest(id,...to)
+    let rest=a.broken?a.rest:m.houseRest(id,...to)
     // A cliff, or the wall of something higher, stops it.
     if(rest>a.at[2]+2.5){blow=Math.max(blow,Math.hypot(a.vel[0],a.vel[1]));to[0]=a.at[0];to[1]=a.at[1];a.vel[0]*=-.2;a.vel[1]*=-.2;rest=m.houseRest(id,...to)}
     down=to[2]<=rest
@@ -429,10 +429,21 @@ globalThis.collapse=(()=>{
    }
    m.houseMove(id,...a.at)
    if(holding)continue
-   if(blow>(a.flung?9:smash*Math.max(1,house(id).height/8)**.35)){land(id,a);const b=house(id);drop(b,'came down hard')}
+   if(!a.broken&&blow>(a.flung?9:smash*Math.max(1,house(id).height/8)**.35)){
+    // A wall may break it high up. The rubble comes down before it lies.
+    a.broken=true;a.vel=[0,0,Math.min(0,a.vel[2])];a.rest=heapRest(id,a.at)
+    if(a.at[2]>a.rest+.5)thud(house(id),blow)
+   }
+   if(a.broken){if(a.at[2]<=a.rest+.01){a.at[2]=a.rest;land(id,a);drop(house(id),'came down hard')}}
    else if(down&&Math.hypot(a.vel[0],a.vel[1])<.5)land(id,a,blow)
    else if(blow>2)thud(house(id),blow)
   }
+ }
+ // A heap lies on what is under most of it, not on the edge of one roof.
+ function heapRest(id,at){
+  const m=city().mesh,b=house(id),list=[]
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++)list.push(m.footing(b.x+(i-2)*b.w*.22,b.y+(j-2)*b.d*.22,1e4))
+  return Math.min(at[2],list.sort((p,q)=>p-q)[12]-(b.low-b.shift[2]))
  }
  function thud(b,blow){
   const [x,y]=alpine.local(s);b.far=Math.hypot(b.x-x,b.y-y)
