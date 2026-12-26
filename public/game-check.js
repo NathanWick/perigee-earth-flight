@@ -198,8 +198,8 @@ globalThis.gameCheck=(()=>{
   const side=one(['who','what']),up=span(-50,200),ring=(v,at)=>Array.isArray(v)?span(0,400)(v,at):bad(at,'must be [near, far]')
   const pilot=(v,at)=>{if(v==='player')return;tag(v,at);if(!Object.entries(kinds).some(([k,d])=>onScreen(d)&&(k===v||d.tags?.includes?.(v))))bad(at,'"'+v+'" is not a stick or a slider of this game')}
   const routes=plain(scene.courses)?scene.courses:{},line=(v,at)=>{if(typeof v!=='string'||!has(routes,v))bad(at,'no course "'+v+'" in scene.courses')}
-  const wish=shape({along:line,match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,600),seek:tag,flee:tag,go:one(['home','on','about','rest','noise']),steer:pilot,to:one(['place']),if:one(['full','carrying','room','seen','unseen','heard','unheard']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
-  const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['along','seek','flee','go','match','turn','steer'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of along, seek, flee, go, match, turn or steer')
+  const wish=shape({along:line,match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,600),steps:one([true]),seek:tag,flee:tag,go:one(['home','on','about','rest','noise']),steer:pilot,to:one(['place']),if:one(['full','carrying','room','seen','unseen','heard','unheard']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
+  const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['along','seek','flee','go','match','turn','steer'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of along, seek, flee, go, match, turn or steer');else if(has(v,'steps')&&!has(v,'seek'))bad(at+'.steps','goes with seek')
    if(plain(v)&&v.to==='place'&&!plans.some(p=>p.field?.width))bad(at,'to:place needs a field with a width in the narrator')
    if(plain(v)&&has(v,'to')&&!has(v,'steer'))bad(at,'to is only for steer')
    if(plain(v)&&has(v,'turn')&&!plans.some(p=>plain(p.field)))bad(at,'turning back needs a field in the narrator')},8)
@@ -402,7 +402,7 @@ globalThis.gameCheck=(()=>{
      if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')
     },40),
     bounds:shape({radius:num(5,1000),low:num(0,200),high:num(1,400),edge:one(['turn','wrap'])},['radius','low','high']),
-    tally:map(tag,12),rules,round:num(0,many),blade:num(0,many),most:num(1,120)},['kinds'])
+    tally:map(tag,12),rules,round:num(0,many),blade:num(0,many),most:num(1,plain(game.event)?240:120)},['kinds'])
   },['id','name','note','intro','vars','modes','results'])(game,'game')
 
   // ---- What only shows when the whole is read together.

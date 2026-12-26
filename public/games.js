@@ -178,8 +178,8 @@ const games=globalThis.games=(()=>{
  }
  // A model is a few plain solids. Their places and axes are worked out once,
  // from the thing's middle: forward, right and up.
- const solidIds={box:16,ball:17,tube:18,ring:19,hull:21}
  function carve(m){
+  const solidIds={box:16,ball:17,tube:18,ring:19,hull:21}
   const parts=m.parts.flatMap(q=>{
    const [l,w,h]=Array.isArray(q.size)?q.size:[q.size,q.size,q.size],[a=0,b=0,c=0]=(q.turn||[]).map(n=>n*Math.PI/180)
    // Turned about up first, then tilted nose up, then rolled to the right.

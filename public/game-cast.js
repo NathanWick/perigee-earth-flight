@@ -1009,6 +1009,32 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.v[0]=v[0];a.v[1]=v[1]
   return true
  }
+ // `steps`: it goes the way the one it follows has gone, up the stair and round
+ // the corner, and never straight at a wall between them. Whoever is followed
+ // leaves a mark every .7 m, on the deck it stood on, so the way sails along.
+ const PACE=.7
+ function footprints(o){
+  const w=o.prints??={first:0,marks:[]},at=m=>m.of&&!m.of.gone?frames.world(m.of,m.at):m.at,last=w.marks.at(-1)
+  if(w.at!==clock){
+   w.at=clock
+   if(!last||size(at(last).map((n,i)=>n-o.p[i]))>PACE){
+    footing(o,o.p[0],o.p[1],o.p[2],-1e9);w.marks.push(deck?{of:deck,at:frames.local(deck,o.p)}:{at:[...o.p]})
+    if(w.marks.length>400){w.marks.shift();w.first++}
+   }
+  }
+  return {first:w.first,marks:w.marks,at}
+ }
+ // Where to put its feet next, and how far it is along that way.
+ function inSteps(a,o){
+  const w=footprints(o),end=w.first+w.marks.length,far=n=>{const p=w.at(w.marks[n-w.first]);return Math.abs(p[2]-a.p[2])>1.4?1e9:Math.hypot(p[0]-a.p[0],p[1]-a.p[1])}
+  // It sets out for where the other stands now, and where the way comes by
+  // again later it leaves out the round between.
+  if(a.tread?.of!==o)a.tread={of:o,n:end-1,look:0}
+  const q=a.tread,all=clock>q.look;q.n=Math.max(q.n,w.first);if(all)q.look=clock+.4
+  for(let i=all?end-1:Math.min(end-1,q.n+4);i>=q.n;i--)if(far(i)<(a.blocked?1.7:.8)){q.n=i+1;break}
+  const to=q.n<end?w.at(w.marks[q.n-w.first]):o.p
+  return {to,more:PACE*Math.max(0,end-1-q.n)}
+ }
  function think(a,dt){
   a.aim=undefined
   const full=a.held.length>=(a.def.holds||0)
@@ -1025,14 +1051,15 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    // `about`: whatever its own drives say.
    const own=row.go==='about'&&a.wits?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
-   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
+   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,walk=o&&row.steps?inSteps(a,o):null,to=walk?walk.to:o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
    if(!to)continue
    if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
-   const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),stop=row.stop??own?.stop??0,off=row.flee||own?.flee||row.pull
+   const l=size(d)+(walk?.more||0),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),stop=row.stop??own?.stop??0,off=row.flee||own?.flee||row.pull
    const near=off?1:stop&&legs(a)&&globalThis.elbowRoom?.waits(a,l-stop)?0:Math.max(0,Math.min(1,(l-stop)/2))
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
+   if(walk){const q=l/(size(d)||l);for(let i=0;i<3;i++)d[i]*=q}
    // Legs carry a body where it looks, so one on foot only sets out a course.
    if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(steers(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
    if(row.stop)a.face=[d[0]/l,d[1]/l,0]
@@ -1388,7 +1415,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function aside(o,x,y){
   const foot=[o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],z=world.walk?onto(o,foot,x,y):world.floor(x,y,foot[2])
   if(z===null)return false
-  o.p=[x,y,z+(o.def.hover||0)];return true
+  o.p=[x,y,z+(o.def.hover||0)]
+  // On a deck its place there is the truth, or the deck would take it back.
+  if(o.rest&&deck===o.rest.of)o.rest.at=frames.local(deck,o.p)
+  return true
  }
  const spaced=Object.values(kinds).some(def=>legs({def}))
  function makeRoom(){
