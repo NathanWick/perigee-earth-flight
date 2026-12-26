@@ -148,6 +148,7 @@ test-flood-dates.mjs | 19
 test-flood-pace.mjs | 19 | water
 test-flood-soil.mjs | 10 | water
 test-flood.mjs | 3 | water
+test-flooding.mjs | 1
 test-flows.mjs | 1
 test-foot-pace.mjs | 1
 test-footprints.mjs | 1
@@ -179,6 +180,7 @@ test-ground-detail.mjs | 7
 test-ground-motion.mjs | 7
 test-ground-tile.mjs | 2
 test-haboob.mjs | 1
+test-harbor.mjs | 1
 test-herd-approach.mjs | 17
 test-hiding.mjs | 6
 test-highways.mjs | 1
@@ -290,6 +292,7 @@ test-redwoods.mjs | 20
 test-remains.mjs | 30
 test-render-range.mjs | 6
 test-reroute.mjs | 35 | water
+test-rides.mjs | 1
 test-ridge-fauna.mjs | 3
 test-riding.mjs | 15
 test-river-continuity.mjs | 2 | water
@@ -534,4 +537,7 @@ test-wild-social.mjs | by hand
 test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
+test-whirl.mjs | 1
+test-sled.mjs | 1
+test-rope.mjs | 1
 test-remember.mjs | 1

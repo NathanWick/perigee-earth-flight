@@ -71,7 +71,10 @@ const earthBoot=(()=>{
  async function download(path,update){
   const controller=new AbortController()
   let deadline,bytes=0
-  const kick=()=>{clearTimeout(deadline);deadline=setTimeout(()=>controller.abort(),18000)}
+  // Six short waits, not one long one: a page that froze while a slow computer
+  // prepared its pictures uses up one of them, and the file that arrived
+  // meanwhile is still read.
+  const kick=(left=6)=>{clearTimeout(deadline);deadline=setTimeout(()=>left>1?kick(left-1):controller.abort(),3000)}
   try{
    kick()
    const r=await fetch(path,{signal:controller.signal})

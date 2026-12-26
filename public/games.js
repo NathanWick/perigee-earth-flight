@@ -9,8 +9,8 @@
 // `act` carries out what a rule does to actors, `count` says how many are left.
 // A game may have sections, such as a farm and a market. One is open at a time.
 // Its rules, screen, controls and buttons come first and count only then.
-const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
- const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{})
+const gameRun=(game,mode,{act,count,owns,now,loud,measure}={})=>{
+ const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{}),measured=Object.entries(scene.measures||{})
  // What things do to each other, then what it is worth. Each sheet answers
  // on its own, so the goal can change while the world stays the same.
  const parts=game.sections||{},names=Object.keys(parts)
@@ -53,7 +53,7 @@ const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
   over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
- const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(measure)for(const [k,what] of measured)vars[k]=Math.round(measure(what));if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
  // Rules are tried in order. The first that fits answers, unless it lets
  // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
@@ -179,14 +179,23 @@ const games=globalThis.games=(()=>{
  // A model is a few plain solids. Their places and axes are worked out once,
  // from the thing's middle: forward, right and up.
  function carve(m){
-  const parts=m.parts.map(q=>{
+  const solidIds={box:16,ball:17,tube:18,ring:19,hull:21}
+  const parts=m.parts.flatMap(q=>{
    const [l,w,h]=Array.isArray(q.size)?q.size:[q.size,q.size,q.size],[a=0,b=0,c=0]=(q.turn||[]).map(n=>n*Math.PI/180)
    // Turned about up first, then tilted nose up, then rolled to the right.
    const f=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)],side=[-Math.sin(a),Math.cos(a),0],top=[-Math.cos(a)*Math.sin(b),-Math.sin(a)*Math.sin(b),Math.cos(b)]
    const r=side.map((n,i)=>n*Math.cos(c)-top[i]*Math.sin(c)),u=side.map((n,i)=>n*Math.sin(c)+top[i]*Math.cos(c)),thick=q.thick??.06*l
    const half=q.shape==='tube'||q.shape==='ring'?[l/2,l/2,h/2]:[l/2,w/2,h/2],end=q.top??1
-   return {id:16+gameCheck.solids.indexOf(q.shape),at:q.at||[0,0,0],f,r,u,half,end,spin:(q.spin||0)*Math.PI/180,paint:parseInt(q.color.slice(1),16),style:q.glow?1:0,shine:q.shine??.25,metal:q.metal||0,thick,
+   const own={id:solidIds[q.shape],at:q.at||[0,0,0],f,r,u,half,end,spin:(q.spin||0)*Math.PI/180,paint:parseInt(q.color.slice(1),16),style:q.glow?1:0,shine:q.shine??.25,metal:q.metal||0,thick,
     reach:q.shape==='ring'?l/2+thick:q.shape==='tube'?Math.hypot(l/2*Math.max(1,end),h/2):q.shape==='ball'?Math.max(...half):Math.hypot(...half)}
+   // How far its bow rises, the colour under its line, and the rest in one number.
+   if(q.shape==='hull'){
+    const [fore,aft,rise]=q.ends||[0,0,0],share=n=>Math.round(100*Math.min(.45,n/l)),whole=share(fore)*128+share(aft)*8192+Math.min(31,Math.round(4*rise))*524288
+    Object.assign(own,{end:q.sheer||0,shine:parseInt((q.under||q.color).slice(1),16),metal:Math.round(100*(q.line??0))+whole,ends:[1-.02*share(fore),-1+.02*share(aft),Math.min(31,Math.round(4*rise))/4]})
+   }
+   const w0=q.lights;if(!w0)return [own]
+   // Rows of lit windows are a part of their own: they have no wall behind them.
+   return [own,{...own,id:22,ends:undefined,paint:parseInt(w0.color.slice(1),16),style:q.shape==='hull'?1:0,end:w0.gap??3,shine:w0.rows??1,metal:w0.tall??1,lamp:true}]
   })
   flush(parts)
   return {parts,reach:Math.max(...parts.map(p=>Math.hypot(...p.at)+p.reach))}
@@ -224,13 +233,15 @@ const games=globalThis.games=(()=>{
   // One may lie on another that itself lies on a third.
   for(let i=0;i<6;i++)for(const [top,low] of over)if(top.lift<=low.lift)top.lift=Math.min(6,low.lift+1)
  }
+ // The lamps of a thing, turned down.
+ const dimmed=(c,k)=>[16,8,0].reduce((n,b)=>n|Math.round((c>>b&255)*(.05+.95*k))<<b,0)
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
-  const k=a.def.size,here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
+  const k=a.def.size*(a.grown||1)*(a.picked>clock?1.16+.09*Math.sin(9*clock):1),here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
-   return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
+   return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:a.lamps!==undefined&&(p.lamp||p.style===1)?dimmed(p.paint,a.lamps):p.paint,style:p.style,
     more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal],lift:p.lift}
   })
  }
@@ -290,7 +301,7 @@ const games=globalThis.games=(()=>{
   // What changes the land happens in a world of its own, never in a save.
   const planet=game.world?.planet&&book?.worlds?.get(game.world.planet)
   if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||elsewhere(planet)||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode,planet)
-  const plan=narration(game,mode);plan.unseen=!!mode.camera
+  const plan=narration(game,mode);plan.unseen=!!mode.camera||!!(mode.view||game.view)?.on&&(mode.view||game.view).from==='behind'
   if(book?.changes?.length||book?.fixes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event,game.scene?.town)
@@ -301,7 +312,7 @@ const games=globalThis.games=(()=>{
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene&&globalThis.remember&&Object.values(scene.kinds||{}).some(d=>d.lasts))scene.known=remember.of(lastingName(game))
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
-  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,measure:cast.measure,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
@@ -338,7 +349,8 @@ const games=globalThis.games=(()=>{
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
   setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
-  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+  // The land is only known exactly a moment later, so the first step finds the ground.
+  Object.assign(s,{feet:undefined,tilt:0,v:0,east:0,north:0,jump:0,jv:0})
  }
  // The game goes along to the temporary world, whoever made it.
  function moveOut(game,mode,planet){
@@ -351,22 +363,29 @@ const games=globalThis.games=(()=>{
  }
  // A simulation takes the player to where and when it happened.
  function travelTo(q,town){
-  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
+  // Long ago the land was another. `land` is where it looks like that today.
+  const at=q.land||q.at
+  setGeo(s,at[0]*Math.PI/180,at[1]*Math.PI/180,s.yaw,0)
   // A town of the scene stands before anybody looks at the place.
   if(town&&globalThis.simWorld)globalThis.townsite?.open(town,alpine.local(s))
-  goTo(q.at,s.yaw)
+  goTo(at,s.yaw)
   Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
   // The sun stands where it stood, also for somebody who plays in endless day.
   if(skyRules.dayLock)skyRules.set(s,'dayLock',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
+ // On a deck or a floor, at a place of it, looking so far to the right of ahead.
+ function embark(a,at,facing=0){if(!globalThis.decks||!a.body)return;s.yaw=bend(frames.course(a)+facing*Math.PI/180);s.tilt=0;decks.put(s,a,at)}
  // The frame, the opening shots and whose eyes these are.
  function openUp(game,mode){
   const q=mode.cinema||game.cinema,spot=p=>{
    if(Array.isArray(p)){const [e,n]=cast.frame.way(p[0],p[1]),o=cast.frame.o;return [o[0]+e,o[1]+n,p[2]]}
    const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
   }
+  // What floats finds the water before anybody sees it.
+  if(cast&&game.event)cast.advance(.02)
+  if(mode.aboard){const a=cast?.actors.find(a=>a.tags.includes(mode.aboard.on));if(a)embark(a,mode.aboard.at,mode.aboard.facing)}
   if(!globalThis.vantage)return
   if(q)vantage.frame({bars:q.bars!==false,lens:q.lens,light:q.light})
   if(mode.camera){const c=mode.camera,p=spot(c.at||[0,-8,3]);p[2]+=around.floor(p[0],p[1],1e4);vantage.roam({at:p,reach:c.reach??300,high:c.high??150});seated=-1}
@@ -378,6 +397,22 @@ const games=globalThis.games=(()=>{
   const [f,w]=o.axes?[o.axes[0],o.axes[1]]:[[...cast.frame.way(0,1),0],[...cast.frame.way(1,0),0]],p=o.p||o
   const up=o.axes?.[2]||[0,0,1],[x,y,z]=[0,1,2].map(i=>p[i]+(f[i]||0)*a+(w[i]||0)*r+up[i]*u);return [x,y,Math.max(around.floor(x,y,p[2])+.25,z)]
  }
+ // Behind something that is not the player: it goes round it as they look,
+ // and farther back when the thing has grown.
+ const chase=view=>()=>{
+  const o=cast?.whereIs(view.on,true);if(!o)return null
+  const p=(o.shown||o).p||o,k=o.grown||1,far=(view.distance??8)*k**.85,c=Math.cos(s.tilt),up=(view.at?.[2]??0)*k
+  const x=p[0]-Math.sin(s.yaw)*c*far,y=p[1]-Math.cos(s.yaw)*c*far;return [x,y,Math.max(around.floor(x,y,1e4)+.4,p[2]+up+Math.sin(s.tilt)*far)]
+ }
+ // `follows` turns the view with the thing, and tips it with the slope. Looking
+ // round still works, and comes back.
+ function ridden(dt){
+  const view=held()?.view,o=view?.follows&&view.on&&cast?.whereIs(view.on,true);if(!o?.axes)return
+  const f=o.axes[0],k=1-Math.exp(-3.2*dt)
+  s.yaw=bend(s.yaw+bend(Math.atan2(f[0],f[1])-s.yaw)*k)
+  s.tilt+=(-(view.tilt||0)*Math.PI/180-(view.follows==='turn'?0:.85*Math.asin(near(f[2],[-1,1])))-s.tilt)*k
+ }
+ const afar=view=>!!view&&(view.from==='seat'||!!view.on),lensOf=view=>view?.from==='seat'?seatOn(view.on,view.at):view?.on?chase(view):null
  // The camera goes round the seats of its game, and then flies free again.
  let seated=-1
  function reseat(){
@@ -499,6 +534,8 @@ const games=globalThis.games=(()=>{
   const off=bend(q.yaw-h.yaw),limit=(h.controls.turn||[0,0]).map(n=>n*Math.PI/180)
   return near(off+angle,limit)-off
  }
+ // What the player's own stick asks for, for a thing they play as.
+ let own=[0,0]
  function rein(q,input){
   const c=held()?.controls
   if(q===s)input=handled(input)
@@ -506,6 +543,7 @@ const games=globalThis.games=(()=>{
   if(q===s&&(held()&&run.asking||run&&!run.over&&globalThis.vantage?.opening||run?.mode?.camera))return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
   if(q!==s)return input
   input=ground(q,input)
+  own=[unit(input.side),unit(input.forward)]
   if(!c||c.roam)return input
   const helm=mine(steered())
   return {...input,side:c.side||helm?input.side:0,forward:c.forward||helm?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
@@ -537,6 +575,8 @@ const games=globalThis.games=(()=>{
   for(const a of controls()){
    const q=a.def.screen
    if(a.down&&q.again)touchOn(a)
+   // Letting go is news too, so a button can mean as long as it is held.
+   if(!a.down&&a.pressed){a.pressed=false;heard('release',cast.about(a,{value:a.kind,seconds:+(cast.clock-a.since).toFixed(2)}));cast?.settle();if(!run||run.over)return}
    if(q.form!=='stick'&&q.form!=='slider')continue
    // One that stays begins where its number does.
    const [lo,hi]=q.range||[-1,1],rest=q.form!=='slider'?0:q.stays&&q.sets&&q.rest==null?unit(2*(run.vars[q.sets]-lo)/(hi-lo||1)-1):q.rest||0,home=q.way==='up'?[0,rest]:[rest,0],was=a.set
@@ -562,6 +602,7 @@ const games=globalThis.games=(()=>{
  function touchOn(a){
   const now=cast.clock,q=a.def.screen;if(!run||run.over||run.asking||resting()||a.gone||now<(a.wait??-1))return false
   a.wait=now+(q.again??.12);globalThis.gameDisplay?.flash(a.id)
+  if(!a.pressed){a.pressed=true;a.since=now}
   const {ray,p}=reachOut();heard('act',cast.about(a,{value:a.kind,ray,at:p}));cast?.settle();return true
  }
  const hands={
@@ -594,10 +635,10 @@ const games=globalThis.games=(()=>{
   const h=held()
   if(q!==s||!h)return
   // Whoever looks from somewhere else stays put, whatever the wind does.
-  if(run.mode?.camera||h.view?.from==='seat'){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
+  if(run.mode?.camera||afar(h.view)){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
   else h.still=null
   if(h.view)film(q,h)
-  const locked=h.view?.tilt&&h.view.from!=='seat',t=!locked&&h.controls?.tilt
+  const locked=h.view?.tilt&&!afar(h.view),t=!locked&&h.controls?.tilt
   if(h.controls&&!locked&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
   // A field can't follow a ship. Whoever went aboard is free of it.
   if(aboard())h.sailed=true
@@ -614,7 +655,7 @@ const games=globalThis.games=(()=>{
  // body turns to where it walks instead.
  function film(q,{view}){
   if(!afoot())return
-  if(view.from==='seat')return
+  if(afar(view))return
   q.third=view.from!=='eyes'
   if(q.third)q.walkDistance=view.distance??(view.from==='above'?11:4)
   if(view.tilt)q.tilt=-view.tilt*Math.PI/180
@@ -724,8 +765,8 @@ const games=globalThis.games=(()=>{
    const view=run.own('view')||null
    if(hold.view&&!view){s.third=hold.camera.third;s.walkDistance=hold.camera.far}
    hold.view=view;hold.yaw=s.yaw;globalThis.vantage?.zoom?.(view?.lens)
-   if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
-   if(view?.from==='seat'&&view.tilt!==undefined&&!run.mode?.camera)s.tilt=-view.tilt*Math.PI/180
+   if(!run.mode?.camera&&globalThis.vantage)vantage.sit(lensOf(view))
+   if(afar(view)&&view.tilt!==undefined&&!run.mode?.camera)s.tilt=-view.tilt*Math.PI/180
   }
   offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump,walk:!hold?.controls||['side','forward','roam'].some(k=>hold.controls[k])})
  }
@@ -803,7 +844,8 @@ const games=globalThis.games=(()=>{
   if(run.mode?.camera&&!globalThis.vantage?.opening&&(code===keyList()[0]||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
   if(!penned()||!run.acts.length&&!controls().some(pressable)&&!offers.length)return false
-  const i=keyList().indexOf(code)
+  // Nobody jumps there, so the space bar is the first button.
+  const i=code==='Space'&&h.controls&&!allows('jump')?0:keyList().indexOf(code)
   // Held down, a button that may repeat does.
   if(offers[i]?.thing){if(!again){perform(i);down(offers[i]?.thing,()=>keyed.has(code));keyed.add(code)}return true}
   return i>=0&&i<Math.max(1,offers.length)&&(again||perform(i),true)
@@ -818,12 +860,19 @@ const games=globalThis.games=(()=>{
   }
   if(globalThis.vantage?.opening){if(pressed[0]||pressed[1])vantage.skip();return true}
   if(run.mode?.camera&&(pressed[2]||pressed[3])){reseat();return true}
-  const i=buttons().findIndex(b=>pressed[b])
+  const i=pressed[7]&&offers[0]?.thing?0:buttons().findIndex(b=>pressed[b])
   for(const a of cast?.actors||[])if(a.padKey!=null&&!btn[a.padKey]){a.down=false;a.padKey=null}
-  if(i>=0&&offers[i]){const a=offers[i].thing;perform(i);if(a&&!a.gone){a.down=true;a.padKey=buttons()[i]}pressed[buttons()[i]]=false}
+  if(i>=0&&offers[i]){const a=offers[i].thing;perform(i);const b=pressed[7]&&!i?7:buttons()[i];if(a&&!a.gone){a.down=true;a.padKey=b}pressed[b]=false}
   return false
  }
- const primary=()=>held()&&!run.asking&&offers.length?perform(0):false
+ // The mouse holds the first button down as long as it is pressed.
+ let clicked=false
+ globalThis.addEventListener?.('pointerup',()=>{clicked=false;for(const a of cast?.actors||[])if(a.still&&!a.still())a.down=a.still=null})
+ const primary=()=>{
+  if(!held()||run.asking||!offers.length)return false
+  const a=offers[0].thing,done=perform(0);if(a&&!a.gone){clicked=true;down(a,()=>clicked)}
+  return done
+ }
  // An open slope that climbs away from the player, looked for close by, so
  // that a field with ranks in it can be seen from its foot. `back` is how far
  // behind the start a camera hangs: a tree there would hide the whole game.
@@ -895,6 +944,8 @@ const games=globalThis.games=(()=>{
  const voices=new Map(),sea=[0,0,0,0,0]
  let motion=null
  const around={
+  // What carries besides the things of the game itself: cars and trucks.
+  carriers:()=>typeof buggy==='undefined'?[]:buggy.carriers?.()||[],
   // Some time later: the picture goes dark, and when it opens the sun stands
   // where it stood then and what the disaster left in the air is gone.
   cut(o,p,way){
@@ -902,8 +953,11 @@ const games=globalThis.games=(()=>{
    const go=()=>{if(!run)return;globalThis.forces?.calm();globalThis.shockwave?.clear();skyTime.set(Date.parse(o.cut),1,false,true);if(p&&!run.mode?.camera){move(...p);s.yaw=Math.atan2(way[0],way[1]);s.tilt=0}}
    globalThis.vantage?.dark?vantage.dark(go,o.title,o.text):go();return true
   },
+  board:embark,
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  // A sky that burns, or goes dark (sky-mood.js).
+  sky:(...o)=>globalThis.skyMood?.to(...o),
   dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
   // Fire in the town of the scene.
   burn:(share,over)=>globalThis.townsite?.burn(share,over),
@@ -934,8 +988,9 @@ const games=globalThis.games=(()=>{
   },
   event:o=>globalThis.happenings?.add({...o,by:run?.game.name||''}),
   depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
+  slide:(x,y)=>globalThis.slides?.active?slides.over(x,y):null,
   date:()=>globalThis.worldClimate&&typeof skyTime!=='undefined'?{utc:skyTime.utc,hour:worldClimate.calendar(s).hour}:null,
-  laws:()=>laws,blast:(p,size)=>globalThis.gameBlasts?.add(p,size),
+  laws:()=>laws,blast(p,size){const wet=laws?.world!=='none'&&around.depth(p[0],p[1])>2;globalThis.gameBlasts?.add(p,size,wet?around.sea(...p)[0]:undefined)},
   floor(x,y,z){
    // Without the land, things rest on a level at the height of the start.
    if(laws?.world==='none')return cast?.frame.o[2]-.95||0
@@ -1027,6 +1082,7 @@ const games=globalThis.games=(()=>{
    voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
   },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw,air:s.jump||0,fall:-(s.jv||0),low:(s.crouch||0)>.3}},
+  hand:()=>[...run?.asking||globalThis.vantage?.opening?[0,0]:own,s.yaw],
   rain(){const [x,y]=alpine.local(s);return globalThis.atmosphere?.rain?.(x,y)||0}
  }
  // Things that rules of the open world brought (directors.js). They rest,
@@ -1047,10 +1103,10 @@ const games=globalThis.games=(()=>{
  }
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
  // Lightning and rays, from one middle to the other, turned as they run.
- const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
+ const beamRows=()=>casts().flatMap(c=>(c.beams||[]).concat(c.ropes||[]).map(b=>{
   const from=b.a.gone?b.from:(b.a.shown||b.a).p,to=b.o.gone?b.to:(b.o.shown||b.o).p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
   const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
-  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((c.clock-b.born)*14)]}
+  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed?b.seed+Math.floor((c.clock-b.born)*14):0]}
  }))
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
@@ -1059,7 +1115,7 @@ const games=globalThis.games=(()=>{
   gap=Math.max(.3,Math.min(2,dt*1.5));if(!globalThis.effectStudio?.active)globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   dawn(dt)
-  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);wake()}}
+  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);ridden(dt);wake()}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   humming()
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
@@ -1095,7 +1151,7 @@ const games=globalThis.games=(()=>{
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
    // On a ship it leans with the deck (Slope in companions.h), and staggers.
    const {p,axes}=a.shown||a,deck=v=>Math.round(2048*Math.asin(near(v,[-.47,.47])))+1024
-   push({lean:a.holder?.def.aboard?-3-2048*deck(axes[0][2])-deck(axes[1][2]):0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),
+   push({lean:a.holder?.def.aboard?-3-2048*deck(axes[0][2])-deck(axes[1][2]):0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size*(a.grown||1),x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),
     phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
@@ -1119,8 +1175,23 @@ const games=globalThis.games=(()=>{
   return false
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
+ // What the lamps of a game's things light up, for camp.js: a street light, a
+ // ship's deck, a lantern in a hand.
+ function lights(x,y){
+  const list=[]
+  for(const c of casts())for(const a of c.actors){
+   if(a.gone||!a.def.lamps||a.lamps===0||Math.hypot(a.p[0]-x,a.p[1]-y)>400)continue
+   for(const q of a.def.lamps){const [u,v,z]=frames.world(a,q.slice(0,3).map(n=>n*(a.def.size||1)));if(Math.hypot(u-x,v-y)<70)list.push({x:u,y:v,z:z-1.67,light:q[3]*(a.lamps??1),still:true})}
+  }
+  return list
+ }
+ // Ropes of whatever is let down from its place on board.
+ const ropes=()=>casts().flatMap(c=>c.actors.filter(a=>a.hang>.3&&a.holder&&!a.gone).flatMap(a=>{
+  const {p,axes:[f,r]}=a.shown||a,b=afloat.box(a.def),l=a.hang/2
+  return [b.back*.8,b.front*.8].map(n=>({kind:{id:18},p:p.map((q,i)=>q+f[i]*n+(i===2?l+b.top*.5:0)),axes:[f,r],size:l+1,paint:0xb9a57c,style:0,more:[.03,.03,l,1,.1,0]}))
+ }))
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(ropes(),casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size?a.def.size*(a.grown||1):a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -1132,7 +1203,7 @@ const games=globalThis.games=(()=>{
  // Outlines for things.js: each actor is a ball, as a short upright column.
  // One that floats or is steered has the box of its hull instead.
  const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
-  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
+  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,rides:a.rest?.of,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
  const hullOf=a=>{const h=physicalBodies.hull(afloat.outline(a)),low=a.p[2]+a.body.box.keel;return {x:h.x,y:h.y,z:low,h:a.body.box.top-a.body.box.keel,r:a.def.aboard?a.body.W:Math.max(a.body.L,a.body.W),hull:h}}
  // ---- On board and at the helm ------------------------------------------------
  // Everything with floors of its own, for decks.js.
@@ -1221,7 +1292,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
+  else{globalThis.vantage?.clear();globalThis.skyMood?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
@@ -1243,7 +1314,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),real=Math.min(1,(now-then)/1000),dt=cast&&!run.over?cast.clock-ticked:real;then=now;ticked=cast?.clock??0
   veil()
   if(world()!==home)return stop()
-  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy()))){hold.left=true;stop();return notify('You left the game')}
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy())&&!held()?.view?.on)){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    told+=dt
    // Time spent behind a menu doesn't count as shown.
@@ -1491,5 +1562,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,keepLives,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {lights,offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,keepLives,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

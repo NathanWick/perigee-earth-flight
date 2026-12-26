@@ -1314,6 +1314,7 @@ const buggy=(()=>{
   const hull=hullOf(q,b),low=b.toppled?hull:hullOf(q,b,.12),hits=[],quick=travel/dt>3
   const bar=barOf(q,b,hull)
   for(const t of near.list){
+   if(!t.fixed&&timber.ridden?.(t)===q)continue
    const p=t.pose
    if(bar){
     const c=contacts.member(bar,p,timber.timberBounds,travel+.05)
@@ -1350,6 +1351,7 @@ const buggy=(()=>{
    if(c&&c.gap<=travel)hits.push({...c,rig:o})
   }
   for(const o of strangers(x,y,7+travel)){
+   if(o.rides&&o.rides===carts.get(b))continue
    const c=contacts.touch(hull,o,travel+.05)
    if(c&&c.gap<=travel)hits.push({...c,body:o})
   }
@@ -1444,10 +1446,28 @@ const buggy=(()=>{
    const hull=hullOf(q,q.rover,.12)
    if(!hull)continue
    list.push({rig:q,hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
-    velocity:[q.east,q.north],
+    velocity:[q.east,q.north],get carrier(){return cart(q)},
     strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
   }
   return list.concat(globalThis.routines?.bodies(u,v,r)||[])
+ }
+ // Each one as something that carries (frames.js): where it is, how it stands,
+ // and the height of its roof, bonnet or bed under a place on it. What comes to
+ // lie there goes along. One that lies on its side or is gone lets go.
+ const carts=new WeakMap();let known=[]
+ function cart(q){
+  const b=q.rover,spec=b&&!b.sub&&!b.toppled&&specs[b.kind],hull=spec&&hullOf(q,b);if(!hull)return null
+  let c=carts.get(b);if(!c)carts.set(b,c={id:-10,kind:'vehicle',def:{name:'Vehicle'},rover:b})
+  const unit=v=>{const l=Math.hypot(...v);return v.map(n=>n/l)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],base=b.z
+  const f=unit([hull.sin,hull.cos,b.pitch||0]),side=[hull.cos,-hull.sin,b.roll||0],k=dot(side,f),r=unit(side.map((n,i)=>n-k*f[i])),u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]]
+  c.gone=false;c.p=[hull.x,hull.y,base+(hull.bottom(0,0)-base-spec.low)];c.axes=[f,r,u];c.v=[q.east||0,q.north||0,0]
+  c.top=(a,l)=>hull.top(a,l)-c.p[2]-(b.pitch||0)*a-(b.roll||0)*l
+  c.body={box:{front:hull.length,back:-hull.length,left:-hull.width,right:hull.width,keel:spec.low,top:spec.high},L:hull.length,W:hull.width,yaw:Math.atan2(f[1],f[0]),pitch:Math.asin(f[2]),roll:Math.asin(r[2]),spin:-(b.yawRate||0)}
+  return c
+ }
+ function carriers(){
+  for(const c of known)c.gone=true
+  return known=others(null).map(cart).filter(Boolean)
  }
  // Places to sit or to put a camera, on the body as it stands now. Metres
  // come from the shape itself, so a dent or a roll moves them too.
@@ -1456,11 +1476,11 @@ const buggy=(()=>{
   if(!o.car&&(!q?.rover||q!==s&&!others(null).includes(q)))return []
   const hull=o.car?routines.hull(q):hullOf(q)
   if(!hull)return []
-  const {sin:u,cos:v}=hull,yaw=Math.atan2(u,v)
+  const {sin:u,cos:v}=hull,yaw=Math.atan2(u,v),c=!o.car&&cart(q)
   Object.assign(o,{x:hull.x,y:hull.y,z:o.car?q.z:q.rover.z,r:2.2})
   return [['Roof',-.08,.8],['Hood',.68,.42],['Back',-.82,.9]].map(([name,f,lens])=>{
    const a=f*hull.length
-   return {name,lens,yaw,at:[hull.x+a*u,hull.y+a*v,hull.top(a,0)]}
+   return {name,lens,yaw,at:c?frames.world(c,[a,0,c.top(a,0)]):[hull.x+a*u,hull.y+a*v,hull.top(a,0)]}
   })
  }
  // Four ways to go over: tripping sideways on a step, a side slope past the
@@ -1845,7 +1865,7 @@ const buggy=(()=>{
    const driven=b.heading
    let yaw
    // Timber resting on the roof wakes as the vehicle leaves with it.
-   if(q.v>.05&&!(b.jolt>0)){b.jolt=12;fieldcraft.unseat?.(hullOf(q))}
+   if(q.v>.05&&!(b.jolt>0)){b.jolt=12;fieldcraft.unseat?.(hullOf(q),q,cart(q))}
    b.jolt--
    b.heading=heading
    ;[dx,dy,yaw]=collide(q,b,dx,dy,dt)
@@ -1945,5 +1965,5 @@ const buggy=(()=>{
   }
   return list
  }
- return {standing,loose,aimed,pierce,limits,trunkHold,specs,bodies,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,cars,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
+ return {standing,loose,aimed,pierce,limits,trunkHold,specs,bodies,carriers,seats,sight,posts,hull:hullOf,toggle,drive,nearby,board,cars,coast,displayFleet,snapshot,validate,restore,label,pose,setGrapple,plow,guide,levelCard,levelPad,levelKey,matchGround,nudgeHeight}
 })()

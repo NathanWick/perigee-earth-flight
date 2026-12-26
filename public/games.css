@@ -61,7 +61,7 @@ body.game-talk .gameActs,body:has(:is(#padWheel:not([hidden]),dialog[open])) #ga
 /* The world's own screen steps aside. What the player opens, warnings and the
    touch controls stay. A game can keep the map, the tools or the readouts. */
 body.game-bare:not(.game-readouts) #hud>:not(#belt,#miniMap,#fieldCompass,#padWheel,#wheelShield,#wheelHold,#incoming,#fieldPhone,#touch,#walkControls,#note),
-body.game-bare:not(.game-readouts) :is(#eventStrip,#lessonCard,#tableActions,#toolBadge){visibility:hidden}
+body.game-bare:not(.game-readouts) :is(#eventStrip,#eventLive,#lessonCard,#tableActions,#toolBadge){visibility:hidden}
 body.game-bare:not(.game-map) :is(#miniMap,#fieldCompass,#compass){visibility:hidden}
 body.game-bare:not(.game-tools) :is(#belt,#handTool,#useItem){visibility:hidden}
 body.game-bare #controlDock #note{visibility:visible}

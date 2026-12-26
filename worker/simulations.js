@@ -32,12 +32,14 @@ async function store(db,schema,own,now){
   // One batch: all of it is stored or none.
   await db.batch([q('DELETE FROM simulation_parts WHERE simulation_id=?',id),
    q('INSERT INTO simulations(id,changed,name,event,date,year,place,lat,lon,built,data) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET changed=excluded.changed,name=excluded.name,event=excluded.event,date=excluded.date,year=excluded.year,place=excluded.place,lat=excluded.lat,lon=excluded.lon,built=excluded.built,data=excluded.data',
-    id,now,g.name,e.name,e.date,Number(/^-?\d+/.exec(e.date)[0]),e.place,...e.at,mark,JSON.stringify(g)),
+    id,now,g.name,e.name,e.date,yearOf(e),e.place,...e.at,mark,JSON.stringify(g)),
    ...parts(g).map(p=>q('INSERT INTO simulation_parts(simulation_id,kind,id,place,name,data) VALUES(?,?,?,?,?,?)',id,p.kind,p.id,p.place,p.name,JSON.stringify(p.data)))])
  }
  // A file that is gone takes its rows along.
  for(const id of stored.keys())if(!Object.hasOwn(own,id))await db.batch([db.prepare('DELETE FROM simulation_parts WHERE simulation_id=?').bind(id),db.prepare('DELETE FROM simulations WHERE id=?').bind(id)])
 }
+// `ago` counts back from the date, for what no calendar reaches.
+const yearOf=e=>Number(/^-?\d+/.exec(e.date)[0])-(e.ago||0)
 let ready
 export const forget=()=>{ready=undefined}
 export async function simulations(req,env,schema,own,now=Date.now()){
@@ -50,8 +52,8 @@ export async function simulations(req,env,schema,own,now=Date.now()){
  ready??=store(db,schema,own,now)
  try{await ready}catch(e){ready=undefined;throw e}
  const all=async(q,...v)=>(await db.prepare(q).bind(...v).run()).results
- const show=r=>({id:r.id,name:r.name,event:r.event,date:r.date,place:r.place,at:[r.lat,r.lon],open:url.origin+'/simulations/'+r.id})
- const columns='id,name,event,date,place,lat,lon',part=r=>({simulation:r.simulation_id,kind:r.kind,id:r.id,name:r.name,...JSON.parse(r.data)})
+ const show=r=>({id:r.id,name:r.name,event:r.event,date:r.year<-271000?null:r.date,year:r.year,place:r.place,at:[r.lat,r.lon],open:url.origin+'/simulations/'+r.id})
+ const columns='id,name,event,date,year,place,lat,lon',part=r=>({simulation:r.simulation_id,kind:r.kind,id:r.id,name:r.name,...JSON.parse(r.data)})
  if(!id){
   const roles=await all("SELECT simulation_id,id,name,data FROM simulation_parts WHERE kind='role' ORDER BY simulation_id,place LIMIT 1000")
   return reply({simulations:(await all('SELECT '+columns+' FROM simulations ORDER BY year,id LIMIT 200')).map(r=>({...show(r),
@@ -70,9 +72,9 @@ export async function simulations(req,env,schema,own,now=Date.now()){
 }
 // The page. It is written from the same files, so it opens without a database.
 export function simulationsPage(page,own){
- const list=Object.entries(own).map(([id,text])=>[id,file(text)]).sort((a,b)=>a[1].event.date<b[1].event.date?-1:1)
+ const list=Object.entries(own).map(([id,text])=>[id,file(text)]).sort((a,b)=>yearOf(a[1].event)-yearOf(b[1].event)||(a[1].event.date<b[1].event.date?-1:1))
  // The day it was there, by the sun: in Japan it can be tomorrow already.
- const day=e=>new Date(Date.parse(e.date)+e.at[1]*24e4).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+ const day=e=>e.ago?e.when:new Date(Date.parse(e.date)+e.at[1]*24e4).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
  return page.replace('<!--simulations-->',()=>list.map(([id,g])=>`<article class="sim" id="${escape(id)}">
  <img src="./simulations/${escape(id)}.webp" alt="${escape(g.event.name)}, as it looks in the simulation" width="1600" height="900">
  <div class="words">

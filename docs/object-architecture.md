@@ -131,13 +131,17 @@ Keep the words that exist. When one of these gets a direction that it lacks, it 
 | Is held or inside | `holder`, `held`, `holds`, `berths` | Goes along, and is let go when the holder ends |
 | Belongs to | `by`, `purse`, `home` | Credit, goods, where it returns to |
 | Is on the side of | `team`, `tags`, `group` | Who is a friend, who is prey |
-| Moves in the frame of | `rest` (`public/frames.js`): `{of, at, turn, level}`. Engine: `adrift.h`, `m.metroLoad` | Its place is worked out from another's |
+| Moves in the frame of | `rest` (`public/frames.js`): `{of, at, turn, level}`. Engine: `source/frames.h`, used by `adrift.h` and `metro.h` | Its place is worked out from another's |
 
 Never use one for another. A stolen crate changes `holder`, not `team`. A sailor on deck is in the ship's frame and doesn't belong to it.
 
 *Live:* one rule in `public/frames.js`, "this sits on or in that, so it moves with it". Read and written by players on a deck, whoever steers, animals and cargo aboard, what a hand or a back carries, things on the screen, and anything loose that comes to lie on something with floors (`aboard`). The carrier may be a ship, a cart, a lift or a creature, and may be carried itself. `frames.rest` ties, `frames.follow` places, `frames.lie` and `frames.take` are for what lies there loosely, `frames.free` lets go and keeps the speed. Don't work out a place from another's place and axes anywhere else in new code.
 
-*Partly:* whole buildings that were carried off keep a shift of their own in the engine (`source/adrift.h`, `source/metro.h`), seats of vehicles, Titans and animals come from their own bodies through `things.seats`, and a vehicle's load bed carries nothing loose yet. They move over one at a time, and the code each has now goes away with the move. None may be left behind (Nathan, 2026-12-26).
+Cars and trucks carry by it too: `buggy.carriers()` describes each as a carrier with a place, axes and `top(forward, right)`, the height of its bed, bonnet or roof. Anything else outside a game that should carry does the same and joins `carriers` in `around` (games.js). Seats on vehicles, ships and Titans are places in the same frames.
+
+Whole buildings that were carried off follow it in the engine: `source/frames.h` holds the lookup by place, the step into the body's own frame and the questions for a floor and a roof, once for houses made of members (`adrift.h`) and for buildings and things of the city (`metro.h`). They keep a shift without a turn, because the beam holds them upright. The frame is worked out once per building. Measured on 30 houses: 0.87 microseconds a question, before and after.
+
+Loose things of the open world ride on a vehicle as well. Stones, food and tools (`ride` in field-items.js) use `frames.under(carriers, place)`, the carrier under a place, and `frames.lug`, one moment of a loose thing on it: it goes along, slides when the vehicle brakes or turns harder than it grips, stops at a cab and leaves over the edge. Logs keep their own solver (timber-physics.js) and ask `frames.pace` how fast the bed moves under them. A thing that is thrown lands on a bed as on any floor (cargo.js). What rides is saved by its place in the world, as before, and is found on the vehicle again.
 
 ## Exchanges
 

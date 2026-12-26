@@ -123,9 +123,19 @@ const createNarrator=(plan,cast)=>{
    if(!ship)refuse('nothing to go aboard')
    return out
   }
+  // Free on the deck of something, at places of it: right, ahead and up.
+  if(q.on){
+   const of=cast.actors().find(o=>!o.gone&&o.tags.includes(q.on));if(!of)refuse('nothing to stand on')
+   for(let i=0;of&&i<Math.min(n,40);i++){
+    const [dx,dy,dz=0]=steps[i]||[0,0],def=cast.kinds[q.kind],at=[a+dy,r+dx,u+dz+(def.hover||(def.r??.5)*(def.rests??1))],o=piece(q,frames.world(of,at),null,0)
+    if(!o)break
+    o.rest={of,at,loose:true,way:frames.course(of)};o.axes=frames.pose(of).axes.map((_,j)=>j===2?[0,0,1]:o.axes[j]);out.push(actor(o))
+   }
+   return out
+  }
   for(let i=0;i<Math.min(n,40);i++){
    const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
-   const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
+   const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,(q.level?centre[2]:world.floor(x,y,centre[2]+50))+u+dz+(cast.kinds[q.kind].hover||0)]
    if(q.name&&!i)cast.places.set(q.name,p)
    const o=piece(q,p,null,u+dz)
    if(o)out.push(actor(o))
@@ -152,6 +162,7 @@ const createNarrator=(plan,cast)=>{
   const o=piece(row,p);if(!o)return false
   aim.list.push(actor(o));announce(o,{again});return true
  }
+ const passed=(p,centre,row)=>{const d=[p[0]-centre[0],p[1]-centre[1]],l=Math.hypot(...d);if(l<Math.max(12,span(row)[0]*.6))return false;const [e,n]=frame.a,on=Math.atan2(d[0]*n-d[1]*e,d[0]*e+d[1]*n)*180/Math.PI,mid=(row.arc[0]+row.arc[1])/2,half=Math.abs(row.arc[1]-row.arc[0])/2;return Math.abs(((on-mid+540)%360+360)%360-180)>Math.min(170,half+60)}
  // Opportunity: whoever is lost is replaced after a while. Whoever was left
  // far behind is let go, and somebody new turns up nearer by.
  function mind(){
@@ -169,6 +180,8 @@ const createNarrator=(plan,cast)=>{
    aim.list=aim.list.filter(o=>{
     if(!o.here()){aim.due.push(now+value(row.after??10));o.leave();return false}
     const p=o.at()
+    // Of an arc only that side counts: what was passed makes room.
+    if(row.arc&&passed(p,centre,row)&&!world.seen?.(p[0],p[1])){aim.due.push(now);o.leave();return false}
     if(Math.hypot(p[0]-centre[0],p[1]-centre[1])<far||world.seen?.(p[0],p[1]))return true
     o.leave();return false
    })
@@ -184,6 +197,8 @@ const createNarrator=(plan,cast)=>{
   for(const q of posts)if(q.row.at||q.row.near){const [e,n]=frame.way(...q.row.at||[0,0]),o=middle(q.row,frame.o),x=o[0]+e,y=o[1]+n;q.p=[x,y,world.floor(x,y,1e4)];cast.places.set(q.row.name,q.p)}
   self.p=[...you.p]
   if(plan.setup?.start)lay('start')
+  // Whoever plays as something is there now.
+  cast.follow?.()
   const turn=roll()*Math.PI*2
   aims.forEach((aim,k)=>{const n=amount(aim.row);for(let i=0;i<n;i++)fill(aim,turn+k*.7+2*Math.PI*i/n,false)})
  }
@@ -217,6 +232,7 @@ const narration=(game,mode)=>{
 //  fits(x,y,z,r)    whether something may be put down there (optional)
 //  depth(x,y), date()  water there, and {utc,hour} of the world (optional)
 //  view()           where the player looks: {eye,way,cos,clear(a,b)} (optional)
+//  hand()           the player's own stick and the way they look: [right, ahead, yaw] (optional)
 //  face(p)          turns the player's view to a place (optional)
 //  rain()           how hard it rains, 0 to 1; it drowns footsteps (optional)
 //  sound(name,p)    a sound from there, by the names in game-check.js (optional)
@@ -236,7 +252,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Where the game was laid out: its middle, and which way is ahead.
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
- let value=n=>n,hears=new Set(),soaked=0
+ let value=n=>n,hears=new Set(),soaked=0,smothered=0
  let touching=new Map(),dealt=new Map(),clock=0,lag=0,gazed=0,ids=plan.first||0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
  // The same seed plays the same way, so a test or a replay can repeat it.
  const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
@@ -262,6 +278,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
   if(def.nature||def.wants)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
+  // What floats begins on the water, not on the bed far below it.
+  const deep=def.floats!==undefined&&world.depth?.(a.p[0],a.p[1])||0
+  if(deep>1){const top=world.floor(a.p[0],a.p[1],1e4)+deep;if(a.p[2]<top){a.p[2]=top;a.old=[...a.p]}}
   // Two that arrive at one place take places side by side.
   if(globalThis.elbowRoom&&!def.fixed&&standsApart(a)){
    const [x,y,z]=a.p,at=elbowRoom.clear(x,y,z,girth(def,a.r),actors.filter(o=>standsApart(o)&&!passes(a,o)&&!passes(o,a)).map(stander),(u,v)=>!world.fits||world.fits(u,v,world.floor(u,v,z+1),a.r))
@@ -287,7 +306,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
-  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||(def.wants?[{go:'about'}]:null),asleep:false,aloft:false})
+  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:(def.r??.5)*(a.grown||1),kg:heft(def)*(a.grown||1)**3,body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||(def.wants?[{go:'about'}]:null),asleep:false,aloft:false})
   a.drives=a.wants=a.senses=undefined
   if(def.nature||def.wants)enliven(a);else a.skills=a.wits=undefined
   a.packages=a.voice=undefined
@@ -297,16 +316,25 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // What a storm made of a thing that stood fast lies on the ground.
   if(def.fixed){a.v=[0,0,0];a.w=[0,0,0];if(torn)a.p[2]=world.floor(a.p[0],a.p[1],a.p[2])+(def.hover||0)}
  }
+ // One thing may be larger or smaller than its kind, and get there bit by bit.
+ function grow(a,dt){
+  const now=a.grown||1,to=a.growing;if(!to)return
+  a.grown=Math.abs(to/now-1)<.002?to:now+(to-now)*(1-Math.exp(-3*dt));if(a.grown===to)a.growing=null
+  a.r=(a.def.r??.5)*a.grown;a.kg=heft(a.def)*a.grown**3;a.asleep=false
+ }
  // The player takes part like everyone else, but moves by the real world.
  const you={id:0,kind:'player',def:{name:'You',group:'person',...scene.player},tags:['player',...scene.player?.tags||[]],team:scene.player?.team??'home',by:'player',hp:scene.player?.hp??Infinity,life:1,effects:effects.of(scene.player?.effects),
   p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  // Somebody who only watches has no body: nothing meets, sees or harms them.
  if(plan.unseen)you.holder={def:{}}
+ const steerable=Object.values(kinds).some(d=>d.mind?.some(r=>r.steer==='player')),body=()=>actors.find(a=>!a.gone&&a.def.mind?.some(r=>r.steer==='player')),bounded=steerable&&!Object.values(kinds).some(d=>d.coasts||d.hangs)
  function follow(){
   const q=world.player();if(!q)return
   // Who comes down from a jump or a ledge lands with a thump.
   you.air=q.air||0;if(you.air>.02)you.fell=Math.max(you.fell||0,q.fall||0);else{if(you.fell>2)din(q.p,4*you.fell,you);you.fell=0}
   you.p=q.p;you.v=q.v;you.yaw=q.yaw;you.low=!!q.low
+  // Who plays as something else is where that is.
+  if(steerable){const a=body();if(a){you.p=[...a.p];you.v=[...a.v]}}
  }
 
  // ---- Facts -------------------------------------------------------------
@@ -367,9 +395,22 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
  function take(o,a,want){
-  if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
+  if(!o||!a||o.gone||a.gone||o.holder||a.def.screen||o.def.screen||!a.def.whirls&&(a.held.length>=(a.def.holds||0)||o.def.carried!==true))return false
   if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
+  if(a.def.whirls){if(o===a||o.held.includes(a))return false;while(a.held.length>=(a.def.holds||12))fling(a);o.caught=clock;o.from3=o.p.map((q,i)=>q-a.p[i]);o.aloft=false}
   o.holder=a;a.held.push(o);o.ends=Infinity;o.slid=o.slidOld=o.slip=o.nook=undefined;o.lies=o.scramble=0;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
+ }
+ // What a whirl holds goes round in it, each at its own height and pace, from
+ // where it was caught. When there is no more room the first is thrown out.
+ function whirl(o,a){
+  const w=a.def.whirls,k=a.grown||1,u=(o.id*.618)%1,far=k*(w.wide??3)*(.45+.75*u),high=k*((w.high??6)*(.08+.8*((o.id*.382)%1))+.25*Math.sin(clock*1.7+o.id))-a.r*(a.def.rests??1)
+  const t=o.id*2.4-clock*(w.pace??9)*k/far,to=[far*Math.cos(t),far*Math.sin(t),high+.6*o.r],q=1-Math.exp(-2.2*(clock-o.caught))
+  o.old=o.p;o.p=a.p.map((n,i)=>n+o.from3[i]*(1-q)+to[i]*q);o.w=[.9,1.4,2].map((n,i)=>n*((o.id>>i&1)*2-1)*(1+u));turnBody(o,STEP)
+ }
+ function fling(a){
+  const o=a.held.shift();if(!o)return
+  const d=[o.p[0]-a.p[0],o.p[1]-a.p[1]],l=Math.hypot(...d)||1,go=4+3*Math.sqrt(a.grown||1)
+  o.holder=null;o.flung=true;o.v=[a.v[0]+(d[0]-d[1])/l*go,a.v[1]+(d[1]+d[0])/l*go,go];o.shy=[a.id,Infinity];o.ends=o.age+20
  }
  // A ship lets go of what it holds in front of its bow, not through its floor.
  function ashore(a,o,i){
@@ -397,8 +438,19 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(!a.berths||a.berthsOf!==a.def){a.berthsOf=a.def;a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]}
   const q=berthOf(o,a)
   const [x,y]=o.slid||[0,0],[x0,y0]=o.slidOld||[x,y]
-  frames.follow(frames.rest(o,a,[q[0]+x0+(x-x0)*part,q[1]+y0+(y-y0)*part,q[2]+foot(o)],q[3]||0));o.v=[0,0,0]
+  frames.follow(frames.rest(o,a,[q[0]+x0+(x-x0)*part,q[1]+y0+(y-y0)*part,q[2]+foot(o)-(o.hang||0)],q[3]||0));o.v=[0,0,0]
   o.want=o.lies>clock||!(o.scramble>.02)&&o.id%3===0?'rest':'stand'
+ }
+ function winch(o,a){
+  const w=o.winch,d=w.to-(o.hang||0),go=w.speed*STEP
+  o.hang=(o.hang||0)+Math.max(-go,Math.min(go,d))
+  if(o.hang<.01&&w.to<=0)o.hang=0
+  if(Math.abs(d)<=go){o.winch=null;tell('arrived',fact(o,a,{value:'lower'}));return}
+  if(d>0&&o.def.floats!==undefined&&world.sea){
+   const q=world.sea(...o.p);if(!(q[1]>.05)||o.p[2]+afloat.box(o.def).keel+Math.min(20,afloat.draft(o.def,burden(o)))>q[0])return
+   a.held.splice(a.held.indexOf(o),1);Object.assign(o,{holder:null,winch:null,hang:0,v:frames.pace(a,o.p),shy:[a.id,clock+30],asleep:false,body:undefined,rest:undefined})
+   tell('launched',fact(o,a))
+  }
  }
  // On board at a place of its own, or in the hands or on the back of a holder.
  function along(o,a){
@@ -463,17 +515,21 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // caught in it and wait for its end. Its reach counts once it has begun.
  const called=()=>actors.filter(a=>a.force&&!a.gone)
  function strike(o,p,by,value){
-  const force=world.strike?.({...o,...Object.fromEntries(['power','life','harm','push'].filter(k=>k in o).map(k=>[k,value(o[k])]))},p)
+  const force=world.strike?.({...o,...Object.fromEntries(['power','life','harm','push','wide'].filter(k=>k in o).map(k=>[k,value(o[k])]))},p)
   if(!force)return refuse('no force')
   const def={name:o.strike[0].toUpperCase()+o.strike.slice(1),group:'force',damage:value(o.harm??0),solid:false,bound:false,tags:o.name?[o.name]:[]}
   const a={id:++ids,kind:o.strike,def,tags:[o.strike,...def.tags],team:'',by:by||'',hp:Infinity,life:1,p:[p[0],p[1],p[2]??world.floor(p[0],p[1],1e4)],v:[0,0,0],axes:heading(0),w:[0,0,0],
    r:.01,kg:1,age:0,ends:Infinity,depth:0,from:null,held:[],holder:null,gone:false,lift:0,home:[...p],mind:null,purse:makings.holder({}),seed:0,force,push:value(o.push??0)}
   a.old=[...a.p]
+  if(o.follows){a.leader=()=>whereIs(o.follows);a.ask=()=>({wide:value(o.wide??1)*(actors.find(q=>!q.gone&&q.tags.includes(o.follows))?.grown||1),power:value(o.power??3)})}
   for(const k of a.tags)places.set(k,a.p)
   actors.push(a)
  }
  function blow(a,dt){
   const {force}=a;force.step?.(dt)
+  // One that follows somebody is wherever they are, and as wide and strong as
+  // the game says at this moment. It ends with them.
+  if(a.leader){const to=a.leader();if(!to)return end(a,a.by,'time');force.lead?.(to[0],to[1],a.ask())}
   a.old=[...a.p]
   if(force.over)return end(a,a.by,'over')
   const [x,y]=force.at;if(x!==a.p[0]||y!==a.p[1]){a.p[0]=x;a.p[1]=y;a.p[2]=world.floor(x,y,a.p[2]+50)}
@@ -495,8 +551,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(let i=0;i<(o.steep?40:12);i++){
    // `arc` is part of the ring, in degrees to the right of ahead.
    const a=o.arc?bearing(between(o.arc)):Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
-   p=[x,y,z+between(o.up)]
+   p=[x,y,(o.level?centre[2]:z)+between(o.up)]
+   if(o.level&&p[2]<z+4)p[2]=z+4+roll()*8
    if(!o.up&&world.fits&&!world.fits(x,y,z,def.r??.5))continue
+   // Whoever plays as a thing can't leave the field, so nothing is put outside.
+   if(bounded&&field?.radius&&Math.hypot(...frame.of([x,y]))>field.radius)continue
    // `steep` asks for a way there that can be walked: so much up or down a metre.
    const lean=o.steep?Math.abs(z-world.floor(centre[0],centre[1],centre[2]+.5))/(d||1):0
    if(!best||lean<flat){best=p;flat=lean}
@@ -539,14 +598,26 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    make(o.spawn,{p,v:vel,depth,from,team,by,home:at})
   }
  }
+ const those=(name,f)=>name==='who'||name==='what'?[f.actors?.[name]].filter(a=>a&&!a.gone):actors.filter(a=>!a.gone&&a.tags.includes(name))
  const doing={
   // Something is heard from here, however it came about: a bone that cracks.
   noise(o,f,value){const {who,what}=f.actors||{},at=spot(o.noise,f,who,what),by=o.noise==='what'?what:o.noise==='player'?you:who;if(at)din(at,value(o.loud??20),by||you)},
+  // Larger or smaller than its kind: `to` a size, or `by` so many times.
+  hook(o,f){for(const a of o.hook==='who'?[f.actors?.who]:actors.filter(a=>!a.gone&&a.tags.includes(o.hook)))if(a?.def.hangs)hook(a,o.to)},
+  unhook(o,f){for(const a of o.unhook==='who'?[f.actors?.who]:actors.filter(a=>!a.gone&&a.tags.includes(o.unhook)))if(a?.rope)castOff(a)},
+  grow(o,f,value){const {who,what}=f.actors||{};for(const a of o.grow==='who'?[who]:o.grow==='what'?[what]:actors.filter(a=>a.tags.includes(o.grow)))if(a&&!a.gone&&!a.guest&&!a.def.screen&&!a.force)a.growing=Math.max(.02,Math.min(60,o.to!==undefined?value(o.to):(a.growing||a.grown||1)*value(o.by??1)))},
   setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
   spawn:(o,f,value)=>spawn(o,f,value),
   harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by,f.actors?.[o.harm==='who'?'what':'who']),
   remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
-  take:(o,f,value)=>take(f.actors?.[o.take],f.actors?.[o.for||'who'],o.berth===undefined?undefined:value(o.berth)),
+  // The player, onto the floor of something.
+  board(o){const a=those(o.board)[0];if(a)world.board?.(a,o.at||[0,0,0],o.facing);else refuse('nothing to go aboard')},
+  // A hole below the waterline of whatever floats (flooding.js).
+  leak(o,f,value){for(const a of those(o.leak,f))if(a.body&&!afloat.leak(a,{at:o.at,size:value(o.size??1),long:o.long||0}))refuse('nothing to flood')},
+  // On ropes, from its place on board, so many metres down, or up again. One
+  // that floats is let go when the water carries it.
+  lower(o,f,value){for(const a of those(o.lower,f))if(a.holder?.def.aboard)a.winch={to:(a.hang||0)+value(o.by??60),speed:value(o.speed??.6)}},
+  take:(o,f,value)=>take(f.actors?.[o.take],!o.for||o.for==='who'||o.for==='what'?f.actors?.[o.for||'who']:those(o.for,f)[0],o.berth===undefined?undefined:value(o.berth)),
   drop(o,f){for(const a of ['who','what'].includes(o.drop)?[f.actors?.[o.drop]]:actors.filter(a=>!a.gone&&a.tags.includes(o.drop)))if(a)release(a)},
   deliver(o,f){
    const a=f.actors?.[o.deliver],to=f.actors?.what
@@ -607,6 +678,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
+  // A colour over the whole sky, and how much light comes through.
+  sky(o,f,value){
+   const go=()=>{
+    const a=o.from*Math.PI/180,side=o.from===undefined?null:frame.way(Math.sin(a),Math.cos(a)).slice(0,2)
+    world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2),side)
+   }
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   // Fire goes through the fallen houses of the scene's town.
   burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Something that is already there turns up somewhere else. `hidden` never
@@ -658,6 +737,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
   // The same course again starts from its first point.
   if(to.mind)a.trip=null
+  if(to.lit!==undefined)a.lamps=to.lit
   if(to.effects){a.effects=effects.over(a.effects,to.effects);a.asleep=false}
   if(to.learn)learn(a,to.learn)
   if(to.forget)forget(a,to.forget)
@@ -872,6 +952,26 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
 
+ // Who stands in snow or mud that runs, deep and fast enough to take them.
+ function smother(){
+  for(const a of [you,...actors]){
+   if(a.gone||a.force||a.holder||a.def.fixed)continue
+   const [deep=0,u=0,v=0]=world.slide(a.p[0],a.p[1])||[],fast=Math.hypot(u,v),in_=deep>.45&&fast>3&&(a.air||0)<.4
+   if(in_&&!a.swept)tell('swept',fact(a,null,{speed:+fast.toFixed(1),depth:+deep.toFixed(1)}))
+   a.swept=in_
+  }
+ }
+ // What a game wants to know all the time: how fast a thing is, or how far it
+ // is from another, edge to edge. An avalanche begins where its snow does.
+ function measure(what){
+  if(what[1]==='ground'){const a=what[0]==='player'?you:actors.find(a=>!a.gone&&a.tags.includes(what[0]));return a?Math.max(0,a.p[2]-a.r-world.floor(a.p[0],a.p[1],a.p[2])):9999}
+  const [one,other]=[what].flat().map(k=>k==='player'?you:actors.find(a=>!a.gone&&a.tags.includes(k)))
+  if(!Array.isArray(what))return one?size(one.v):0
+  if(!one||!other)return 9999
+  if(other.force?.near)return Math.min(999,other.force.near(one.p[0],one.p[1]))
+  return Math.min(9999,Math.max(0,size(one.p.map((q,i)=>q-other.p[i]))-one.r-other.r))
+ }
+
  // ---- Minds ---------------------------------------------------------------
  // Rows are tried from the top. The first that has something to go to wins.
  function nearest(a,want){
@@ -920,18 +1020,53 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // `to:'place'` the control is a map of the field, from its left edge to its
  // right one. It never leaves the field.
  function steered(a,row,dt){
-  const c=control(row.steer);if(!c)return false
-  const most=value(row.speed??a.def.speed??3),[right,ahead]=frame.of(a.p),w=field?.width?field.width/2-a.r:Infinity
+  const own=row.steer==='player'&&world.hand?.(),c=own?{set:own}:control(row.steer);if(!c)return false
+  // What coasts is only steered: the slope moves it.
+  if(a.def.coasts||a.def.hangs){a.hand=c.set;a.want='steer';return true}
+  const most=value(row.speed??a.def.speed??3)*(own?Math.sqrt(a.grown||1):1),[right,ahead]=frame.of(a.p),w=field?.width?field.width/2-a.r:Infinity
   let x=c.set[0]*most,y=c.set[1]*most
+  // The player's own stick goes by where they look, and not by the field.
+  if(own){const [e,n]=[Math.cos(own[2])*x+Math.sin(own[2])*y,Math.cos(own[2])*y-Math.sin(own[2])*x];[x,y]=frame.of([frame.o[0]+e,frame.o[1]+n])}
   if(row.to==='place'){const gap=c.set[c.def.screen.way==='up'?1:0]*w-right;x=Math.max(-most,Math.min(most,gap/dt));y=0}
   if(field?.width){
    x=Math.max(Math.min(0,(-w-right)/dt),Math.min(Math.max(0,(w-right)/dt),x))
    y=Math.max(Math.min(0,(-(field.behind||0)-ahead)/dt),Math.min(Math.max(0,(field.ahead-ahead)/dt),y))
-  }else if(field?.radius){const [e,n]=[right+x*dt,ahead+y*dt],l=Math.hypot(e,n);if(l>field.radius&&l>Math.hypot(right,ahead))x=y=0}
+  }else if(field?.radius){const [e,n]=[right+x*dt,ahead+y*dt],l=Math.hypot(e,n);if(l>field.radius&&l>Math.hypot(right,ahead)){
+   // The player glides along the edge. A thing on a slider stops there.
+   const out=own?(x*right+y*ahead)/(Math.hypot(right,ahead)**2||1):0;x=own?x-out*right:0;y=own?y-out*ahead:0
+  }}
   const v=frame.way(x,y),go=Math.hypot(x,y);a.want='steer'
   if(afoot(a)){if(go>.05){a.aim=Math.atan2(v[1],v[0]);a.haste=go}return true}
+  // `turn` is how fast it can change its way, in metres a second each second.
+  if(own&&a.def.turn){const d=[v[0]-a.v[0],v[1]-a.v[1]],k=Math.min(1,a.def.turn*dt/(Math.hypot(...d)||1));a.v[0]+=d[0]*k;a.v[1]+=d[1]*k;return true}
   a.v[0]=v[0];a.v[1]=v[1]
   return true
+ }
+ // `steps`: it goes the way the one it follows has gone, up the stair and round
+ // the corner, and never straight at a wall between them. Whoever is followed
+ // leaves a mark every .7 m, on the deck it stood on, so the way sails along.
+ const PACE=.7
+ function footprints(o){
+  const w=o.prints??={first:0,marks:[]},at=m=>m.of&&!m.of.gone?frames.world(m.of,m.at):m.at,last=w.marks.at(-1)
+  if(w.at!==clock){
+   w.at=clock
+   if(!last||size(at(last).map((n,i)=>n-o.p[i]))>PACE){
+    footing(o,o.p[0],o.p[1],o.p[2],-1e9);w.marks.push(deck?{of:deck,at:frames.local(deck,o.p)}:{at:[...o.p]})
+    if(w.marks.length>400){w.marks.shift();w.first++}
+   }
+  }
+  return {first:w.first,marks:w.marks,at}
+ }
+ // Where to put its feet next, and how far it is along that way.
+ function inSteps(a,o){
+  const w=footprints(o),end=w.first+w.marks.length,far=n=>{const p=w.at(w.marks[n-w.first]);return Math.abs(p[2]-a.p[2])>1.4?1e9:Math.hypot(p[0]-a.p[0],p[1]-a.p[1])}
+  // It sets out for where the other stands now, and where the way comes by
+  // again later it leaves out the round between.
+  if(a.tread?.of!==o)a.tread={of:o,n:end-1,look:0}
+  const q=a.tread,all=clock>q.look;q.n=Math.max(q.n,w.first);if(all)q.look=clock+.4
+  for(let i=all?end-1:Math.min(end-1,q.n+4);i>=q.n;i--)if(far(i)<(a.blocked?1.7:.8)){q.n=i+1;break}
+  const to=q.n<end?w.at(w.marks[q.n-w.first]):o.p
+  return {to,more:PACE*Math.max(0,end-1-q.n)}
  }
  function think(a,dt){
   a.aim=undefined
@@ -947,16 +1082,17 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    // It lies down where it is, until another wish comes first.
    if(row.go==='rest'){a.want='rest';a.v[0]*=Math.exp(-6*dt);a.v[1]*=Math.exp(-6*dt);return}
    // `about`: whatever its own drives say.
-   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
+   const own=row.go==='about'&&a.wits?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
-   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
+   const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,walk=o&&row.steps?inSteps(a,o):null,to=walk?walk.to:o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
    if(!to)continue
    if(o&&hears.has('saw'))notices(a,o,row.flee||own?.flee)
    const k=row.flee||own?.flee?-1:1,d=[0,1,2].map(i=>k*(to[i]-a.p[i]));if(a.def.hover)d[2]=0
-   const l=size(d),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),stop=row.stop??own?.stop??0,off=row.flee||own?.flee||row.pull
+   const l=size(d)+(walk?.more||0),goal=value(row.speed??a.def.speed??3)*(own?.pace??1),stop=row.stop??own?.stop??0,off=row.flee||own?.flee||row.pull
    const near=off?1:stop&&legs(a)&&globalThis.elbowRoom?.waits(a,l-stop)?0:Math.max(0,Math.min(1,(l-stop)/2))
    a.want=row.seek||row.flee||a.wits?.why||row.go
    if(l<.05)return
+   if(walk){const q=l/(size(d)||l);for(let i=0;i<3;i++)d[i]*=q}
    // Legs carry a body where it looks, so one on foot only sets out a course.
    if(!row.pull){a.aim=Math.atan2(d[1],d[0]);a.haste=goal*near;if(steers(a)){if(row.stop)a.face=[d[0]/l,d[1]/l,0];return}}
    if(row.stop)a.face=[d[0]/l,d[1]/l,0]
@@ -985,6 +1121,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   return carriers.length&&(a.rest||z!==null)?footing(a,x,y,foot[2],z):z
  }
  function stride(a,dt){
+  // Whoever is new begins on its feet, however tall it is.
+  if(a.age<.05&&!a.rest)a.p[2]=Math.max(a.p[2],world.floor(a.p[0],a.p[1],a.p[2])+(a.def.hover||0))
   // A leap keeps the way it set out on, faster than legs, and comes down again.
   const leap=a.leap&&(clock-a.leap.from)/a.leap.length
   if(leap>=1)a.leap=null
@@ -1011,7 +1149,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     a.p=[x,y,z+(a.def.hover||0)+a.air];done=true;break
    }
    if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
-  }else a.p[2]=onto(a,foot,foot[0],foot[1])+(a.def.hover||0)+a.air
+  }else a.p[2]=(onto(a,foot,foot[0],foot[1])??foot[2])+(a.def.hover||0)+a.air
   if(carriers.length||a.rest){onto(a,[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)-a.air],a.p[0],a.p[1]);settleOn(a,(a.def.hover||0)+a.air)}
   a.v[2]=0;facing(a,dt)
  }
@@ -1041,7 +1179,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function footing(a,x,y,z,ground){
   deck=null
   for(const c of carriers)if(c!==a&&c.body&&afloat.near(c,x,y,0)&&!frames.on(c,a)){
-   const at=frames.local(c,[x,y,z]),top=aboveDeck(c,at)?decks.floor(c.def,...at):null
+   const at=frames.local(c,[x,y,z]),top=!aboveDeck(c,at)?null:c.top?(q=>q<=at[2]+.55?q:null)(c.top(at[0],at[1])):decks.floor(c.def,...at)
    if(top!==null){const h=frames.world(c,[at[0],at[1],top])[2];if(h>ground){ground=h;deck=c}}
   }
   return ground
@@ -1063,7 +1201,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // After it has moved: does it lie on a floor of something, and stay inside?
  function settleOn(a,low){
   if(!deck){if(a.rest)frames.free(a);return}
-  if(a.rest?.of===deck&&!a.def.ghost){
+  if(a.rest?.of===deck&&!a.def.ghost&&!deck.top){
    const at=frames.local(deck,a.p),[f,r]=decks.clear(deck.def,at[0],at[1],at[2]-low,Math.min(.5,a.r),Math.max(.8,2*a.r))
    if(f!==at[0]||r!==at[1]){a.p=frames.world(deck,[f,r,at[2]]);a.v[0]*=.3;a.v[1]*=.3}
   }
@@ -1144,7 +1282,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const c=route(row.along);if(!c)return false
   let q=a.trip
   if(q?.row!==row){
-   const o=c.at(0),up=a.age<.1&&a.lift?a.lift+world.floor(a.p[0],a.p[1],1e4):a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
+   const o=c.at(0),sea=world.depth?.(a.p[0],a.p[1])||0,up=a.age<.1&&(a.lift||sea&&a.def.floats===undefined)?(a.lift||0)+world.floor(a.p[0],a.p[1],1e4)+sea:a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
    q=a.trip={row,t:-(row.after||0),side:[d[0]*f[1]-d[1]*f[0],d[0]*f[0]+d[1]*f[1],up-o.p[2]].map(n=>Math.abs(n)<.5?0:n),f}
    a.axes=courses.pose(a.def.flies,o.v,o.a,world.gravity(),a.axes)
   }
@@ -1173,13 +1311,106 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null
   if(!(clock<a.loadAt)){a.loadAt=clock+.5;a.load=burden(a)}
   const {news,knock}=afloat.step(a,dt,world,helm)
+  // Told at every twentieth of the hull that has filled, and once it is under.
+  if(a.flood){
+   const n=Math.floor(20*a.flood.share),f=()=>fact(a,null,{value:5*n,lean:Math.round(Math.abs(a.flood.trim)*180/Math.PI)})
+   if(n>(a.filled||0)){a.filled=n;tell('flooding',f())}
+   if(a.flood.sunk&&!a.sunk){a.sunk=true;tell('sunk',f())}
+  }
   if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*Math.min(20,a.body.draft)).toFixed(2)}))
   if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
+ }
+ // Something that can hang from a rope. In the air only its weight, the wind
+ // and a little push of the hand move it. A taut rope takes away whatever leads
+ // out of its reach and leaves the rest, which is all that a swing is. Pulling
+ // the rope in shortens it, and like any swing it gets faster by that.
+ function hang(a,dt){
+  const c=a.def.hangs,q=a.rope,[side,ahead,yaw=0]=a.hand||[0,0,0],push=(c.push??4)*(q?1:.45)*dt
+  a.v[0]+=(Math.cos(yaw)*side+Math.sin(yaw)*ahead)*push;a.v[1]+=(Math.cos(yaw)*ahead-Math.sin(yaw)*side)*push
+  const slow=Math.max(0,1-(c.drag??.004)*size(a.v)*dt);a.v=a.v.map(n=>n*slow)
+  let up=[0,0,1]
+  if(q){
+   if(q.to.gone||q.to.holder||!q.to.tags.includes(q.tag))castOff(a)
+   else{
+    q.length=Math.max(q.least,q.length-(c.reel??0)*dt)
+    const d=a.p.map((n,i)=>n-q.to.p[i]),l=size(d)||1,n=d.map(k=>k/l)
+    if(l>=q.length){const out=dot(a.v,n)+Math.min(9,(l-q.length)*8);if(out>0)a.v=a.v.map((k,i)=>k-out*n[i])}
+    up=n.map(k=>-k)
+   }
+  }
+  const go=Math.hypot(a.v[0],a.v[1]),soft=1-Math.exp(-6*dt),was=a.axes[2]
+  // It faces the way it flies. On the way back of a swing it doesn't turn round.
+  a.course3??=Math.atan2(frame.a[0],frame.a[1])
+  const way=Math.atan2(a.v[0],a.v[1])-a.course3,off=Math.atan2(Math.sin(way),Math.cos(way))
+  if(go>3&&(!q||Math.abs(off)<1.4))a.course3+=off*(1-Math.exp(-(q?1.1:1.8)*dt))
+  // `steady` takes the sideways sway out, for whoever wants to get somewhere.
+  if(c.steady){const to=a.hand?.[2]??a.course3,r=[Math.cos(to),-Math.sin(to)],aside=(a.v[0]*r[0]+a.v[1]*r[1])*(1-Math.exp(-c.steady*dt));a.v[0]-=aside*r[0];a.v[1]-=aside*r[1]}
+  // The one it would catch now stands out.
+  if(c.marks&&clock>=(a.sought||0)){a.sought=clock+.1;const o=anchor(a,c.marks,q?.to);if(o)o.picked=clock+.15}
+  const w0=was.map((k,i)=>k+(up[i]-k)*soft),wl=size(w0)||1,w=w0.map(k=>k/wl),f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,w),g=f.map((m,i)=>m-k*w[i]),gl=size(g)||1,fore=g.map(m=>m/gl)
+  a.axes=[fore,cross(fore,w),w]
+ }
+ // What a rope would catch: something of that sort within reach that is not far
+ // below, rather ahead and above than behind. Ahead is where the player looks.
+ function anchor(a,tag,not){
+  const reach=a.def.hangs?.reach??40,yaw=a.hand?.[2]??a.course3??Math.atan2(frame.a[0],frame.a[1])
+  let best=null,most=-1e9
+  for(const o of actors){
+   if(o===a||o===not||o.gone||o.holder||!o.tags.includes(tag))continue
+   const d=o.p.map((n,i)=>n-a.p[i]),l=size(d);if(l>reach||l<1||d[2]<-.15*l)continue
+   const worth=1.2*(d[0]*Math.sin(yaw)+d[1]*Math.cos(yaw))/l+.5*d[2]/l-.6*l/reach
+   if(worth>most){most=worth;best=o}
+  }
+  return best
+ }
+ const hung=()=>actors.filter(a=>a.rope&&!a.gone)
+ function castOff(a){const q=a.rope;if(!q)return;a.rope=null;tell('unhooked',fact(a,q.to,{speed:+size(a.v).toFixed(1),up:+a.v[2].toFixed(1),seconds:+(clock-q.since).toFixed(1)}))}
+ function hook(a,tag){
+  const o=a&&!a.gone&&anchor(a,tag,a.rope?.to);if(!o)return refuse('nothing to hook')
+  if(a.rope)castOff(a)
+  const l=size(a.p.map((n,i)=>n-o.p[i]))
+  a.rope={to:o,tag,length:l,least:Math.min(l,a.def.hangs?.short??5),since:clock};a.asleep=false
+  tell('hooked',fact(a,o,{metres:Math.round(l)}))
+ }
+ // Something on runners, skis or a smooth belly. Gravity draws it down the real
+ // slope, the ground takes back what goes into it, and it leaves the ground
+ // where the land falls away faster than it does. The hand turns it, leans it
+ // forward or brakes, and the edges hold it to the way it points.
+ function coast(a,dt){
+  const c=a.def.coasts,low=a.r*(a.def.rests??1),at=(x,y)=>world.floor(x,y,a.p[2]+1),[x,y]=a.p,e=.9
+  let n=[at(x-e,y)-at(x+e,y),at(x,y-e)-at(x,y+e),2*e];const l=size(n);n=n.map(q=>q/l)
+  const gap=a.p[2]-at(x,y)-low,into=dot(a.v,n),[side,ahead]=a.hand||[0,0],was=a.air||0
+  a.course3??=Math.hypot(a.v[0],a.v[1])>.3?Math.atan2(a.v[0],a.v[1]):Math.atan2(frame.a[0],frame.a[1])
+  // A small dip is ridden out, from a real edge it flies.
+  const down=gap<.03||!was&&gap<.35&&into<1.6
+  if(!down){
+   a.air=was+dt;a.course3+=side*(c.turn??1.5)*.5*dt
+  }else{
+   if(gap>0&&!was)a.p[2]-=gap
+   a.v=a.v.map((q,i)=>q-into*n[i])
+   if(was>.25)tell('landed',fact(a,null,{speed:+Math.max(0,-into).toFixed(1),seconds:+was.toFixed(1),value:'ground'}))
+   a.air=0
+   let go=size(a.v);a.course3+=side*(c.turn??1.5)*Math.min(1,go/5)*dt
+   const f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,n),h0=f.map((q,i)=>q-k*n[i]),hl=size(h0)||1,h=h0.map(q=>q/hl)
+   let along=dot(a.v,h);const slip=a.v.map((q,i)=>q-along*h[i]),kept=Math.exp(-(c.grip??3)*dt),lost=dot(slip,slip)*(1-kept*kept)
+   // Most of what the edges take from the slip goes into the new way.
+   along=Math.sign(along||1)*Math.sqrt(along*along+.75*lost)
+   const rub=(c.rub??.06)*world.gravity()*n[2]+(ahead<0?-ahead*(c.brake??5):0),air=(c.drag??.008)*(ahead>0?1-.35*ahead:1)
+   along-=Math.sign(along)*Math.min(Math.abs(along),(rub+air*along*along)*dt)
+   if(ahead>0&&along<6)along+=ahead*(c.push??2.5)*dt
+   a.v=h.map((q,i)=>q*along+slip[i]*kept)
+  }
+  // It lies on the slope, and leans into the turn.
+  const up0=a.up3||n,soft=1-Math.exp(-(a.air?1.5:9)*dt),up1=up0.map((q,i)=>q+((a.air?[0,0,1][i]:n[i])-q)*soft),ul=size(up1),up=up1.map(q=>q/ul);a.up3=up
+  const f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,up),g=f.map((q,i)=>q-k*up[i]),gl=size(g)||1,fore=g.map(q=>q/gl),right=cross(fore,up)
+  a.lean=(a.lean||0)+(side*.28-(a.lean||0))*(1-Math.exp(-7*dt));const cs=Math.cos(a.lean),sn=Math.sin(a.lean)
+  a.axes=[fore,right.map((q,i)=>q*cs-up[i]*sn),up.map((q,i)=>q*cs+right[i]*sn)]
  }
  function move(a,dt){
   if(a.force)return blow(a,dt)
   a.old=[...a.p]
-  if(world.wind&&carried(a,dt)){a.body=undefined;return}
+  if(a.flung){a.v[2]-=world.gravity()*dt;a.p=a.p.map((q,i)=>q+a.v[i]*dt);if(a.p[2]<world.floor(a.p[0],a.p[1],a.p[2])-a.r)end(a,a.by,'time');return}
+  if(world.wind&&!a.def.whirls&&carried(a,dt)){a.body=undefined;return}
   const trip=scene.courses&&bound(a)
   if(trip){travel(a,trip,dt);return}
   if(a.def.fixed)return
@@ -1201,16 +1432,29 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const laws=world.laws?.()
   if(laws?.drag){const k=Math.exp(-laws.drag*dt);a.v=a.v.map(q=>q*k)}
   if(laws?.wind){const w=frame.way(...laws.wind);a.v[0]+=w[0]*dt;a.v[1]+=w[1]*dt}
-  const to=a.p.map((q,i)=>q+a.v[i]*dt),hit=a.def.ghost?null:world.sweep?.(a.p,to,a.r)
+  if(a.def.coasts)coast(a,dt)
+  if(a.def.hangs)hang(a,dt)
+  const to=a.p.map((q,i)=>q+a.v[i]*dt),raised=q=>a.def.coasts?[q[0],q[1],q[2]+a.r+.25]:q
+  // Runners go over what is low.
+  const hit=a.def.ghost||a.free>clock&&a.def.coasts?null:world.sweep?.(raised(a.p),raised(to),a.r)
+  // Wedged between two trunks for long, it slips through.
+  if(a.def.coasts&&clock>(a.markAt??-1)){if(a.mark&&hit&&Math.hypot(a.p[0]-a.mark[0],a.p[1]-a.mark[1])<1.5)a.free=clock+1;a.mark=[...a.p];a.markAt=clock+1.5}
   if(hit){
    // Slide off trunks, walls and whatever else is solid.
    const into=a.v[0]*hit.nx+a.v[1]*hit.ny,back=1+(a.def.bounce??world.laws?.()?.bounce??.3)
-   for(let i=0;i<3;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
+   // On its way out of something it is free to go.
+   if(into<0||!a.def.coasts)for(let i=0;i<3;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
    if(into<0){
-    a.v[0]-=back*into*hit.nx;a.v[1]-=back*into*hit.ny
-    if(a.def.breaks)tell('landed',fact(a,null,{speed:-into}))
+    const was=[...a.v];a.v[0]-=back*into*hit.nx;a.v[1]-=back*into*hit.ny
+    if(a.def.breaks||a.def.coasts)tell('landed',fact(a,null,{speed:+(-into).toFixed(1),value:'solid'}))
+    // A slope would press it on for ever, so it is set beside what it struck.
+    if(a.def.coasts){a.v[2]=Math.max(0,a.v[2]);to[0]+=hit.nx*.06;to[1]+=hit.ny*.06
+     const f=[Math.sin(a.course3),Math.cos(a.course3)],on=Math.sign(f[1]*hit.nx-f[0]*hit.ny)||1
+     a.course3=Math.atan2(f[0]-.8*on*hit.ny,f[1]+.8*on*hit.nx)
+     // It glances off and goes on beside it with part of its speed.
+     const go=Math.max(.45*size(was),a.v[1]*on*hit.nx-a.v[0]*on*hit.ny);a.v[0]=-on*hit.ny*go+hit.nx;a.v[1]=on*hit.nx*go+hit.ny}
     // Something that wants to get past goes round.
-    if(a.mind){const side=a.id%2?1:-1;a.v[0]+=-hit.ny*side*2;a.v[1]+=hit.nx*side*2}
+    if(a.mind&&!a.def.coasts){const side=a.id%2?1:-1;a.v[0]+=-hit.ny*side*2;a.v[1]+=hit.nx*side*2}
    }
   }
   a.p=to
@@ -1224,6 +1468,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    return
   }
   const rest=floor+low
+  if(a.def.hangs&&a.p[2]<rest&&!a.down){a.down=true;tell('landed',fact(a,null,{speed:+Math.max(0,-a.v[2]).toFixed(1),value:'ground'}))}else if(a.down&&a.p[2]>rest+1)a.down=false
+  // What coasts has settled this with the slope itself.
+  if(a.def.coasts){if(a.p[2]<rest){if(a.p[2]<rest-.6)a.v[2]=Math.max(a.v[2],0);a.p[2]=rest}return}
   if(a.rest&&(!deck||a.p[2]>rest+.35))frames.free(a),deck=null
   if(a.rest||deck&&a.p[2]<rest+.02)settleOn(a,low)
   if(a.p[2]<rest){
@@ -1242,7 +1489,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const dx=a.p[0]-centre[0],dy=a.p[1]-centre[1],d=Math.hypot(dx,dy),nx=dx/d,ny=dy/d,out=a.v[0]*nx+a.v[1]*ny
    if(d>b.radius&&out>0){
     if(b.edge==='wrap'){a.p[0]-=2*nx*b.radius;a.p[1]-=2*ny*b.radius;a.old=[...a.p]}
-    else{a.v[0]-=2*out*nx;a.v[1]-=2*out*ny}
+    else{
+     a.v[0]-=2*out*nx;a.v[1]-=2*out*ny
+     // Whoever keeps a course keeps the new one.
+     if(a.course){const w=frame.way(...a.course.way),o=w[0]*nx+w[1]*ny;if(o>0)a.course.way=frame.of([frame.o[0]+w[0]-2*o*nx,frame.o[1]+w[1]-2*o*ny])}
+    }
    }
    const high=a.p[2]-floor
    if(high>b.high&&a.v[2]>0||high<b.low&&a.v[2]<0)a.v[2]*=-1
@@ -1299,7 +1550,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function aside(o,x,y){
   const foot=[o.p[0],o.p[1],o.p[2]-(o.def.hover||0)],z=world.walk?onto(o,foot,x,y):world.floor(x,y,foot[2])
   if(z===null)return false
-  o.p=[x,y,z+(o.def.hover||0)];return true
+  o.p=[x,y,z+(o.def.hover||0)]
+  // On a deck its place there is the truth, or the deck would take it back.
+  if(o.rest&&deck===o.rest.of)o.rest.at=frames.local(deck,o.p)
+  return true
  }
  const spaced=Object.values(kinds).some(def=>legs({def}))
  function makeRoom(){
@@ -1388,14 +1642,18 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   narrator.mind()
   if(world.wind)swept()
   if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
+  if(hears.has('swept')&&world.slide&&clock>=smothered){smothered=clock+.1;smother()}
   if(eared&&clock>=listened){listened=clock+.25;listen()}
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
   for(const a of carriers)if(!sails(a))stand(a)
+  if(world.carriers)carriers.push(...world.carriers())
   heats()
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP;a.axesOld=a.axes
+   if(a.growing)grow(a,STEP)
+   if(a.holder?.def.whirls){whirl(a,a.holder);continue}
    if(a.def.screen){
     if(!a.rest)frames.rest(a,you,[0,0,0],0,true)
     frames.follow(a);a.old=a.p
@@ -1403,7 +1661,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     else if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
     continue
    }
-   if(a.holder){a.old=a.p;along(a,a.holder);continue}
+   if(a.holder){a.old=a.p;if(a.winch)winch(a,a.holder);if(a.holder)along(a,a.holder);continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
@@ -1436,6 +1694,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Whoever stands on a ship sees every jerk of it, so ships are shown where
   // they are at this very moment.
   const part=lag/STEP
+  world.carriers?.()
   for(const a of actors)if(!a.gone&&!a.holder&&!a.rest){
    a.shown=a.body?afloat.ahead(a,lag):glide(a,part)
    if(a.body&&a.def.aboard)settled(a,part)
@@ -1453,7 +1712,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // The narrator is one more actor. It has no body, so nothing meets it.
  const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,board,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors.filter(a=>!a.force),
   // Put away, not beaten: nothing is told and nothing is scored.
-  dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
+  follow,dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
  function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;hears=new Set(read?.signals);if(plan.open){frame.o=[0,0,0];frame.a=[0,1]}narrator.begin(read)}
  // The nearest thing the player could do something with: in reach, and those
  // in front of them first. `look` is the way they face, `fits` tests the fact.
@@ -1530,6 +1789,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,measure,anchor,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},get ropes(){return hung().map(a=>({a,o:a.rope.to,color:parseInt((a.def.hangs.color||'#e8dcc0').slice(1),16)}))},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

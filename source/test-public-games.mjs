@@ -26,7 +26,7 @@ assert.deepEqual(await ask('POST','',{game:balloon,trial:true},none),[200,{fits:
 {
  const [,{games}]=await ask('GET','/examples',undefined,none);assert.equal(games[0].id,'balloons');assert(games.length>7)
  for(const game of games)assert.deepEqual(await ask('POST','/check',{game},none),[200,{fits:true}],game.id+' can be sent as it is')
- const [,parts]=await ask('GET','/parts',undefined,none);assert(parts.actors.includes('Grey wolf')&&!parts.actors.includes('Orca')&&parts.animals.includes('Orca')&&parts.signals.includes('touch')&&parts.solids.length===4)
+ const [,parts]=await ask('GET','/parts',undefined,none);assert(parts.actors.includes('Grey wolf')&&!parts.actors.includes('Orca')&&parts.animals.includes('Orca')&&parts.signals.includes('touch')&&parts.solids.length===5)
 }
 async function wrong(change,words,extra={}){
  const game=copy(balloon);change(game)
@@ -44,7 +44,7 @@ await wrong(g=>g.scene.models.balloon.parts[0].shape='teapot',/shape.*box, ball,
 await wrong(g=>g.scene.models.balloon.parts[0].color='red',/color: must look like/)
 await wrong(g=>g.scene.models.balloon.parts[0].size=[1,2],/size/)
 await wrong(g=>g.scene.models.balloon.parts[0].top=.5,/only a tube/)
-await wrong(g=>g.scene.models.balloon.parts=Array(25).fill(g.scene.models.balloon.parts[0]),/parts.*1 to 24/)
+await wrong(g=>g.scene.models.balloon.parts=Array(81).fill(g.scene.models.balloon.parts[0]),/parts.*1 to 80/)
 await wrong(g=>g.scene.models['Grey wolf']=g.scene.models.star,/not a simple name|already taken/)
 await wrong(g=>g.scene.models.rock=g.scene.models.star,/already taken/)
 await wrong(g=>g.scene.kinds.red.look='constructor',/is not rock/)

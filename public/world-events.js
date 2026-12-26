@@ -482,7 +482,10 @@ globalThis.worldEvents=(()=>{
   if(q.kind===12||q.kind===5)q.life=life
   if(q.kind===5)q.reach=reach
   const there=()=>sites().includes(q)
-  return {get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(Math.max(q.reach||0,48*(2+q.power)),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
+  // `lead` puts a tornado where somebody has it, as wide and strong as they say.
+  return {lead:q.kind===6?(u,v,more={})=>{q.led=[u,v];q.idle=0;q.u=u;q.v=v;if(more.wide)q.wide=more.wide;if(more.power)q.power=Math.max(1,Math.min(5,Math.round(more.power)))}:null,
+   near:sliding(q)?(u,v)=>globalThis.slides?.near(u,v)??999:null,
+   get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(Math.max(q.reach||0,48*(2+q.power)),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
    get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
    stop(){if(there())dropCast(q.cast)}}
  }
@@ -1016,11 +1019,13 @@ globalThis.worldEvents=(()=>{
     stop();if(!q.wild)notify(sliding(q)?'Four slides are running already · Let one settle first':'This world has no room for another crater · Undo one first');return
    }
   }
+  // One that nobody leads any more, because the game is over, dies away.
+  if(q.led&&(q.idle+=Math.min(dt,.1))>1.5){q.wide=(q.wide||1)*Math.exp(-.9*dt);if(q.wide<.05){stop();return}}
   // A storm crosses the selected point and continues through the valley.
   const storm=stormy(q)
   const sweep=!storm||t<=0?0:kind===12?cyclonePath.speed(power)*t:kind===6?funnelWay(q,t):haboobPath.swept(power,q.startDistance,t)
   if(kind===8&&actor.eventStorm?.kind===5)actor.eventStorm.wall=q.startDistance-sweep
-  q.u=q.x-Math.sin(q.heading)*sweep;q.v=q.y-Math.cos(q.heading)*sweep
+  q.u=q.led?q.led[0]:q.x-Math.sin(q.heading)*sweep;q.v=q.led?q.led[1]:q.y-Math.cos(q.heading)*sweep
   // A wide one lays the forest flat along its way, like the wind of a blast.
   // Only in a world that is never saved, because these are not edits.
   if(kind===6&&t>0&&q.wide>2&&globalThis.ownWorld&&distance(x,y,{x:q.u,y:q.v})<1600&&!(Math.hypot(q.u-q.fellAt?.[0],q.v-q.fellAt?.[1])<18*q.wide)){
@@ -1033,7 +1038,7 @@ globalThis.worldEvents=(()=>{
    Object.assign(actor.eventStorm,{u:old.u+(q.u-old.u)*k,v:old.v+(q.v-old.v)*k,strength:Math.min(1,cyclonePath.strength(t,lasts(q))+old.strength*(1-k))})
   }
   // The last two minutes take the strength out of the funnel.
-  if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
+  if(kind===6&&actor.eventStorm)Object.assign(actor.eventStorm,{u:q.u,v:q.v,wide:q.wide||1,power:q.led?q.power:Math.max(1,Math.min(power,Math.ceil(power*(lasts(q)-t)/120)))})
   const toward=q.range=kind===1?flightRange(q,t):0
   const [dx,dy,dz]=q.direction
   const east=q.u+dx*toward-x,north=q.v+dy*toward-y

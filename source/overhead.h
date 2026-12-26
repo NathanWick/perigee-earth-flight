@@ -67,7 +67,7 @@ Roof &block(int bi,int bj,int step){
  }
  // Buildings that were carried here.
  for(int k=0;k<adrift::size;k++){
-  auto &o=adrift::houses[k];if(!adrift::stands(o))continue;
+  auto &o=adrift::houses[k];if(!o.stands())continue;
   const auto &b=framewood::lots[o.id];
   if(b.west+o.shift.x>x+width*.5f||b.east+o.shift.x<x-width*.5f||b.south+o.shift.y>y+width*.5f||b.north+o.shift.y<y-width*.5f)continue;
   for(int j=o.first;j<o.last;j++){

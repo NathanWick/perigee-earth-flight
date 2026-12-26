@@ -559,12 +559,15 @@ function canCrouch(q){
  return !!q.walk&&solid(q.body)&&onFoot(q.climb&&!q.climb.mount?{...q,climb:null}:q)&&!q.jump&&!(q.jv>0)&&!q.rideExit&&
   !(typeof fieldcraft!=='undefined'&&fieldcraft.seated)
 }
+// Somebody small in a game has the eye at `physics.eye`, for as long as it runs.
+const smallness=q=>typeof s!=='undefined'&&q===s&&globalThis.games?.laws?.eye?Math.max(0,1.72-globalThis.games.laws.eye):0
 function crouchStep(q,dt,c){
- if(!q.ducking&&!q.crouch)return
+ const small=smallness(q)
+ if(!q.ducking&&!q.crouch&&!small)return
  // Running, flying, swimming, riding and sitting all stand up first.
  if(q.ducking&&(c.boost&&(c.forward||c.side)||q.wings||q.swim||q.riding||q.rover||q.climb?.mount||
     typeof fieldcraft!=='undefined'&&fieldcraft.seated))q.ducking=false
- const old=q.crouch||0,goal=q.ducking?crouchDrop:0
+ const old=q.crouch||0,goal=Math.max(small,q.ducking?crouchDrop:0)
  let next=mix(old,goal,1-Math.exp(-dt*13))
  if(Math.abs(next-goal)<.004)next=goal
  // Stay low under a roof or a beam and rise once there is room.
@@ -663,7 +666,7 @@ function run(q,dt,c){
  if(q.body===(globalThis.groundId||0)&&typeof alpine!=="undefined"&&alpine.water&&swimStep(q,dt,c))return
  if(globalThis.parkour?.step(q,dt,c))return
  const f=c.forward||0,x=c.side||0
- const low=(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
+ const low=smallness(q)>.1?0:(q.crouch||0)/crouchDrop,drive=c.boost&&(f||x)&&low<.3
  q.dashTime=drive&&!c.jog?(q.dashTime||0)+dt:0
  // Metres per second. `jog` is the keyboard's ordinary run, never a sprint.
  const runSpeed=q.riding?14*mountPace(q):(c.quick?16:11)*(c.runBoost||1)

@@ -210,6 +210,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "kinds.h"
 #include "matter.h"
 #include "plots.h"
+#include "frames.h"
 #include "framework.h"
 #include "motorcar.h"
 #include "metro.h"
@@ -425,6 +426,7 @@ float bankMeter(float x,float y,float soil){
 }
 float basinDepth(float x,float y,float edge,bool sea){
  if(edge>=0)return 0;
+ if(quarter::salty&&quarter::near(x,y))return quarter::depth(x,y,0);
  if(!sea)if(auto p=ponds::at(x,y))if(p->n&&ponds::edge(*p,x,y)<0)return ponds::depth(*p,x,y,edge);
  auto b=habitat(x,y);
  bool broad=sea||b.kind==9;
@@ -3653,8 +3655,23 @@ void explorers(){
 // The graphics card paints the everyday clouds itself (public/enhanced.js).
 bool openAir;
 API(openAir) void airOpen(int on){if(openAir!=(on>0)){openAir=on>0;viewChanged=true;}}
-V skyAt(float x,float y){
- V d=norm(front+right*x+up*y);
+// A colour over the whole sky and its haze (public/sky-mood.js): brighter low
+// down, as a sky that burns or lies under soot is. With `narrow` it glows from
+// one side only, low over the land there.
+namespace mood {V tone={},side={};float share=0,narrow=0;bool fresh=false;
+API(skyMood) void skyMood(float r,float g,float b,float much,float east,float north,float one){
+ tone={r,g,b};share=much;side={east,north,0};narrow=one;fresh=true;
+}
+V over(V sky,V d){
+ if(share<=0)return sky;
+ float flat=root(d.x*d.x+d.y*d.y),there=flat>.001f?sm(.25f,1,dot(d,side)/flat)*sm(.62f,-.02f,d.z):0;
+ return mix(sky,tone*(1.12f-.42f*sm(0,.7f,d.z)),share*mix(1,there,narrow));
+}
+V all(V air){return share>0?mix(air,tone*1.12f,share*(1-.85f*narrow)):air;}
+}
+V clearSky(V d);
+V skyAt(float x,float y){V d=norm(front+right*x+up*y);return mood::over(clearSky(d),d);}
+V clearSky(V d){
  if(planet::barren()){
   float glow=sat(dot(d,grove::star));
   V zenith=planet::kind==1||planet::kind==3?rgb(0x030510):mix(planet::tint,rgb(0x181b44),.7f);
@@ -3742,10 +3759,13 @@ void nightSky(){
   if(d.z<.015f)continue;
   V p={dot(d,right),dot(d,up),dot(d,front)};
   if(p.z<0||ab(p.x)>p.z*aspect+.06f||ab(p.y)>p.z*viewScale+.06f)continue;
+  // A star fades into the sky behind it. A dark colour of its own would leave
+  // black dots at dawn.
+  V back=skyAt(p.x/mx(p.z,.05f),p.y/mx(p.z,.05f));
   p=p*(43000/mx(p.z,.05f));
   float intensity=amount*sm(0,.17f,d.z);
   float l=rand1(j+312);
-  U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
+  U color=pack(mix(back,V{214,232,255},intensity*(.26f+.74f*l)));
   float w=p.z*(.0011f+.00165f*l);
   emit(p+V{0,w,0},p+V{-w,-w*.58f,0},p+V{w,-w*.58f,0},color,color,color);
  }
@@ -4275,6 +4295,8 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  if(params[170])haze=mix(rgb(0x30405d),haze,grove::daylight)+V{131,49,8}*grove::dusk;
  dustDensity=weather::frontVolume?0:.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(planet::barren())haze=planet::airless()?rgb(0x05060b):mix(planet::tint,rgb(0xfce4bc),.42f);
+ if(mood::fresh){mood::fresh=false;changedLight=true;stored=false;}
+ if(mood::share>0)haze=mood::all(haze);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),weather::frontVolume?.1f*(1-weather::lifted):.14f*(1-weather::lifted)+.84f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
  dive::active=dive::requested&&hardware!=3;
@@ -4440,7 +4462,7 @@ API(visualPass) int visualPass(int id){
   case 7:{
    const int from=count;
    if(h<=1200){
-    if(params[134]==4||params[134]==6)weather::lightning();
+    if(params[134]==4||params[134]==6&&weather::breadth>.4f)weather::lightning();
     weather::rain();
    }
    winter::flurry();fleeting::add(from,count);break;

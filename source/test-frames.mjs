@@ -51,6 +51,18 @@ const stage=()=>{const heard=[],cast=createCast({kinds,most:60},{floor:()=>0,gra
  assert(Math.abs(run(0))<.05);assert(Math.abs(run(.2))<.3,'and holds on a gentle slope '+run(.2));assert(run(.5)>.5,'it slides '+run(.5))
 }
 {
+ // A truck is no thing of the game, and carries by the same rule: its bed is lower than its roof, it may lean, and it lets go when it is gone.
+ const truck={id:-10,kind:'vehicle',def:{name:'Vehicle'},gone:false,p:[0,0,0],v:[0,0,0],top:f=>f<-1?1.4:2.3,body:{box:{front:2.8,back:-2.8,left:-1.4,right:1.4,keel:.5,top:2.3},L:2.8,W:1.4,yaw:0,pitch:0,roll:0,spin:0}}
+ let way=0,x=0,y=0;const pose=()=>{truck.p=[x,y,0];truck.axes=[[Math.cos(way),Math.sin(way),0],[Math.sin(way),-Math.cos(way),0],[0,0,1]];truck.body.yaw=way};pose()
+ const cast=createCast({kinds,most:60},{floor:()=>0,gravity:()=>9.81,player:()=>({p:[900,900,1],v:[0,0,0],yaw:0}),carriers:()=>truck.gone?[]:[truck]},()=>{},3,{setup:{start:[]}}),go=(sec,f)=>{for(let i=0;i<sec*60;i++){f?.();cast.step()}}
+ const box=cast.make('crate',{p:[-2,.3,3]}),roof=cast.make('crate',{p:[0,0,4]}),beside=cast.make('crate',{p:[0,5,.4]});go(3)
+ assert.equal(box.rest?.of,truck);near(box.p[2],1.8,.03,'on the bed');near(roof.p[2],2.7,.03,'on the roof');assert(!beside.rest)
+ go(4,()=>{way+=.3/60;const v=20/60;x+=v*Math.cos(way);y+=v*Math.sin(way);truck.v=[1200*v/20*Math.cos(way)/60,0,0];pose()})
+ assert(Math.hypot(...box.p.slice(0,2))>50);const [f,r]=frames.local(truck,box.p);near(f,-2,.12);near(r,-.3,.12);assert(Math.hypot(...beside.p.slice(0,2))<5.2)
+ cast.advance(.02);x+=1;pose();cast.advance(.001);near(box.shown.p[0]-frames.world(truck,box.rest.at)[0],0,.01,'drawn where the truck is now')
+ truck.gone=true;go(2);assert(!box.rest);near(box.p[2],.4,.05)
+}
+{
  // Nobody pays who has nothing to do with it.
  const w=stage();for(let i=0;i<50;i++)w.make('ball',[i*3,0,4]);const t=performance.now();w.go(10);console.log('50 balls without a carrier: '+((performance.now()-t)/600).toFixed(3)+' ms a step');assert(w.cast.actors.every(a=>a.rest===undefined))
 }

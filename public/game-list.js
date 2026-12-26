@@ -662,8 +662,195 @@ const gameList=(()=>{
    {if:{score:{min:1}},title:'Sunrise',tone:'good',text:'{score} in gold. A crown is worth 100, but it lies right by the dragon’s belly. Lure it away with a stone?'},
    {title:'Sunrise',text:'The cart is empty. Take the purses on the outside first, while it snores'}]}
 
+ // Little Twister: the player is the wind. The funnel is the engine's own, led
+ // by `me`, and everything on the farm is only a size, a tier and a worth.
+ const twister=(()=>{
+ const red='#a8392c',white='#ece5d6',straw='#d8b557',wood='#8a6a48',tin='#aeb6ba',dark='#3a3230'
+ const box=(at,size,color,more)=>({shape:'box',at,size,color,...more}),tube=(at,size,color,more)=>({shape:'tube',at,size,color,...more}),ball=(at,size,color,more)=>({shape:'ball',at,size,color,...more})
+ const roof=(w,l,z,color)=>[box([0,-w*.27,z],[l,w*.66,.16*w/6],color,{turn:[0,0,-35]}),box([0,w*.27,z],[l,w*.66,.16*w/6],color,{turn:[0,0,35]})]
+ const wheels=(x,y,r)=>[[x,y],[x,-y],[-x,y],[-x,-y]].map(([a,b])=>tube([a,b,0],[2*r,2*r,.3],dark,{turn:[0,0,90]}))
+ const yard={
+  baleM:[tube([0,0,.45],[.9,.9,1.1],straw,{turn:[0,0,90]}),tube([0,0,.45],[.5,.5,1.13],'#c49a3e',{turn:[0,0,90]})],
+  churnM:[tube([0,0,.4],[.5,.5,.8],tin,{metal:.7,shine:.6}),tube([0,0,.9],[.3,.3,.25],tin,{metal:.7,shine:.6})],
+  basketM:[tube([0,0,.25],[.7,.7,.5],wood,{top:1.2}),ball([.12,.1,.55],.32,'#c23b2a'),ball([-.12,.08,.55],.32,'#d0502f'),ball([0,-.14,.57],.32,'#b8352a')],
+  crowM:[box([0,0,1],[.12,.12,2],wood),box([0,0,1.5],[.12,1.7,.12],wood),box([0,0,1.35],[.3,.6,.8],'#4a6aa0'),ball([0,0,1.98],.42,straw),tube([0,0,2.2],[.75,.75,.06],dark),tube([0,0,2.38],[.4,.4,.35],dark,{top:.7})],
+  barrowM:[box([0,0,.6],[1.2,.7,.4],'#3f7a4a'),tube([.75,0,.25],[.5,.5,.12],dark,{turn:[0,0,90]}),box([-.9,.3,.6],[1,.07,.07],wood),box([-.9,-.3,.6],[1,.07,.07],wood)],
+  stackM:[tube([0,0,.9],[3,3,1.8],straw),tube([0,0,2.4],[3,3,1.3],'#cfa948',{top:.1})],
+  wagonM:[box([0,0,.35],[3.6,1.8,.2],wood),box([0,.9,.75],[3.6,.1,.7],red),box([0,-.9,.75],[3.6,.1,.7],red),box([0,0,.9],[3.2,1.6,.9],straw),...wheels(1.2,1,.45)],
+  carM:[box([0,0,.45],[4.4,1.8,.7],'#3f6f9c',{shine:.6}),box([.35,0,1.1],[1.5,1.6,.75],'#243440',{shine:.9}),box([-1.3,0,.86],[1.6,1.5,.1],dark),...wheels(1.35,.85,.4)],
+  tractorM:[box([.7,0,.6],[2,.8,.8],'#3c7d3a',{shine:.5}),box([-.7,0,1.5],[1.2,1.2,1.5],'#2b3a30',{shine:.8}),box([-.7,0,2.3],[1.5,1.4,.12],'#3c7d3a'),tube([1.2,.2,1.3],[.12,.12,.9],dark),tube([-.8,.85,.25],[1.7,1.7,.4],dark,{turn:[0,0,90]}),tube([-.8,-.85,.25],[1.7,1.7,.4],dark,{turn:[0,0,90]}),tube([1.3,.6,-.1],[.9,.9,.3],dark,{turn:[0,0,90]}),tube([1.3,-.6,-.1],[.9,.9,.3],dark,{turn:[0,0,90]})],
+  treeM:[tube([0,0,1.8],[.6,.6,3.6],wood,{top:.7}),ball([0,0,4.8],[4.6,4.6,4],'#5c8a3c'),ball([.9,.8,5.8],[2.8,2.8,2.6],'#6e9c46')],
+  shedM:[box([0,0,1.4],[4.6,3.6,2.8],'#9a7a55'),box([2.32,0,1.1],[.08,1.4,2.2],dark),...roof(3.6,5,3.3,tin)],
+  pumpM:[tube([0,0,4],[1.8,1.8,8],tin,{top:.25,metal:.5}),box([.6,0,8.2],[.1,4.6,.5],white,{turn:[0,0,45]}),box([.6,0,8.2],[.1,4.6,.5],white,{turn:[0,0,-45]}),box([-1.2,0,8.2],[1.8,.08,1],red)],
+  houseM:[box([0,0,2.7],[9,7,5.4],white),box([4.55,0,1.2],[.1,1.3,2.4],red),...[-2.4,2.4].map(y=>box([4.55,y,1.7],[.1,1.3,1.4],'#ffe9a8',{glow:true})),...[-2.4,0,2.4].map(y=>box([4.55,y,4.1],[.1,1.2,1.2],'#ffe9a8',{glow:true})),...roof(7,9.8,6.6,'#5a5f68'),box([-2,1.8,8],[.9,.9,2.4],red)],
+  siloM:[tube([0,0,7],[5,5,14],'#c9ced0',{metal:.4,shine:.4}),ball([0,0,14],[5,5,4],tin,{metal:.6,shine:.5}),...[3,7,11].map(z=>tube([0,0,z],[5.15,5.15,.25],'#8d9498'))],
+  barnM:[box([0,0,4],[17,11,8],red),box([8.55,0,2.8],[.1,4.6,5.6],white),box([8.62,0,2.8],[.1,4,5],'#7c2a20'),box([8.68,0,2.8],[.08,.35,6.2],white,{turn:[0,0,40]}),box([8.68,0,2.8],[.08,.35,6.2],white,{turn:[0,0,-40]}),...roof(11,18,9.8,'#4c4a4c'),box([8.55,0,8.4],[.1,2,2],white)],
+  towerM:[...[[2.2,2.2],[2.2,-2.2],[-2.2,2.2],[-2.2,-2.2]].map(([x,y])=>tube([x,y,5.5],[.35,.35,11],tin)),tube([0,0,13.5],[7,7,5],'#7fb0b8',{shine:.4}),tube([0,0,17],[7.4,7.4,2.2],'#4f7f88',{top:.05}),tube([0,0,5.5],[.5,.5,11],tin)],
+  pondM:[tube([0,0,.04],[13,13,.08],'#4f93c4',{shine:.95}),tube([0,0,.02],[14.4,14.4,.06],'#8f8462')]}
+ const lifts=(n,o)=>({kg:20,solid:false,tags:['t'+n,'food'],passes:['food'],...o})
+ const tiers=[[0,.12,'hay, ducks and apples'],[1.7,.2,'sheep and scarecrows'],[2.8,.33,'cows and hay wagons'],[4.4,.5,'cars, tractors and trees'],[7,.9,'sheds and wind pumps'],[10,1.4,'houses and silos'],[14,2,'the barns and the water tower']]
+ return {id:'twister',name:'Little Twister',note:'You are the wind. Eat the farm, from ducks to barns',icon:'storm',solo:true,equip:-1,minutes:3,
+  intro:'Steer the whirlwind over small things and grow. Then swallow both barns and the water tower',
+  world:{blank:'grass',month:7,hour:17.2,festive:false,grass:{tall:.6,thick:.4}},
+  view:{from:'behind',on:'me',distance:13,tilt:-20,at:[0,0,3]},
+  chain:{seconds:3,most:5},
+  screen:{bare:true,card:false,quiet:9,color:'#ffd36a',paper:'#1c1a16d8',ink:'#fff3d6'},
+  scene:{most:120,bounds:{radius:168,low:0,high:300,edge:'turn'},
+   models:Object.fromEntries(Object.entries(yard).map(([k,parts])=>[k,{parts}])),
+   player:{holds:0},
+   kinds:{
+    me:{name:'You',r:1.6,kg:50,look:'rock',size:.05,hover:0,rests:0,speed:9,turn:36,solid:false,holds:14,whirls:{wide:1.5,high:6,pace:8},mind:[{steer:'player'}]},
+    duck:lifts(1,{name:'Duck',look:'Mallard duck',speed:2,kg:3,worth:5,mind:[{flee:'me',within:7}]}),
+    bale:lifts(1,{name:'Hay bale',look:'baleM',r:.5,fixed:true,worth:5}),churn:lifts(1,{name:'Milk churn',look:'churnM',r:.4,fixed:true,worth:5}),basket:lifts(1,{name:'Apples',look:'basketM',r:.4,fixed:true,worth:5}),
+    sheep:lifts(2,{name:'Sheep',look:'Mountain sheep',speed:4,worth:15,mind:[{flee:'me',within:11}]}),
+    crow:lifts(2,{name:'Scarecrow',look:'crowM',r:.6,fixed:true,worth:15}),barrow:lifts(2,{name:'Wheelbarrow',look:'barrowM',r:.7,fixed:true,worth:15}),
+    cow:lifts(3,{name:'Cow',look:'Holstein cow',speed:5,worth:40,mind:[{flee:'me',within:16}]}),
+    wagon:lifts(3,{name:'Hay wagon',look:'wagonM',r:1.5,fixed:true,worth:40}),stack:lifts(3,{name:'Haystack',look:'stackM',r:1.6,fixed:true,worth:40}),
+    car:lifts(4,{name:'Pickup',look:'carM',r:1.8,rests:.46,weight:1,speed:9,worth:80,mind:[{go:'on'}]}),
+    tractor:lifts(4,{name:'Tractor',look:'tractorM',r:1.6,fixed:true,hover:.6,worth:80}),tree:lifts(4,{name:'Apple tree',look:'treeM',r:1.6,fixed:true,worth:60}),
+    shed:lifts(5,{name:'Shed',look:'shedM',r:2.6,fixed:true,worth:150}),pump:lifts(5,{name:'Wind pump',look:'pumpM',r:1.4,fixed:true,worth:150}),
+    house:lifts(6,{name:'Farmhouse',look:'houseM',r:5,fixed:true,worth:300}),silo:lifts(6,{name:'Silo',look:'siloM',r:3,fixed:true,worth:300}),
+    barn:lifts(7,{name:'Red barn',look:'barnM',r:7.5,fixed:true,worth:800}),tower:lifts(7,{name:'Water tower',look:'towerM',r:4,fixed:true,worth:800}),
+    pond:{name:'Cold pond',look:'pondM',r:6.4,fixed:true,solid:false,tags:['cold'],mark:'Cold water',markFrom:45,markUp:2,markColor:'#8fd0ff'},
+    tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Score','{score}'],['Time','{left}'],['Barns and tower','{big} of 3']]}},
+    meter:{name:'Strength',screen:{form:'meter',dock:'top',size:[50,5],label:'Strength',value:'$size',most:16,color:'#ffd36a'}},
+    ...Object.fromEntries(tiers.map(([from,,what],i)=>['can'+(i+1),{name:'What you can lift',screen:{form:'board',dock:'bottom',shift:[0,4],size:[74,12],title:'Eat '+what,text:tiers[i+1]?'Grow, and you can lift '+tiers[i+1][2]:'Nothing on this farm is safe',color:'#ffe08a',paper:'#1c1a16d0',ink:'#fff3d6',round:18,if:{size:{min:from,...(tiers[i+1]&&{below:tiers[i+1][0]})}}}}]))},
+   rules:[]},
+  narrator:{field:{radius:170,face:'flat'},controls:{side:true,forward:true,turn:true,tilt:true},
+   setup:{start:[{kind:'me',at:[0,0]},{kind:'tally'},{kind:'meter'},...tiers.map((t,i)=>({kind:'can'+(i+1)})),
+    {kind:'bale',ring:[7,34],count:10},{kind:'basket',ring:[9,40],count:6},{kind:'churn',ring:[10,40],count:4},{kind:'duck',ring:[10,30],count:7},
+    {kind:'crow',ring:[25,70],count:5},{kind:'barrow',ring:[22,60],count:4},{kind:'sheep',ring:[32,60],count:8},
+    {kind:'cow',ring:[45,90],count:7},{kind:'wagon',ring:[40,95],count:4},{kind:'stack',ring:[45,110],count:4},
+    {kind:'car',ring:[60,110],count:3},{kind:'tractor',ring:[60,120],count:3},{kind:'tree',ring:[55,140],count:7},
+    {kind:'shed',ring:[70,125],count:4},{kind:'pump',ring:[70,130],count:3},
+    {kind:'house',ring:[95,140],count:2},{kind:'silo',ring:[90,140],count:3},{kind:'barn',at:[20,125]},{kind:'tower',at:[-95,80]},{kind:'barn',at:[60,-120]},
+    {kind:'pond',ring:[24,130],count:6}]},
+   keep:[{kind:'bale',near:'player',ring:[18,45],count:7,after:3},{kind:'sheep',near:'player',ring:[40,70],count:3,after:6},{kind:'cow',near:'player',ring:[50,90],count:3,after:8}]},
+  vars:{score:0,size:1,eaten:0,big:0,tier:1,fade:-.015},
+  modes:[{id:'farm',name:'Summer storm',note:'3 minutes to swallow what you can'},{id:'dry',name:'Dying wind',note:'You fade faster',set:{fade:-.042}}],
+  show:[['Score','{score}'],['Strength','{size}'],['Time','{left}']],medals:[2500,8000,15000],
+  rules:[
+   {on:'ready',wait:3600,do:[{strike:'tornado',name:'funnel',at:'player',follows:'me',wide:.06,power:2,life:600}]},
+   ...tiers.map(([from],i)=>({on:['touch','stay'],when:{who:'me',what:'t'+(i+1)},...(from&&{if:{size:{min:from}}}),do:[{take:'what'}]})),
+   ...tiers.map(([,food],i)=>({on:'taken',when:{who:'me',what:'t'+(i+1)},add:{score:'otherWorth',size:food,eaten:1,...(i===6&&{big:1})},pop:'+{gain} {other}',sound:i<3?'rustle':i<5?'creak':'crash',do:[{grow:'me',to:'$size'}]})),
+   {on:'touch',when:{who:'me',what:'food'},wait:1.5,pop:'Too heavy yet',sound:'knock'},
+   ...tiers.slice(1).map(([from],i)=>({on:'beat',wait:.3,if:{tier:i+1,size:{min:from}},set:{tier:i+2},sound:[392,523,659],more:true})),
+   {on:['touch','stay'],when:{who:'me',what:'cold'},add:{size:-.12},tone:'bad',pop:'Cold!',do:[{grow:'me',to:'$size'}]},
+   {on:'beat',every:{seconds:1},add:{size:'$fade'},do:[{grow:'me',to:'$size'}],more:true},
+   {on:'beat',every:{seconds:1},if:{size:{min:3}},add:{size:-.06},more:true},
+   {on:'beat',every:{seconds:1},if:{size:{min:8}},add:{size:-.1},more:true},
+   {on:'beat',every:{seconds:1},if:{size:{min:15}},add:{size:-.3},more:true}],
+  end:[{if:{size:{max:.45}}}],
+  results:[
+   {if:{size:{max:.45}},title:'Only a breeze is left',tone:'bad',text:'{score} points. Keep eating, and stay off the cold ponds'},
+   {if:{big:{min:3}},title:'They will name you',tone:'good',text:'{score} points, {eaten} things swallowed. There was a farm here once'},
+   {if:{score:{min:1000}},title:'The wind lies down',tone:'good',text:'{score} points, {big} of the 3 great ones. Swallow quickly one after another: up to five times the points'},
+   {title:'The wind lies down',text:'{score} points. Go round the yard first: hay and ducks make you strong enough for sheep'}]}
+ })()
+
+ // Outrun the Mountain: a sled on the real slope, and the engine's own snow
+ // behind it. Nobody planned the way of either.
+ const mountain=(()=>{
+  const dark='#22262c',wood='#a8743f',red='#c8372d',coat='#2f6fb3',skin='#e8b48c'
+  const box=(at,size,color,more)=>({shape:'box',at,size,color,...more}),tube=(at,size,color,more)=>({shape:'tube',at,size,color,...more}),ball=(at,size,color,more)=>({shape:'ball',at,size,color,...more})
+  const sledM=[...[.32,-.32].flatMap(y=>[box([0,y,.05],[1.5,.05,.06],'#d9dde2',{metal:.6,shine:.8}),box([.82,y,.16],[.32,.05,.05],'#d9dde2',{turn:[0,45,0],metal:.6}),box([.3,y,.16],[.06,.05,.2],wood),box([-.4,y,.16],[.06,.05,.2],wood)]),
+   box([0,0,.28],[1.35,.72,.05],wood),box([-.25,0,.36],[.5,.42,.14],red),
+   box([-.28,0,.7],[.32,.46,.6],coat),ball([-.24,0,1.16],.3,skin),ball([-.27,0,1.25],[.33,.33,.25],red),ball([-.27,0,1.42],.11,'#ffffff'),
+   tube([-.24,0,.98],[.34,.34,.12],'#f4c542'),box([-.62,.1,1],[.5,.1,.06],'#f4c542',{turn:[0,-8,0]}),
+   ...[.15,-.15].flatMap(y=>[box([.12,y,.46],[.62,.17,.17],'#2a3140'),box([.5,y,.42],[.16,.15,.26],dark)]),...[.29,-.29].map(y=>box([.02,y,.72],[.55,.12,.12],coat,{turn:[0,-22,0]}))]
+  const gateM=[...[2.6,-2.6].flatMap(y=>[tube([0,y,1.3],[.09,.09,2.6],'#f2f2f2'),box([0,y*.72,2.1],[.03,.9,.6],red)])]
+  const goalM=[...[13,-13].map(y=>tube([0,y,5],[.6,.6,10],red)),box([0,0,9.2],[.3,26,2.4],'#f4f4f4'),...Array.from({length:12},(_,i)=>box([-.2,2.17*i-11.9,i%2?9.8:8.6],[.06,2.17,1.2],dark))]
+  // Where the slope leads, found by letting a sled run: metres right and ahead, and which way it goes there.
+  const gates=[[9,60,4],[20,139,-10],[-18,209,-28],[-88,274,-47],[-145,335,-43],[-227,420,-44],[-300,490,-46],[-345,562,-32],[-385,610,-40]]
+  return {id:'mountain',name:'Outrun the Mountain',note:'A sled, a mountain, and an avalanche right behind you',icon:'dash',solo:true,equip:-1,minutes:3,
+   intro:'The slope is breaking loose. Steer down, stay ahead of the snow, and reach the arch in the valley',
+   place:{at:[46.843943,9.628577],facing:178},world:{weather:false,animals:false,month:1,hour:10.4,festive:false},
+   view:{from:'behind',on:'sled',follows:true,distance:6.5,tilt:-14,at:[0,0,1.1]},
+   screen:{bare:true,card:false,quiet:9,color:'#8fd0ff',paper:'#0f1a26d8',ink:'#eef6ff'},
+   scene:{measures:{gap:['sled','avalanche'],speed:'sled',togo:['sled','goal']},
+    models:{sledM:{parts:sledM},gateM:{parts:gateM},goalM:{parts:goalM}},player:{holds:0},
+    kinds:{sled:{name:'You',look:'sledM',r:.5,rests:0,kg:90,weight:1,turn:4,coasts:{rub:.05,drag:.009,turn:1.7,grip:3.2,brake:5,push:3},mind:[{steer:'player'}]},
+     gate:{name:'Gate',look:'gateM',r:2.7,fixed:true,solid:false,worth:50},goal:{name:'Arch',look:'goalM',r:12,fixed:true,solid:false},
+     tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Score','{score}'],['Speed','{speed} m/s'],['To the arch','{togo} m']]}},
+     how:{name:'What to do',life:9,screen:{form:'board',dock:'bottom',shift:[0,5],size:[88,14],title:'Race the avalanche to the arch below',text:'Left and right steer, forward is faster, back brakes. Red gates score',color:'#8fd0ff',paper:'#0f1a26e0',ink:'#eef6ff',round:18}},
+     meter:{name:'Avalanche',screen:{form:'meter',dock:'top',size:[54,5],label:'Avalanche {gap} m behind',value:'$gap',most:120,color:'#8fd0ff',if:{gap:{below:200}}}}},
+    rules:[]},
+   narrator:{field:{radius:400,facing:178},controls:{side:true,forward:true,turn:true,tilt:true},setup:{start:[{kind:'sled',at:[0,0]},{kind:'tally'},{kind:'meter'},{kind:'how'},
+    ...gates.map(([right,ahead,turn])=>({kind:'gate',at:[right,ahead],turn})),{kind:'goal',at:[-430,658],turn:-43}]}},
+   vars:{score:0,gates:0,head:6,power:5,over:0,home:0,slides:1,near:0},
+   modes:[{id:'day',name:'First light',note:'A good head start'},{id:'late',name:'Late start',note:'The snow is right behind you',set:{head:5}}],
+   show:[['Score','{score}'],['Gates','{gates} of 9'],['To the arch','{togo} m']],medals:[1500,4000,7000],chain:{seconds:12,most:5},
+   guide:[{to:'goal',say:'Arch'}],
+   rules:[{on:'ready',wait:3600,say:'It is breaking loose! Go!',sound:'crash',do:[{strike:'avalanche',at:[0,-45],power:5,after:'$head'}]},
+    {on:'beat',every:{seconds:.5},if:{slides:1,togo:{max:330}},set:{slides:2},say:'Another one breaks loose above you',sound:'crash',do:[{strike:'avalanche',at:[-150,345],power:5}],more:true},
+    {on:'touch',when:{who:'sled',what:'gate'},add:{score:'otherWorth',gates:1},pop:'Gate! {gain}',sound:[659,988],do:[{remove:'what'}]},
+    {on:'beat',every:{seconds:.2},if:{togo:{max:22}},add:{score:1000},set:{home:1},sound:[523,659,784,1047]},
+    {on:'beat',every:{seconds:.5},if:{near:0,togo:{max:110}},set:{near:1},more:true},
+    {on:'beat',every:{seconds:.5},if:{near:1,togo:{min:150}},set:{home:2},more:true},
+    {on:'touch',when:{who:'sled',what:'goal'},add:{score:1000},set:{home:1},sound:[523,659,784,1047]},
+    {on:'swept',when:{who:'sled'},set:{over:1},tone:'bad',sound:'crash'},
+    {on:'landed',when:{who:'sled',value:'solid',speed:{min:4}},pop:'Ouch!',tone:'bad',sound:'crash'},
+    {on:'landed',when:{who:'sled',value:'ground',seconds:{min:.6}},add:{score:{seconds:60}},pop:'{seconds} s in the air',sound:'knock'},
+    {on:'beat',every:{seconds:1},if:{gap:{max:40}},add:{score:15},pop:'Close!',more:true}],
+   end:[{if:{over:1}},{if:{home:{min:1}}}],
+   results:[{if:{home:1,gates:{min:8}},title:'Faster than the mountain',tone:'good',text:'{score} points, {gates} gates. Nobody will believe you'},
+    {if:{home:1},title:'Down in one piece',tone:'good',text:'{score} points, {gates} of 9 gates. Gates in a row count up to five times, and so does snow at your heels'},
+    {if:{home:2},title:'Away, but past the arch',text:'{score} points, {gates} of 9 gates. Through the arch is worth 1000 more'},
+    {if:{over:1},title:'The mountain won',tone:'bad',text:'{score} points, {togo} metres from the arch. Point the sled straight down, and lean forward for speed'},
+    {title:'Lost up there',text:'{score} points. The valley is downhill: follow the gully'}]}
+ })()
+
+ // Skyhook: a rope, balloons and a long way down. How far somebody gets is up
+ // to when they let go.
+ const skyhook=(()=>{
+  const box=(at,size,color,more)=>({shape:'box',at,size,color,...more}),tube=(at,size,color,more)=>({shape:'tube',at,size,color,...more}),ball=(at,size,color,more)=>({shape:'ball',at,size,color,...more})
+  const meM={parts:[box([0,0,-.1],[.34,.46,.62],'#f28c28'),ball([0,0,.4],.32,'#e8b48c'),ball([0,0,.47],[.36,.36,.26],'#5a3a22'),box([.13,0,.43],[.08,.32,.1],'#26344a'),box([-.24,0,-.05],[.18,.34,.44],'#7a4a2a'),
+   ...[.24,-.24].flatMap(y=>[box([.02,y,.42],[.14,.13,.66],'#f28c28'),ball([.02,y*.55,.8],.14,'#e8b48c')]),...[.13,-.13].flatMap(y=>[box([-.08,y,-.62],[.18,.17,.56],'#26344a',{turn:[0,-18,0]}),box([-.16,y,-.94],[.28,.16,.13],'#5a3a22')]),
+   box([-.5,.06,.22],[.75,.05,.16],'#d6404a',{turn:[8,10,0]})]}
+  const balloon=(a,b)=>({parts:[ball([0,0,2.1],[3,3,3.5],a),...[0,60,120].map(t=>ball([0,0,2.1],[3.05,.85,3.53],b,{turn:[t,0,0]})),tube([0,0,.32],[.9,.9,.3],b),box([0,0,-.02],[.5,.5,.4],'#8a5a34'),...[45,135].map(t=>box([0,0,-.34],[.7,.06,.06],'#d9b34a',{turn:[t,0,0]}))]})
+  const starM={parts:[ball([0,0,0],.9,'#ffd84a',{glow:true}),...[0,60,120].map(t=>box([0,0,0],[.22,2.1,.32],'#ffb41f',{turn:[90,0,t],spin:0,glow:true}))]}
+  const hold=(look,more)=>({name:'Balloon',look,r:1.4,fixed:true,solid:false,tags:['hold'],...more})
+  return {id:'skyhook',name:'Skyhook',note:'Swing from balloon to balloon above a deep valley',icon:'dash',solo:true,equip:-1,
+   intro:'Hold to throw your rope to a balloon, swing, and let go at the right moment. Stay above the ground',
+   place:{at:[28.6568,83.587],facing:135},world:{weather:false,animals:false,month:10,hour:9.2,festive:false},
+   view:{from:'behind',on:'me',distance:12,tilt:-6,at:[0,0,1.5]},
+   screen:{bare:true,card:false,quiet:9,color:'#ffcf6a',paper:'#1d2433d8',ink:'#fff7e6'},
+   scene:{measures:{far:['me','begin'],high:['me','ground']},models:{meM,redM:balloon('#d6404a','#f7efe0'),blueM:balloon('#5b88c9','#f7efe0'),paleM:balloon('#c9b8ae','#a89a92'),goldM:balloon('#f0b428','#fff2c4'),starM,dotM:{parts:[ball([0,0,0],.05,'#ffffff')]}},player:{holds:0},
+    kinds:{me:{name:'You',look:'meM',r:.7,kg:60,weight:1.35,hangs:{reach:50,reel:4.5,short:8,push:6,drag:.0028,color:'#f7e6c0',marks:'hold',steady:.7},mind:[{steer:'player'}]},
+     begin:{name:'Start',look:'dotM',r:.1,fixed:true,solid:false},
+     red:hold('redM'),blue:hold('blueM'),gold:hold('goldM',{name:'Golden balloon',tags:['hold','lifter']}),
+     used:hold('paleM',{grows:{into:'burst',after:'$stay'}}),lift:hold('goldM',{fixed:false,weight:-.28,grows:{into:'burst',after:3.2}}),
+     burst:{name:'Burst balloon',look:'dotM',r:.3,fixed:true,solid:false,life:.2},
+     star:{name:'Star',look:'starM',r:3.2,fixed:true,solid:false,worth:50},
+     tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Score','{score}'],['Flown','{far} m'],['Above the ground','{high} m']]}},
+     meter:{name:'Height',screen:{form:'meter',dock:'top',size:[50,5],label:'Height',value:'$high',most:200,color:'#ffcf6a'}},
+     how:{name:'What to do',life:10,screen:{form:'board',dock:'bottom',shift:[0,5],size:[88,14],title:'Hold to hook a balloon, let go to fly',text:'Space, click or A. Let go on the way up. Used balloons burst, and the ground is the end',color:'#ffcf6a',paper:'#1d2433e0',ink:'#fff7e6',round:18}},
+     grab:{name:'Rope',screen:{form:'button',dock:'bottom right',label:'Rope'}}},
+    rules:[]},
+   narrator:{field:{radius:400,facing:135},controls:{side:true,forward:true,turn:true,tilt:true},
+    setup:{start:[{kind:'me',at:[0,0,110]},{kind:'begin',at:[0,0,110]},{kind:'red',at:[0,22,135],level:true},{kind:'blue',at:[5,60,136],level:true},{kind:'red',at:[-5,100,136],level:true},{kind:'tally'},{kind:'meter'},{kind:'how'},{kind:'grab'}]},
+    keep:[...['red','blue'].map((kind,i)=>({kind,near:'player',ring:[34,112],arc:i?[-4,30]:[-30,4],level:true,up:[-7,11],count:5,after:3})),{kind:'gold',near:'player',ring:[70,120],arc:[-20,20],level:true,up:[-8,4],count:1,after:9},{kind:'star',near:'player',ring:[25,100],arc:[-12,12],level:true,up:[-14,2],count:6,after:3}]},
+   vars:{score:0,stars:0,hooks:0,stay:4.5,next:100,down:0},
+   modes:[{id:'morning',name:'Morning air',note:'Balloons hold for a few seconds'},{id:'thin',name:'Thin skins',note:'Balloons burst almost at once',set:{stay:2.4}}],
+   show:[['Score','{score}'],['Flown','{far} m']],medals:[1500,5000,12000],chain:{seconds:7,most:5},
+   rules:[{on:'ready',wait:3600,do:[{hook:'me',to:'hold'}]},
+    {on:'act',when:{value:'grab'},do:[{hook:'me',to:'hold'}]},
+    {on:'release',when:{value:'grab'},do:[{unhook:'me'}]},
+    {on:'hooked',when:{what:'lifter'},add:{score:40,hooks:1},pop:'Up you go!',sound:[523,784],do:[{change:'what',to:{kind:'lift'}}]},
+    {on:'hooked',when:{what:['red','blue']},add:{score:10,hooks:1},sound:'creak',do:[{change:'what',to:{kind:'used'}}]},
+    {on:'touch',when:{who:'me',what:'star'},add:{score:'otherWorth',stars:1},pop:'Star!',sound:[880,1175],do:[{remove:'what'}]},
+    {on:'grown',when:{who:'burst'},sound:'snap',more:true},
+    {on:'beat',every:{seconds:.2},if:{far:{min:'$next',below:9000}},add:{score:100,next:100},say:'{far} metres!',sound:[659,880],more:true},
+    {on:'beat',every:{seconds:12},if:{stay:{min:1.8}},add:{stay:-.2},more:true},
+    {on:'landed',when:{who:'me',value:'ground'},set:{down:1},sound:'crash'}],
+   end:[{if:{down:1}}],
+   results:[{if:{far:{min:1000}},title:'A kilometre on a rope',tone:'good',text:'{score} points, {far} m and {stars} stars from {hooks} balloons'},
+    {if:{far:{min:300}},title:'Well swung',tone:'good',text:'{score} points, {far} m and {stars} stars. Golden balloons carry you up'},
+    {title:'Down you are',text:'{score} points, {far} m. Let go when you swing up and forward, then hook the next one early'}]}
+ })()
+
  return [
-  hush,withy,
+  hush,twister,mountain,skyhook,withy,
   farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',
