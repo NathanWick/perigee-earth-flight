@@ -965,7 +965,7 @@ const games=globalThis.games=(()=>{
  // A game that breaks is closed. It never takes the world down with it.
  function frame(dt){
   if(resting()||run?.asking)return
-  gap=Math.max(.3,Math.min(2,dt*1.5));globalThis.vantage?.step(dt)
+  gap=Math.max(.3,Math.min(2,dt*1.5));if(!globalThis.effectStudio?.active)globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   dawn(dt)
   if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt)}}

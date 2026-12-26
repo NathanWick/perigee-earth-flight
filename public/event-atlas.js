@@ -308,7 +308,7 @@ globalThis.eventAtlas=(()=>{
  function charge(id,work){
   const start=performance.now()
   try{return work()}
-  finally{charges.set(id,(charges.get(id)||0)+performance.now()-start)}
+  finally{const ms=performance.now()-start;charges.set(id,(charges.get(id)||0)+ms);globalThis.effectStudio?.spent?.(id,ms)}
  }
  function count(now){
   frames++
