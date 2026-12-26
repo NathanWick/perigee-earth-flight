@@ -24,6 +24,8 @@ globalThis.vantage=(()=>{
   build();lens=o?.lens||0
   document.body.classList.toggle('cinema',!!o)
   document.body.classList.toggle('cinema-bars',!!o?.bars)
+  // How far the camera opens up, for a scene in low or thin light.
+  for(const id of ['gpu','space']){const c=document.getElementById(id);if(c)c.style.filter=o?.light&&o.light!==1?'brightness('+o.light+')':''}
   if(!o)say('')
  }
  // A closer or wider look through the player's own camera, in degrees. It

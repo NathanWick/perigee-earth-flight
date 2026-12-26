@@ -28,7 +28,7 @@ constinit Wear guests[12]={};
 Wear player(int style){
  Wear w;const U skin=skinTone(style,pilot[40])&0xffffff;
  if(style==11){
-  if(people::guise){w=guests[people::slotNow];if(w.gear==Binoculars)w.gear=None;w.gloved=0;}
+  if(people::guise){w=guests[people::slotNow];if(w.gear==Binoculars)w.gear=None;if(w.gear!=Air)w.gloved=0;}
   else{w=dress(people::crew[people::chosen],{},.30f,.13f,Pack,crewFace[people::chosen],crewWoman[people::chosen]);}
   w.look.skin=skin;
  }else{
@@ -39,6 +39,12 @@ Wear player(int style){
  }
  return w;
 }
+}
+bool sealed(int style,V &hide,V &cuff){
+ (void)style;if(!people::guise||person::guests[people::slotNow].gear!=person::Air)return false;
+ const auto &l=person::guests[people::slotNow].look;hide=rgb(l.boots);cuff=rgb(l.coat);return true;
+}
+namespace person {
 // A hand that hangs free. It is only drawn if no tool asks for that arm later.
 struct Idle {bool on;V at,along,in,elbow;float curl;int side,style;};
 struct Doll {

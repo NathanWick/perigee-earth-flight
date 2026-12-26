@@ -49,6 +49,25 @@ void gear(const Wear &w,int level){
    const V s[]={{.20f*k,z+.05f,.030f},{.40f*k,z+.12f,.004f},{.62f*k,top-.01f,0},{.9f*k,top+.045f,0}};strap(s,4,.0065f,hide*1.2f,level);
   }
   ball({0,y,z},{.014f,.016f,.018f},ink*1.2f,7,Chest);
+ }else if(w.gear==Air){ // the pack that holds a suit's air, its box on the chest and the hoses between
+  const V white=rgb(l.coat),grey=rgb(l.lining),X={1,0,0},Y={0,1,0},Z={0,0,1};const float y=cloak(PI,top-.16f,0).y,z=cloak(0,top-.24f,.0f).y;
+  auto box=[&](V c,V half,V col){
+   const int m=16,first=np;if(!room(6*(m+1),10*m))return;
+   const float zs[]={-1,-1,-.94f,.94f,1,1},ws[]={0,.93f,1,1,.93f,0};
+   for(int r=0;r<6;r++)for(int i=0;i<=m;i++){
+    const float g=TAU*(i+.5f)/m,s=sin1(g),k=cos1(g),e=ws[r]/mx(ab(s),ab(k));const float sx=mx(-1,mn(1,s*e*1.08f)),sy=mx(-1,mn(1,k*e*1.08f));
+    put(c+X*(half.x*sx)+Y*(half.y*sy)+Z*(half.z*zs[r]),r<2?Z*-1.f:r>3?Z:norm(V{sq(s)*s,sq(k)*k,0}),col*(r<2?.7f:1),Chest);
+   }
+   for(int r=1;r<6;r++)for(int i=0;i<m;i++){const int p=first+(r-1)*(m+1)+i,q=p+m+1;join(p,p+1,q+1);join(p,q+1,q);}
+  };
+  const V c={0,y-.115f,top-.165f};
+  box(c,{.225f,.115f,.300f},white*.97f);box(c+V{0,-.003f,.375f},{.215f,.095f,.066f},white*.90f);
+  box({0,z+.055f,top-.235f},{.115f,.055f,.085f},grey);
+  for(int k=-1;k<=1;k+=2){
+   const V p[]={V{.215f*k,y-.05f,top-.34f},V{.27f*k,.02f,top-.40f},V{.17f*k,z+.085f,top-.36f},V{.055f*k,z+.030f,top-.275f}};const float r[]={.017f,.017f,.017f,.017f};tube(p,r,4,mix(grey,rgb(0x20242a),.35f),level>1?8:5,Chest);
+   const V s[]={{2.6f*k,top+.02f,.010f},{1.8f*k,top+.055f,.010f},{.62f*k,top-.03f,.006f},{.40f*k,top-.17f,.006f}};strap(s,4,.022f,white*.8f,level);
+   ball(V{.045f*k,z+.115f,top-.205f},{.014f,.008f,.014f},rgb(k>0?0xb5382e:0x3d6fb0),7,Chest);
+  }
  }else if(w.gear==Rope||w.gear==Pack){
   const bool rope=w.gear==Rope;
   const V web=rope?ink:mix(ink,hide,.4f),bag=rope?rgb(0xd9603f):mix(rgb(l.trousers),rgb(l.lining),.28f),pocket=rope?rgb(0xb84c35):bag*.84f,roll=rope?rgb(0x33405c):rgb(l.coat)*.92f;

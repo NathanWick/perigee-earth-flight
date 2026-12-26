@@ -150,7 +150,7 @@ void nodule(V at,V out,float r,int kind,U seed,bool close){
  axisX=oldX;axisY=oldY;axisZ=oldZ;
 }
 void ore(float x,float y,float z,U id,float dx=0,float dy=0,float full=39,float gone0=60){
- int a=fl(x),b=fl(y);if(total>=256||spent(a,b,id))return;
+ int a=fl(x),b=fl(y);if(total>=256||clearing::places&&clearing::at(x,y)||spent(a,b,id))return;
  int kind=hash(id)%3,gone=sites?mineralAt(a,b).gone:0;
  int n=ores(id),left=0;
  for(int k=0;k<n;k++)left+=!(gone>>k&1);

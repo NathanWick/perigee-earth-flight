@@ -227,6 +227,7 @@ const narration=(game,mode)=>{
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p)      a force of nature there: {at,r,begun,over,stop()} (optional)
 //  cut(o,p,way)     goes on at a later time, with the player at p (optional)
+//  wash(p,floor,force)  what thrust blows off the ground under it (optional)
 // Metres, kilograms and seconds, in the chart: east, north, up.
 const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=>{
  const STEP=1/60,most=scene.most||120,burst=12,deepest=6,perTick=40
@@ -621,6 +622,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function turn(a,to){
   if(to.kind&&!a.guest)become(a,to.kind)
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
+  // The same course again starts from its first point.
+  if(to.mind)a.trip=null
   if(to.learn)learn(a,to.learn)
   if(to.forget)forget(a,to.forget)
  }
@@ -810,6 +813,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const row of a.urges?.length?[...a.urges.map(u=>u.row),...a.mind||[]]:a.mind){
    if(row.match){hearsay(a,row);continue}
    if(row.turn){turnBack(a,row);continue}
+   if(row.along)continue
    if(row.steer){if(steered(a,row,dt))return;continue}
    if(row.go==='on'){keepOn(a,row,dt);return}
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen)continue
@@ -921,6 +925,45 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(speed>holds&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
   you.aloft=speed>holds
  }
+ // ---- Courses ---------------------------------------------------------------
+ // A line of points in time (courses.js). Heights are above the ground or the
+ // water under each point. Whoever sets out beside the first point stays that
+ // far beside the line, so several on one course are a formation.
+ const foothold=a=>a.def.hover||a.r*(a.def.rests??1)
+ const routes=new Map()
+ function route(name){
+  if(!routes.has(name)){
+   const c=scene.courses?.[name];if(!c)return null
+   const points=c.points.map(([right,ahead,up])=>{const [e,n]=frame.way(right,ahead),x=frame.o[0]+e,y=frame.o[1]+n,z=world.floor(x,y,1e4);return [x,y,z+(world.depth?.(x,y)||0)+up]})
+   if(c.loop)points.push([...points[0]])
+   routes.set(name,courses.make(points,{when:c.speed?undefined:c.points.map(q=>q[3]),speed:c.speed,loop:c.loop,rest:c.rest}))
+  }
+  return routes.get(name)
+ }
+ // The first wish of a mind that is a course, unless it is over.
+ const bound=a=>{const row=(a.urges?.length?[...a.urges.filter(u=>u.until>clock).map(u=>u.row),...a.mind||[]]:a.mind)?.[0];return row?.along&&a.trip?.over!==row?row:null}
+ function travel(a,row,dt){
+  const c=route(row.along);if(!c)return false
+  let q=a.trip
+  if(q?.row!==row){
+   const o=c.at(0),up=a.age<.1&&a.lift?a.lift+world.floor(a.p[0],a.p[1],1e4):a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
+   q=a.trip={row,t:-(row.after||0),side:[d[0]*f[1]-d[1]*f[0],d[0]*f[0]+d[1]*f[1],up-o.p[2]].map(n=>Math.abs(n)<.5?0:n),f}
+   a.axes=courses.pose(a.def.flies,o.v,o.a,world.gravity(),a.axes)
+  }
+  a.asleep=false
+  if((q.t+=dt)<0){a.v=[0,0,0];return true}
+  const o=c.at(q.t),l=Math.hypot(o.v[0],o.v[1])
+  if(l>.3)q.f=[o.v[0]/l,o.v[1]/l]
+  const [r,h,u]=q.side,to=[o.p[0]+q.f[1]*r+q.f[0]*h,o.p[1]-q.f[0]*r+q.f[1]*h,o.p[2]+u+foothold(a)]
+  a.v=to.map((n,i)=>q.last?(n-q.last[i])/dt:o.v[i]);q.last=to;a.p=[...to];a.want='along'
+  a.axes=courses.ease(a.axes,courses.pose(a.def.flies,o.v,o.a,world.gravity(),a.axes),1-Math.exp(-dt*(a.def.flies==='thrust'?1.6:3)))
+  if(a.def.flies==='thrust'&&world.wash&&clock>(a.washed||0)){
+   a.washed=clock+.1;const floor=world.floor(a.p[0],a.p[1],a.p[2]),gap=a.p[2]-foothold(a)-floor
+   if(gap<35&&(!c.loop&&q.t<c.whole))world.wash(a.p,floor,1-gap/35)
+  }
+  if(!c.loop&&q.t>=c.whole){q.over=row;if(scene.courses[row.along].rest&&scene.courses[row.along].rest!=='start')a.v=[0,0,0];tell('arrived',fact(a,null,{value:row.along}))}
+  return true
+ }
  function sail(a,dt){
   const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null
   const {news,knock}=afloat.step(a,dt,world,helm)
@@ -931,6 +974,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(a.force)return blow(a,dt)
   a.old=[...a.p]
   if(world.wind&&carried(a,dt)){a.body=undefined;return}
+  const trip=scene.courses&&bound(a)
+  if(trip){travel(a,trip,dt);return}
   if(a.def.fixed||a.asleep)return
   if(field)outlook(a)
   if(a.def.floats!==undefined&&legs(a)&&world.sea&&clock>(a.sound||0)){

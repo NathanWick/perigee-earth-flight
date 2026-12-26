@@ -23,8 +23,8 @@ const characters=(()=>{
  }
  const brawl={when:'struck',damage:12,sight:16,speed:2.23,reach:1.65,every:1.55}
  const cuts='short ponytail curls bob bun cropped braids swept bald spikes beehive jagged'.split(' ')
- const hats='none brim knit goggles helmet headset cap hood'.split(' ')
- const gears='spear satchel binoculars rope none'.split(' ')
+ const hats='none brim knit goggles helmet headset cap hood dome'.split(' ')
+ const gears='spear satchel binoculars rope none pack air'.split(' ')
  // Faces and bodies are sculpted in source/person-mesh.py. Without one named,
  // the look decides: hair, beard, build, skin and height.
  const visages='any square lean boyish soft clear bright strong calm weathered wise hearty young doll'.split(' ')

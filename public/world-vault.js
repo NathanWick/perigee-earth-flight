@@ -466,6 +466,8 @@ if(typeof document!=='undefined'){
   let slow,failed=false
   try{
    await (globalThis.account?.open()??worldVault.open())
+   // A simulation can stand on the Moon. Its ground is there from the start.
+   if(globalThis.simWorld&&new URLSearchParams(location.search).get('on')==='moon')worldVault.current.groundId=1
    globalThis.groundId=worldVault.current.groundId||0
    const files=document.getElementById('gameFiles').content.querySelectorAll('script')
    const detail=document.getElementById('stepInfo'),retry=document.getElementById('retry')

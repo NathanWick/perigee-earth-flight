@@ -208,6 +208,25 @@ narrator:{setup:{start:[
 - `afloat` and `aground` tell when something with a draft leaves the ground and comes to rest on it again. `wet` and `dry` tell about the water itself.
 - To wash something away, start a flood or a tsunami upstream of it, by a rule. Look for a gorge with a river: between steep walls the water stays high. To carry a ship a long way, give the tsunami a `life` of some minutes and a `reach` from where it starts to well past the goal: `{strike:'tsunami',at:'upstream',power:5,life:240,reach:700}`.
 
+## Things that keep to a line, and their sound
+
+An aircraft, a lander, a train or a guard on a round follows a course: a line of points in the scene, in metres right of, ahead of and above the ground (or the water) where the thing should be.
+
+```js
+scene:{courses:{
+  pass:{points:[[-900,300,60],[0,250,40],[900,400,90]],speed:70},
+  landing:{points:[[0,-1200,228,0],[0,-400,91,46],[0,-90,36,100],[0,0,0,160]],rest:'end'}},
+ kinds:{plane:{look:'plane',r:4,flies:'wings',hums:'propeller',loud:1.2,mind:[{along:'pass'}]}}}
+```
+
+- **`courses`** holds them by name, up to 24 of up to 40 points. Either `speed` gives one speed in metres a second, or the fourth number of every point is the second at which it is reached. `loop:true` goes round for ever and needs `speed`. `rest` is `start`, `end` or `both`: there it sets out from standing or comes to a stop. Curves are smooth, and the height never swings below or above the points around it, so a landing ends on the ground.
+- **`{along:'landing'}`** as the first row of a `mind` takes it, and `after` waits that many seconds first. Nothing stops it on the way, but `touch` is still told. At the end `arrived` is told, with the name of the course as `value`, and the rows below it apply. `change` or `all` with a new `mind` sends it on another, or on the same one again.
+- Whoever sets out beside the first point stays that far beside the line, so several on one course are a formation. What is made of several kinds, such as a ship and what stands on it, moves as one the same way. Height counts too: put the parts of one thing at the same place, or give them the third number of `at`.
+- **`flies:'wings'`** leans into its turns and points along its way, up and down as well. **`flies:'thrust'`** stays level and leans the way it has to push, like a helicopter or a lander, and blows up dust, or spray over water, when it comes close to the ground. Where there is no air the dust flies off flat and fast. Without `flies` a thing stays upright and looks where it goes.
+- **`hums`** is a sound that goes on as long as the thing is there and moves along with it: `propeller`, `rotor`, `jet`, `rocket`, `motor` or `steam`, `loud` 0.1 to 5 times. It is fainter and duller far away, comes from its side, and its pitch falls as it goes by. Whoever sits in the thing hears it from inside. Without air nobody else hears it. A `rocket` is quiet once its course is over.
+
+A new sound of this sort goes into `made` in `public/hums.js` and into `hums` in `public/game-check.js`, for every game at once.
+
 ## Sections, buttons and a screen of its own
 
 A game can strip the world down to what it needs: a farm seen from above with three buttons, a shop where nobody walks, then the farm again. Everything here is optional, needs `solo:true` and is put back when the game is over.
@@ -538,7 +557,8 @@ modes:[{id:'walk',name:'Be there',note:'…'},
 ```
 
 - **`event`** is the truth, and each fact needs one of its `sources`. `date` is UTC, between 1800 and 2099, and sets the sun, the sky and the season. `at` is latitude and longitude. `weather` is `clear`, `overcast`, `rain` or `thunderstorm`. Say in `about` which people are invented. Never put real private people in one.
-- **`cinema`** frames it. `bars` are black bars, `lens` is the angle of view in degrees, and `shots` open the simulation: from one place to another, looking at a place or a thing. Places are metres right of, ahead of and above the player's place. The clock waits until the shots are over or skipped. What is said stands on the lower bar.
+- **`event.on:'moon'`** plays on the Moon: a sixth of the weight, no air, a black sky, and `at` is a latitude and longitude there. The sun stands as the date says.
+- **`cinema`** frames it. `bars` are black bars, `lens` is the angle of view in degrees, `light` how far the camera opens up (1, up to 3 for a scene in low sun), and `shots` open the simulation: from one place to another, looking at a place or a thing. Places are metres right of, ahead of and above the player's place. The clock waits until the shots are over or skipped. What is said stands on the lower bar.
 - **`camera`** in a mode makes the player a camera without a body. Nothing meets, sees or harms it. It flies within `reach` and up to `high`, and `seats` ride along on things: beside somebody, on a roof, in a cockpit. A camera has no `acts`.
 - **`view:{from:'seat',on,at}`** puts a person's eyes on a thing for a section, such as the door of a cellar. They look round freely, and `tilt` is where they look first, down below 0.
 - **`scene.people`** are looks for people: the colours, `cut`, `hat`, `face`, `body`, `height` and the rest of docs/characters.md. A kind with such a `look` walks on two legs and takes a `mind` like an animal.
@@ -549,6 +569,7 @@ modes:[{id:'walk',name:'Be there',note:'…'},
 - **`smokes`**, 0 to 1, on a kind lets it smoke, like singed paint or a ruin.
 - A mode may have a `cinema` of its own in place of the game's, and a row may stand up to 4 km away, for what is only seen from afar.
 - **`inside:true`** on something that `holds` hides who is in it and keeps the wind off them. `drop` with a tag lets all of them out.
+- **`scene.clear`**, `[[right,ahead,metres],…]`, up to 24 round places without trees, bushes, loose rocks and ore, for as long as the game runs. The ground itself stays. **`world:{crystals:false}`** takes the glowing crystals off the rocks of other worlds. Both work in every game.
 - **`scene.town`** lays a city around the place, for as long as the simulation runs, on ground that is levelled for it. Everything is in metres east and north of the place. `reach` is how far the city goes and `blend` how far the wild land takes to begin after that. `level` is the height of its streets over the sea, `middle` its middle, `turn` the slant of its grid in degrees, `block` the length and depth of a block, `lane` the width of the streets between them and `seed` which houses stand there. `rivers` and `roads` are lines of `[east,north,half the width]`, up to 96 stretches together. Roads cross rivers on bridges. `clear` are round places `[east,north,radius]` without houses. The houses are drawn and cast shadows, and nobody can enter one. A house falls when the wind of a bomb passes it above `grip`, in metres a second as on a kind.
 - **`{burn:.7,over:60}`** lets fire run through that share of the fallen houses, within so many seconds.
 - **`{dim:1,over:.3,tint:'#000000'}`** covers the picture with a colour, from 0 for clear to 1 for all of it: eyes that are blinded, or that close. `after` waits first, in seconds. What is said and the black bars still show. Always end with `dim:0`.
