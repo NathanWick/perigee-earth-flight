@@ -1197,7 +1197,7 @@ function tick(t,early=false){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio(ctrl)}
  }
 }
-let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
+let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,drillTone,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
 let weatherBeds,farRain,squall,earWind,windSide
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
@@ -1437,6 +1437,11 @@ function startAudio(){
   engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49
   engineTone=ac.createBiquadFilter();engineTone.type='lowpass';engineTone.frequency.value=16000
   engine.connect(engineTone);engineTone.connect(amp);engine.start()
+  // The laser held on Drill: two notes a little apart, and the ground hissing.
+  const lance=ac.createGain(),soft=ac.createBiquadFilter()
+  lance.gain.value=0;soft.type='lowpass';soft.frequency.value=720;soft.connect(lance);lance.connect(fxBus)
+  const notes=[92,139.5].map(hz=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(soft);o.start();return o})
+  drillTone={level:lance.gain,notes,hiss:band(1500,fxBus,.6).level}
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
   // Wind at the ears comes from the side it blows from.
@@ -1756,6 +1761,10 @@ function updateAudio(input,frozen=false){
  const flame=recordedLoop('jet',burning*flutter,now,ramp,.8+.25*drive+.3*jets),tread=recordedLoop('tyres',rolling,now,ramp,.7+.6*spin)
  exhaust.level.setTargetAtTime(watercraft?washLevel*flutter:(.34*drive*(1-.88*sealed)+.21*jets)*flutter*flame+rolling*flutter*tread,now,ramp)
  exhaust.hz.setTargetAtTime(car?85+184*spin+478*jets:128+(355-220*sealed)*drive,now,Math.max(.06,ramp))
+ const drilling=typeof trail!=='undefined'&&trail.drilling&&!paused
+ drillTone.level.setTargetAtTime(drilling?.03+.004*Math.sin(now*31):0,now,drilling?.05:.09)
+ drillTone.hiss.setTargetAtTime(drilling?.07:0,now,.06)
+ drillTone.notes[0].frequency.setTargetAtTime(drilling?104:78,now,.18);drillTone.notes[1].frequency.setTargetAtTime(drilling?157:112,now,.18)
  const slide=!car&&s.walk&&s.skid?smooth(.1,11,s.skid):0
  grit.level.setTargetAtTime(car?.014*roll+.115*slip:slide*(.19+.06*Math.sin(29*s.time)),now,.046)
  grit.hz.setTargetAtTime(car?480+920*slip:1790,now,.09)
