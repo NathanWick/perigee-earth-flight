@@ -126,7 +126,7 @@ globalThis.gamePortal=(()=>{
   if(!got.simulations.length){back(inside)();return notify('There are no simulations yet')}
   itemDial.show({title:'Simulations',detail:'What really happened',exit:back(inside),items:got.simulations.map(e=>{
    const art=()=>{const i=document.createElement('img');i.alt='';i.src='/simulations/'+e.id+'.webp';return i}
-   return {name:e.event,note:e.place+' · '+Number(/^-?\d+/.exec(e.date)[0]),art,examples:[],
+   return {name:e.event,note:e.place+' · '+(e.year<0?Math.round(-e.year/1e6)+' million years ago':e.year),art,examples:[],
     children:e.roles.map(r=>({name:r.name,note:r.note,art,choose:pick(()=>leave('/simulations/'+e.id+'?as='+encodeURIComponent(r.id)))}))}
   })})
  }

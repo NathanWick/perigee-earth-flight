@@ -226,6 +226,7 @@ globalThis.gameCheck=(()=>{
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
    strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(.05,12,true),follows:tag,fall:num(3,60),high:num(20,2000),reach:num(100,900),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
    calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
+   sky:{sky:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #c8401a')},from:num(-360,360),share:num(0,1,true),light:num(.05,2,true),over:num(0,600,true),after:num(0,600,true)},
    dim:{dim:num(0,1,true),over:num(0,30,true),after:num(0,600,true),tint:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}},
    burn:{burn:num(0,1),over:num(1,900,true)},
    grow:{grow:(v,at)=>{if(!['who','what'].includes(v))tag(v,at)},to:num(.02,60,true),by:num(.02,60,true)},
@@ -250,7 +251,7 @@ globalThis.gameCheck=(()=>{
    if(has(v,'urge')&&!tags.has(v.urge)&&!['who','what'].includes(v.urge)&&!v.to?.seek)bad(at,'a real animal can only be sent to something, with seek')
    if(has(v,'strike'))force(v,at)
    if(['high','fuse','kilotons'].some(k=>has(v,k))&&(v.strike!=='nuclear burst'||!has(v,'high')||!has(v,'fuse')))bad(at,'high and fuse belong together, to a nuclear burst, and kilotons goes with them')
-   if(has(v,'cut')){const from=Date.parse(game.event?.date),to=Date.parse(v.cut);if(!plain(game.event))bad(at,'a cut to a later hour needs a simulation: say with event what really happened');else if(!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(v.cut)||!(to>from&&to-from<=7*86400000))bad(at,'cut is a later moment, at most a week after the event, like 1953-03-17T14:30Z')}
+   if(has(v,'cut')){const from=Date.parse(game.event?.date),to=Date.parse(v.cut);if(!plain(game.event))bad(at,'a cut to a later hour needs a simulation: say with event what really happened');else if(!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(v.cut)||!(to>from&&to-from<=(game.event.ago?3660:7)*86400000))bad(at,'cut is a later moment, at most a week after the event, like 1953-03-17T14:30Z, or ten years when it was long ago')}
    if(has(v,'burn')&&!scene.town)bad(at,'needs a town in the scene')
   }
   const section=(v,at)=>{if(typeof v!=='string'||!has(parts,v))bad(at,'no section "'+v+'"')}
@@ -277,7 +278,7 @@ globalThis.gameCheck=(()=>{
   // A seat rides along on a thing or stands at a place: metres right, ahead, up.
   const perch=(v,at)=>{if(!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},off=list(num(-60,60),3,3)
   const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60),lens:num(15,90)},['from'])(v,at);if(plain(v)&&(v.from==='seat'&&!has(v,'on')||has(v,'on')&&!['seat','behind'].includes(v.from)))bad(at,'a seat says what it is on, and behind may');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
-  const physics=shape({gravity:num(.05,4),pace:num(.2,3,true),jump:num(0,3,true),top:num(.5,40,true),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),degrees:num(-150,500),world:one(['all','ground','none'])})
+  const physics=shape({gravity:num(.05,4),pace:num(.2,3,true),jump:num(0,3,true),top:num(.5,40,true),eye:num(.15,1.72),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),degrees:num(-150,500),world:one(['all','ground','none'])})
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
   const fields={kind:(v,at)=>v==='player'||kind(v,at),move:list(num(-60,60,true),3,2),animal:creature,when,name,at:list(num(-4000,4000),3,2),near:place,ring,arc:list(num(-360,360),2,2),otherwise:ring,steep:num(.02,2),up,count:num(0,40,true),most:num(1,40),rack:num(1,8),grid:list(num(1,20),2,2),gap:num(.02,60),rise:num(0,20),turn:num(-360,360),speed:span(0,60),team,by:team,home:place,berth:num(1,60),aboard:(v,at)=>{if(!Object.entries(kinds).some(([k,d])=>d?.aboard&&d.holds&&(k===v||d.tags?.includes?.(v))))bad(at,'no kind "'+v+'" with aboard and holds')}}
@@ -344,7 +345,9 @@ globalThis.gameCheck=(()=>{
   }
   const event=(v,at)=>{
    shape({name:text(60),on:one(['earth','moon']),date:(d,here)=>{if(typeof d!=='string'||!/^-?\d{4,6}-\d\d-\d\dT\d\d:\d\dZ$/.test(d)||!Number.isFinite(Date.parse(d))||Date.parse(d)<Date.UTC(1800,0)||Date.parse(d)>=Date.UTC(2100,0))bad(here,'must look like 1925-03-18T20:35Z, between 1800 and 2099')},
-    at:list(num(-180,180),2,2),place:text(60),when:text(40),weather:one(Object.keys(skies)),about:text(500),facts:list(text(240),8,1),sources:list(shape({name:text(60),link:(q,where)=>typeof q==='string'&&/^https:\/\/[^\s"<>]{4,200}$/.test(q)||bad(where,'must be an address that begins with https')},['name','link']),6,1)},['name','date','at','place','about','facts','sources'])(v,at)
+    at:list(num(-180,180),2,2),place:text(60),when:text(60),ago:num(1000,3e8),land:list(num(-180,180),2,2),weather:one(Object.keys(skies)),about:text(500),facts:list(text(240),8,1),sources:list(shape({name:text(60),link:(q,where)=>typeof q==='string'&&/^https:\/\/[^\s"<>]{4,200}$/.test(q)||bad(where,'must be an address that begins with https')},['name','link']),6,1)},['name','date','at','place','about','facts','sources'])(v,at)
+   if(plain(v)&&has(v,'ago')&&!v.when)bad(at,'needs when, such as "About 66 million years ago, in spring", because ago has no calendar')
+   if(plain(v)&&Array.isArray(v.land)&&!(Math.abs(v.land[0])<=80))bad(at+'.land','is [latitude, longitude], at most 80 degrees north or south')
    if(plain(v)&&Array.isArray(v.at)&&!(Math.abs(v.at[0])<=80))bad(at+'.at','is [latitude, longitude], at most 80 degrees north or south')
   }
   // One number that the picture and the ears follow: heartbeat, then static.

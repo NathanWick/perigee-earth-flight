@@ -638,6 +638,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
+  // A colour over the whole sky, and how much light comes through.
+  sky(o,f,value){
+   const go=()=>{
+    const a=o.from*Math.PI/180,side=o.from===undefined?null:frame.way(Math.sin(a),Math.cos(a)).slice(0,2)
+    world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2),side)
+   }
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   // Fire goes through the fallen houses of the scene's town.
   burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Something that is already there turns up somewhere else. `hidden` never
@@ -985,7 +993,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    // It lies down where it is, until another wish comes first.
    if(row.go==='rest'){a.want='rest';a.v[0]*=Math.exp(-6*dt);a.v[1]*=Math.exp(-6*dt);return}
    // `about`: whatever its own drives say.
-   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
+   const own=row.go==='about'&&a.wits?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
    if(!to)continue

@@ -45,6 +45,7 @@ import simulationsShell from '../source/simulations-page.html?raw'
 import tristate from '../public/simulations/tristate.json?raw'
 import aug61945 from '../public/simulations/aug61945.json?raw'
 import apollo11 from '../public/simulations/apollo11.json?raw'
+import kpgtanis from '../public/simulations/kpgtanis.json?raw'
 import nevada53 from '../public/simulations/nevada53.json?raw'
 import { scoutWorld } from './scout.js'
 import { scoutPage } from './scout-page.js'
@@ -57,7 +58,7 @@ const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
 // Works out what a change to a built-in animal does before it is taken.
 const rehearse=rehearsal(animals,wild,reserves,[mammals,birds,sealife,reptiles,insects])
 // Real events that ship with the game, by the name of their file.
-const events={apollo11,nevada53,tristate,aug61945}
+const events={kpgtanis,apollo11,nevada53,tristate,aug61945}
 export default {
  async fetch(request: Request, env: any, ctx: any) {
   const path = new URL(request.url).pathname

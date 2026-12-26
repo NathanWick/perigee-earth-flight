@@ -338,7 +338,8 @@ const games=globalThis.games=(()=>{
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
   setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
-  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+  // The land is only known exactly a moment later, so the first step finds the ground.
+  Object.assign(s,{feet:undefined,tilt:0,v:0,east:0,north:0,jump:0,jv:0})
  }
  // The game goes along to the temporary world, whoever made it.
  function moveOut(game,mode,planet){
@@ -351,10 +352,12 @@ const games=globalThis.games=(()=>{
  }
  // A simulation takes the player to where and when it happened.
  function travelTo(q,town){
-  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
+  // Long ago the land was another. `land` is where it looks like that today.
+  const at=q.land||q.at
+  setGeo(s,at[0]*Math.PI/180,at[1]*Math.PI/180,s.yaw,0)
   // A town of the scene stands before anybody looks at the place.
   if(town&&globalThis.simWorld)globalThis.townsite?.open(town,alpine.local(s))
-  goTo(q.at,s.yaw)
+  goTo(at,s.yaw)
   Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
   // The sun stands where it stood, also for somebody who plays in endless day.
@@ -917,6 +920,8 @@ const games=globalThis.games=(()=>{
   },
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  // A sky that burns, or goes dark (sky-mood.js).
+  sky:(...o)=>globalThis.skyMood?.to(...o),
   dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
   // Fire in the town of the scene.
   burn:(share,over)=>globalThis.townsite?.burn(share,over),
@@ -1235,7 +1240,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
+  else{globalThis.vantage?.clear();globalThis.skyMood?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
