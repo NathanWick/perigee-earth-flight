@@ -2,7 +2,7 @@
 
 ## Q and E step sideways
 
-- Nathan asked for Q and E to strafe as in World of Warcraft (build 457). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
+- Nathan asked for Q and E to strafe as in World of Warcraft (build 456). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
 - What E did is on Y (`KeyY`, the controller's letter), what Q did on ` (`Backquote`), and Fly home, which was on Y in the ship, on Shift + H (`handlers.FlyHome`).
 - The first button of a game is Y. `oldWords` in `public/games.js` keeps it on E in a game whose own text names the key E, because public games were written that way.
 - Tests: `source/test-foot-pace.mjs`, `source/test-game-display.mjs` and, against a running game, `node source/test-strafe-play.mjs`.
