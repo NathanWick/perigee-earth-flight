@@ -73,7 +73,7 @@ async function play(name,viewport){
  await tap(await middle('#handTool'));await tap(await middle(place(1)));assert.equal((await state()).hand,5)
  // The laser comes out in the mode that is tapped.
  await tap(await middle('#handTool'));await tap(await middle(place(2)));assert.equal((await state()).hand,8)
- await tap(await middle('#handTool'));await shot('laser');await tap(await middle('#toolWheel .modes button:nth-child(3)'));assert.equal(await page.evaluate(()=>trail.beamMode),'Trench')
+ await tap(await middle('#handTool'));await shot('laser');await tap(await middle('#toolWheel .modes button:nth-child(4)'));assert.equal(await page.evaluate(()=>trail.beamMode),'Trench')
  // One touch: press the button, slide to a tool and let go. A tap outside closes.
  {const from=await middle('#handTool');await send('touchStart',[{...from,id:1}]);await wait(120);const to=await middle(place(11))
   for(let i=1;i<=6;i++){await send('touchMove',[{x:from.x+(to.x-from.x)*i/6,y:from.y+(to.y-from.y)*i/6,id:1}]);await wait(20)}

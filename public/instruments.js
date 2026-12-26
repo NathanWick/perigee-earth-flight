@@ -1,8 +1,8 @@
 // Project the native edit plan into the current view. Only the edit stamp
 // invalidates the samples, not camera movement or animation.
 globalThis.instruments=(()=>{
- const names=['Dig','Fill','Level','Inspect','Cavern','Clear','Trench','Fill']
- const colors=['#ff9b55','#6affaf','#68c9ff','#dbffff','#ff635c','#d19bff','#ffdf53','#7cffc8']
+ const names=['Dig','Fill','Level','Inspect','Cavern','Clear','Trench','Fill','Drill']
+ const colors=['#ff9b55','#6affaf','#68c9ff','#dbffff','#ff635c','#d19bff','#ffdf53','#7cffc8','#ff7a4d']
  let last,pose,mode=-1,recoil=-1,dial=-1,reach=0,info,warning,controller,lastBuzz=-1
  const fragments=[]
  const vibration={snap:[38,.09,.36],rock:[115,.78,.28],wood:[85,.4,.44],laser:[65,.12,.34],pump:[170,.28,.08],stride:[380,.62,.12]}
@@ -141,7 +141,8 @@ globalThis.instruments=(()=>{
   const rock=t.op===33||t.op===34||t.op===35
   const diameter=rock?forge.rockWidth(t):t.op===43||t.cut?t.radius:t.radius*2
   info={label:kinds.ground[id],at,ink,diameter}
-  if(t.picking||!t.op)return
+  // The plan would jump about under a beam that never rests.
+  if(t.picking||!t.op||name==='Drill'&&trail.firing)return
   const {spans,quads}=plan(m,t)
   if(!spans.length){warning='No change at this surface';return}
   drawPlan(t,ink,show,spans,quads,frame)
