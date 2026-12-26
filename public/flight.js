@@ -528,7 +528,7 @@ const soils={
 function landingDust(p,pen=ctx){
  if(!solid(s.body)||s.walk||s.trip||s.h>22||p.tune||p.mirror||globalThis.earthStudio?.active)return
  const id=kind(s.body),airless=id===1||id===3
- const fall=Math.max(.82,Math.min(1.86,Math.sqrt(localGravity(0)/localGravity(s.body))))
+ const fall=Math.max(.82,Math.min(1.86,Math.sqrt((globalThis.builtWorld?9.8203:localGravity(0))/localGravity(s.body))))
  const age=s.landed?(s.time-s.touchTime)/fall:0
  if(s.landed&&!(age>=0&&age<2.45))return
  const m=id===0?alpine.hydro():null
@@ -1197,7 +1197,7 @@ function tick(t,early=false){
   if(t-lastHUD>80){displays();lastHUD=t;updateAudio(ctrl)}
  }
 }
-let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,immersion,lastStep=-1,lastBird=0
+let currentSound,nextInstrument=0,noiseBuffer,shower,rumble,buffet,sub,brise,exhaust,cabin,drillTone,immersion,lastStep=-1,lastBird=0
 let beds,engineTone,firing=false,pistons,lastFlash=Infinity,hearthLevel=0
 let weatherBeds,farRain,squall,earWind,windSide
 let soundMaster,soundLive,shelterFilter,suitFilter,reflection,listenerScene
@@ -1437,6 +1437,10 @@ function startAudio(){
   engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=49
   engineTone=ac.createBiquadFilter();engineTone.type='lowpass';engineTone.frequency.value=16000
   engine.connect(engineTone);engineTone.connect(amp);engine.start()
+  // The laser held on Drill: two notes a little apart, and the ground hissing.
+  const lance=ac.createGain(),soft=ac.createBiquadFilter()
+  lance.gain.value=0;soft.type='lowpass';soft.frequency.value=720;soft.connect(lance);lance.connect(fxBus)
+  drillTone={level:lance.gain,into:soft,notes:null,hiss:band(1500,fxBus,.6).level}
   listenerScene=globalThis.fieldAudio?.scene?.(ac,engine,fxBus)
   cabin=band(136,fxBus,9);exhaust=band(130,fxBus);wind=band(630);buffet=band(215);sub=band(51,fxBus)
   // Wind at the ears comes from the side it blows from.
@@ -1756,6 +1760,15 @@ function updateAudio(input,frozen=false){
  const flame=recordedLoop('jet',burning*flutter,now,ramp,.8+.25*drive+.3*jets),tread=recordedLoop('tyres',rolling,now,ramp,.7+.6*spin)
  exhaust.level.setTargetAtTime(watercraft?washLevel*flutter:(.34*drive*(1-.88*sealed)+.21*jets)*flutter*flame+rolling*flutter*tread,now,ramp)
  exhaust.hz.setTargetAtTime(car?85+184*spin+478*jets:128+(355-220*sealed)*drive,now,Math.max(.06,ramp))
+ const drilling=typeof trail!=='undefined'&&trail.drilling&&!paused
+ drillTone.level.setTargetAtTime(drilling?.03+.004*Math.sin(now*31):0,now,drilling?.05:.09)
+ // The notes exist only while it cuts, and rise as it bites.
+ if(drilling&&!drillTone.notes)drillTone.notes=[78,112].map((hz,i)=>{
+  const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz
+  o.frequency.setTargetAtTime([104,157][i],now,.18);o.connect(drillTone.into);o.start();return o
+ })
+ if(!drilling&&drillTone.notes){for(const o of drillTone.notes)o.stop(now+.6);drillTone.notes=null}
+ drillTone.hiss.setTargetAtTime(drilling?.07:0,now,.06)
  const slide=!car&&s.walk&&s.skid?smooth(.1,11,s.skid):0
  grit.level.setTargetAtTime(car?.014*roll+.115*slip:slide*(.19+.06*Math.sin(29*s.time)),now,.046)
  grit.hz.setTargetAtTime(car?480+920*slip:1790,now,.09)

@@ -11,7 +11,7 @@ globalThis.toolWheel=(()=>{
  const places=[
   {name:'Axe',modes:[{name:'Axe',tool:0},{name:'Saw',tool:15}]},
   {name:'Pickaxe',tool:5},
-  {name:'Laser',modes:laser('Clear','Dig','Trench','Fill','Level','Dev','Cavern')},
+  {name:'Laser',modes:laser('Clear','Dig','Drill','Trench','Fill','Level','Dev','Cavern')},
   {name:'Hoe',modes:[{name:'Hoe',tool:12},{name:'Seeds',tool:13}]},
   {name:'Water tin',tool:2},
   {name:'Fishing rod',tool:19,art:'<svg viewBox="0 0 32 32" stroke-linecap="round"><path d="M4 29 24 4" stroke="#ffcb87" stroke-width="2.4"/><path d="M24 4q5 7 3 17M27 21v3a2.500 2.500 0 0 1-5 0" fill="none" stroke="#e3faff"/><circle cx="10" cy="22" r="2.500" fill="#538590" stroke="#e3faff"/></svg>'},

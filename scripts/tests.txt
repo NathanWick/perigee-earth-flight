@@ -38,6 +38,7 @@ test-build-reach.mjs | 1
 test-build-up.mjs | 1
 test-builds.mjs | 1
 test-built-ages.mjs | 1
+test-built-world.mjs | 6
 test-burning.mjs | 1
 test-button-labels.mjs | 1
 test-cabin.mjs | 2
@@ -104,6 +105,7 @@ test-divine.mjs | 1 | water
 test-doors.mjs | 1
 test-downstream.mjs | 9 | water
 test-dragon.mjs | 3
+test-drill.mjs | 5
 test-driven-posts.mjs | 1
 test-drop-pod.mjs | 1
 test-dry-bed.mjs | 37 | water

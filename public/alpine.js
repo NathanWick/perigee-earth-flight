@@ -1120,13 +1120,13 @@ const alpine=(()=>{
      float zoneMix=max(1.-smoothstep(1220.,1800.,zone),min(wild,smoothstep(5400.,5950.,zone)));
      vec2 city=(world.xy+vec2(90112.,40960.))/131072.;
      vec2 margin=min(city,1.-city);
-     float urban=smoothstep(0.,5900.,min(margin.x,margin.y)*131072.)*smoothstep(6000.,10800.,max(abs(world.x-1800.)-1800.,abs(world.y)))*step(2.,float(textureSize(district,0).x));
+     float urban=${globalThis.builtWorld?'0.':'1.'}*smoothstep(0.,5900.,min(margin.x,margin.y)*131072.)*smoothstep(6000.,10800.,max(abs(world.x-1800.)-1800.,abs(world.y)))*step(2.,float(textureSize(district,0).x));
      zoneMix*=1.-urban;
      float rockWeight=(1.-smoothstep(1200.,2500.,world.z))*smoothstep(210.,455.,world.z)*(.42+.46*smoothstep(8.,88.,dist))*zoneMix;
      col*=1.+smoothstep(85.,180.,world.z)*zoneMix*(1.-rockWeight)*.38*(dot(stone,vec3(.607))-.79);
      // The far rock texture contains baked snow from the old repeated
      // terrain. Use it for grain only where the climate has its own colour.
-     float climate=smoothstep(10500.,26500.,zone)*(1.-urban);
+     float climate=${globalThis.builtWorld?'1.':'smoothstep(10500.,26500.,zone)*(1.-urban)'};
      rockWeight*=1.-climate;
      col=mix(col,mix(stone,haze,fog),rockWeight);
      float grain=texture(grass,world.xy/1970.).r+.51*texture(grass,world.xy/5760.).r-.65;
@@ -2281,7 +2281,7 @@ const alpine=(()=>{
    const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0,wet=config[4]
    return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),back:outward,sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
     wet,near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,whole,
-    clouds,cover:config[5],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]}
+    clouds,cover:config[5],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*TAU*R-16*config[23],config[1]+.0925278*TAU*R-5*config[23],1/Math.max(.12,Math.cos(config[1]/R+.5813692))]}
   }
   const plainLens=p=>p.diveView||p.mapPose||p.depthLens||p.tune
   const spoiled=()=>{polish=null;m.openAir?.(0)}
