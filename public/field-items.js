@@ -528,11 +528,8 @@ globalThis.fieldItems=(()=>{
   for(const o of fallen||[])if(!o.patient&&!items.includes(o)&&spare(o)&&near(o))list.push(row(o,()=>{const made=adopt(o);return made&&free(made)},true))
   for(const site of fieldcraft.looseSites?.(line,far)||[]){
    if(!site.rock){
-    // Pages since build 474 know a loose bush. Offering them is for the next
-    // build, together with houses that stay (keepsMoves in forge.js).
-    if(!globalThis.keepsMoves)continue
-    const h=1.05*site.size
-    list.push({key:site.key,name:sorts[SHRUB].name,kg:things.mass('bush',{h}),ball:site.ball,foot:site.foot,hold:()=>{const o=pullUp(site);if(!o)return;save();return free(o)}})
+    const as=whole(site)
+    if(as)list.push({key:site.key,name:sorts[SHRUB].name,kg:things.mass('bush',{h:as[1]}),ball:site.ball,foot:site.foot,hold:()=>{const o=pullUp(site);if(!o)return;save();return free(o)}})
     continue
    }
    const k=rockScale(site.size),kg=things.mass('rock',{scale:k})
@@ -904,11 +901,17 @@ globalThis.fieldItems=(()=>{
   return make(site.rock?2:1,{x:site.x,y:site.y,z:site.point[2]},0,site.rock?rockScale(site.size):1,
    site.rock&&rockScale(site.size)>1?(alpine.hydro().rockLook(site.i,site.j,site.layer)>>>0)+site.layer*2**32:0)
  }
- // Not what a hand breaks off it: the bush itself, as it stood there.
- function pullUp(site){
+ // A bush as it stands there: its kind, height, the two halves of its number,
+ // and its foot.
+ function whole(site){
   const m=alpine.hydro(),at=m.pullBush?.(site.i,site.j,site.layer)
-  if(!at)return
-  const [code,h,low,high,foot]=new Float32Array(m.memory.buffer,at,5)
+  return at&&[...new Float32Array(m.memory.buffer,at,5)]
+ }
+ // Not what a hand breaks off it: the bush itself.
+ function pullUp(site){
+  const as=whole(site)
+  if(!as)return
+  const [code,h,low,high,foot]=as
   if(!fieldcraft.gatherLoose(site,true))return
   const o=make(SHRUB,{x:site.x,y:site.y,z:foot},0,h,low+high*65536+code*2**32)
   o.yaw=0

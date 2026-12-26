@@ -18,4 +18,16 @@ for(const row of holidays.list.christmas){assert(holidays.order.includes(row[0])
 // Numbers of jobs are saved, so the old nine stay where they are.
 assert.deepEqual(jobs.list.slice(0,9).map(j=>j.job+j.task),['0fetch','1hunt','2survey','1watch','1watch','1watch','2survey','2survey','0fetch'])
 for(const [i,g] of jobs.givers.entries())for(let done=0;done<12;done++)for(const n of g.offers(done))assert.equal(jobs.list[n].job,i)
+{
+ // A snowman comes off the ground, falls down again and lies where it fell.
+ holidays.attach(m)
+ Object.assign(globalThis,{s:{time:1},festive:true,things:{beside:(l,f,x,y,z,r)=>Math.hypot(l.x-x,l.y-y)<4+r},physicalBodies:{gravity:()=>9.81}})
+ const line={x:-2,y:8,z:m.elevation(-2,8)+1},row=holidays.loose(line,26).find(o=>o.name==='Snowman');assert(row)
+ const was=picture(),body=row.hold(),z=body.at()[2];body.push([0,3,6])
+ for(let i=0;i<20;i++){s.time+=.03;holidays.tick()}
+ assert(body.at()[2]>z+1,'it flies');assert(picture().some((v,i)=>v!==was[i]),'and is seen there')
+ for(let i=0;i<90;i++){s.time+=.03;holidays.tick()}
+ assert(Math.abs(body.at()[2]-z)<1&&body.at()[1]-row.y>3,'down again farther on');assert.deepEqual(body.velocity(),[0,0,0])
+ assert(holidays.loose({...line,y:body.at()[1]},26).some(o=>o.key===row.key),'and can be lifted again')
+}
 console.log(holidays.list.christmas.length+' decorations and '+jobs.list.length+' jobs are data')

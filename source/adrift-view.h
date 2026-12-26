@@ -50,6 +50,33 @@ void refresh(int id,V shift){
  ++grove::woodStamp;stored=false;places.change();++regions::happened;
 }
 // Off the ground. Answers 0 for what isn't a building or has no place of its own.
+// The nearest single thing along a line of sight, a lamp, a fence or a bench: its
+// number and how far off it is. Its members are thin, so the line may miss one by
+// a hand. Buildings answer through houseAt.
+API(fittingRay) float *fittingRay(float x,float y,float z,float u,float v,float w,float len){
+ static float found[2];found[0]=0;
+ const V dir={u,v,w};float best=len;
+ for(int id=1;id<framewood::assemblyLimit;id++){
+  auto &b=lots[id];const V d=b.shift;const House *moved=b.moved?find(id):nullptr;
+  if(b.kind<=kinds::House||!b.first||b.fallen()||(moved&&moved->flying))continue;
+  const float a=(b.west+b.east)*.5f+d.x-x,c=(b.south+b.north)*.5f+d.y-y,flat=mx(1e-6f,u*u+v*v);
+  const float near=mx(0,mn(len,(a*u+c*v)/flat)),reach=.6f*(b.east-b.west+b.north-b.south)+.3f;
+  if(sq(a-u*near)+sq(c-v*near)>sq(reach))continue;
+  for(const Timber *q=b.first;q<b.last;q++){
+   if(q->lot!=id||gone(*q))continue;
+   const V p=V{x,y,z}-d-q->center;
+   float from=0,to=best;
+   auto slab=[&](V axis,float half){
+    const float o=dot(p,axis),k=dot(dir,axis);
+    if(ab(k)<1e-5f)return ab(o)<=half;
+    const float s=(-half-o)/k,t=(half-o)/k;
+    from=mx(from,mn(s,t));to=mn(to,mx(s,t));return from<=to;
+   };
+   if(slab(q->axis,q->length*.5f+.04f)&&slab(q->side,q->w+.05f)&&slab(q->normal,(q->t?q->t:q->w)+.05f)&&from<best){best=from;found[0]=float(id);found[1]=from;}
+  }
+ }
+ return found[0]?found:nullptr;
+}
 API(houseLift) int houseLift(int id){
  if(id>=metro::cityIds)return metro::lift(id);
  if(U(id)>=U(framewood::assemblyLimit)||id<1)return 0;

@@ -272,7 +272,8 @@ void bedding(){
 }
 // A bush that came out of the ground with its roots, as a loose thing of
 // public/field-items.js. `code` holds its kind, 8 for a plant of a garden,
-// whose id is its number there, and 16 for a dead one.
+// whose id is its number there, 16 for a dead one and 32 for one of the large
+// squares of the wild.
 struct Pulled {float code,height,low,high,foot;};
 API(pullBush) Pulled* pulled(int i,int j,int layer){
  static Pulled out;garden::Plant t;const int n=layer?-1:garden::number(i,j);
@@ -287,7 +288,7 @@ API(pullBush) Pulled* pulled(int i,int j,int layer){
  if(!woodland::patchAt(i,j,layer,p,20,(i+.5f)*step,(j+.5f)*step,false)||p.rock)return nullptr;
  Site kept=sites[most-1];const int before=filled;
  filled=most-1;const int kind=grow(p,layer,0,0);filled=before;
- out={float(kind-Fern+(succession::shrubDead(p.id,p.x,p.y)>=0?16:0)),sites[most-1].h,float(p.id&65535),float(p.id>>16),sites[most-1].z};
+ out={float(kind-Fern+(succession::shrubDead(p.id,p.x,p.y)>=0?16:0)+(layer?32:0)),sites[most-1].h,float(p.id&65535),float(p.id>>16),sites[most-1].z};
  sites[most-1]=kept;
  return &out;
 }
@@ -548,7 +549,17 @@ void portable::shrub(const float *p){
  const auto s=stand::pulledSite(p);const U id=__builtin_bit_cast(U,p[9]);
  const float d=root(sq(p[0]-X)+sq(p[1]-Y));
  LocalRig tile;modelTail={p[7],p[8],0};
- space({p[0],p[1],p[2]},p[4],1,d);
- if(int(s.kind)==stand::Fern)woodland::fern(origin,s.h/.82f,id,s.leaf);
- else woodland::leafy(s.h/1.05f,id,d,s.leaf,s.snow);
+ const int code=int((p[3]-Shrub)*64+.5f),n=int(id),kind=s.kind;
+ if(code&8){
+  // A bed's stands on the ground, a zoo deck's is half sunk in it.
+  const bool deck=n>=garden::manor;const float r=s.h/(deck?1.15f:1.72f);garden::Plant t={};
+  if(deck)sanctuary::planting((n-garden::manor)/8,(n-garden::manor)%8,t);else t=garden::bed(n);
+  space({p[0],p[1],p[2]+(deck?0:.86f*r)},p[4],1,d);
+  rooms::shrub(origin,r,t.k);
+  if(!deck&&n%garden::perSide<20)oval(origin+V{0,0,.57f},{.2f,.19f,.18f},rgb(U(n%garden::perSide%4%2?0xffae44:0xe76858)),5);
+  return;
+ }
+ const float size=s.h/((kind==stand::Fern?.82f:kind==stand::Juniper?.72f:1.05f)*variation::depth(id));
+ if(code&32){space({p[0],p[1],p[2]-.11f*size},id%60+p[4],size,d);woodland::stately(size,id,d,p[0],p[1],p[2]);}
+ else{space({p[0],p[1],p[2]-.04f*size},id%100+p[4],1,d);woodland::lowly(size,id,d,p[0],p[1],p[2],s.snow);}
 }

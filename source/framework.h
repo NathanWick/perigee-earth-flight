@@ -35,7 +35,7 @@ struct Assembly {
   return collapsed;
  }
 };
-constexpr int firstCivic=128,assemblyLimit=512;
+constexpr int firstCivic=128,assemblyLimit=1024;
 Assembly lots[assemblyLimit];
 int nextLot=1,activeLot;
 int beginLot(int &next,int end,int kind=0){

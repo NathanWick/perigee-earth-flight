@@ -6,10 +6,9 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m,cityFixture} from './city-fixture.mjs'
 m.seedPark()
-globalThis.keepsMoves=true
 const lib=cityFixture(true),{s,at,civic,forge,collapse}=lib,city=civic.city
 const edits=()=>forge.history().filter(e=>e.op[4]===238).map(e=>e.op)
-const all=()=>Array.from({length:512},(_,i)=>collapse.house(i)).filter(Boolean)
+const all=()=>Array.from({length:1024},(_,i)=>collapse.house(i)).filter(b=>b&&!b.kind.thick)
 // As the beam does it: the edit is what puts it down.
 const carry=(id,dx,dy)=>{
  assert(m.houseLift(id),'off the ground');const z=m.houseRest(id,dx,dy,300);m.houseMove(id,dx,dy,z);assert(forge.put(id,[dx,dy,z]),'one edit')

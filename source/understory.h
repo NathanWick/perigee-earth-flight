@@ -545,6 +545,40 @@ void leafy(float size,U id,float d,V leaf,float snow){
    oval(p+axisX*(.34f*w)+axisY*(.06f*j)+axisZ*(.11f*w),V{.049f,.046f,.055f}*fruit,rgb(0xe34229),3);
  }
 }
+// What grows on the small squares, and on the large ones, around the origin of
+// the running space. A bush that was pulled out is drawn by the same two.
+void lowly(float size,U id,float d,float x,float y,float z,float snow){
+ if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
+  V leaf=mix(rgb(0x70a93b),rgb(0x28614c),snow);
+  fern(origin,size,id,succession::foliage(leaf,id,x,y,z,succession::Shrub));
+ }else{
+  V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
+  leaf=succession::foliage(leaf,id,x,y,z,succession::Shrub);
+  leafy(size,id,d,leaf,snow);
+ }
+}
+void stately(float k,U id,float d,float x,float y,float z){
+ V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
+ green=succession::foliage(green,id,x,y,z,succession::Shrub);
+ green=mix(green,rgb(0x48705c),winterCover(x,y)*.76f);
+ float fruit=sm(21,12,d/detailScale);
+ if(id%7==2){
+  for(int j=0;j<12;j++){
+   float a=j*2.4f,l=.26f+.53f*rand1(id+j+11);
+   V p=pos(.13f*cos1(a),.13f*sin1(a),.05f),w=axisY*(.045f*cos1(a))-axisX*(.045f*sin1(a));
+   V q=pos(.42f*cos1(a),.42f*sin1(a),l);
+   surface(p-w,p+w,q,green*(.77f+.05f*j));
+   if(j%3==0)rod(q,q+axisZ*.13f,.026f*k,.009f*k,rgb(0xdaba73),3);
+  }
+ }else{
+  oval(pos(0,0,.34f),{.58f,.53f,.55f},green,5);
+  for(int j=0;j<4;j++){
+   V tip=pos(.53f*cos1(j*2.4f),.46f*sin1(j*2.4f),.41f+.2f*rand1(id+j+95));
+   oval(tip,{.38f,.39f,.32f},green*(.73f+.14f*j),4);
+   if(fruit>.01f&&id%7)oval(tip+axisZ*.31f,V{.057f,.061f,.052f}*fruit,rgb(0xe84638),4);
+  }
+ }
+}
 // Visit the nearest rings first. A south-to-north scan used to spend the
 // mesh budget behind a bush, deleting it even at arm's length when turning.
 template<class Visit> void patchRings(int step,int radius,Visit visit){
@@ -585,14 +619,7 @@ void floor(){
    stone(at,lie.wide*k,lie.tall*k,id,snow,years,damp,level,lie.dx,lie.dy);
    const auto mate=restOf(site,0,true);
    stone(V{float(mate.x-modelTile.x),float(mate.y-modelTile.y),at.z+mate.z-lie.z},mate.wide*k,mate.tall*k,id+9,snow,years,damp,level,lie.dx,lie.dy);
-  }else if(id%3==0||.36f+.82f*rand1(id+3)<.54f){
-   V leaf=mix(rgb(0x70a93b),rgb(0x28614c),snow);
-   fern(origin,size,id,succession::foliage(leaf,id,a,b,site.z,succession::Shrub));
-  }else{
-   V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
-   leaf=succession::foliage(leaf,id,a,b,site.z,succession::Shrub);
-   leafy(size,id,d,leaf,snow);
-  }
+  }else lowly(size,id,d,a,b,site.z,snow);
  });
 
 }

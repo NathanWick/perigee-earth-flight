@@ -2,7 +2,7 @@
 #pragma once
 namespace kinds {
 enum What {LampPost=1,Bench,Stall,Bin,Hydrant,TrafficLight,Car,Planter,Bush,whats};
-enum Building {Cabin=1,House};
+enum Building {Cabin=1,House,LampPostAlone,BenchAlone,HydrantAlone,Signboard,Mailbox,Fence,Rack,Scarecrow,Hive,Trough,Lantern,Well,Boulder,Hedge};
 enum Breaks {Over,Crush,Collapse,Crumble,Flatten};
 // How it ages (a row in ages.h), how it breaks, whether years never bring it down, whether its
 // goods go first, and whether a walker pushes through it.
