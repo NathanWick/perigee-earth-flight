@@ -7,7 +7,7 @@ import '../public/game-check.js'
 import '../public/courses.js'
 import '../public/hums.js'
 const file=n=>read('public/'+n+'.js','utf8')
-Function(file('makings'))();Function(file('elbow-room'))()
+for(const n of ['makings','elbow-room','frames','warmth','effects','weighing'])Function(file(n))()
 const {createCast}=Function(file('game-cast')+'\nreturn {createCast}')(),near=(a,b,e,m)=>assert(Math.abs(a-b)<=e,m+': '+a+' is not '+b)
 
 // ---- The line itself --------------------------------------------------------

@@ -7,7 +7,7 @@ import {readFileSync as read} from 'node:fs'
 let dice=+(process.env.SEED||7);Math.random=()=>{dice=Math.imul(dice^(dice>>>15),0x2c1b3c6d)+0x9e3779b9>>>0;return ((dice^(dice>>>13))>>>0)/4294967296}
 const module=new WebAssembly.Module(read('public/earth3d.wasm'))
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
-const code=['physics','universe','mirror','helios','session','kinds','things','natures','decide','titan-kinds','titan-worm','titan-wings','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','mirror','helios','session','kinds','things','weighing','natures','decide','titan-kinds','titan-worm','titan-wings','titan-moves','giants'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,pose,whereabouts,busy,kin,closest,near:()=>near,frame,draw,attach,hide,equip')
 function world(id){
  const m=new WebAssembly.Instance(module).exports;m.prepare();m.bake();m.seedVillage()

@@ -4032,7 +4032,7 @@ const alpine=(()=>{
   const first=!!finer?.doubtful||card&&!!finer?.waiting&&look?.chosen==='off'&&!look.doubtful
   const changed=look?.frame(now,judge&&!first,whole,able)
   finer?.frame(now,judge&&(first||!look?.doubtful),whole,card)
-  if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Graphics':'Enhanced look off · Your computer runs smoother without it')
+  if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Picture':'Enhanced look off · Your computer runs smoother without it')
   graphics?.frame(now,!look?.judging&&!finer?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal

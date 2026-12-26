@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const data=['makings','wild','lives','natures','decide','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const data=['makings','wild','lives','weighing','natures','decide','habitat','joinery','metro','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 function create(){
  return Function('$',data+';return {civic,species,profiles:lifeProfiles}')(()=>({}))
 }

@@ -6,7 +6,7 @@ export function cityFixture(towns=false){
  const el={},$=id=>el[id]??=stub()
  $('toolTabs').children=[stub(),stub(),stub()]
  const data=new Map()
- const code=['makings','physics','universe','alpine','aiming','forge','bodies','motorcar','crumple','buggy','wild','lives','natures','decide','habitat','joinery','kinds','things','metro','collapse','market-place',...(towns?['farmland','townland','characters','townsfolk','tamarack']:[]),'commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n;')
+ const code=['makings','physics','universe','alpine','aiming','forge','bodies','motorcar','crumple','buggy','wild','lives','weighing','natures','decide','habitat','joinery','kinds','things','metro','collapse','market-place',...(towns?['farmland','townland','characters','townsfolk','tamarack']:[]),'commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n;')
  return Function('wasm','$','document','window','canvas','localStorage','handlers',
   code.replace('let m,config,nHull','let m=wasm,config=new Float32Array(wasm.memory.buffer,wasm.config(),256),nHull')+`
   // No loose timber stands about in this city.

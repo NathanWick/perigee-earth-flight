@@ -6,7 +6,7 @@ import {readFileSync as read} from 'node:fs'
 import {species as listed} from '../worker/species.js'
 import {m} from './earth-fixture.mjs'
 const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild'))
-for(const n of ['makings','elbow-room','game-check'])Function(file(n))()
+for(const n of ['makings','elbow-room','frames','warmth','effects','weighing','game-check'])Function(file(n))()
 const list=Function(file('director-list')+';return directorList')(),{gameCheck}=globalThis
 const gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')(),createCast=Function(file('game-cast')+'\nreturn createCast')()
 const copy=o=>JSON.parse(JSON.stringify(o))

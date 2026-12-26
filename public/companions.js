@@ -670,6 +670,54 @@ const companions=(()=>{
   }
   return bodies
  }
+ // Animals of the zoo, the farms and the towns live by the clock alone, each in
+ // its own place. Somebody strong can still lift one out (things.loose). It
+ // falls, lies a moment, and walks back to where the clock has it by then.
+ const penned=[],away=new Map()
+ let lone=false
+ const apart=()=>typeof room!=='undefined'&&room||(s.body||0)!==(globalThis.groundId||0)||!!s.trip
+ function astray(r,home,dt){
+  const f=away.get(r)
+  if(home)Object.assign(f,{x0:r.x,y0:r.y})
+  f.seen=s.time
+  const n=Math.max(1,Math.ceil(dt*60)),h=dt/n,wet=aquatic(r.type)
+  if(f.up)for(let i=0;i<n;i++){
+   f.vz=Math.max(-60,f.vz-gravityHere()*h)
+   const u=f.x+f.vx*h,v=f.y+f.vy*h
+   if(mesh.torchSolid?.(u,v,f.z+.6*r.scale)){f.vx*=-.3;f.vy*=-.3}else{f.x=u;f.y=v}
+   f.z+=f.vz*h
+   const floor=mesh.footing(f.x,f.y,f.z+.5)
+   if(f.z<=floor){
+    f.z=floor;f.vz=Math.max(0,-.2*f.vz-.6);const k=Math.exp(-6*h);f.vx*=k;f.vy*=k
+    if(Math.hypot(f.vx,f.vy,f.vz)<.35&&s.time-f.held>.3){f.up=false;f.rest=s.time+2;break}
+   }
+  }else if(s.time>f.rest){
+   const dx=f.x0-f.x,dy=f.y0-f.y,d=Math.hypot(dx,dy),step=Math.min(d,(.9+1.6*Math.sqrt(r.scale))*(d>40?2.2:1)*dt)
+   if(d<.25||wet){away.delete(r);return}
+   f.x+=dx/d*step;f.y+=dy/d*step;f.z=mesh.footing(f.x,f.y,f.z+.9);f.a=Math.atan2(dy,dx);f.phase=(f.phase||0)+step*3.6/r.scale
+  }
+  const back=!f.up&&s.time>f.rest,kick=f.up?1:0
+  Object.assign(r,{x:f.x,y:f.y,z:f.z,a:back?f.a:f.a??=r.a,graze:0,doze:0,sipping:false,motion:back?.8:kick,flat:!back,phase:back?f.phase:s.time*9})
+ }
+ function lofted(line,far){
+  if(apart())return []
+  const [big]=globalThis.civic?.dragonHosts?.()||[],list=[]
+  // The dragon of the city stands in its square until somebody takes it.
+  if(big&&![...away.keys()].some(r=>r.id===civic.dragonId)&&things.beside(line,42,big.x,big.y,big.z+7,8)){
+   const {home,...beast}=civic.dragonBeast(),r={...beast,...home,phase:0,motion:0,publicPen:true}
+   list.push({...raised(r),limit:42,open:true})
+  }
+  return list.concat(penned.filter(r=>things.beside(line,far,r.x,r.y,r.z+.6*r.scale,.6*r.scale)).map(raised))
+ }
+ function raised(r){
+  const mid=.61*r.scale,dragon=r.id===globalThis.civic?.dragonId
+  return {key:dragon?'dragon':r,name:r.name||species[r.type],kg:things.mass('animal',r),x:r.x,y:r.y,z:r.z,h:2*mid,r:Math.max(.12,.42*r.scale),foot:r.z,open:true,hold(){
+   const f={x:r.x,y:r.y,z:r.z,x0:r.x,y0:r.y,vx:0,vy:0,vz:0,a:r.a,held:s.time,up:true,seen:s.time}
+   away.set(r,f)
+   return {kind:'animal',alive:()=>away.get(r)===f,at:()=>[f.x,f.y,f.z+mid],velocity:()=>[f.vx,f.vy,f.vz],pull:()=>gravityHere(),
+    push(d){f.vx+=d[0];f.vy+=d[1];f.vz+=d[2];f.held=s.time;f.up=true}}
+  }}
+ }
  function prepare(p,config,nearby){
   const survey=p.godSurvey||p.mapPose
   // A survey is a spectator. Keep the simulation, followers, interaction
@@ -684,11 +732,12 @@ const companions=(()=>{
   if(watch)trail.beginParty()
   const [x,y]=alpine.local(p)
   if(paging||collected.size)localIds(x,y)
-  if(!survey)loose.length=0
+  if(!survey){loose.length=0;penned.length=0;if(away.size&&apart())away.clear()}
   const ground=!survey&&s.walk&&!p.zooCam&&!s.rover&&!s.riding&&!s.wings&&!s.swim&&(s.body||0)===(globalThis.groundId||0)&&p.h<2.25
   if(!survey)mesh.contactPilot?.(x,y,config[21],+ground)
   function push(r,owner){
    if(r.down&&owner!==-5)return
+   if((owner===-3||away.has(r))&&!survey&&!p.zooCam){if(away.has(r))astray(r,!lone,windDt);penned.push(r)}
    if(owner===-4&&s.riding?.animal.id===r.id)return
    // Reserve the original packet index for saved pets even on dry land.
    if(owner!==-2&&!r.journey&&r.house==null&&owner!==-5&&owner!==-3&&mesh.waterDepth&&aquatic(r.type)&&mesh.waterDepth(r.x,r.y)<.42+.75*r.scale)owner=-2
@@ -888,7 +937,7 @@ const companions=(()=>{
   }
   // A place in the square is empty while its owner is out.
   const resident=globalThis.civic?.dragonId
-  if(resident)civic.dragonOut(riding?.animal.id===resident||homing.has(resident)||
+  if(resident)civic.dragonOut(riding?.animal.id===resident||homing.has(resident)||[...away.keys()].some(r=>r.id===resident)||
    typeof peers!=='undefined'&&[...peers.values()].some(q=>q.a[24]?.[0]===3&&q.a[24][5]===resident))
   for(const [peer,index,t] of nearby){
    const prior=peer.priorPets??(peer.priorPets=new Map((peer.from[17]||[]).map(r=>[r[0],r])))
@@ -917,6 +966,8 @@ const companions=(()=>{
   if(herd.following&&s.walk&&s.body===(globalThis.groundId||0))herd.move(mesh,x,y,dt,reset,alive()<recallUntil?rally:null,push)
   if(p.body===(globalThis.groundId||0))globalThis.games?.populate(x,y,push,range)
   if(p.body===(globalThis.groundId||0))globalThis.scenes?.populate(x,y,push,range)
+  // One that was carried farther than its own place can be seen from.
+  lone=true;for(const [r,f] of away)if(f.seen!==s.time)push(r,r.id===globalThis.civic?.dragonId?-6:-3);lone=false
   for(const [peer,index,t] of nearby)herd.remote(peer,index,t,push,x,y,life(p.time))
   if(watch&&p.body===(globalThis.groundId||0))trail.populate(x,y,dt,push,follow)
   config[130]=labels.length
@@ -1138,6 +1189,6 @@ const companions=(()=>{
   if(i<0)return
   records.splice(i,1);selected=Math.max(0,Math.min(selected,records.length-1));save();refresh()
  }
- return {get paged(){return paging},get pets(){return records},get selected(){return selected},get eggs(){return collected.size},get nudging(){return nudge},colors,select,losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,restoreAnimals,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
+ return {lofted,get paged(){return paging},get pets(){return records},get selected(){return selected},get eggs(){return collected.size},get nudging(){return nudge},colors,select,losePatient,patient:id=>records.find(r=>r.id===id),shove:(r,dx,dy)=>shift(r,dx,dy,!!r.visitor),foodAtHand,frontView,keeper,inspectAim,quickRide,eraseAnimal,restoreAnimals,clearErased,timberBodies,ride,dismount,reserved,span,members,get returning(){return underway+herd.onWay},releaseAt,vacated:i=>vacated.has(i),foxCall,step,flush,squad:()=>records.filter(p=>!p.yard&&p.house==null&&!p.journey).map(({name,type,scale})=>({name,type,scale})),tenant,occupancy,place,reclaim,adopt,call,attach,prepare,draw,packet,menu,pointer,arm,bind,follow,get armed(){return armed}}
 })()
 companions.bind()

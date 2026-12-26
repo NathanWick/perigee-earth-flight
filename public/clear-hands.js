@@ -20,7 +20,6 @@ globalThis.clearHands=(()=>{
  }
  function show(){
   setting.setAttribute('aria-pressed',String(wanted))
-  setting.textContent='Clear view with empty hands · '+(wanted?'On':'Off')
  }
  setting.onclick=()=>{
   wanted=!wanted;playerSettings.set(key,wanted?'1':'0')

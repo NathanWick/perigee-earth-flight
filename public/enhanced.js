@@ -17,6 +17,8 @@ globalThis.enhanced=(()=>{
   try{localStorage.setItem(KEY,mode)}catch{}
   tell();return mode
  }
+ // Back to letting the computer decide.
+ function leave(){mode=null;try{localStorage.removeItem(KEY)}catch{}tell()}
  // Without a choice the computer decides, see try-out.js.
  const trial=globalThis.tryOut('perigee.enhancedAuto',()=>tell())
  const frame=(...a)=>mode===null?trial.frame(...a):undefined
@@ -400,7 +402,7 @@ globalThis.enhanced=(()=>{
  }
  // The speed test wears a look for a moment. The saved choice stays as it is.
  const picked=()=>mode??(trial.on?'look':'off'),worn=()=>forced??picked()
- return {pass,set,tell,frame,drop,force(v){forced=modes.includes(v)?v:null},cycle(){return set(modes[(modes.indexOf(picked())+1)%4])},listen(f){heard.add(f)},
+ return {pass,set,leave,tell,frame,drop,force(v){forced=modes.includes(v)?v:null},cycle(){return set(modes[(modes.indexOf(picked())+1)%4])},listen(f){heard.add(f)},
   get chosen(){return picked()},get automatic(){return mode===null},get judging(){return mode===null&&trial.judging},get doubtful(){return mode===null&&trial.doubtful},get mode(){return worn()},get on(){return worn()!=='off'},
   get look(){return worn()==='on'||worn()==='look'},get gpu(){return worn()==='on'||worn()==='gpu'},
   get compare(){return compare},set compare(v){compare=!!v}}

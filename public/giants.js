@@ -420,7 +420,7 @@ const giants=(()=>{
    o.moves.length=0
   }
   const a=o.aloft,up=middleOf(o)
-  return {kind:'titan',blows:true,alive:()=>o.aloft===a&&o.hp>0,at:()=>[a.at[0],a.at[1],a.at[2]+up],velocity:()=>[...a.vel],pull:()=>9.81,push(d){a.vel=a.vel.map((v,i)=>v+d[i]);a.held=s.time}}
+  return {kind:'titan',blows:true,alive:()=>o.aloft===a&&o.hp>0,at:()=>[a.at[0],a.at[1],a.at[2]+up],velocity:()=>[...a.vel],pull:()=>gravityHere(),push(d){a.vel=a.vel.map((v,i)=>v+d[i]);a.held=s.time}}
  }
  function drift(o,t,dt){
   const a=o.aloft,h=Math.min(dt,.1),holding=s.time-a.held<.3,own=[o.x,o.y,o.z]
@@ -438,7 +438,7 @@ const giants=(()=>{
    else a.at[2]=Math.max(a.at[2],Math.min(own[2],m.terrainLevel(a.at[0],a.at[1])+90*o.k))
    if(Math.hypot(...off.slice(0,a.back.dug?2:3))<1&&Math.hypot(...a.vel)<4||!o.hp){o.aloft=null;return}
   }else{
-   a.vel[2]-=9.81*h;a.at=a.at.map((v,i)=>v+a.vel[i]*h)
+   a.vel[2]-=gravityHere()*h;a.at=a.at.map((v,i)=>v+a.vel[i]*h)
    const floor=m.terrainLevel(a.at[0],a.at[1])-(o.mover?0:(small(o)?22*o.k:22))
    if(a.at[2]<=floor){
     const fall=-a.vel[2];a.at[2]=floor;a.vel[2]=Math.max(0,a.vel[2])
@@ -686,7 +686,7 @@ const giants=(()=>{
   for(const o of near){
    const w=o.hp&&shockwave.crossed(o.x,o.y,600*o.k)
    if(!w||w.wind<25)continue
-   for(let part=1;part<o.condition.length;part++)things.harm(planOf(o),o.condition,part,things.hit('blast',(w.wind/110)**2),toughness)
+   for(let part=1;part<o.condition.length;part++)things.harm(planOf(o),o.condition,part,things.hit('blast',(w.wind/110)**2),toughness,'titan')
    o.last=t;hobble(o,t)
   }
  }
@@ -1041,7 +1041,7 @@ const giants=(()=>{
   const part=gem?1:a[7]||0
   if(part>0){
    // A crown hit shakes the whole head. Ship guns count for two rifles.
-   const hit=things.harm(planOf(o),o.condition,part,gem?things.hit('rifle',7.7/hp):things.hit(ship?'shipGun':'rifle'),toughness)
+   const hit=things.harm(planOf(o),o.condition,part,gem?things.hit('rifle',7.7/hp):things.hit(ship?'shipGun':'rifle'),toughness,'titan')
    o.last=t;hobble(o,t)
    if(!o.mover&&hit.broke&&arms.includes(part)&&event.age<4)shed(o,part)
    if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(o.mover?'':part===1?' · It has lost sight of you':part===2?' · It comes off':part>3?' · It can barely walk':''))
@@ -1785,7 +1785,7 @@ const giants=(()=>{
   const beside=(a,b)=>{if(!down)return false;const c=under(o,a,b);return level(a,b,Math.max(c,(r.floor??0)-1.2/o.k))>-.2}
   if(r.up>0||r.rise>0){
    // In the air over the hand, and past its rim if it carries that far.
-   r.a+=dt*speed*v;r.b+=dt*speed*w;r.rise-=9.81/o.k*dt;r.up+=r.rise*dt
+   r.a+=dt*speed*v;r.b+=dt*speed*w;r.rise-=gravityHere()/o.k*dt;r.up+=r.rise*dt
    const skin=under(o,r.a,r.b)
    if(skin<-900||skin<r.floor-14){
     const at=spot(r.a,r.b,r.floor+Math.max(0,r.up));place(at[0],at[1]);s.feet=at[2];s.v=Math.hypot(v,w)*speed*o.k;dismount();return false
@@ -1937,12 +1937,12 @@ const giants=(()=>{
   if(skin<0)skin=probe(o,road,r)
   const climbing=r.hang>0&&push>.05&&skin<r.far;r.hang=0
   if(r.up>0||r.rise>0){
-   r.rise-=9.81/o.k*dt;r.up+=r.rise*dt;if(skin>=0){r.up+=r.far-skin;r.far=skin}
+   r.rise-=gravityHere()/o.k*dt;r.up+=r.rise*dt;if(skin>=0){r.up+=r.far-skin;r.far=skin}
    if(r.up<=0)r.up=r.rise=0
   }else if(!climbing){
    const to=skin<0?r.far:skin
    // Down a ledge it goes as fast as anybody lets themselves slide.
-   if(to<r.far-1/o.k){r.sink=Math.min(26/o.k,r.sink+9.81/o.k*dt);r.far=Math.max(to,r.far-r.sink*dt)}
+   if(to<r.far-1/o.k){r.sink=Math.min(26/o.k,r.sink+gravityHere()/o.k*dt);r.far=Math.max(to,r.far-r.sink*dt)}
    else{r.sink=0;const up=mix(r.far,to,1-Math.exp(-dt*(to>r.far?15:9)));r.far=to-r.far>3/o.k?Math.min(up,r.far+30/o.k*dt):Math.max(to-.05/o.k,up)}
   }
   // On a wall the body hangs in front of it, clear of whatever bulges out above.

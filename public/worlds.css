@@ -67,5 +67,3 @@
 #updateNotice.shown{opacity:1;transform:translate(-50%,0)}
 #updateNotice[hidden]{display:none}
 #updateNotice kbd{margin:0 3px;padding:2px 7px;border:1px solid #8aebe180;border-radius:6px;font:600 13px Inter;color:#8aebe1}
-#optionsPage #refreshGame{min-height:44px}
-#optionsPage #refreshStatus{margin-top:9px}

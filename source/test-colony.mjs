@@ -14,7 +14,7 @@ globalThis.naturalLand=land==='1'
 const {m}=await import('./earth-fixture.mjs')
 let vault=null
 globalThis.worldVault={getItem:()=>vault,setItem:(k,v)=>{vault=v}}
-for(const f of ['game-check','cast-body','cast-skills','cast-check','cast-mind','colony','scenes'])(0,eval)(readFileSync(new URL(f+'.js',root),'utf8'))
+for(const f of ['effects','game-check','cast-body','cast-skills','cast-check','weighing','cast-mind','colony','scenes'])(0,eval)(readFileSync(new URL(f+'.js',root),'utf8'))
 const DAY=86400,YEAR=365*DAY,copy=v=>JSON.parse(JSON.stringify(v))
 let tried=0
 for(const file of readdirSync(new URL('casts/',root))){

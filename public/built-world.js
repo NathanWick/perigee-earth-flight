@@ -20,7 +20,9 @@ globalThis.planetMaker=(()=>{
   mountains:{lo:0,hi:2,def:1,name:'Mountains',note:'From flat to twice as high as on the Earth'},
   warmth:{lo:-35,hi:35,def:0,name:'Warmth',note:'Degrees Celsius above or below the Earth'},
   rain:{lo:0,hi:2,def:1,name:'Rain',note:'From desert to dripping wet'},
-  trees:{lo:0,hi:2,def:1,name:'Trees',note:'None, as on the Earth, or thick forest'}}
+  trees:{lo:0,hi:2,def:1,name:'Trees',note:'None, as on the Earth, or thick forest'},
+  air:{lo:.2,hi:3,def:1,name:'Air',note:'How thick it is. Thick air pushes harder and slows a fall'},
+  sea:{lo:.8,hi:1.4,def:1,name:'Sea',note:'How heavy its water is. Boats ride higher in heavy water'}}
  // Names of the kinds in public/trees.js, by number. `mixed` leaves it to the climate.
  const kinds={mixed:-1,redwood:16,pine:0,spruce:15,cedar:8,oak:12,maple:6,beech:14,birch:11,aspen:10,willow:13,acacia:3,palm:9,cactus:1}
  // These keep their green in autumn, so their forests do too when seen from space.
@@ -33,7 +35,7 @@ globalThis.planetMaker=(()=>{
   const v=plain(),a=from&&typeof from==='object'?from.world&&typeof from.world==='object'?{...from.world,name:from.name}:from:{}
   v.name=String(a.name??v.name).replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,32)||v.name
   if(Number.isFinite(+a.seed))v.seed=Math.abs(Math.trunc(+a.seed))%1000000
-  for(const [k,{lo,hi}] of Object.entries(dials))if(a[k]!=null&&Number.isFinite(+a[k]))v[k]=+Math.max(lo,Math.min(hi,+a[k])).toFixed(3)
+  for(const [k,{lo,hi}] of Object.entries(dials))if(a[k]!=null&&Number.isFinite(+a[k]))v[k]=+Math.max(lo,Math.min(hi,+a[k])).toFixed(3)||0
   if(Object.hasOwn(kinds,a.tree))v.tree=a.tree
   v.everywhere=a.everywhere===true||a.everywhere===1||a.everywhere==='1'
   return v
@@ -45,13 +47,27 @@ globalThis.planetMaker=(()=>{
   if(v.everywhere)list.push(['everywhere',1])
   return new URLSearchParams(list).toString()
  }
+ // What it is and not what it is called: the same settings are the same planet.
+ const idOf=from=>pack({...clean(from),name:'-'}).replace(/^name=-&/,'')
+ // A record's own settings, for whoever has to say what is wrong with them.
+ function check(world,at,bad){
+  if(!world||typeof world!=='object'||Array.isArray(world))return bad(at,'must be an object')
+  for(const [k,v] of Object.entries(world)){
+   const d=Object.hasOwn(dials,k)?dials[k]:null
+   if(d?!Number.isFinite(v)||v<d.lo||v>d.hi:false)bad(at+'.'+k,'must be a number from '+d.lo+' to '+d.hi)
+   else if(k==='seed'){if(!Number.isInteger(v)||v<0||v>999999)bad(at+'.seed','must be a whole number from 0 to 999999')}
+   else if(k==='tree'){if(!Object.hasOwn(kinds,v))bad(at+'.tree','must be one of '+Object.keys(kinds).join(', '))}
+   else if(k==='everywhere'){if(typeof v!=='boolean')bad(at+'.everywhere','must be true or false')}
+   else if(!d)bad(at,'unknown setting '+k+'. Known: '+['seed',...Object.keys(dials),'tree','everywhere'].join(', '))
+  }
+ }
  const unpack=code=>{try{return clean(Object.fromEntries(new URLSearchParams(String(code).slice(0,600))))}catch{return plain()}}
 
  // Ready-made worlds. A record names the world it starts from (`is`) and says
  // only what differs.
  const presets=[
   ['redwoods','Redwood world','Giant redwoods from pole to pole',{seed:41,land:.6,mountains:.8,rain:1.5,trees:1.7,tree:'redwood',everywhere:true,size:.6}],
-  ['second-earth','Second Earth','Like ours, with other continents',{seed:7}],
+  ['secondEarth','Second Earth','Like ours, with other continents',{seed:7}],
   ['islands','Ten thousand islands','Palms, beaches and open sea',{seed:12,land:.14,pieces:2.8,warmth:7,rain:1.3,tree:'palm',size:.7}],
   ['ice','Ice world','Snow down to the equator',{seed:5,land:.45,warmth:-32,mountains:1.4,rain:1.2,tree:'spruce'}],
   ['desert','Desert world','Hot, dry and almost without water',{seed:23,land:.97,rain:.08,warmth:12,mountains:.45,trees:.3,tree:'cactus',size:.5}],
@@ -250,7 +266,8 @@ globalThis.planetMaker=(()=>{
  function tint(from){const m=picture(from,64);let a=[0,0,0];for(let k=0;k<m.data.length;k+=4)for(let c=0;c<3;c++)a[c]+=m.data[k+c];return a.map(n=>n/(m.data.length/4)/255)}
  // Its one kind of tree for the engine, or -1.
  const treeOf=v=>kinds[v.tree]
- return {treeOf,dials,kinds,evergreen,kindNames,presets,plain,clean,pack,unpack,surprise,maps,spot,picture,globe,tint,lifted}
+ const address=v=>'/?world=own&planet='+encodeURIComponent(pack(v))
+ return {check,idOf,address,treeOf,dials,kinds,evergreen,kindNames,presets,plain,clean,pack,unpack,surprise,maps,spot,picture,globe,tint,lifted}
 })()
 // The planet this page stands on, when its address names one, and the one that
 // hangs in the sky as a neighbour (body 10 in universe.js): a built world seen
@@ -271,7 +288,7 @@ if(typeof document!=='undefined'){
   address(){
    if(built)return /^\/(?!\/)/.test(get('nmc.home')||'')?get('nmc.home'):'/'
    put('nmc.home',location.pathname+location.search)
-   return '/?world=own&planet='+encodeURIComponent(planetMaker.pack(near))
+   return planetMaker.address(near)
   }
  }
 }
