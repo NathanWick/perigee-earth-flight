@@ -289,7 +289,7 @@ globalThis.twisterPass=(gl,small)=>{
   gl.uniformMatrix3fv(at.back,false,back);gl.uniform2fv(at.lens,lens)
   gl.uniform3f(at.base,bx,by,bz);gl.uniform3f(at.sun,sun[0],sun[1],sun[2]);gl.uniform3fv(at.ambient,ambient)
   // A wide one has dug below the grass, so its dust is dark soil.
-  const dug=Math.min(.9,(wide-1)/5),soil=[.25,.215,.18].map((c,i)=>v[8+i]+(c-v[8+i])*dug)
+  const dug=Math.max(0,Math.min(.9,(wide-1)/5)),soil=[.25,.215,.18].map((c,i)=>v[8+i]+(c-v[8+i])*dug)
   gl.uniform3f(at.dust,...soil);gl.uniform3f(at.haze,v[16],v[17],v[18])
   gl.uniform4f(at.shape,height,span,force,v[20]||0)
   gl.uniform4f(at.load,v[11],v[12]/wide,v[13],v[14]/Math.max(.01,v[13]))

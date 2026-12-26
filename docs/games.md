@@ -121,6 +121,19 @@ kinds:{mill:{name:'Windmill',look:'windmill',r:1,fixed:true}}
 
 **Steering.** `{steer:'slider'}` goes where a stick or a slider of the screen points, at the thing's own `speed`, and never out of the field. With `to:'place'` the slider is a map of the field: its left end is the left edge. See "Things that stand on the screen".
 
+**Playing as something else.** `{steer:'player'}` hands a thing to the player's own stick, keys or thumb, ahead being where they look. With a `view` behind that thing the player is it, and their own body stays out of the game. This is all there is to a runaway cart, a whirlwind or a hungry fish:
+
+```js
+view:{from:'behind',on:'me',distance:13,tilt:-20,at:[0,0,3]},
+kinds:{me:{name:'You',look:'fish',r:1.6,speed:9,turn:36,mind:[{steer:'player'}]}}
+```
+
+`turn` is how fast it changes its way, in metres a second each second; without it, it answers at once. `player` in a rule, and `near:'player'` in the narrator, are then where that thing is. It keeps inside the narrator's field, and `controls` needs `side`, `forward`, `turn` and `tilt`.
+
+**Growing and shrinking.** `{grow:'who',to:'$size'}` makes one thing larger or smaller than its kind, over about a second. `by:1.2` is so many times what it is now. `grow` is `who`, `what`, or a kind or tag. What it touches with, its weight and its picture grow alike, the camera of a `view` behind it moves away, and one that the player steers gets faster with the root of its size, as real things do. The built-in `twister` is this and the next paragraph.
+
+**A whirl.** A kind with `whirls:{wide:1.5,high:6,pace:8}` and `holds:14` carries what it takes round in itself: so many metres out, up to so high, so many metres a second, all of it larger when it has grown. `{take:'what'}` then lifts anything, also what is `fixed` and has no `carried`. When there is no more room, the first one is thrown out over the land and is gone. Which rule takes what is up to the game: give things tags for how heavy they are and test the size with `if`.
+
 **Neighbours.** Three more wishes make ranks march, and nobody writes their path:
 
 ```js
@@ -164,7 +177,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{grow:'who',to}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. `{change:'who',to:{learn:'medicine'}}` gives one of them an ability or a whole package of the cast. How to write a cast: [casts.md](casts.md).
 
@@ -550,7 +563,7 @@ Every force of nature is something a rule can call, like any other thing: which 
 
 | `strike` | What it does | Own words |
 |---|---|---|
-| `tornado` | A funnel that crosses the place and goes on. It tears loose what can't hold on (`grip`) | `heading` or `toward`, `pace` (m/s), `wide` (1 to 12), `life` |
+| `tornado` | A funnel that crosses the place and goes on. It tears loose what can't hold on (`grip`) | `heading` or `toward`, `pace` (m/s), `wide` (.05 to 12), `follows`, `life` |
 | `hurricane` | Rain and wind for 1,900 m around an eye. It grows for half a minute and lasts 10, or `life` | `heading` or `toward`, `life` |
 | `haboob` | A wall of dust | `heading` or `toward` |
 | `rain`, `thunderstorm` | The whole sky, for 5 minutes or `life`. Then the old weather comes back | `life` |
@@ -564,6 +577,7 @@ Every force of nature is something a rule can call, like any other thing: which 
 | `nuclear burst` | A bomb from an aircraft | `fall` (12), `push` |
 
 - **Where:** `at` is `[right, ahead]` in metres, up to 20,000, or a name: a place, `who`, `what`, `player`, `home`. Without it, it comes to where the rule's event happened. `ring:[50,200]` picks somewhere around that. `toward` names the place it goes to, `heading` is a compass course. Without either a storm comes toward the player.
+- **Large and small.** A tornado with `wide:1` is about 100 to 180 m high, with `wide:.06` a dust devil of 6 to 11 m that turns under a blue sky. Rain, dark and lightning come with its size. `follows:'me'` keeps it wherever that thing is, multiplies `wide` by how far the thing has grown, reads `wide` and `power` again all the time when they are `'$name'`, and ends the storm with it.
 - **When:** at once, or `after` so many seconds. For a date, an hour, water or somebody's arrival, use `watch` and a rule that waits for it.
 - **Who:** anything a rule can listen to may set one off: a button, a domino, a character that notices another, the end of another force. A character of a cast can have it among its abilities (casts.md).
 - **It is a thing of the game while it lasts.** Its sort and its `name` are its tags. So animals `{flee:'tornado',within:300}`, `tally` counts them, `guide` points at them, and `touch` tells what they reach. `damage` in that fact is `harm` from the call. Whether water really got to a thing is told by `wet`. The name is also a place that moves along with it.

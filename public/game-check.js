@@ -193,7 +193,7 @@ globalThis.gameCheck=(()=>{
   }
   const sums=map((o,here,k)=>{if(!vars.has(k))bad(here,'not in vars');Array.isArray(o)&&o.length?span(-many,many)(o,here):amount(o,here)},12),gauge=(v,at)=>{if(!vars.has(v))bad(at,'"'+v+'" is not in vars')}
   const side=one(['who','what']),up=span(-50,200),ring=(v,at)=>Array.isArray(v)?span(0,400)(v,at):bad(at,'must be [near, far]')
-  const pilot=(v,at)=>{tag(v,at);if(!Object.entries(kinds).some(([k,d])=>onScreen(d)&&(k===v||d.tags?.includes?.(v))))bad(at,'"'+v+'" is not a stick or a slider of this game')}
+  const pilot=(v,at)=>{if(v==='player')return;tag(v,at);if(!Object.entries(kinds).some(([k,d])=>onScreen(d)&&(k===v||d.tags?.includes?.(v))))bad(at,'"'+v+'" is not a stick or a slider of this game')}
   const routes=plain(scene.courses)?scene.courses:{},line=(v,at)=>{if(typeof v!=='string'||!has(routes,v))bad(at,'no course "'+v+'" in scene.courses')}
   const wish=shape({along:line,match:tag,turn:one(['back']),step:num(0,60,true),after:num(0,600),seek:tag,flee:tag,go:one(['home','on','about','rest','noise']),steer:pilot,to:one(['place']),if:one(['full','carrying','room','seen','unseen','heard','unheard']),within:num(.5,1000),speed:num(0,60,true),pull:num(0,20),stop:num(0,60),team:one(['own','other'])})
   const mind=list((v,at)=>{wish(v,at);if(plain(v)&&['along','seek','flee','go','match','turn','steer'].filter(k=>has(v,k)).length!==1)bad(at,'needs one of along, seek, flee, go, match, turn or steer')
@@ -224,10 +224,11 @@ globalThis.gameCheck=(()=>{
    change:{change:side,to:turn},all:{all:tag,to:turn},
    urge:{urge:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&find(species,v)<0)bad(at,'nobody is called "'+v+'"')},to:wish,for:num(1,3600,true)},
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
-   strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(1,12),fall:num(3,60),high:num(20,2000),reach:num(100,900),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
+   strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(.05,12,true),follows:tag,fall:num(3,60),high:num(20,2000),reach:num(100,900),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
    calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
    dim:{dim:num(0,1,true),over:num(0,30,true),after:num(0,600,true),tint:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}},
    burn:{burn:num(0,1),over:num(1,900,true)},
+   grow:{grow:(v,at)=>{if(!['who','what'].includes(v))tag(v,at)},to:num(.02,60,true),by:num(.02,60,true)},
    noise:{noise:place,loud:num(0,400,true)},
   bring:{bring:tag,at:place,away:(v,at)=>{if(!tags.has(v))place(v,at)},ring,arc:list(num(-360,360),2,2),hidden:flag,after:num(0,600,true)},
   look:{look:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},up:num(-20,20)},
@@ -235,7 +236,7 @@ globalThis.gameCheck=(()=>{
    cut:{cut:text(20),at:list(num(-4000,4000),2,2),title:text(60,true),text:text(200,true),after:num(0,600,true)},
    blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   // What only some of the forces know.
-  const only={pace:['tornado'],wide:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano'],reach:['tsunami']}
+  const only={pace:['tornado'],wide:['tornado'],follows:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano'],reach:['tsunami']}
   const force=(v,at)=>{
    for(const [k,list] of Object.entries(only))if(has(v,k)&&!list.includes(v.strike))bad(at+'.'+k,'is only for '+list.join(', '))
    if(has(v,'toward')&&has(v,'heading'))bad(at,'needs either toward or heading')
@@ -275,7 +276,7 @@ globalThis.gameCheck=(()=>{
   const screen=shape({bare:flag,quiet:num(0,60),world:list(one(['map','tools','readouts']),3),card:flag,color:paint,paper:paint,ink:paint,bars:list(shape({name:text(20,true),value:num(-many,many,true),most:num(.01,many,true),color:paint},['name','value','most']),4)})
   // A seat rides along on a thing or stands at a place: metres right, ahead, up.
   const perch=(v,at)=>{if(!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},off=list(num(-60,60),3,3)
-  const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60),lens:num(15,90)},['from'])(v,at);if(plain(v)&&(v.from==='seat')!==has(v,'on'))bad(at,'a seat, and only a seat, says what it is on');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
+  const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60),lens:num(15,90)},['from'])(v,at);if(plain(v)&&(v.from==='seat'&&!has(v,'on')||has(v,'on')&&!['seat','behind'].includes(v.from)))bad(at,'a seat says what it is on, and behind may');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
   const physics=shape({gravity:num(.05,4),pace:num(.2,3,true),jump:num(0,3,true),top:num(.5,40,true),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),degrees:num(-150,500),world:one(['all','ground','none'])})
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
@@ -369,7 +370,7 @@ globalThis.gameCheck=(()=>{
    shape({...seen,screen:q?(o,here)=>screenRule((p,why)=>/ is only for /.test(why)||bad(p,why),{text:most=>text(most,true),iff,picture:n=>has(pictures,n)||icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(o,here,'board'):seen.screen},['name'])(v,at)
   }
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
-   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:num(0,1),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:num(0,1),whirls:shape({wide:num(.1,40),high:num(.1,80),pace:num(0,60)}),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
    ...vessel(bad),...hands,effects:powers,feels:()=>{},wants:()=>{},makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),turns:list(shape({above:num(-200,3000),below:num(-200,3000),into:kind,takes:num(0,5000)},['into']),4,1),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   // A line of points in time: [right, ahead, up, seconds], or a speed for all.
   const course=(v,at)=>{
