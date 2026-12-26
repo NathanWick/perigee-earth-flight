@@ -9,7 +9,7 @@
 // `act` carries out what a rule does to actors, `count` says how many are left.
 // A game may have sections, such as a farm and a market. One is open at a time.
 // Its rules, screen, controls and buttons come first and count only then.
-const gameRun=(game,mode,{act,count,owns,now}={})=>{
+const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
  const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{})
  // What things do to each other, then what it is worth. Each sheet answers
  // on its own, so the goal can change while the world stays the same.
@@ -38,8 +38,10 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
   return !(v<value(test.min))&&!(v>value(test.max))&&!(v<=value(test.above))&&!(v>=value(test.below))
  }
  const all=(tests,row)=>Object.entries(tests||{}).every(([k,test])=>fits(test,row[k]))
- // An amount is a number, a name to look up, or so much for each unit.
- const amount=(a,fact)=>typeof a==='object'?Math.round(Object.entries(a).reduce((sum,[k,each])=>sum+each*(fact[k]||0),0)):
+ // An amount is a number, a name to look up, so much for each unit, or
+ // [low, high]: anything between, whole if both ends are.
+ const any=([a,b])=>Number.isInteger(a)&&Number.isInteger(b)?a+Math.floor(Math.random()*(b-a+1)):a+Math.random()*(b-a)
+ const amount=(a,fact)=>Array.isArray(a)?any(a):typeof a==='object'?Math.round(Object.entries(a).reduce((sum,[k,each])=>sum+each*(fact[k]||0),0)):
   typeof a==='string'&&a[0]!=='$'?fact[a]||0:value(a)
  const clock=()=>{const t=Math.ceil(Math.max(0,left));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
  const words=n=>typeof n==='number'?String(Math.round(n)).replace('-','−'):n??''
@@ -51,7 +53,7 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
   over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
- const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good)}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
  // Rules are tried in order. The first that fits answers, unless it lets
  // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
@@ -297,10 +299,11 @@ const games=globalThis.games=(()=>{
   settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
-  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
+  globalThis.worldContent?.lendMythical?.(Object.values(scene?.kinds||{}).some(d=>/^(dragon|unicorn)$/i.test(d.look)))
   // An empty land has no animals and no weather of its own, unless the game says so.
   if(game.world?.animals===false||landOf(game)&&!game.world.animals)globalThis.wildRules?.set('*',{count:0})
   if((game.world?.weather===false||landOf(game)&&!game.world.weather)&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
@@ -699,6 +702,8 @@ const games=globalThis.games=(()=>{
  function apply(){
   const own=run.here,given=[run.game,run.mode,own].map(q=>q?.physics).filter(Boolean)
   laws=given.length?Object.assign({},...given):null
+  // What a load, a level or tired legs change is one of the game's numbers.
+  if(laws){const r=run;for(const [k,v] of Object.entries(laws))if(typeof v==='string'&&v[0]==='$')Object.defineProperty(laws,k,{get:()=>r.value(v)})}
   if(laws&&globalThis.physicalBodies){pulled??=physicalBodies.pull;physicalBodies.pull=pulled*(laws.gravity??1)}
   if(hold){
    hold.controls=own.controls||hold.base
@@ -983,7 +988,8 @@ const games=globalThis.games=(()=>{
    const [x,y]=alpine.local(s),near=1/(1+Math.hypot(a.p[0]-x,a.p[1]-y)/12);if(near<.12)return
    voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
   },
-  player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
+  player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw,air:s.jump||0,fall:-(s.jv||0),low:(s.crouch||0)>.3}},
+  rain(){const [x,y]=alpine.local(s);return globalThis.atmosphere?.rain?.(x,y)||0}
  }
  // Things that rules of the open world brought (directors.js). They rest,
  // unseen, while a game runs, so a game always has its field to itself.
@@ -1153,7 +1159,7 @@ const games=globalThis.games=(()=>{
   deafen();clearInterval(timer);timer=0;
   if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false||landOf(run.game)))globalThis.wildRules?.reset()
   if(alters){alters=false;castBook.alter(null)}
-  roused=false;unset()
+  roused=false;unset();globalThis.worldContent?.lendMythical?.(false)
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()
   if(run)globalThis.happenings?.clear(run.game.name)
   if(typeof characters!=='undefined')characters.giveBack?.()

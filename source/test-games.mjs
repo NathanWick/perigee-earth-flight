@@ -37,7 +37,7 @@ for(const g of gameList)for(const mode of g.modes){
  const run=gameRun(g,mode)
  assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
  // Text only names things that exist.
- const known=new Set([...Object.keys(g.vars),'left','gain','time','gave','got','good','label','mass','points','species']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
+ const known=new Set([...Object.keys(g.vars),'left','gain','time','gave','got','good','label','mass','points','species','other','otherWorth','worth']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
  assert(both('show').length)
  for(const t of [...both('show').map(r=>r[1]),...both('rules').map(r=>r.say||''),...both('results').map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
 }
@@ -112,8 +112,8 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  const before=JSON.stringify(world.s)
  games.open()
  assert.deepEqual(env.dial.items.map(i=>i.name),['Built-in games','Flying in games · Off'])
- assert.deepEqual(env.dial.items[0].children.map(i=>i.name),['Mister Withy','Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
- env.dial.items[0].children[4].children[0].choose()
+ assert.deepEqual(env.dial.items[0].children.map(i=>i.name),['Hush','Mister Withy','Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
+ env.dial.items[0].children.find(i=>i.name==='Timed hunt').children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
  beat(10);assert.equal(games.active.vars.score,120);assert.equal(+games.active.left.toFixed(6),290)

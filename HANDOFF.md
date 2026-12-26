@@ -831,6 +831,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `games.marks` draws everything a game shows over the picture: the arrow (`guide`, found by `cast.leads` five times a second), names, points, hits and blows. It is all canvas, so it needs no line in hud-room.js, and it keeps clear of the card (`under`). Every game gets it from its facts. Never draw something for one game.
 - A game can ask for a place that the land already has: a layout row `{find:'water',name,within,reach}` names the nearest pond (`around.sites` in games.js, `ponds.near`). Rows beside it need `otherwise`, because rooms and other planets have no ponds. The Timed hunt uses it.
 - What a game may do with the player's eyes and nerves is general and in docs/games.md, "Being watched, hunted and afraid": `sight` and the signal `gaze` (`around.view` in games.js, `things.clear`), `bring`, `look`, `voice`, `nerves`, `world.hour` (`skyRules.show`, light only, never saved) and `physics.top` (`games.laws.top` in universe.js). Sounds by name are in `public/game-sounds.js`. Mister Withy is the example, `source/test-stalker.mjs` the test.
+- Hearing is general too, docs/games.md, "Being heard": `din`, `loudness` and `listen` in game-cast.js, the signal `heard`, `hears`, `noise`. Hush is the example, `source/test-hearing.mjs` the test. `registry.lendMythical` (world-bestiary.js) shows a game's dragon while the mystical pack is off.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
