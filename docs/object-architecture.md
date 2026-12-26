@@ -137,7 +137,9 @@ Never use one for another. A stolen crate changes `holder`, not `team`. A sailor
 
 *Live:* one rule in `public/frames.js`, "this sits on or in that, so it moves with it". Read and written by players on a deck, whoever steers, animals and cargo aboard, what a hand or a back carries, things on the screen, and anything loose that comes to lie on something with floors (`aboard`). The carrier may be a ship, a cart, a lift or a creature, and may be carried itself. `frames.rest` ties, `frames.follow` places, `frames.lie` and `frames.take` are for what lies there loosely, `frames.free` lets go and keeps the speed. Don't work out a place from another's place and axes anywhere else in new code.
 
-*Partly:* whole buildings that were carried off keep a shift of their own in the engine (`source/adrift.h`, `source/metro.h`), seats of vehicles, Titans and animals come from their own bodies through `things.seats`, and a vehicle's load bed carries nothing loose yet. They move over one at a time, and the code each has now goes away with the move. None may be left behind (Nathan, 2026-12-26).
+Cars and trucks carry by it too: `buggy.carriers()` describes each as a carrier with a place, axes and `top(forward, right)`, the height of its bed, bonnet or roof. Anything else outside a game that should carry does the same and joins `carriers` in `around` (games.js). Seats on vehicles, ships and Titans are places in the same frames.
+
+*Partly:* whole buildings that were carried off keep a shift of their own in the engine (`source/adrift.h`, `source/metro.h`). It is the same rule, written twice for speed: thousands of members ask for their floor and roof there. Loose things of the open world, such as logs and stones, don't ride on a vehicle yet, only things and characters of games do. None may be left behind (Nathan, 2026-12-26).
 
 ## Exchanges
 
