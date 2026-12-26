@@ -218,7 +218,7 @@ const alpine=(()=>{
  // renderer draws both behind this one, so leave its sky out here.
  const openSky=p=>!!renderer&&!!m&&!!p.body&&p.body===(globalThis.groundId||0)&&(kind(p.body)===1||kind(p.body)===3)&&typeof gpuRender!=='undefined'&&!!gpuRender&&!earthBoot.state.mobile&&!p.mapPose&&!p.godSurvey
  // Above the haze of the lowlands the air is clear, as flightClarity in earth.cpp.
- const clearAir=p=>Math.max(p.shipView?smooth(100,1600,p.h):0,p.godSurvey||p.mapPose||p.body&&[1,3].includes(kind(p.body))?0:smooth(500,2000,p.h))
+ const clearAir=p=>Math.max(p.shipView?smooth(100,1600,p.h):0,p.godSurvey||p.mapPose||p.body&&[1,3].includes(kind(p.body))?0:smooth(200,900,p.h))
  // The ground is drawn for a dozen kilometres around, but from high up one
  // sees hundreds. There the globe stays drawn behind it, with the same coast,
  // sea, sky and clouds as from farther up. 1 leaves the ground only near the eye.
@@ -1065,7 +1065,7 @@ const alpine=(()=>{
       ivec2 lo=ivec2(floor(cell-rim)),hi=ivec2(floor(cell+rim));
       if(min(min(texelFetch(cuts,lo,0).r,texelFetch(cuts,hi,0).r),min(texelFetch(cuts,ivec2(lo.x,hi.y),0).r,texelFetch(cuts,ivec2(hi.x,lo.y),0).r))>.5)discard;
      }
-     float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))*(1.-.68*clarity)+.00058*wet);
+     float t=length(delta.xy)*(mix(.000115,.000067,smoothstep(120.,1650.,camera.z))*(1.-.68*clarity)+.00058*wet*(1.-.75*clarity));
      float fog=1.-(1.-smoothstep(7000.,14400.,length(delta.xy)/(1.+clarity)))/(1.+t+t*t);
      float veil=airLayer*.000041*(1.-.75*clarity)*length(delta.xy)*smoothstep(240.,1900.,length(delta.xy))*(1.-smoothstep(180.,3100.,camera.z));
      fog=airLayer<0.?0.:1.-(1.-fog)/(1.+veil);
@@ -1492,7 +1492,7 @@ const alpine=(()=>{
     }
     // Match the fully lit atmospheric background after lighting, water
     // and urban detail. Keep even the smallest chart inside its mesh.
-    float veil=0.,edge=1.;
+    float veil=0.,edge=1.,under=handoff.z;
     if(terrain==1){
      vec2 p=(axes*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
@@ -1502,7 +1502,12 @@ const alpine=(()=>{
      // Without air the far ground stays clear, then hands over to the globe.
      if(offworld.y>0.)edge=1.-smoothstep(.5,.97,length(chart)*surfaceHorizon.w);
      // With the globe behind it the edge of the ground thins out instead.
-     col=mix(col,surfaceHorizon.rgb,veil*(1.-handoff.z));
+     // A summit above the horizon has only sky behind it, so it stays.
+     if(handoff.z>0.){
+      float up=(axes*point).z/length(point)+sqrt(handoff.x/3185500.);
+      under*=1.-smoothstep(-.002,.006,up);
+     }
+     col=mix(col,surfaceHorizon.rgb,veil*(1.-under));
     }
     // During the overlap, the close mesh takes over first beneath
     // the eye, then progressively farther out. At either endpoint this
@@ -1510,7 +1515,7 @@ const alpine=(()=>{
     float visibility=edge;
     if(handoff.z>0.){
      float far=length(point);
-     if(terrain==1)visibility=min(visibility,1.-handoff.z*mix(smoothstep(max(3000.,1.04*handoff.x),max(8000.,3.65*handoff.x),far),1.,veil));
+     if(terrain==1)visibility=min(visibility,1.-under*mix(smoothstep(max(3000.,1.04*handoff.x),max(8000.,3.65*handoff.x),far),1.,veil));
      else if(far>30000.){
       // The sky. Below the horizon there is only the globe. The edge is drawn
       // here, a little inside the globe's own, which has fewer pixels.
@@ -1544,7 +1549,7 @@ const alpine=(()=>{
    return {camera:[x,y,z],axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
     sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
     haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
-    air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
+    air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet*(1-.75*clear)),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
     handoff:[p.h,standing(p)],shadows,strength:smooth(-.03,.1,sun[2])*(1-.68*wet)*(1-smooth(900,1650,p.h)),
     lights,fires:Math.min(4,lamps.length)}
   }
