@@ -220,6 +220,7 @@ globalThis.decks=(()=>{
   q.east=mix(q.east||0,(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,ease)
   q.north=mix(q.north||0,(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,ease)
   q.v=Math.hypot(q.east,q.north);if(q.v<.012)q.v=q.east=q.north=0
+  hipStep(q,dt)
   if(!q.jump)q.stride=(q.stride||0)+footCadence(q)*dt
   q.dashTime=q.skid=0
   // Along the deck, in its own frame.

@@ -31,7 +31,7 @@ globalThis.waterChip=(()=>{
    f=q-f;f=f*f*(3.-2.*f);
    return mix(mix(grain(at),grain(at+ivec2(1,0)),f.x),mix(grain(at+ivec2(0,1)),grain(at+1),f.x),f.y);
   }
-  struct Wave{vec3 at;vec3 ink;float opacity,z,bed;bool local;vec2 place;};
+  struct Wave{vec3 at;vec3 ink;float opacity,z,bed;bool local;vec2 place;vec4 look;}; // look: as titanHide has it on water, for waves.js
   ivec2 swellAt(ivec2 n){return ivec2(2*((n.x+swellWrap.x)%196),(n.y+swellWrap.y)%196+196*int(swellRing.w));}
   vec3 swellEye(vec2 d,float z){
    d.x*=swellAir.w;return vec3(d,z-swellAir.x)*axes;
@@ -53,8 +53,9 @@ globalThis.waterChip=(()=>{
     streak=mix(cloudy(swellStreak,.48*(w-b.xy*age)),cloudy(swellStreak,.48*(w-b.xy*other)),ramp(0.,2.,abs(age-2.)));
     high=mix(high,2.*streak-1.,ramp(0.,1.,run)*.84);
    }
-   float amp=(wide?.34:(local?.014:.088)+.14*ramp(.3,3.7,run))*f*(1.+.41*rain);
+   float amp=(wide?${globalThis.waves?'.15':'.34'}:(local?.014:.088)+.14*ramp(.3,3.7,run))*f*(1.+.41*rain);
    float z=level+f*.034+amp*ramp(.02,1.48,bed)*(high+.18*high*high+1.12*ramp(48.,88.,far));
+   ${globalThis.waves?`if(edge<0.)z+=(seaHeight(fieldPhase+d,d,swellRing.z,wide?0.:1.)+(wide?.8*seaState.x*${globalThis.waves?.TALL.toFixed(4)}*ramp(48.,88.,far):0.))*f*ramp(.02,1.48,bed);`:''}
    if(edge>0.)z-=edge*.17;
    bool clipped=swellClock.y>0.;
    float breaker=ramp(-18.,-4.,edge)*ramp(.56,1.12,high);
@@ -71,9 +72,13 @@ globalThis.waterChip=(()=>{
    vec3 ink=mix(vec3(38,193,183),vec3(5,81,125),ramp(.4,11.,bed))*(1.+.104*high);
    ink=mix(ink,vec3(7,99,131),.4*ramp(.24,2.6,bed));
    if(b.w>0.)ink=vec3(mod(b.w,256.),mod(floor(b.w/256.),256.),floor(b.w/65536.))*(1.+.05*high);
-   ink=mix(ink,drop>=0.?mix(vec3(145,199,223),swellHaze,rain):vec3(124,214,220),reflect);
-   ink=mix(ink,vec3(242,255,251),foam);
-   return Wave(swellEye(d,z-d2/12742000.),clamp(ink,0.,255.),10.+40.*opacity,z,level-bed,local,w);
+   // The pixels mirror the sky and spread the foam themselves (waves.js), unless
+   // the eye is under water.
+   if(drop<0.||${!globalThis.waves}){
+    ink=mix(ink,drop>=0.?mix(vec3(145,199,223),swellHaze,rain):vec3(124,214,220),reflect);
+    ink=mix(ink,vec3(242,255,251),foam);
+   }
+   return Wave(swellEye(d,z-d2/12742000.),clamp(ink,0.,255.),10.+40.*opacity,z,level-bed,local,w,vec4(1.,wide?max(0.,-edge):40.,wide?0.:1.,foam));
   }
   // Where the water of a wet corner ends on the way to a dry one.
   Wave lip(ivec2 wet,ivec2 dry){
@@ -83,7 +88,7 @@ globalThis.waterChip=(()=>{
    float u=bank<=a.z?.5:min(.92,deep/(deep+bank-a.z));
    if(bank>=a.z&&!a.local){
     float crest=ramp(.32,.86,swing(dot(a.place,vec2(.67,.93))+swellPhase[6]));
-    a.ink=mix(a.ink,vec3(237,255,252),crest*.92);
+    ${globalThis.waves?'a.look.w=max(a.look.w,crest*.8);':'a.ink=mix(a.ink,vec3(237,255,252),crest*.92);'}
    }
    a.at=mix(a.at,swellEye(d,a.z-dot(d,d)/12742000.),u);
    a.bed=mix(a.bed,bank,u);
@@ -127,20 +132,20 @@ globalThis.waterChip=(()=>{
    return r;
   }
   // One corner of the water: where it is and its colour, as the engine packs it.
-  bool swellCorner(out vec3 at,out vec4 ink){
+  bool swellCorner(out vec3 at,out vec4 ink,out vec4 look){
    int code=int(cell+.5);ivec2 n=ivec2(code&255,(code>>8)&255);
    float hidden=0.;Wave w;
    if(swell==1){
     const ivec2 turn[6]=ivec2[6](ivec2(-1,-1),ivec2(0,-1),ivec2(0,0),ivec2(-1,-1),ivec2(0,0),ivec2(-1,0));
     w=wave(n+turn[gl_VertexID]);
    }else w=shoreCorner(n,(code>>16)&15,hidden);
-   at=w.at;ink=vec4(floor(w.ink),floor(w.opacity))/255.;
+   look=w.look;at=w.at;ink=vec4(floor(w.ink),floor(w.opacity))/255.;
    return hidden==0.;
   }`
  const main=`if(swell>0){
-     vec3 spot;vec4 ink;
-     bool shown=swellCorner(spot,ink);
-     point=spot;paint=ink.rgb;receiveSun=ink.a;pelage=vec3(0.);titanHide=vec4(0.);
+     vec3 spot;vec4 ink,look;
+     bool shown=swellCorner(spot,ink,look);
+     point=spot;paint=ink.rgb;receiveSun=ink.a;pelage=vec3(0.);titanHide=${globalThis.waves?'look':'vec4(0.)'};flank=vec2(0.);
      gl_Position=shown?vec4(spot.xy*focal,.1-spot.z,spot.z):vec4(2.,2.,2.,1.);
      return;
     }`

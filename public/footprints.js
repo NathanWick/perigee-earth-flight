@@ -238,7 +238,7 @@ const footprints=(()=>{
   const now={x,y,stride:q.stride||0,on,jump:q.jump>0,fall:q.jv,gone:0}
   const was=last;last=now
   if(!on||!was||Math.hypot(x-was.x,y-was.y)>12)return
-  const yaw=q.yaw-(q.third?q.walkOrbit||0:0),r=[Math.cos(yaw),-Math.sin(yaw)],wide=q.third?.125:.169
+  const yaw=q.yaw-(q.third?q.walkOrbit||0:0)+(q.hips||0),r=[Math.cos(yaw),-Math.sin(yaw)],wide=globalThis.bootWidth?.(q)??(q.third?.125:.169)
   const plant=(u,v,k,landing=false)=>{
    const a=u+r[0]*k*wide,b=v+r[1]*k*wide,floor=ground(m,a,b)
    if(!press(m,a,b,floor+(z-ground(m,x,y)),yaw,k,barren,landing?0:q.v)||!barren)return

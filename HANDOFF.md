@@ -2,7 +2,7 @@
 
 ## The live page is packed
 
-- Since build 470 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
+- Since build 473 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
 - `?v=` numbers no longer matter for the game's page. That includes the two for `earth3d.wasm`. Older sections below that ask to raise one are out of date, except for the films.
 - The build still needs `app/` and React: vinext, which builds the Worker, asks for them. The unused interface kit (`components/`, `hooks/`, `lib/`, Tailwind and about 20 packages) is gone.
 
@@ -576,7 +576,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Plan only for things and edges, never for a hillside. `lie` in `footfalls` is the land from one hold to the next without its edges, and every height of a swing or of the hips is measured from it. A long stride (the Moon, a sprint) covers up to 6 m, so it follows the stride until 2.6 m before it lands. Test on slopes and with `groundId` 1 and 2: `source/test-legs.mjs`.
 - A rock has only one shape, for the eye and for the boot: `stoneTop` asks `m.rockTread`. The radius and height in `contactSites` only say that one is near. Never stand on a dome made from them.
 - Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
-- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
+- Sideways (build 470): feet can't pass each other, so `bootWidth` in universe.js sets them wider apart by as much as they swing, and the leading boot steps out while the other closes up to 0.2 m. `sidestep(q)` says how much of a sidestep it is, and `footCadence` and `bootReach` make those steps short and quick. `hipStep` turns the hips (`q.hips`, `pilot[76]`) toward the way on a diagonal and in any run above 3.6 to 6.5 m/s, and the other way when backing up. It also eases `q.going`, the way the feet swing, so a change of direction brings the feet in under the body first. `partBoots` in alpine.js keeps the legs apart while the hips turn round. Stairs still place boots tread by tread (`stairPose`).
+- Based on published studies of sideways gait, not on video: people sidestep up to about 3 m/s, with a flight phase from about 1 m/s, and the feet stay low.
+- Tests: `source/test-planted.mjs`, `source/test-sidestep.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
 
 ## Build 412 · Events that set off events
 
@@ -646,6 +648,17 @@ its own starts with the last choice. The shared world never takes a player's sky
 - The flow itself stays on the processor. It was 0.2 to 1.5 ms of a frame in a dam break and a 36,000 m³ flood, against 3 to 5 ms for drawing the surface, and pushing, floating, co-op and saves all ask it questions.
 - `node source/bench-water-chip.mjs` times both in turn. In the cloud the water pass fell to about half. Not measured on a real graphics card yet. The waves of the atoll test use the engine's version.
 - Test: `source/test-water-chip.mjs`.
+
+## How water looks: waves, foam and wakes
+
+- `public/waves.js` is the one rule for how water looks, near and far. Each frame it draws a tile of 44 waves that each run at their own real speed (slope, height, where they break), and a map of what moves in the water. Both are layers of one texture array on unit 8. `seaAt` reads them, `seaLit` lights them (sky, sun, light through a crest, foam). Only looks: how water flows, floats things and is saved is unchanged.
+- The ground mesh says what is water with vertex alpha codes 2 to 60 (`tint` in earth.cpp): 2 to 42 is the sea, 2 m from the shore a step, 44 to 60 is inland water, 5 m a step. alpine.js reads them into `titanHide` = (water, metres to the shore, inland, foam) and skips everything that belongs to land. Never paint soil, rock or river banks on it: that was the white patches and the dark lines across the sea.
+- The surface near the eye (`water-chip.js` or the engine's) uses the same `seaAt`. Under water the older look stays.
+- Whatever moves in water calls `waves.stir(id,{x,y,yaw,long,wide,go})` once a frame, `yaw` counted from east, `long` and `wide` half sizes, `go` metres a second east and north. Foam at the hull, a bow wave and a wake of 24 seconds follow. Floating things in games, the player's vehicle and a swimmer do it already.
+- Seen straight down, the kept overhead page is painted again about eleven times a second so that waves move, except on the weakest graphics level. That level and phones use a tile of 128 pixels instead of 256.
+- A river takes on the sea's colour over its last few hundred metres (`ink` in water.h).
+- Measured only in the cloud browser without a graphics card: views over water took the same time as before or less, because the ground's own detail is no longer worked out there.
+- Test: `source/test-waves.mjs`.
 
 ## Rain on the graphics card
 

@@ -969,7 +969,7 @@ const games=globalThis.games=(()=>{
   gap=Math.max(.3,Math.min(2,dt*1.5));if(!globalThis.effectStudio?.active)globalThis.vantage?.step(dt)
   if(!run||run.over)for(const o of [...troupe])o.advance(dt)
   dawn(dt)
-  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt)}}
+  if(cast)try{if(!run.over){handle(dt);if(run&&!run.over)cast?.advance(dt);wake()}}
   catch(e){console.error('Game stopped',e);stop();return notify('This game stopped because of a mistake in it','warning')}
   for(const b of fallen){b.age+=dt;b.roll=Math.min(1.54,b.roll+b.spin*dt);b.spin+=9*dt}
   if(fallen[0]?.age>20)fallen.shift()
@@ -982,6 +982,13 @@ const games=globalThis.games=(()=>{
   fallen.push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:around.floor(...a.p),a:Math.atan2(a.axes[0][1],a.axes[0][0]),
    phase:a.gait||0,motion:0,color:0,resident:true,age:0,roll:.05,spin:1.5,side:a.id%2?1:-1})
   if(fallen.length>24)fallen.shift()
+ }
+ // What lies in the water leaves its mark there (waves.js).
+ function wake(){
+  if(globalThis.waves&&!globalThis.groundId)for(const c of casts())for(const a of c.actors){
+   const b=a.body;if(!b||a.gone||a.holder||!(b.wet>.05)||b.small&&!a.def.steer)continue
+   const o=afloat.outline(a);waves.stir('cast'+a.id,{x:o.x,y:o.y,yaw:b.yaw,long:b.L,wide:b.W,go:[a.v[0]-b.stream[0],a.v[1]-b.stream[1]]})
+  }
  }
  const beastId=a=>0x70000000+a.seed%0xffff*256+a.id%256
  // The same rows that the zoo's animals use, for companions.js to publish.
