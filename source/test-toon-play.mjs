@@ -10,7 +10,7 @@ async function enter(options){
  const page=await (await browser.newContext(options)).newPage()
  page.on('pageerror',e=>errors.push(String(e)))
  await page.addInitScript(()=>{
-  window.fake=null;navigator.getGamepads=()=>fake?[fake]:[]
+  window.fake=null;window.seen=null;navigator.getGamepads=()=>{if(window.seen)setTimeout(window.seen);return fake?[fake]:[]}
   window.plug=()=>{fake={index:0,id:'Xbox Wireless Controller',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};dispatchEvent(Object.assign(new Event('gamepadconnected'),{gamepad:fake}))}
  })
  await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:90000})
@@ -18,9 +18,13 @@ async function enter(options){
 }
 const ready=async page=>{await page.waitForFunction("typeof started!=='undefined'&&started",null,{timeout:120000});await page.waitForTimeout(500)}
 const shot=async(page,name)=>{if(shots)await page.screenshot({path:shots+'/'+name+'.png'})}
+// Held until the game has looked once, not for a time: on a busy computer one
+// frame can outlast a press, or be so long that the press repeats.
 const press=async(page,i)=>{
- await page.evaluate(i=>{fake.buttons[i]={pressed:true,value:1}},i);await page.waitForTimeout(260)
- await page.evaluate(i=>{fake.buttons[i]={pressed:false,value:0}},i);await page.waitForTimeout(260)
+ for(const pressed of [true,false])await page.evaluate(([i,pressed])=>new Promise(done=>{
+  fake.buttons[i]={pressed,value:+pressed};window.seen=()=>{window.seen=null;done()}
+ }),[i,pressed])
+ await page.waitForTimeout(120)
 }
 const painted=page=>page.evaluate(()=>{const c=document.querySelector('.toonView canvas'),d=c.getContext('2d').getImageData(0,0,480,600).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>0;return n})
 async function mouse(){
