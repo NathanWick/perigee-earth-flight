@@ -55,8 +55,15 @@ globalThis.collapse=(()=>{
   const m=city()?.mesh,p=id&&m?.houseInfo?.(id)
   if(!p)return
   const [w,s,e,n,low,high,kind,lost,dx,dy,dz]=new Float32Array(m.memory.buffer,p,11)
+  // Out of the city: a building of any height, or a thing of its streets.
+  if(kind<0){
+   const c=city(),lot=kind===-1?id-m.cityHouse(0):-1,row=kinds.street[-2-kind]
+   return {house:id,lot,shift:[dx,dy,dz],low,x:(w+e)/2,y:(s+n)/2,w:e-w,d:n-s,z:low,height:high-low,lost:!!lost,
+    kg:row?.heft,kind:lot<0?row:tower(lot)}
+  }
   return {house:id,shift:[dx,dy,dz],low,x:(w+e)/2,y:(s+n)/2,w:e-w,d:n-s,z:Math.max(low,m.terrainLevel((w+e)/2,(s+n)/2)),height:high-low,kind:kinds.buildings[kind],lost:!!lost}
  }
+ const tower=lot=>{const c=city(),b=c.describe(lot);return {name:c.title(c.where(lot,b.x,b.y,c.grade+.2)),material:wall,crash:'rumble'}}
  // A shed goes in a few blows, a tower like the lighthouse in some twenty.
  const thickOf=b=>5*Math.round(clamp(3+b.height*.55+b.w*b.d*.02,5,24))
  const title=hit=>hit.house?house(hit.house)?.kind.name||'Building':!hit.thing?'Building':hit.thing.state<0?kindOf(hit.thing).name:'Broken '+kindOf(hit.thing).name.toLowerCase()
@@ -130,6 +137,7 @@ globalThis.collapse=(()=>{
   if(!m||!allowed())return list
   if(m.houseNear&&m.houseRoom()>0)for(let i=0;i=m.houseNear(x,y,half,i);){
    const b=house(i)
+   if(b.lot!=null)continue // stone, or a lamp that nothing keeps burning
    list.push({key:'house'+i,house:i,name:b.kind.name,material:b.kind.material,home:true,time:28+3*Math.min(8,b.height),
     x:clamp(x,b.x-b.w/2,b.x+b.w/2),y:clamp(y,b.y-b.d/2,b.y+b.d/2),z:b.z,h:b.height})
   }
@@ -150,6 +158,7 @@ globalThis.collapse=(()=>{
  // The edit keeps a square metre that only this house stands on, where it was
  // built, also when it was carried off since.
  function drop(b,how){
+  if(b.lot!=null)return b.lot<0?scrap(b):bring(b.lot)
   const m=city().mesh,spot=()=>{
    for(let r=0;r<=.5;r+=.1)for(let k=0;k<8;k++){
     const x=Math.floor(b.x-b.shift[0]+b.w*r*Math.cos(k*Math.PI/4)),y=Math.floor(b.y-b.shift[1]+b.d*r*Math.sin(k*Math.PI/4))
@@ -162,6 +171,16 @@ globalThis.collapse=(()=>{
   b.far=Math.hypot(b.x-x,b.y-y)
   cloud(b);sound(b,b.kind.crash,.7);sound(b,'rumble',.9);shake_(b)
   return id
+ }
+ // A thing of the street that was carried off has no second place to lie. It is
+ // cleared away for good, where it was.
+ function scrap(b){
+  const f=new Int32Array(city().mesh.memory.buffer,city().mesh.thingPlace(b.house),2),[x,y]=alpine.local(s)
+  if(!forge.smash(f[0],f[1],4))return false
+  if(typeof trailSound==='function')trailSound(b.kind.crash,.95+.1*Math.random(),Math.hypot(b.x-x,b.y-y))
+  for(let i=0;i<9;i++)puff(s.time+random(0,.12),b.x+random(-.5,.5)*b.w,b.y+random(-.5,.5)*b.d,b.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25,.9,random(1.2,2.6),.05,b.low)
+  notify(b.kind.name+' smashed · Undo with the laser')
+  return true
  }
  // Which way it goes: along the blow, unless a wall is in the way.
  const ways=[[1,0],[0,1],[-1,0],[0,-1]]
@@ -336,25 +355,56 @@ globalThis.collapse=(()=>{
  // -------------------------------------------------------------- carried off
  // A whole house in the beam (things.loose). It keeps its walls, doors and
  // furniture, see source/adrift.h, and stays upright. Put down it is a house
- // like before, dropped from high up it is a heap.
+ // like before, dropped from high up or hurled it is a heap. What is larger
+ // holds out longer, because it falls through more of its own height.
  const smash=13,pack={wood:55,stone:150}
  const inside=b=>{const [x,y]=alpine.local(s),z=(s.feet??b.z)+(s.jump||0);return Math.abs(x-b.x)<b.w/2+.4&&Math.abs(y-b.y)<b.d/2+.4&&z>b.low-2&&z<b.low+b.height+.5}
  function loose(line,far){
   const m=city()?.mesh
   if(!m?.houseLift||!allowed())return []
-  const hit=side([line.x,line.y,line.z],[line.u,line.v,line.w],far),b=hit&&house(hit.house)
-  if(!b||b.lost)return []
-  const kg=b.w*b.d*b.height*(pack[b.kind.material]||90)
-  return [{key:'house/'+b.house,name:b.kind.name,kg,ball:[...hit.point,.2],limit:far,open:true,mid:[b.x,b.y,b.low+b.height/2,Math.hypot(b.w,b.d,b.height)/2],low:b.height/2,
-   why:inside(b)?'Step outside first':'',hold:()=>raise(b.house)}]
+  const from=[line.x,line.y,line.z],dir=[line.u,line.v,line.w],hit=side(from,dir,far),list=[]
+  const row=(b,at,key,raise_)=>{
+   const kg=b.kg||b.w*b.d*b.height*(pack[b.kind.material]||90)
+   list.push({key,name:b.kind.name,kg,ball:[...at,.2],limit:far,open:true,mid:[b.x,b.y,b.low+b.height/2,Math.hypot(b.w,b.d,b.height)/2],low:b.height/2,
+    why:inside(b)?'Step outside first':'',hold:raise_})
+  }
+  let b=hit&&house(hit.house),at=hit?.point,near=hit?.d??far
+  // A lamp or a bench that was carried off before.
+  const small=!m.cityHouse?[]:city().loads.filter(q=>q.lot<0&&!q.flying).map(q=>house(q.id)).map(q=>({q,key:q.house,hull:aiming.box(q.x,q.y,q.w/2,q.d/2,q.low,q.low+q.height),foot:q.low,limit:near,open:true}))
+  const best=small.length?aiming.pick('street',aiming.sight(from,dir),small):null
+  if(best){b=best.q;near=best.aim.d;at=from.map((p,i)=>p+dir[i]*near)}
+  if(b&&!b.lost)row(b,at,'house/'+b.house,()=>raise(b.house))
+  if(!m.cityHouse)return list
+  // A building on its own lot in the city.
+  const wall=front(from,dir,near)
+  if(wall){
+   const c=city(),q=c.describe(wall.lot)
+   row({...q,low:c.grade,kind:tower(wall.lot)},wall.point,'house/'+m.cityHouse(wall.lot),()=>inside({...q,low:c.grade})?null:m.houseLift(m.cityHouse(wall.lot))?raise(m.cityHouse(wall.lot)):null)
+  }
+  // What stands on the pavement. Parked cars belong to the vehicles.
+  const t=touch(from,dir,wall?.d??near)
+  if(t&&t.thing.state<0&&kindOf(t.thing).id!=='car'){
+   const q=t.thing,k=kindOf(q)
+   row({x:q.cx,y:q.cy,w:2*q.hx,d:2*q.hy,low:q.low,height:q.high-q.low,kind:k,kg:k.heft},t.point,'t'+q.x+','+q.y,()=>{const id=m.thingLift(q.x,q.y);return id?raise(id):null})
+  }
+  return list
  }
  function raise(id){
   const m=city().mesh,b=house(id)
   if(!b||inside(b)||!air.has(id)&&!m.houseLift(id))return
   if(!air.has(id))air.set(id,{at:b.shift.slice(),vel:[0,0,0],held:s.time,off:[b.x-b.shift[0],b.y-b.shift[1],b.low-b.shift[2]+b.height/2]})
   const a=air.get(id)
+  const wide=Math.hypot(b.w,b.d)>8
   return {kind:'house',alive:()=>air.get(id)===a,at:()=>a.at.map((n,i)=>n+a.off[i]),velocity:()=>[...a.vel],pull:()=>thrownGravity(a.vel[2]),
-   push(d){a.vel=a.vel.map((n,i)=>n+d[i]);a.held=s.time}}
+   // How high it must be for the way there, over the roofs in between.
+   // Something small stops at a wall instead.
+   above([x,y]){
+    if(!wide)return -Infinity
+    const u=x-a.off[0]-a.at[0],v=y-a.off[1]-a.at[1];let top=-Infinity
+    for(const k of [.34,.67,1])top=Math.max(top,m.houseRest(id,a.at[0]+u*k,a.at[1]+v*k,a.at[2]+400))
+    return top+a.off[2]+.12
+   },
+   push(d){a.vel=a.vel.map((n,i)=>n+d[i]);a.held=s.time;a.flung=Math.hypot(...d)>8}}
  }
  function afloat(dt){
   const m=city().mesh
@@ -377,7 +427,7 @@ globalThis.collapse=(()=>{
    }
    m.houseMove(id,...a.at)
    if(holding)continue
-   if(blow>smash){land(id,a);const b=house(id);drop(b,'came down hard')}
+   if(blow>(a.flung?9:smash*Math.max(1,house(id).height/8)**.35)){land(id,a);const b=house(id);drop(b,'came down hard')}
    else if(down&&Math.hypot(a.vel[0],a.vel[1])<.5)land(id,a,blow)
    else if(blow>2)thud(house(id),blow)
   }
@@ -385,9 +435,10 @@ globalThis.collapse=(()=>{
  function thud(b,blow){
   const [x,y]=alpine.local(s);b.far=Math.hypot(b.x-x,b.y-y)
   if(blow>2){sound(b,'land',.55);shake_(b)}
-  for(let i=0;i<14;i++){
+  const small=b.kg&&b.kg<1000
+  for(let i=0;i<(small?4:14);i++){
    const e=Math.random()<.5,u=e?random(-.5,.5):Math.random()<.5?-.5:.5,v=e?Math.random()<.5?-.5:.5:random(-.5,.5)
-   puff(s.time+random(0,.1),b.x+u*b.w,b.y+v*b.d,b.z+.2,u*random(2,5),v*random(2,5),random(.2,.8),.5,2.2,random(1.6,3),.05,b.z)
+   puff(s.time+random(0,.1),b.x+u*b.w,b.y+v*b.d,b.z+.2,u*random(2,5)*(small?.3:1),v*random(2,5)*(small?.3:1),random(.2,.8),small?.2:.5,small?.6:2.2,random(1.6,3),.05,b.z)
   }
  }
  function land(id,a,blow=0){
@@ -396,8 +447,10 @@ globalThis.collapse=(()=>{
   const b=house(id);if(!b)return
   if(blow)thud(b,blow)
   // What stood there lies flat, as under a Titan's foot, and grows back.
+  if(b.low-m.terrainLevel(b.x,b.y)<3){
   const wide=Math.min(b.w,b.d)/2,long=Math.max(b.w,b.d)/2-wide
   for(let d=-long;d<=long;d+=Math.max(1,wide))m.pressDown?.(b.x+(b.w>b.d?d:0),b.y+(b.w>b.d?0:d),wide*1.2)
+  }
   // Whoever stood under it is on its floor now, not in it.
   if(inside(b)&&s.feet!=null){const [x,y]=alpine.local(s),up=m.footing(x,y,s.feet+1.4);if(up>s.feet)s.feet=up}
  }

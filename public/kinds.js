@@ -61,21 +61,22 @@ globalThis.kinds=(()=>{
  // lasts    years never bring it down
  // stock    it has goods on show, which go first
  // building its number among what is built of single members, see source/heaps.h
+ // heft     kg of one on a street
  // loose    its number among things to pick up, with kg and height in metres
  const list={
   tree:{name:'Tree',material:'wood',tool:'axe'},
   stump:{name:'Stump',material:'wood',thick:5,tool:'axe'},
-  bush:{name:'Bush',material:'leaf',tool:'axe',street:9,thick:4,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
+  bush:{name:'Bush',heft:40,material:'leaf',tool:'axe',street:9,thick:4,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
   rock:{name:'Rock',material:'stone',thick:5,tool:'pick'},
   ore:{name:'Ore',material:'stone',tool:'pick'},
-  lampPost:{name:'Street lamp',material:'steel',tool:'pick',street:1,thick:1.2,breaks:'over',crash:'spark',post:[.09,2e5,22e3]},
-  bench:{name:'Bench',material:'wood',tool:'axe',street:2,thick:10,breaks:'over',crash:'timber',sideways:true,drag:60},
-  stall:{name:'Market stall',material:'wood',tool:'axe',street:3,thick:15,breaks:'collapse',crash:'crack',drag:60,stock:true},
-  bin:{name:'Bin',material:'steel',tool:'pick',street:4,thick:0.4,breaks:'over',crash:'land',post:[.28,12e3,1500]},
-  hydrant:{name:'Hydrant',material:'steel',tool:'pick',street:5,thick:0.8,breaks:'over',crash:'land',post:[.15,9e4,8e3]},
-  trafficLight:{name:'Traffic light',material:'steel',tool:'pick',street:6,thick:1.2,breaks:'over',crash:'spark',post:[.1,2.4e5,3e4]},
+  lampPost:{name:'Street lamp',heft:180,material:'steel',tool:'pick',street:1,thick:1.2,breaks:'over',crash:'spark',post:[.09,2e5,22e3]},
+  bench:{name:'Bench',heft:60,material:'wood',tool:'axe',street:2,thick:10,breaks:'over',crash:'timber',sideways:true,drag:60},
+  stall:{name:'Market stall',heft:180,material:'wood',tool:'axe',street:3,thick:15,breaks:'collapse',crash:'crack',drag:60,stock:true},
+  bin:{name:'Bin',heft:40,material:'steel',tool:'pick',street:4,thick:0.4,breaks:'over',crash:'land',post:[.28,12e3,1500]},
+  hydrant:{name:'Hydrant',heft:150,material:'steel',tool:'pick',street:5,thick:0.8,breaks:'over',crash:'land',post:[.15,9e4,8e3]},
+  trafficLight:{name:'Traffic light',heft:250,material:'steel',tool:'pick',street:6,thick:1.2,breaks:'over',crash:'spark',post:[.1,2.4e5,3e4]},
   car:{name:'Car',material:'steel',tool:'pick',street:7,thick:1.6,breaks:'crush',crash:'shatter',ages:'Coachwork'},
-  planter:{name:'Planter',material:'stone',tool:'pick',street:8,thick:15,breaks:'crumble',crash:'stone',lasts:true},
+  planter:{name:'Planter',heft:700,material:'stone',tool:'pick',street:8,thick:15,breaks:'crumble',crash:'stone',lasts:true},
   cabin:{name:'Wooden building',material:'wood',tool:'axe',building:1,crash:'timber'},
   house:{name:'Building',material:'stone',tool:'pick',building:2,crash:'crack'},
   stick:{name:'Stick',material:'wood',loose:1,kg:.32,high:.04},

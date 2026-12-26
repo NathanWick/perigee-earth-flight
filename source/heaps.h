@@ -105,6 +105,7 @@ float ceiling(float x,float y,float feet,float sky){
 API(houseRoom) int houseRoom(){return heaps::limit-heaps::size;}
 float houseCard[11];
 API(houseInfo) float *houseInfo(int i){
+ if(i>=metro::cityIds)return metro::loadInfo(i,houseCard)?houseCard:nullptr;
  if(U(i)>=U(framewood::assemblyLimit)||!framewood::lots[i].kind)return nullptr;
  auto &q=framewood::lots[i];
  const V d=q.shift;
@@ -112,7 +113,7 @@ API(houseInfo) float *houseInfo(int i){
  for(int k=0;k<11;k++)houseCard[k]=v[k];
  return houseCard;
 }
-API(houseUnder) int houseUnder(float x,float y){return heaps::under(x,y,true);}
+API(houseUnder) int houseUnder(float x,float y){const int id=heaps::under(x,y,true);return id?id:metro::loadUnder(x,y);}
 // The first standing one with a number above `after`, so a caller can go on.
 API(houseNear) int houseNear(float x,float y,float r,int after){
  for(int i=mx(0,after)+1;i<framewood::assemblyLimit;i++){
@@ -120,5 +121,5 @@ API(houseNear) int houseNear(float x,float y,float r,int after){
   const float u=x-q.shift.x,v=y-q.shift.y;
   if(q.kind&&u>q.west-r&&u<q.east+r&&v>q.south-r&&v<q.north+r&&!q.fallen())return i;
  }
- return 0;
+ return metro::loadNear(x,y,r,after);
 }

@@ -2580,6 +2580,7 @@ bool firAt(int i,int j,Fir &p){
 #include "motorcar-view.h"
 #include "portrait.h"
 #include "timber-town.h"
+#include "metro-load.h"
 #include "adrift-view.h"
 #include "walk-stands.h"
 #include "wayside.h"
@@ -4297,7 +4298,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
   masonry();blockEnd=count;
   // Submit the hull before the optional scenery. Large stands previously
   // reached CAP first, dropping the entire ship or just its far wing.
-  drawShip();rooms::draw();sanctuary::galleries();commons::draw();metro::draw();quarter::draw();farmland::rowsDraw();highways::draw();keeps::draw();
+  drawShip();rooms::draw();sanctuary::galleries();commons::draw();metro::draw();metro::drawLoads();quarter::draw();farmland::rowsDraw();highways::draw();keeps::draw();
   if(!gpu)walkTrees::begin();
   if(h<treeCeiling())forestScene();
   walkTrees::collecting=false;

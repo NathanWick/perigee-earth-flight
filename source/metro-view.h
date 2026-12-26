@@ -67,7 +67,7 @@ void draw(){
   if(a<0||b<0||a>=columns||b>=rows)continue;
   for(int k=firstLot[a+b*columns];k<firstLot[a+b*columns+1]&&n<4;k++){
    auto &q=lots[k];
-   if(mx(ab(X-q.x)-q.reach(),ab(Y-q.y)-q.depth())<5&&!q.lost())near[n++]=k;
+   if(mx(ab(X-q.x)-q.reach(),ab(Y-q.y)-q.depth())<5&&!q.gone())near[n++]=k;
   }
  }
  for(int k=0;k<n&&count<CAP-60000;k++){
@@ -77,8 +77,8 @@ void draw(){
  bool gone=false;int id=-1,ruins=0;float sink=0;
  for(int k=0;k<shellCount&&count<CAP-30000;k++){
   auto &q=shells[k];
-  if(q.material==Facade){id=int(q.data[0]);gone=lots[id].lost();sink=-1;
-   if(gone){
+  if(q.material==Facade){id=int(q.data[0]);gone=lots[id].gone();sink=-1;
+   if(gone&&!lots[id].moved){
     for(int f=0;f<falls;f++)if(falling[f].lot==id)sink=falling[f].sink;
     auto &b=lots[id];const float d=root(sq(X-b.x)+sq(Y-b.y));
     if(d<320&&ruins<40){ruins++;auto &p=plan(id,Ruin);for(int t=0;t<p.count&&count<CAP-40000;t++)if(d<90||t%2==0||p.items[t].hz>.6f)draw(p.items[t],320);}
@@ -97,6 +97,46 @@ void draw(){
  }
  if(feet<ground+90)for(int b=j-1;b<=j+1;b++)for(int a=i-1;a<=i+1;a++)
   if(a>=0&&b>=0&&a<columns&&b<rows){auto &q=scene(a,b);for(int t=0;t<q.count&&count<CAP-20000;t++)draw(q.items[t],110);}
+ fade=saved;
+}
+// What was carried off, each in its own place. The walls count their storeys
+// from the street, so the street goes along for a moment.
+void drawLoads(){
+ if(!loadCount||gpu||shadowPass||planet::id)return;
+ const float saved=fade,street=ground;
+ for(int k=0;k<loadCount;k++){
+  auto &o=loads[k];const bool tower=o.lot>=0,down=tower&&lots[o.lot].lost();
+  auto shifted=[&](Item q){q.x+=o.shift.x;q.y+=o.shift.y;q.z+=o.shift.z;return q;};
+  if(!down)for(int i=0;i<o.count&&count<CAP-20000;i++)draw(shifted(o.items[i]),tower?600:110);
+  if(!tower)continue;
+  auto &b=lots[o.lot];float sink=-1;
+  if(down){
+   for(int f=0;f<falls;f++)if(falling[f].lot==o.lot)sink=falling[f].sink;
+   auto &p=plan(o.lot,Ruin);
+   for(int t=0;t<p.count&&count<CAP-40000;t++)draw(shifted(p.items[t]),320);
+   if(sink<0)continue;
+  }
+  const float u=X-o.shift.x,v=Y-o.shift.y;
+  const bool open=!down&&!o.flying&&mx(ab(u-b.x)-b.reach(),ab(v-b.y)-b.depth())<5;
+  if(open){
+   const int l=levelAt(b,eye.z-1.2f-o.shift.z);
+   for(int f=mx(0.f,l-1.f);f<=l+1&&f<=b.levels;f++){auto &p=plan(o.lot,f);for(int t=0;t<p.count&&count<CAP-40000;t++)draw(shifted(p.items[t]),55);}
+  }
+  bool mine=false;
+  for(int i=0;i<shellCount&&count<CAP-30000;i++){
+   if(shells[i].material==Facade){if(mine&&int(shells[i].data[0])!=o.lot)break;mine=int(shells[i].data[0])==o.lot;}
+   if(!mine)continue;
+   Item q=shifted(shells[i]);
+   if(down){q.z-=sink;const float low=mx(street+o.shift.z,q.z-q.hz),high=q.z+q.hz;if(high>low)block(q,rgb(q.tint)*.8f,low,high);continue;}
+   const V c{q.x,q.y,q.z};const float r=root(q.hx*q.hx+q.hy*q.hy+q.hz*q.hz),d=root(dot(eye-c,eye-c));
+   if(d-r>1400||!visible(c,r))continue;
+   space(c,0,1,d);
+   ground=street+o.shift.z;
+   if(q.material==Facade)facade(q,open,walled(q.tint),d);
+   else block(q,walled(q.tint),q.z-q.hz,q.z+q.hz);
+   ground=street;
+  }
+ }
  fade=saved;
 }
 }
