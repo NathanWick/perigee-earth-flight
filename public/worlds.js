@@ -36,7 +36,16 @@ globalThis.worlds=(()=>{
   m.loadWater(8,0)
  }
  const scalars=q=>Object.fromEntries(Object.entries(q).filter(([,v])=>typeof v==='boolean'||Number.isFinite(v)))
+ // Built worlds are not in a save. Somebody on the way to one is saved where
+ // the flight began.
+ function beforeTrip(q){
+  const b=q.trip,out={...q,body:0,trip:null,v:0,vel:[0,0,0],thrust:0}
+  if(b?.suit)out.jump=b.h
+  setGeo(out,b?b.lat:HOME_LAT,b?b.lon:HOME_LON,b?b.yaw:0,b&&!b.suit?b.h:0)
+  return out
+ }
  function pilot(q){
+  if(q.body===10||q.trip?.to===10)q=beforeTrip(q)
   const out=scalars(q)
   for(const k of ['pos','vel','nose','columnTarget'])if(Array.isArray(q[k])&&q[k].length===3&&q[k].every(Number.isFinite))out[k]=[...q[k]]
   for(const k of ['ship','trip','landingPlan','departure','homing','duskCruise','exitHop','skydive'])if(q[k])out[k]=scalars(q[k])
@@ -314,13 +323,15 @@ globalThis.worlds=(()=>{
  // complete local save before leaving the old surface and its water.
  async function changeBody(intent=''){
   if(!solo()||!solid(s.body)||s.trip||s.body===(globalThis.groundId||0))return
+  const beside=s.body===10
   const pending=save()
   switching=true
   try{
    await pending
    vault.carry()
    if(intent)sessionStorage.setItem('perigee.arrival',JSON.stringify([vault.current.id,s.body,intent]))
-   ;(globalThis.voyage?.page||globalThis).location.reload()
+   if(beside)(globalThis.voyage?.page||globalThis).location.assign(neighbour.address())
+   else (globalThis.voyage?.page||globalThis).location.reload()
   }catch(e){switching=false;report(e)}
  }
  // A trip loads its planet in a second page (voyage.js). Save the arrival
@@ -359,5 +370,5 @@ globalThis.worlds=(()=>{
   if(data[2]==='god')godMode.enter()
   if(data[2]==='exit')surfaceMode()
  }
- return {get solo(){return solo()},settle,traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,stage,unstage,outdated,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
+ return {get solo(){return solo()},settle,pack:()=>vault.carry(),traveller,belongings,keep:()=>solo()?save():Promise.resolve(),askDelete,changeBody,stage,unstage,outdated,onArrival,waterSnapshot,resumeWater,show:()=>show().catch(report),restore,pauseSolo,resumeSolo,auto,visitSandbox}
 })()
