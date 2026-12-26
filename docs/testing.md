@@ -8,6 +8,7 @@ Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0
 
 - `npm test` runs every test, the water tests included, one on each core with the slowest first. `npm test -- titan ponds` runs those with one of these words in their name, which is the way to repeat what failed. `npm run test:water` runs the water tests. `--jobs=2` runs fewer at a time.
 - Run `npm run build` first: the tests of the server load `dist/`.
+- GitHub runs the whole list by itself on every pull request and every merge (`.github/workflows/tests.yml`), split over five computers. The result stands under the pull request as five checks named Tests. It says nothing about how the game looks: still play it before a release.
 - **The list is `scripts/tests.txt`, one test on a line. A new `source/test-*.mjs` needs a line there**, with about how many seconds it takes, or `by hand` if it is not part of the run. The run refuses to start while a test is in neither. `npm test -- --times` writes the measured seconds down.
 - A test that fails runs once more by itself at the end. One that passes then is named as such: it depends on chance or on the clock, and deserves a look.
 - `source/start-cache.mjs` keeps the engine's memory after its two-second start in the system's temporary folder, so that only the first test pays for it. `earth-fixture.mjs` and `timber-fixture.mjs` use it. The kept file belongs to one engine, one start and the files it reads. `source/test-start-cache.mjs` compares it with a fresh start byte for byte, and `PERIGEE_START=fresh` does without.
