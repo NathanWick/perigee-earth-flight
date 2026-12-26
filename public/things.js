@@ -467,7 +467,7 @@ globalThis.things=(()=>{
  // the city's buildings and street things from collapse.js.
  const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
  define('timber',{...camp('timber'),loose:(...line)=>typeof fieldcraft==='undefined'?[]:fieldcraft.looseWood?.(...line)||[],impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
- define('crop',{impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
+ define('crop',{loose:(...line)=>typeof farmland==='undefined'?[]:farmland.loose?.(...line)||[],impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
  define('brush',camp('brush'))
  define('city',{loose:(...line)=>globalThis.collapse?.loose(...line)||[],meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a),fuel:(x,y,half)=>globalThis.collapse?.fuel(x,y,half)||[],burn:o=>collapse.burn(o)})
  define('tree',{...camp('tree'),seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
@@ -505,7 +505,7 @@ globalThis.things=(()=>{
  }})
  // The player's own ship where it is parked. People walk below it and meet its
  // legs. It is boarded with its own button, so it is nothing to climb on.
- define('ship',{solid:true,hosts:()=>[],near(x,y,r){
+ define('ship',{solid:true,loose:(...line)=>typeof shipLoose==='undefined'||typeof s==='undefined'||typeof alpine==='undefined'?[]:shipLoose(...line),hosts:()=>[],near(x,y,r){
   const q=typeof s==='undefined'?null:s,p=q?.ship,m=typeof alpine==='undefined'?null:alpine.hydro?.()
   if(!p||!q.walk||p.altitude>0||(p.body??q.body??0)!==(globalThis.groundId||0)||!m?.parkedHeight)return []
   const [u,v]=alpine.local({...p,body:globalThis.groundId||0})

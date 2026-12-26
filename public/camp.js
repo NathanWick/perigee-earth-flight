@@ -1415,35 +1415,43 @@ const fieldcraft=(()=>{
   // A sloping deck lifts the nose before it lifts the wheels.
   return !!p[12]&&Math.abs(axes[2][2])>.72&&Math.abs(axes[2][2])<.997&&top<=line+1.15
  }
- // Pieces joined to each other but to nothing else, such as a chest or a
- // table. What stands on a footing, holds something up or leans on another
- // piece is part of a building.
- const lone=new WeakMap()
- function unjoined(t){
-  const was=lone.get(t.group)
-  if(was?.count===beams.size&&was.pose===t.pose&&was.until>s.time)return was.free
-  const list=shop.parts(t)
-  let free=list.length<=40&&dynamics.stirs(t)
-  if(free)for(const o of beams.values()){
-   if(o.stage!==3||!o.placed||o.group===t.group)continue
-   const q=o.pose,near=(p,a,b)=>{const r=p[6]+(p[12]||0)+q[6]+(q[12]||0)+.05;return Math.min(p[a],p[b])<Math.max(q[a],q[b])+r&&Math.max(p[a],p[b])>Math.min(q[a],q[b])-r}
-   if(list.some(({pose:p})=>near(p,0,3)&&near(p,1,4)&&near(p,2,5)&&geo.touching(p,q,.035))){free=false;break}
+ // Everything that is joined to a piece or touches it, and so on: a chest, a
+ // bridge or a whole house of many joined walls. Its first piece speaks for it.
+ const clusters=new WeakMap(),MOST=600
+ function cluster(t){
+  const was=clusters.get(t)
+  if(was?.count===beams.size&&was.pose===t.pose&&(was.until>s.time||dynamics.awake(t)))return was
+  const all=[],seen=new Set(),list=[],fits=o=>o.stage===3&&o.placed&&!o.loose&&!o.stock&&!o.board&&!o.rig&&!lifted(o)
+  for(const o of beams.values())if(fits(o)){
+   const p=o.pose,r=p[6]+(p[12]||0)+.03
+   all.push([o,Math.min(p[0],p[3])-r,Math.max(p[0],p[3])+r,Math.min(p[1],p[4])-r,Math.max(p[1],p[4])+r,Math.min(p[2],p[5])-r,Math.max(p[2],p[5])+r])
   }
-  lone.set(t.group,{count:beams.size,pose:t.pose,until:s.time+.5,free})
-  return free
+  const box=new Map(all.map(q=>[q[0],q])),take=o=>{for(const u of shop.parts(o))if(!seen.has(u)&&box.has(u)){seen.add(u);list.push(u)}}
+  take(t)
+  for(let i=0;i<list.length&&list.length<=MOST;i++){
+   const [o,x0,x1,y0,y1,z0,z1]=box.get(list[i])
+   for(const [u,a0,a1,b0,b1,c0,c1] of all)if(a0<x1&&a1>x0&&b0<y1&&b1>y0&&c0<z1&&c1>z0&&!seen.has(u)&&geo.touching(o.pose,u.pose,.035))take(u)
+  }
+  let foot=Infinity,top=-Infinity,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const u of list){const [,a,b,c,d,e,f]=box.get(u);x0=Math.min(x0,a);x1=Math.max(x1,b);y0=Math.min(y0,c);y1=Math.max(y1,d);foot=Math.min(foot,e);top=Math.max(top,f)}
+  const it={count:beams.size,until:s.time+1,list,heads:[],foot,key:list[0]?.group||list[0],mid:[(x0+x1)/2,(y0+y1)/2,(foot+top)/2,Math.hypot(x1-x0,y1-y0,top-foot)/2],fits:list.length<=MOST}
+  const groups=new Set();for(const u of list)if(!groups.has(u.group||u)){groups.add(u.group||u);it.heads.push(u)}
+  it.kg=dynamics.weigh(t,list)
+  for(const u of list)clusters.set(u,{...it,pose:u.pose})
+  return clusters.get(t)
  }
- // Wood that a beam can take, for things.js: a log or a small build that
- // stands free, and a felled tree with its branches still on.
+ // Wood that a beam can take, for things.js: a log, whatever somebody built,
+ // and a felled tree with its branches still on.
  function looseWood(line,far){
   if(!m||!dynamics||(s.body||0)!==(globalThis.groundId||0)||carrying()||haul)return []
   const list=[]
   const near=p=>{const c=geo.mid(p);return things.beside(line,far,...c,Math.hypot(...geo.span(p))/2+p[6]+(p[12]||0))}
   if(!scope())for(const t of beams.values()){
    if(t.stage!==3||!t.placed||t.loose||t.stock||t.board||t.rig||lifted(t)||!t.pose||!near(t.pose))continue
-   if(!dynamics.awake(t)&&!(t.group?unjoined(t):looseTimber(t)))continue
-   const p=shop.pose(t),r=Math.max(p[6],p[12]||0)
-   list.push({key:t.group||t,name:t.item?.name||(t.group?'Timber':p[12]?'Plank':'Log'),kg:dynamics.weigh(t),bone:[...p.slice(0,6),r,r],foot:Math.min(p[2],p[5])-r,
-    hold:()=>dynamics.hold(t)})
+   const it=cluster(t);if(!it?.fits)continue
+   const p=shop.pose(t),r=Math.max(p[6],p[12]||0),many=it.list.length>12
+   list.push({key:it.key,name:many?'Timber build':t.item?.name||(t.group||it.list.length>1?'Timber':p[12]?'Plank':'Log'),kg:it.kg,bone:[...p.slice(0,6),r,r],foot:it.foot,
+    ...many&&{open:true,mid:it.mid,low:it.mid[2]-it.foot},hold:()=>dynamics.hold(it.heads[0],it.heads)})
   }
   for(const t of fallen.values()){
    if(!haulable(t)&&!aloft.has(t.key)||guestHolds(t))continue
@@ -1451,6 +1459,7 @@ const fieldcraft=(()=>{
    if(near(p))list.push({key:t,name:'Felled tree',kg:treeWeight(t),bone:[...p.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(p[2],p[5])-t.r,hold:()=>loft(t)})
   }
   if(scope())return list
+  if(rafts)list.push(...rafts.loose(line,far))
   const mid=far/2
   for(const t of strewn(line.x+line.u*mid,line.y+line.v*mid,mid+22))
    if(near(t.pose))list.push({key:'strewn/'+t.key,name:'Fallen tree',kg:treeWeight(t),bone:[...t.pose.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(t.pose[2],t.pose[5])-t.r,hold:()=>loft(claim(t))})

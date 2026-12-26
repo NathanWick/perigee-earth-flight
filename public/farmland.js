@@ -96,7 +96,7 @@ globalThis.farmland=(()=>{
    if(id!==where){where=id;away=new Map();resend=true}
    return id?away:gaps
   }
-  function reset(){loaded=false;resend=true;target=null;checked=grownAt=-1}
+  function reset(){pulled.length=0;loaded=false;resend=true;target=null;checked=grownAt=-1}
   function open(k,at=clock()){
    const g=list()
    g.delete(k);g.set(k,at)
@@ -150,12 +150,64 @@ globalThis.farmland=(()=>{
    next=s.time+.34;target=null;checked=-1
    return true
   }
+  // A beam (things.js) pulls out a whole plant. Its place is a gap like any
+  // that was picked. It falls, lies a minute, and goes into the backpack of
+  // whoever walks up to it.
+  const pulled=[],heavy={cabbage:2,pumpkin:6,corn:.8,sunflower:.9,tea:1.5}
+  const tall={rice:.6,tea:.75,wheat:.95,millet:1.15,cabbage:.3,carrot:.35,pumpkin:.35,sunflower:1.6,lavender:.5,corn:1.9}
+  let fellAt=0
+  const row=o=>({name:named(o.kind),kg:heavy[o.kind]||.3,bone:[o.x,o.y,o.z,o.x,o.y,o.z+tall[o.kind],.12,.12],foot:o.z})
+  function loose(line,far){
+   if(!lot||!mesh?.farmAim||shared())return []
+   const rows=pulled.filter(o=>things.beside(line,far,o.x,o.y,o.z+.4,.8)).map(o=>({...row(o),key:o,hold:()=>body(o)})),seen=new Set()
+   for(let d=0;d<far;d+=3){
+    const at=mesh.farmAim(line.x+line.u*d,line.y+line.v*d,line.z+line.w*d,line.u,line.v,line.w,3.4,aiming.beside,aiming.spread,aiming.grip,aiming.favour,-1)
+    if(!at)continue
+    const [key,x,y,,n]=new Float64Array(mesh.memory.buffer,at,7),kind=kinds[n]
+    if(key>=feedKey||seen.has(key)||!tall[kind])continue
+    seen.add(key)
+    const o={kind,x,y,z:mesh.terrainLevel(x,y),v:[0,0,0],turn:key%6.28,rank:key%97/97,lain:0}
+    rows.push({...row(o),key:'crop/'+key,hold(){
+     if(!mesh.farmGrown(key,0))return
+     open(key);checked=-1;pulled.push(o);if(pulled.length>24)pulled.shift()
+     return body(o)
+    }})
+   }
+   return rows
+  }
+  const body=o=>({kind:'crop',alive:()=>pulled.includes(o),at:()=>[o.x,o.y,o.z+tall[o.kind]/2],velocity:()=>[...o.v],pull:()=>physicalBodies.gravity(),
+   push(d){o.lain=0;for(let i=0;i<3;i++)o.v[i]+=d[i]}})
+  function fall(){
+   const dt=Math.max(0,Math.min(.1,s.time-fellAt));fellAt=s.time
+   if(!pulled.length||!dt)return
+   const [px,py]=alpine.local(s)
+   for(const o of [...pulled]){
+    if(!o.lain){
+     o.v[2]-=physicalBodies.gravity()*dt
+     o.x+=o.v[0]*dt;o.y+=o.v[1]*dt;o.z+=o.v[2]*dt
+     const floor=mesh.footing(o.x,o.y,o.z+.5)
+     if(o.z>floor||o.v[2]>0)continue
+     o.z=floor;o.v=[0,0,0];o.lain=dt
+     continue
+    }
+    o.lain+=dt
+    const near=o.lain>.6&&s.walk&&Math.hypot(o.x-px,o.y-py)<1.3&&Math.abs(o.z-(s.feet??o.z))<2
+    if(near){basket[o.kind]=(basket[o.kind]||0)+1;dirty=true;notify(named(o.kind)+' picked · Backpack → Harvest');if(typeof trailSound==='function'&&audio)trailSound('pickup',1)}
+    if(near||o.lain>60)pulled.splice(pulled.indexOf(o),1)
+   }
+  }
+  // For whoever draws plants (games.js, plants.js).
+  function uprooted(){
+   const list=typeof plants==='undefined'?null:plants.kinds
+   return list&&pulled.length?pulled.map(o=>({x:o.x,y:o.y,z:o.z,size:1,turn:o.turn,grown:1,kind:list.findIndex(k=>k.name===named(o.kind)),rank:o.rank,droop:o.lain?.8:.25})).filter(o=>o.kind>=0):[]
+  }
   // Keep the button down to work along a row.
   function use(source=typeof pad!=='undefined'&&pad.using?'pad':'key'){
    if(!pick())return false
    held=source==='tap'?'':source;return true
   }
   function tick(){
+   fall()
    if(!lot||!mesh?.farmGrown){target=null;return}
    if(!loaded)load()
    const bites=new Uint32Array(mesh.memory.buffer,mesh.farmBites(),65)
@@ -189,7 +241,7 @@ globalThis.farmland=(()=>{
     basket[field]=(basket[field]||0)+n;dirty=true;save();return true
    }
   })
-  return {reset,load,save,tick,use,feedLeft,valid,
+  return {loose,uprooted,reset,load,save,tick,use,feedLeft,valid,
    get target(){return target&&{...target,name:named(target.kind),count:basket[target.kind]||0}},
    get basket(){return {...basket}},get gaps(){return list().size}}
  })()
@@ -675,7 +727,7 @@ globalThis.farmland=(()=>{
  }
  return {lots,plots,pens,ducks,half,length,kinds,choose,vacant,touches,inRoom,build,populate,name,
   graze:(x,y)=>!!lot&&!!mesh?.farmBite?.(x,y,.9),
-  tick:crops.tick,use:crops.use,kindOf:name=>kind[name]??0,save:crops.save,load:crops.load,valid:crops.valid,
+  loose:crops.loose,uprooted:crops.uprooted,tick:crops.tick,use:crops.use,kindOf:name=>kind[name]??0,save:crops.save,load:crops.load,valid:crops.valid,
   get target(){return crops.target},get basket(){return crops.basket},get gaps(){return crops.gaps},
   get places(){return places},get lot(){return lot},get site(){return site},structures:()=>built}
 })()

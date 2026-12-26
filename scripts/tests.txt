@@ -204,6 +204,7 @@ test-lessons.mjs | 1
 test-let-go.mjs | 2
 test-leveler.mjs | 1
 test-life-cycle.mjs | 1
+test-lift-build.mjs | 8
 test-lift-bush.mjs | 6
 test-lift-everybody.mjs | 5
 test-lift-rock.mjs | 1
