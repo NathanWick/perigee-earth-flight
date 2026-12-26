@@ -502,6 +502,8 @@ if(typeof document!=='undefined'){
   }catch(e){
    failed=true
    clearTimeout(slow)
+   // Right after a release a file can be missing for a moment.
+   if(/^Could not load/.test(e.message)&&globalThis.lateFiles?.())return
    document.getElementById('phase').textContent='Could not open your world'
    document.getElementById('stepInfo').textContent=e.message
    const button=document.getElementById('retry');button.hidden=false;button.onclick=()=>location.reload()

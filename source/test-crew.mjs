@@ -12,7 +12,9 @@ const env={DB:{
 }}
 const index=await worker.fetch(new Request('https://test.local/'),env)
 const html=await index.text()
-assert(html.includes('coop.js')&&html.includes('universe.js'))
+// The page names packed files. Their maps say which scripts are in them.
+const scripts=[...html.matchAll(/<script src="\.\/([^"]+)"/g)].map(m=>read('dist/client/'+m[1]+'.map','utf8')).join()
+assert(scripts.includes('../coop.js')&&scripts.includes('../universe.js'))
 for(let match of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g))assert(read('dist/client/'+match[1].split('?')[0]).length)
 // A private preview may create a room on the public game. Check both
 // browser preflight and reply, and keep unrelated cross-origin calls out.

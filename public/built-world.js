@@ -212,7 +212,7 @@ globalThis.planetMaker=(()=>{
    const z=high(i,j),rough=Math.max(Math.abs(high(i+2,j)-z),Math.abs(high(i,j+2)-z),Math.abs(high(i-2,j)-z))
    const t=29+v.warmth-48*Math.sin(lat*RAD)**2-.0065*z
    let sea=0;for(const [a,b] of [[6,0],[-6,0],[0,6],[0,-6]])if(at(i+a,j+b)<60)sea=1
-   const s=-far*.02-z*.0016-rough*.004+.6*sea+ramp(-6,12,t)+.5*wetAt(i,j)*sat(v.trees)
+   const s=-far*.02-z*.0016-rough*.004+.6*sea+1.5*ramp(0,20,t)+.5*wetAt(i,j)*sat(v.trees)
    if(s>score){score=s;best=[lat,lon]}
   }
   return best||[HOME[0]+2,HOME[1]+2]
