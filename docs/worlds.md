@@ -25,7 +25,7 @@ A world is a planet made from settings. It is the Earth's own engine with other 
 | `tree` | | | `mixed` | One kind for every forest: a name from `kinds` |
 | `everywhere` | | | `false` | Trees also where they would not grow |
 
-`planetMaker.clean(record)` makes any record safe: numbers are brought inside the table, unknown settings are dropped. A redwood world has pines until the engine knows redwoods (`treeOf`).
+`planetMaker.clean(record)` makes any record safe: numbers are brought inside the table, unknown settings are dropped. A redwood world grows giants (`source/sequoia.h`) with small pines between them.
 
 ## Where a world lives
 
