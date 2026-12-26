@@ -1077,17 +1077,19 @@ function advance(s,dt,input){
  const phase=frontPhase(s,wt)
  const event=s.climate||naturalStorm(s,wt)
  const force=(stormLevel(s,event)-1)*.25
- const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
+ // A dust devil turns under a blue sky. The dark and the rain come with size.
+ const storm=event===6&&s.eventStorm?smooth(.25,1.1,s.eventStorm.wide??1):1
+ const bias=storm<1?-.5+storm*(.7+.39*force):event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
   // A hurricane brings its own sky, even with the weather switched off.
   const gale=s.eventStorm?.kind===9&&typeof alpine!=='undefined'?cyclonePath.sky(Math.hypot(...alpine.local(s).map((v,i)=>v-[s.eventStorm.u,s.eventStorm.v][i])),s.eventStorm.power,s.eventStorm.strength):null
- const wet=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-Math.max(0,1-force)**1.65):0
+ const wet=storm*(event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-Math.max(0,1-force)**1.65):0)
  // Incoming moisture can sustain a shower. Only the original front
  // seeds a new air mass, so a cloud cannot keep spawning its successor.
  s.frontalRain=wet
  const rain=event===0&&s.body===0?Math.max(wet,globalThis.atmosphere?.rain?.((s.lon-HOME_LON)*R*Math.cos(HOME_LAT),(s.lat-HOME_LAT)*R)??0):wet
  const ease=1-Math.exp(-dt*.6)
  s.cover+=ease*((gale?.cover??bias)-s.cover);s.rain+=ease*((gale?.rain??rain)-s.rain)
- s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)
+ s.charge+=ease*((event===4||event===6?storm*(.35+.65*Math.min(1,force*2)):event===0?smooth(.9,.99,phase):0)-s.charge)
  }
  mendSky(s)
  if(s.trip?.suit){travel(s,dt);return}
