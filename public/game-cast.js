@@ -222,6 +222,7 @@ const narration=(game,mode)=>{
 //  event(o)         puts a named event on the maps (optional)
 //  sea(x,y,z)       [waterline, depth, east, north, bed] for what floats (optional)
 //  bumps(box,a)     trees and rocks that a box from afloat.js touches (optional)
+//  weather(x,y,z)   the wind there in m/s, east and north; it raises waves (optional)
 //  broke(a,error)   told once of a thing that broke, which then rests (optional)
 //  wind(p,r)        air in a storm there: [east, north, upward pull] (optional)
 //  strike(o,p)      a force of nature there: {at,r,begun,over,stop()} (optional)
@@ -347,7 +348,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function take(o,a,want){
   if(!o||!a||o.gone||a.gone||o.holder||a.held.length>=(a.def.holds||0)||o.def.carried!==true)return false
   if(o.shy?.[0]===a.id&&o.shy[1]>clock)return false
-  o.holder=a;a.held.push(o);o.ends=Infinity;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
+  o.holder=a;a.held.push(o);o.ends=Infinity;o.slid=o.slip=o.nook=undefined;o.lies=o.scramble=0;o.place=vacant(a,o,want);tell('taken',fact(a,o));return true
  }
  // A ship lets go of what it holds in front of its bow, not through its floor.
  function ashore(a,o,i){
@@ -366,12 +367,71 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(let i=0;i<n;i++)if(!used.has((from+i)%n))return (from+i)%n
   return 0
  }
+ // How far the middle of a thing is above the floor it stands on.
+ const foot=o=>o.def.hover||(o.def.model?-afloat.box(o.def).keel:o.r)
+ const berthOf=(o,a)=>a.berths[(o.place??a.held.indexOf(o))%(a.berths.length||1)]||[0,0,0,0]
  // Whoever is on board stands at a place of their own and moves with the ship.
  function berth(o,a){
-  const list=a.berths&&a.berthsOf===a.def?a.berths:(a.berthsOf=a.def,a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]),n=o.place??a.held.indexOf(o),q=list[n%(list.length||1)]||[0,0,0,0]
-  const {p,axes:[f,r,u]}=a.shown||a,up=q[2]+(o.def.hover||(o.def.model?-afloat.box(o.def).keel:o.r))
-  o.p=p.map((v,i)=>v+f[i]*q[0]+r[i]*q[1]+u[i]*up)
-  const w=Math.atan2(f[1],f[0])-(q[3]||0),c=[Math.cos(w),Math.sin(w),0];o.axes=[c,[c[1],-c[0],0],[0,0,1]];o.v=[0,0,0];o.want=o.id%3?'stand':'rest'
+  if(!a.berths||a.berthsOf!==a.def){a.berthsOf=a.def;a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]}
+  const q=berthOf(o,a)
+  const {p,axes:[f,r,u]}=a.shown||a,up=q[2]+foot(o)
+  const df=q[0]+(o.slid?.[0]||0),dr=q[1]+(o.slid?.[1]||0)
+  o.p=p.map((v,i)=>v+f[i]*df+r[i]*dr+u[i]*up)
+  // It leans with the deck it stands on.
+  const c=Math.cos(q[3]||0),s=Math.sin(q[3]||0);o.axes=[f.map((v,i)=>v*c+r[i]*s),r.map((v,i)=>v*c-f[i]*s),u];o.v=[0,0,0]
+  o.want=o.lies>clock||!(o.scramble>.02)&&o.id%3===0?'rest':'stand'
+ }
+ // Animals, people and cargo only stand there. The rest is built in.
+ const loose=o=>o.def.beast!==undefined||o.def.person!==undefined||o.def.carried===true
+ // The walls around its place, worked out once and again when the load changes.
+ function nookOf(o,a,q){
+  const n=o.nook
+  if(n&&n.of===a&&n.load===a.held.length&&n.place===o.place)return n
+  const r=o.def.beast!==undefined?Math.max(.2,Math.min(1.1,.42*o.def.size)):Math.min(.5,o.r)
+  const built=a.held.filter(p=>p!==o&&!loose(p)&&p.def.model).map(p=>[p.def,...berthOf(p,a),foot(p)])
+  return o.nook={of:a,load:a.held.length,place:o.place,r,boxes:decks.nook(a.def,built,q,r)}
+ }
+ // When a ship leans too far, or stops with a blow, what stands on it slides:
+ // down the deck, up to a wall, a fence or each other. An animal that slid
+ // lies down to hold on, and walks back to its place once it is calm.
+ function slide(a){
+  const b=a.body,g=world.gravity(),fall=[-Math.sin(b.pitch)*g,-Math.sin(b.roll)*g],lean=Math.hypot(...fall),jolt=Math.hypot(...b.kick)>.5?b.kick:null
+  a.calm=lean<.08*g&&!jolt?(a.calm||0)+STEP:0
+  if(lean>.1*g||jolt||a.astir){
+   const all=a.held.filter(loose);let astir=false
+   for(const o of all){
+    const q=berthOf(o,a),at=o.slid||=[0,0],v=o.slip||=[0,0],alive=o.def.beast!==undefined||o.def.person!==undefined
+    if(jolt){v[0]-=.7*jolt[0];v[1]-=.7*jolt[1]}
+    const holds=(o.lies>clock?.22:.13+.04*(o.id%4)/3)*g
+    // Pressed against a wall it stays there until the deck leans another way.
+    const jammed=o.jam&&!jolt&&lean>holds&&o.jam[0]*fall[0]+o.jam[1]*fall[1]>.9*lean;if(!jammed)o.jam=null
+    let speed=jammed?0:Math.hypot(...v)
+    if(jammed){v[0]=v[1]=0;if(lean>.24*g&&alive)o.lies=clock+2.5+o.id%3}
+    else if(speed>.02||lean>holds){
+     v[0]+=fall[0]*STEP;v[1]+=fall[1]*STEP;speed=Math.hypot(...v)
+     const k=Math.max(0,1-.1*g*STEP/Math.max(speed,1e-6))*Math.min(1,3.5/Math.max(speed,1e-6));v[0]*=k;v[1]*=k;speed*=k
+     if((speed>.9||lean>.24*g)&&alive)o.lies=clock+2.5+o.id%3
+    }else v[0]=v[1]=speed=0
+    let go=[at[0]+v[0]*STEP,at[1]+v[1]*STEP],home=false
+    // Back on its feet it goes back to where it belongs.
+    if(!speed&&alive&&a.calm>1.5&&!(o.lies>clock)){const l=Math.hypot(...at),d=Math.min(l,.55*STEP);if(l>.001){go=[at[0]*(1-d/l),at[1]*(1-d/l)];home=true}}
+    o.scramble=(o.scramble||0)+((speed>.02?Math.min(.8,.35+.3*speed):home?.28:lean>.1*g&&alive?.16:0)-(o.scramble||0))*.12
+    if(go[0]!==at[0]||go[1]!==at[1]){
+     const {r,boxes}=nookOf(o,a,q)
+     const to=home?go:decks.settle(boxes,q,go,at,r)
+     if(!home)for(const p of all)if(p!==o){
+      const w=berthOf(p,a),x=q[0]+to[0]-w[0]-(p.slid?.[0]||0),y=q[1]+to[1]-w[1]-(p.slid?.[1]||0)
+      if(Math.abs(q[2]-w[2])>1)continue
+      const l=Math.hypot(x,y),least=Math.min(2*r,Math.hypot(q[0]-w[0],q[1]-w[1]));if(l<least&&l>.01){const back=decks.settle(boxes,q,[to[0]+x/l*(least-l),to[1]+y/l*(least-l)],to,r);to[0]=back[0];to[1]=back[1]}
+     }
+     if(speed&&Math.hypot(to[0]-at[0],to[1]-at[1])<.2*speed*STEP){v[0]*=-.2;v[1]*=-.2;if(speed<.6)o.jam=fall.map(n=>n/(lean||1))}
+     at[0]=to[0];at[1]=to[1]
+    }
+    astir||=speed>0||o.scramble>.01||(alive&&Math.hypot(...at)>.01)
+   }
+   a.astir=astir
+  }
+  b.kick[0]=b.kick[1]=0
  }
  // A force of nature stands here as a thing without a body, tagged with its
  // sort and its own name. It is where the force is, so things can flee it, be
@@ -1023,7 +1083,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(a.def.makes)restock(a)
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
    if(a.rests>clock)continue
-   try{move(a,STEP);turnBody(a,STEP)}catch(e){mend(a,e)}
+   try{move(a,STEP);turnBody(a,STEP);if(a.body&&a.def.aboard&&a.held.length&&a.berths)slide(a)}catch(e){mend(a,e)}
   }
   skills?.step();if(beams.length&&beams[0].until<=clock)beams=beams.filter(b=>b.until>clock)
   contacts();settle()

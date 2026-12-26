@@ -10,6 +10,7 @@
 // (game-cast.js) brings `world`:
 //  sea(x,y,z)   what lies there: [waterline, depth, east, north, bed]
 //  gravity()    m/s²
+//  weather(x,y,z)  the wind there, east and north in m/s (optional)
 //  bumps(outline(a),a)  what of trees and rocks it touches: [{gap,nx,ny}] (optional)
 // Metres, kilograms, seconds, in the chart: east, north, up.
 globalThis.afloat=(()=>{
@@ -34,7 +35,7 @@ globalThis.afloat=(()=>{
   const b=box(def),L=(b.front-b.back)/2,W=(b.right-b.left)/2,small=Math.max(L,W)<.8,mid=[(b.front+b.back)/2,(b.right+b.left)/2],points=[]
   if(small)points.push([0,0])
   else for(const f of [1,0,-1])for(const r of [1,0,-1])points.push([.92*f*L,.92*r*W])
-  return {box:b,L,W,mid,small,points,seen:[],look:0,yaw:Math.atan2(axes[0][1],axes[0][0]),pitch:0,roll:0,spin:0,fresh:true,held:1,wet:0,walls:[],age:0}
+  return {box:b,L,W,mid,small,points,seen:[],look:0,yaw:Math.atan2(axes[0][1],axes[0][0]),pitch:0,roll:0,spin:0,nod:0,sway:0,high:0,kick:[0,0],fresh:true,held:1,wet:0,walls:[],age:0}
  }
  // Where a point of its plan is on the map.
  const place=(b,p,f,r)=>{const c=Math.cos(b.yaw),s=Math.sin(b.yaw);return [p[0]+f*c+r*s,p[1]+f*s-r*c]}
@@ -47,7 +48,7 @@ globalThis.afloat=(()=>{
  function look(a,world){
   const b=a.body,draft=a.def.floats,climb=Math.max(.5,.25*(b.box.top-b.box.keel)),keel=a.p[2]+b.box.keel
   const n=b.points.length,seen=b.seen
-  let mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0
+  let mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0,level=0,deep=0,room=1e9
   b.walls.length=0
   for(let i=0;i<n;i++){
    const [f,r]=b.points[i],[x,y]=place(b,a.p,b.mid[0]+f,b.mid[1]+r),q=world.sea(x,y,Math.max(a.p[2],keel+.2)),at=seen[i]||=[0,0,0]
@@ -59,7 +60,7 @@ globalThis.afloat=(()=>{
    at[0]=bed;at[1]=Math.max(bed,depth&&draft!==undefined?q[0]-draft:-1e9)
    mean+=at[1];pf+=f*at[1];pr+=r*at[1];ff+=f*f;rr+=r*r
    held+=1-(draft===undefined?0:under)
-   if(depth){wet+=under;u+=q[2]*under;v+=q[3]*under
+   if(depth){level+=q[0];deep+=depth;room=Math.min(room,at[1]-bed);wet+=under;u+=q[2]*under;v+=q[3]*under
     const c=Math.cos(b.yaw),s=Math.sin(b.yaw);turn+=under*(f*(q[3]*c-q[2]*s)+r*(q[2]*c+q[3]*s))}
   }
   b.mean=mean/n;b.toPitch=ff?near(Math.atan(pf/ff),-.45,.45):0;b.toRoll=rr?near(Math.atan(pr/rr),-.35,.35):0
@@ -67,6 +68,7 @@ globalThis.afloat=(()=>{
   let up=0;for(let i=0;i<n;i++){const [f,r]=b.points[i];up=Math.max(up,seen[i][0]-b.mean-b.toPitch*f-b.toRoll*r)}
   b.mean+=up;b.held=held/n;b.wet=wet/n
   b.stream=wet?[u/wet,v/wet]:[0,0];b.swirl=wet&&!b.small?turn/wet/(ff+rr)*n:0
+  sea(b,a,world,n,level/n,deep/n,wet?room:0)
   // The way out of a bank is down its slope.
   b.walls=b.walls.map(([f,r,x,y])=>{
    const d=.8,z=a.p[2],h=(x,y)=>world.sea(x,y,z)[4],e=h(x+d,y)-h(x-d,y),g=h(x,y+d)-h(x,y-d),l=Math.hypot(e,g)
@@ -74,6 +76,46 @@ globalThis.afloat=(()=>{
    const [cx,cy]=place(b,a.p,...b.mid),m=Math.hypot(cx-x,cy-y)||1;return {x,y,nx:(cx-x)/m,ny:(cy-y)/m}
   })
   if(world.bumps&&(Math.hypot(a.v[0],a.v[1])>.15||Math.abs(b.spin)>.02))for(const c of world.bumps(outline(a),a)||[])b.walls.push({x:c.x,y:c.y,nx:c.nx,ny:c.ny,deep:-c.gap})
+ }
+ // How high the waves are here, in metres. Wind raises them, so does a fast
+ // stream, and most of all water that rises quickly: the front of a flood.
+ // They come up within seconds and take longer to die down.
+ function sea(b,a,world,n,level,deep,room){
+  const t=b.age-(b.lookedAt??b.age);b.lookedAt=b.age
+  if(!b.wet){b.level=undefined;b.high=0;b.wind=undefined;return}
+  if(world.weather&&!(b.windAt>b.age)){b.windAt=b.age+.5;b.wind=world.weather(a.p[0],a.p[1],Math.max(a.p[2],level)+2)}
+  const w=b.wind||[0,0],blow=Math.hypot(w[0],w[1]),run=Math.hypot(...b.stream)
+  const rise=b.level!==undefined&&t>0?Math.abs(level-b.level)/t:0;b.level=level
+  b.rise=(b.rise||0)+(Math.min(6,rise)-(b.rise||0))*(1-Math.exp(-t/.5))
+  const high=Math.min(.55*deep,Math.hypot(Math.min(6,.006*blow*blow),Math.min(4,.045*run*run),Math.min(5,9*b.rise)))
+  b.high+=(high-b.high)*(1-Math.exp(-t/(high>b.high?1.5:16)))
+  // Where they come from. The harder of the two decides.
+  const [e,m]=.006*blow*blow>.045*run*run?w:b.stream;if(Math.hypot(e,m)>.2)b.from=Math.atan2(m,e)
+  b.deep=deep;b.most=.2+1.5*Math.max(0,room)/Math.max(1,b.L)
+ }
+ // Three trains of waves under the hull: [length, share of the height, off the
+ // main course]. Each moves past at its own speed, so they never repeat. A hull
+ // evens out what is shorter than itself, and waves no longer than a boat don't
+ // tip it, so the trains are as long as they need to be to move this one.
+ const trains=[[1,.52,0],[.62,.3,.95],[1.65,.36,-1.15]]
+ // What is left of a wave's height and of its slope over half a length l.
+ const part=x=>x<.05?1:Math.sin(x)/x,tip=x=>x<.05?1:3*(Math.sin(x)-x*Math.cos(x))/(x*x*x)
+ function waves(b,a,dt,g){
+  const out=b.lie||=[0,0,0];out[0]=out[1]=out[2]=0
+  // Calm water still breathes a little.
+  const high=Math.max(b.high,b.small?.05:.16)
+  if(!b.wet)return out
+  // A large ship answers more than a real one would, or nobody would see it.
+  const gain=1.4*(1+b.L/18),base=Math.max(8,2.7*b.L,14*Math.min(high,3)),phase=b.phase||=trains.map((_,i)=>((a.id||0)*2.4+i*2.1)%6.283)
+  for(let i=0;i<3;i++){
+   const [l,share,off]=trains[i],k=2*Math.PI/(l*base),way=(b.from??1)+off-b.yaw,kf=k*Math.cos(way),kr=-k*Math.sin(way),size=high/2*share*gain
+   // How fast it passes: its own speed in water this deep, less the hull's.
+   const own=b.stream,along=(a.v[0]-own[0])*Math.cos(way+b.yaw)+(a.v[1]-own[1])*Math.sin(way+b.yaw)
+   phase[i]=(phase[i]-(Math.sqrt(g*k*Math.tanh(k*Math.max(.3,b.deep||0)))-k*along)*dt)%6.283185307
+   const c=Math.cos(phase[i])*size,x=Math.abs(kf*b.L),y=Math.abs(kr*b.W)
+   out[0]+=c*kf*tip(x)*part(y);out[1]+=c*kr*tip(y)*part(x);out[2]+=Math.sin(phase[i])*size/gain*part(x)*part(y)
+  }
+  return out
  }
  // The same box for whoever else meets it (bodies.js). Compass heading there.
  function outline(a){
@@ -121,7 +163,7 @@ globalThis.afloat=(()=>{
   b.spin*=Math.exp(-.12*dt)
   // Banks, trunks and rocks: a blow turns it as much as it stops it.
   const [cx,cy]=place(b,a.p,...b.mid),k2=(b.L*b.L+b.W*b.W)/3||1
-  let knock=0
+  let knock=0;const u0=u,v0=v
   for(const w of b.walls){
    const rx=w.x-cx,ry=w.y-cy,into=(u-b.spin*ry)*w.nx+(v+b.spin*rx)*w.ny
    if(into<0){
@@ -132,17 +174,37 @@ globalThis.afloat=(()=>{
    else if(w.deep===undefined&&free>.6){a.p[0]+=.35*dt*w.nx;a.p[1]+=.35*dt*w.ny}
   }
   b.spin=near(b.spin,-1.6,1.6)
+  // A blow against its side also tips it, and whoever is on board feels it.
+  if(knock>.3){
+   const arm=.5*(b.box.top-b.box.keel),hit=[(u-u0)*c+(v-v0)*s,(u-u0)*s-(v-v0)*c]
+   b.nod=near(b.nod+free*hit[0]*arm*3/(b.L*b.L+1),-.6,.6);b.sway=near(b.sway+free*hit[1]*arm*3/(b.W*b.W+1),-.8,.8)
+   b.kick[0]+=hit[0];b.kick[1]+=hit[1];b.shove=[hit[0],hit[1]]
+  }
   a.v[0]=u;a.v[1]=v;a.p[0]+=u*dt;a.p[1]+=v*dt
   // It turns about the middle of its hull.
   if(b.spin){const [x,y]=place(b,a.p,...b.mid);b.yaw=bend(b.yaw+b.spin*dt);const [x1,y1]=place(b,a.p,...b.mid);a.p[0]+=x-x1;a.p[1]+=y-y1}
-  // Up and down like a spring, and never faster than it falls. A small swell
-  // keeps it alive on open water.
-  const to=height(b),swell=free*Math.min(.02,.05/size),ease=1-Math.exp(-dt*(b.held>.5?5:2.4))
+  // Up and down like a spring, and never faster than it falls. The waves lift
+  // it, and tip it: a hull swings like a pendulum, slower the larger it is, so
+  // waves that come at its own pace rock it hardest. Ground under it holds it.
+  const lie=waves(b,a,dt,g),to=height(b)+free*lie[2]
   a.v[2]+=near(24*(to-a.p[2])-8.5*a.v[2],-g,60)*dt
   a.p[2]+=a.v[2]*dt
   if(b.held>.3&&a.p[2]<to){a.p[2]+=(to-a.p[2])*(1-Math.exp(-14*dt));a.v[2]=Math.max(0,a.v[2])}
-  b.pitch+=(b.toPitch+swell*Math.sin(b.age*.9)-b.pitch)*ease;b.roll+=(b.toRoll+1.4*swell*Math.sin(b.age*1.27+1)-b.roll)*ease
-  b.moving=Math.hypot(u,v)>.02||Math.abs(b.spin)>.002||Math.abs(a.v[2])>.05
+  if(b.held>.95&&!b.nod&&!b.sway){const ease=1-Math.exp(-5*dt);b.pitch+=(b.toPitch-b.pitch)*ease;b.roll+=(b.toRoll-b.roll)*ease}
+  else{
+   const f=free*free,most=b.most??.12,heel=.5*f*((u-b.stream[0])*c+(v-b.stream[1])*s)*b.spin/g
+   const swing=(now,rate,goal,period,calm)=>{
+    // Stiff and without a swing on the ground, and the softer the freer.
+    const w=2*Math.PI/period*f+5*(1-f),z=(calm+.5*Math.abs(now))*f+(1-f),n=(rate+w*w*(goal-now)*dt)/(1+2*z*w*dt);return n
+   }
+   b.nod=swing(b.pitch,b.nod,b.toPitch+near(f*lie[0],-most,most),1.3*Math.sqrt(Math.max(.4,b.L)),.3)
+   b.sway=swing(b.roll,b.sway,b.toRoll+near(f*lie[1],-1.5*most,1.5*most)-near(heel,-.15,.15),2.2*Math.sqrt(Math.max(.2,b.W)),.17)
+   if(b.held>.95&&Math.abs(b.nod)+Math.abs(b.sway)<.002)b.nod=b.sway=0
+   b.pitch+=b.nod*dt;b.roll+=b.sway*dt
+   if(Math.abs(b.pitch)>.5){b.pitch=near(b.pitch,-.5,.5);b.nod=0}
+   if(Math.abs(b.roll)>.6){b.roll=near(b.roll,-.6,.6);b.sway=0}
+  }
+  b.moving=Math.hypot(u,v)>.02||Math.abs(b.spin)>.002||Math.abs(a.v[2])>.05||Math.abs(b.nod)+Math.abs(b.sway)>.004
   a.axes=frame(b.yaw,b.pitch,b.roll);a.w=[0,0,0]
   // Afloat and aground are told once each time, and only when it is certain.
   const on=b.afloat?b.held<.55:b.held<.12
@@ -157,7 +219,7 @@ globalThis.afloat=(()=>{
  // Where it is a moment later, for a picture between two steps.
  function ahead(a,dt){
   const b=a.body,yaw=b.yaw+b.spin*dt
-  return {p:[a.p[0]+a.v[0]*dt,a.p[1]+a.v[1]*dt,a.p[2]+a.v[2]*dt],axes:dt?frame(yaw,b.pitch,b.roll):a.axes,yaw}
+  return {p:[a.p[0]+a.v[0]*dt,a.p[1]+a.v[1]*dt,a.p[2]+a.v[2]*dt],axes:dt?frame(yaw,b.pitch+b.nod*dt,b.roll+b.sway*dt):a.axes,yaw}
  }
  return {has,box,weight,step,outline,ahead,near:(a,x,y,r)=>Math.hypot(a.p[0]-x,a.p[1]-y)<=r+Math.hypot(a.body?.L||0,a.body?.W||0)}
 })()

@@ -99,6 +99,15 @@
 - The face `doll` (number 12, `person::DollFace`) is drawn by `dollFace` in `source/person.h`. `guests` in `source/person-player.h` must stay `constinit`: without it every call from the page empties the list, and nobody wears a costume.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
+## A controller on the website
+
+- `public/home/pad.js` and `pad.css` make `/homepage`, `/games`, `/simulations`, `/resources` and `/games/scout` work with a controller. The script moves the browser's own focus and presses what has it, so a page needs no code for it. A new page loads both files and gets a line in `pages` there.
+- Buttons follow the game's menus: A chooses, B goes back, Start opens the world, LB and RB change the page, LT and RT go from heading to heading, the right stick scrolls. The line at the bottom (`hint`) names what works right now. A mouse or a key hides it all.
+- A text field opens an on-screen keyboard, a select opens a list, a slider or the map is held with A and let go with B. Links to other sites, to plain text and with `?agent=` are passed over (`lost`), because nothing there leads back with a controller.
+- A browser shows a controller to a new page only after a button is pressed there. `nmc.sitePad` in sessionStorage says that the last page was used with one, so the buttons show at once, and which button opened the page, so it can't act twice.
+- Website in the Start menu (`gamePortal.site`) finishes every save as Refresh does, then opens the last page (`nmc.sitePage`) in the same tab. With a controller nothing opens a new tab, since a controller can't close one. The choice that started a game is lit again on return (`nmc.siteAt`).
+- Test: `node source/test-site-pad-play.mjs http://127.0.0.1:3000 [folder for pictures]`.
+
 ## Shared builds
 
 A player shares a house as a link and somebody else places it in another world. Nothing about saves or rooms is new: a placed build is a run of the ordinary workbench edits (op 234, action 4, then 29 for cut ends and 24 for joints), so older pages read it too.
@@ -1787,6 +1796,8 @@ Regenerate the catchments only from the original 262,067-segment survey in `a4f8
 
 - The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
 - `public/afloat.js` moves the hull, 60 steps a second in `game-cast.js`. `a.body` is its state, `a.shown` the pose to draw between two steps. Draw, touch and stand by `shown`, or the deck trembles.
+- Rocking: `sea` in afloat.js turns wind (`weather` in games.js, from breeze.js), the speed of the stream and how fast the water rises into a wave height, `waves` turns that into a slope for this hull, and pitch and roll swing towards it like pendulums whose pace depends on the size (`nod`, `sway`). Large hulls get more than nature gives them (`gain`), or nobody would see it. The waves belong to the hull and are not the ones that are drawn. `b.kick` is what a blow did to it, for `slide` in game-cast.js, and `b.shove` the same for the player.
+- `berth` places what is held on the full axes of the ship. `loose` says what may slide, `slide` moves it (`o.slid`, metres from its place along forward and right), and `decks.nook` finds the walls around a place once per load. Animals lean in the engine: slot 14 of a pet row packs pitch and roll (`Slope` and `leanRig` in companions.h, `tip` in games.js). `decks.lean` tilts the view, less from behind and with steady motion on.
 - `public/decks.js` keeps the player's place in the frame of the boat. `decks.step` runs before the raft step in universe.js, `decks.rides` keeps the walker from adding its own ground motion, `decks.lens` keeps the camera inside the walls, and `decks.covered` keeps the rain out.
 - The boat moves in `buggy.coast`, before the walker, so the deck is never one frame behind.
 - `bumps` in games.js gets the plain box of `afloat.outline` and makes the hull of it (`physicalBodies.hull`) before it asks `physicalBodies.touch`. Trees and rocks stop a boat, things under a twentieth of its weight don't.

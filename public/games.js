@@ -888,6 +888,8 @@ const games=globalThis.games=(()=>{
    for(let i=0;i<4;i++)sea[i]=motion[i]
    sea[4]=around.floor(x,y,z);return sea
   },
+  // The wind that raises the waves under a hull.
+  weather:(x,y,z)=>laws?.world==='none'?null:globalThis.breeze?.at(s,x,y,z),
   // What a hull touches. Whatever is far lighter gives way.
   bumps(box,a){
    if(laws?.world&&laws.world!=='all')return []
@@ -982,11 +984,13 @@ const games=globalThis.games=(()=>{
   const dt=Math.max(0,Math.min(.1,s.time-gaitAt));gaitAt=s.time
   for(const c of casts())if(c!==cast||!run.over)for(const a of c.actors){
    if(a.def.beast===undefined||a.gone||a.holder?.def.inside)continue
-   const pace=Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
+   const pace=a.holder?a.scramble||0:Math.min(1,Math.hypot(a.v[0],a.v[1])/4);a.pace=(a.pace||0)+(pace-(a.pace||0))*(1-Math.exp(-8*dt))
    a.gait=(a.gait??a.seed%7)+dt*(.24+a.pace*3.7)
    const soft=1-Math.exp(-3*dt);a.graze=(a.graze||0)+((a.want==='graze'?1:0)-(a.graze||0))*soft;a.doze=(a.doze||0)+((a.want==='rest'&&a.pace<.05?1:0)-(a.doze||0))*soft
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
-   push({id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+   // On a ship it leans with the deck (Slope in companions.h), and staggers.
+   const deck=v=>Math.round(64*Math.asin(near(v,[-.48,.48])))+32,tip=a.holder?.def.aboard?64*deck(a.axes[0][2])+deck(a.axes[1][2]):0
+   push({lean:tip&&tip!==2080?-3-tip:0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
     phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)

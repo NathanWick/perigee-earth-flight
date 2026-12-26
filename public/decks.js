@@ -48,12 +48,14 @@ globalThis.decks=(()=>{
   b.ax.forEach((a,i)=>{const flat=Math.hypot(a[0],a[1]);if(flat<.5)return;const go=(b.half[i]-Math.abs(c[i])+r)/flat,s=Math.sign(c[i])||1;if(!best||go<best.go)best={go,v:[a[0]/flat*s*go,a[1]/flat*s*go]}})
   return best?.v||null
  }
- // Where somebody who stands at x, y, z is after the walls had their say.
- function clear(def,x,y,z,r=WIDE,tall=TALL){
+ // Where somebody who stands at x, y, z is after the walls had their say. They
+ // stand upright while the walls lean: `lean` is how far, forward and right,
+ // each metre of their height is from the feet.
+ function clear(def,x,y,z,r=WIDE,tall=TALL,lean=[0,0]){
   const list=boxes(def)
   for(let n=0;n<3;n++){
    let moved=false
-   for(const b of list)for(const h of [STEP+r+.02,(STEP+tall)/2+.1,tall-r]){const v=out(b,[x,y,z+h],r);if(v){x+=v[0];y+=v[1];moved=true}}
+   for(const b of list)for(const h of [STEP+r+.02,(STEP+tall)/2+.1,tall-r]){const v=out(b,[x+h*lean[0],y+h*lean[1],z+h],r);if(v){x+=v[0];y+=v[1];moved=true}}
    if(!moved)break
   }
   return [x,y]
@@ -111,6 +113,37 @@ globalThis.decks=(()=>{
   const levels=storeys(cells),deck=levels.filter(l=>l.length>=12).at(-1)||levels.at(-1),aft=b.back+.25*(b.front-b.back)
   return deck.map(c=>[c,Math.abs(c[0]-aft)+2*Math.abs(c[1])]).sort((p,q)=>p[1]-q[1])[0][0].slice(0,3)
  }
+ // What stands around a place on board: walls of the ship itself and of what is
+ // built into it, [def,forward,right,up,turn,lift] each. Whatever already
+ // touches the place is no obstacle, or nobody could stand there.
+ function nook(def,built,at,r,far=5){
+  const list=[]
+  const add=b=>{
+   const reach=Math.hypot(...b.half)
+   if(Math.abs(b.at[2]-at[2]-.8)>reach+1.5||Math.hypot(b.at[0]-at[0],b.at[1]-at[1])>reach+far)return
+   if(![.35,.9].some(h=>out(b,[at[0],at[1],at[2]+h],r)))list.push({...b,far:reach})
+  }
+  boxes(def).forEach(add)
+  for(const [d,f,s,u=0,turn=0,lift=0] of built){
+   const c=Math.cos(turn),n=Math.sin(turn),go=v=>[v[0]*c-v[1]*n,v[0]*n+v[1]*c,v[2]]
+   for(const b of boxes(d)){const p=go(b.at);add({at:[p[0]+f,p[1]+s,p[2]+u+lift],ax:b.ax.map(go),half:b.half})}
+  }
+  return list
+ }
+ // Where something at `at` that slides from `was` to `go`, both measured from
+ // there, comes to a stop: at a wall, or where the floor ends.
+ function settle(list,at,go,was,r){
+  let x=at[0]+go[0],y=at[1]+go[1]
+  const p=[0,0,0]
+  for(let n=0;n<2;n++)for(const b of list){
+   const dx=x-b.at[0],dy=y-b.at[1],far=b.far+r;if(dx*dx+dy*dy>far*far)continue
+   for(let k=0;k<2;k++){p[0]=x;p[1]=y;p[2]=at[2]+(k?.9:.35);const v=out(b,p,r);if(v){x+=v[0];y+=v[1]}}
+  }
+  let under=false
+  for(const b of list){if(Math.hypot(x-b.at[0],y-b.at[1])>b.far)continue;const q=upright(b,x,y);if(q&&Math.abs(q[1]-at[2])<.4){under=true;break}}
+  const to=[x-at[0],y-at[1]]
+  return under&&Math.hypot(...to)<4&&Math.hypot(to[0]-was[0],to[1]-was[1])<.5?to:[...was]
+ }
 
  // ---- The player ------------------------------------------------------------
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],turn=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -142,7 +175,7 @@ globalThis.decks=(()=>{
    if(top===null)continue
    const above=u-top,land=q.falling||q.jump>.02||q.jv>0
    if(land?q.jv>0||above>Math.max(.12,-(q.jv||0)*.034)||above<-.4:above>.12)continue
-   on={a,f,r,u:land?top:Math.min(top,u),yaw:course(a)}
+   on={a,f,r,u:land?top:Math.min(top,u),yaw:course(a),skid:[0,0],shove:a.body?.shove}
    if(land)landOnFoot(q)
    Object.assign(q,{swim:false,dive:0,jump:0,jv:0,falling:false})
    q.east-=a.v[0];q.north-=a.v[1]
@@ -150,6 +183,27 @@ globalThis.decks=(()=>{
    return true
   }
   return false
+ }
+ // A deck that leans far takes the feet away, and so does a blow. Shoes hold
+ // better than hooves (`slide` in game-cast.js has the same rule).
+ function skid(a,dt){
+  const v=on.skid||=[0,0],b=a.body,g=globalThis.games?.around?.gravity?.()??9.81
+  if(!b||s.jump>0)return Math.hypot(...v)
+  const fall=[-Math.sin(b.pitch)*g,-Math.sin(b.roll)*g],shove=b.shove
+  if(shove&&shove!==on.shove){on.shove=shove;const l=Math.hypot(...shove);if(l>.8){v[0]-=.5*shove[0];v[1]-=.5*shove[1]}}
+  let l=Math.hypot(...v)
+  if(l<.02&&Math.hypot(...fall)<.19*g){v[0]=v[1]=0;return 0}
+  v[0]+=fall[0]*dt;v[1]+=fall[1]*dt;l=Math.hypot(...v)
+  const n=l-.15*g*dt,k=n>0?Math.min(3,n)/l:0;v[0]*=k;v[1]*=k
+  return l*k
+ }
+ // How far the view leans with the deck, [up ahead, right side up], or null.
+ // Seen from behind the horizon stays nearly level: there the ship rocks.
+ function lean(q){
+  const a=on&&q.walk&&!gone(on.a)?on.a:q.climb?.mount?.o?.actor
+  if(!a?.body||!a.def.aboard||q.body!==(globalThis.groundId||0))return null
+  const [f,r]=pose(a).axes,t=q.yaw-course(a),c=Math.cos(t),n=Math.sin(t),k=(q.third?.15:.8)*(typeof motionFx!=='undefined'&&motionFx.steady?.25:1)
+  return [k*Math.asin(f[2]*c+r[2]*n),k*Math.asin(Math.max(-1,Math.min(1,r[2]*c-f[2]*n)))]
  }
  // One step of somebody on foot. True while it carries them.
  function step(q,dt,c){
@@ -161,7 +215,8 @@ globalThis.decks=(()=>{
   const a=on.a,{axes}=pose(a),yaw=course(a)
   // The view turns with the deck.
   q.yaw=turn(q.yaw+turn(yaw-on.yaw));on.yaw=yaw
-  const f=c.forward||0,r=c.side||0,speed=(c.boost?6:2.9)/Math.max(1,Math.hypot(f,r))*(globalThis.games?.laws?.pace??1),ease=1-Math.exp(-dt*(q.jump>0?3:21))
+  const slip=skid(a,dt)
+  const f=c.forward||0,r=c.side||0,speed=(slip>.05?.55:1)*(c.boost?6:2.9)/Math.max(1,Math.hypot(f,r))*(globalThis.games?.laws?.pace??1),ease=1-Math.exp(-dt*(q.jump>0?3:21))
   q.east=mix(q.east||0,(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*speed,ease)
   q.north=mix(q.north||0,(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*speed,ease)
   q.v=Math.hypot(q.east,q.north);if(q.v<.012)q.v=q.east=q.north=0
@@ -169,8 +224,9 @@ globalThis.decks=(()=>{
   q.dashTime=q.skid=0
   // Along the deck, in its own frame.
   const s=Math.sin(yaw),k=Math.cos(yaw),was=[on.f,on.r]
-  const nf=on.f+(q.east*s+q.north*k)*dt,nr=on.r+(q.east*k-q.north*s)*dt,high=on.u+(q.jump||0);[on.f,on.r]=clear(a.def,nf,nr,high)
+  const nf=on.f+(q.east*s+q.north*k+on.skid[0])*dt,nr=on.r+(q.east*k-q.north*s+on.skid[1])*dt,high=on.u+(q.jump||0);[on.f,on.r]=clear(a.def,nf,nr,high,WIDE,TALL,[axes[0][2]/axes[2][2],axes[1][2]/axes[2][2]])
   if(Math.hypot(on.f-was[0],on.r-was[1])<.3*q.v*dt)q.v*=.3
+  if(slip&&Math.hypot(on.f-was[0],on.r-was[1])<.3*slip*dt)on.skid=[0,0]
   const top=floor(a.def,on.f,on.r,high),spot=world(a,[on.f,on.r,high]),sea=globalThis.games?.around?.sea?.(spot[0],spot[1],spot[2])
   // Off its edge, or down a ramp onto the bank.
   const bank=sea&&sea[4]>spot[2]-.3&&(top===null||sea[4]>world(a,[on.f,on.r,top])[2]+.04)
@@ -192,10 +248,10 @@ globalThis.decks=(()=>{
  }
  // Put somebody on board, at the helm or at a place of their choice.
  function put(q,a,at){
-  const w=world(a,at),[x,y]=alpine.local(q);on={a,f:at[0],r:at[1],u:at[2],yaw:course(a)}
+  const w=world(a,at),[x,y]=alpine.local(q);on={a,f:at[0],r:at[1],u:at[2],yaw:course(a),skid:[0,0],shove:a.body?.shove}
   chartMove(q,w[0]-x,w[1]-y);Object.assign(q,{feet:w[2],jump:0,jv:0,falling:false,swim:false,dive:0,v:0,east:0,north:0})
  }
  // The camera stays in the room with whoever it follows.
  const lens=(from,off,k)=>on&&!gone(on.a)?Math.min(k,Math.max(.12,sight(on.a.def,local(on.a,from),pose(on.a).axes.map(x=>dot(x,off.map(n=>n*k))))*k)):k
- return {boxes,floor,ceiling,clear,sight,berths,helm,world,local,course,step,put,lens,get on(){return on?.a||null},get covered(){return !!on&&!gone(on.a)&&ceiling(on.a.def,on.f,on.r,on.u)<1e9},get at(){return on&&[on.f,on.r,on.u]},rides:q=>!!on&&q===s,forget(){on=null}}
+ return {boxes,floor,ceiling,clear,sight,berths,nook,settle,helm,world,local,course,step,put,lens,get on(){return on?.a||null},get covered(){return !!on&&!gone(on.a)&&ceiling(on.a.def,on.f,on.r,on.u)<1e9},get at(){return on&&[on.f,on.r,on.u]},lean,rides:q=>!!on&&q===s,forget(){on=null}}
 })()
