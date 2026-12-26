@@ -68,7 +68,7 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
   const floats=[...parts],mass=kinds.materials.wood.density*volume,empty=buoyancy.line(floats,mass)
   if(empty===null)return
   const unloaded=empty-base,loaded=(buoyancy.line(floats,mass+65)??top)-base
-  return {parts:deck,base,unloaded,loaded,ride:loaded<top-base-.01}
+  return {parts:deck,mass:mass/1000,base,unloaded,loaded,ride:loaded<top-base-.01}
  }
  function afloat(list){
   const hullData=hull(list)
@@ -118,6 +118,7 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
  function save(){
   if(scope())return
   for(const g of groups){
+   if(g.air)continue // it is on its way, the old place still counts
    if(g.points)positions[g.key]=[g.dx,g.dy,g.z]
    else for(const t of g.parts)positions[t.key]=[g.dx,g.dy,g.z]
   }
@@ -216,7 +217,41 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
    }
   }
  }
+ // Out of the water, in somebody's beam or thrown: it falls until it meets
+ // water, where it floats on, or land.
+ function fall(g,dt){
+  const v=g.air
+  v[2]=Math.max(-40,v[2]-physicalBodies.gravity()*dt)
+  g.dx+=v[0]*dt;g.dy+=v[1]*dt;g.z+=v[2]*dt
+  let floor=-Infinity,wet=0
+  for(const t of g.parts){
+   const [z,d]=water(t.x+g.dx,t.y+g.dy,g.z)
+   if(d>.085)wet++
+   floor=Math.max(floor,d>.085?z+(g.natural?-g.unloaded:.025):z+(g.natural?0:.12))
+  }
+  if(v[2]<=0&&g.z<=floor){
+   g.z=floor;g.air=null;g.vz=g.age=0
+   g.u=wet===g.parts.size?v[0]*.4:0;g.v=wet===g.parts.size?v[1]*.4:0
+  }
+  sync(g)
+ }
+ // What a beam can take, for things.js.
+ function loose(line,far){
+  if(scope())return []
+  const rows=[]
+  for(const g of groups)if(g!==rider)for(const t of g.parts){
+   const x=t.x+g.dx,y=t.y+g.dy,u=t.ax*t.cm/200,v=t.ay*t.cm/200,z=(g.points?(t.mid??g.base??g.z)-(g.base??g.z)+g.z:g.z),r=t.r||.36
+   if(things.beside(line,far,x,y,z,t.cm/200+r))rows.push({key:g,name:'Raft',kg:g.mass?1000*g.mass:40*g.parts.size,bone:[x-u,y-v,z,x+u,y+v,z,r,r],foot:g.z-.1,hold:()=>hold(g)})
+  }
+  return rows
+ }
+ function hold(g){
+  const list=[...g.parts],x=list.reduce((n,t)=>n+t.x,0)/list.length,y=list.reduce((n,t)=>n+t.y,0)/list.length
+  return {kind:'raft',alive:()=>groups.has(g),at:()=>[x+g.dx,y+g.dy,g.z],velocity:()=>g.air?[...g.air]:[g.u,g.v,0],pull:()=>physicalBodies.gravity(),
+   push(d){g.air||=[g.u,g.v,0];for(let i=0;i<3;i++)g.air[i]+=d[i]}}
+ }
  function advance(g,dt){
+  if(g.air)return fall(g,dt)
   let count=0,east=0,north=0,level=0,highest=-1e7
   for(const t of g.parts){
    const x=t.x+g.dx,y=t.y+g.dy
@@ -306,5 +341,5 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
   return true
  }
  function clear(){save();groups.clear();rider=null;elapsed=0}
- return {add,remove,plan,step,clear,save,rig,unrig,afloat,launch}
+ return {loose,add,remove,plan,step,clear,save,rig,unrig,afloat,launch}
 }

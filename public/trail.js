@@ -601,7 +601,7 @@ const trail=(()=>{
   for(const o of party)if(free(o))row({...o,z:o.z-.69*o.k},o.ref,o.k,fresh(o))
   for(let i=0,n=m.trailCount();i<n;i++){
    const o=wildAt(i)
-   if(o.k&&free(o)&&lifeProfiles[o.type]?.habitatType!=='aquatic')row({...o,z:o.z-.69*o.k},o.id,o.k,fresh(o))
+   if(o.k&&free(o))row({...o,z:o.z-.69*o.k},o.id,o.k,fresh(o))
   }
   for(const b of bodies)if(b.patient)row(b,b.ref||b.patient.id,b.scale,()=>hoist(b))
   return list
@@ -631,6 +631,8 @@ const trail=(()=>{
    return
   }
   m.revive(id)
+  // A fish that came down on land is back in its own water.
+  if(lifeProfiles[o.type]?.habitatType==='aquatic'&&!(m.waterDepth?.(x,y)>.3)){if(ref)ref.down=false;return}
   if(typeof spawnLife!=='undefined'&&!online())spawnLife.returnMount({id,x,y,z,a,type:o.type,scale:o.scale,visitor:true,color:0,name:species[o.type]})
   if(ref)ref.down=false
  }

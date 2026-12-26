@@ -196,8 +196,10 @@ globalThis.afloat=(()=>{
   let u=a.v[0],v=a.v[1]
   const shaped=floats&&!!(def.keel||def.sail||def.motor)
   const most=steer.speed??def.speed??3,grip=floats?free:b.held
-  if(b.wet>0&&shaped)[u,v]=glide(a,b,u,v,dt,helm,world)
-  else if(b.wet>0){
+  // Held up in the air, the water below has no hold on it.
+  const dips=b.wet>0&&a.p[2]<height(b)+.5+(b.box.top-b.box.keel)/4
+  if(dips&&shaped)[u,v]=glide(a,b,u,v,dt,helm,world)
+  else if(dips){
    // Under power it keeps its own speed through the water, up to what is asked.
    const ask=floats&&helm&&!shaped?(helm.forward||0)*most:0,way=(u-b.stream[0])*c+(v-b.stream[1])*s,own=ask>0?near(way,0,ask):near(way,ask,0)
    const du=b.stream[0]+own*c-u,dv=b.stream[1]+own*s-v,d=Math.hypot(du,dv),r=b.wet*(22/size*d+.12)*dt,k=r/(1+r)
