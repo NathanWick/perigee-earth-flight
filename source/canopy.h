@@ -11,8 +11,10 @@ int treeKind(float x,float y,float ht,U id,float soil){
  int planted=woodland::grounds::species(x,y,id);
  if(planted>=0)return planted;
  if(coastReady&&!planet::id&&atoll::near(x,y))return id%5?9:id%2?7:12;
- if(recipe::kind>=0)return recipe::kind;
- if(grove::redwood(ht))return 0;
+ // A redwood world has its giants, and pines wherever something else asks.
+ if(sequoia::owns(id,x,y))return 0;
+ if(recipe::kind>=0)return recipe::kind==recipe::Redwoods?0:recipe::kind;
+ if(grove::redwood(ht)||grove::giant(ht))return 0;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
  // follow the local moisture, with willows favouring low banks.
@@ -47,7 +49,7 @@ int treeKind(float x,float y,float ht,U id,float soil){
 // cone that stand::draw and public/trees.js show, with its lean and root flare.
 struct Girdle {float x,y,r;};
 Girdle trunkAt(float tx,float ty,float ht,U id,int kind,float h){
- const auto t=stand::trunk(kind);
+ const auto t=stand::trunk(kind,ht);
  const float f=sat((h+.08f*ht)/((t.top+.08f)*ht)),a=stand::turn(id),lean=t.lean*ht*f;
  const float wood=ht*grove::girth(tx,ty,ht),foot=wood*t.low,collar=foot*1.48f;
  return {cos1(a)*lean,sin1(a)*lean,mix(foot,wood*t.high,f)*(1+.3f*sq(sat(1-h/collar)))};
@@ -58,7 +60,7 @@ U treeBark(int kind){
 }
 API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
- if(grove::redwood(ht))return 0x863f2a;
+ if(grove::redwood(ht)||grove::giant(ht))return 0x863f2a;
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
 float crownWidth(int kind){
@@ -144,7 +146,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U site,bool stump,
      bool cut=false;
      if(m)for(int l=0;l<m->n;l++){
       auto &w=m->marks[l];
-      if(ab(w.height-height)<.36f*mx(w.depth[side],w.depth[(side+1)%grove::sides])+.033f)cut=true;
+      if(ab(w.height-height)<(wood*.0223f>1?grove::wedge(wood*.0223f):.36f)*mx(w.depth[side],w.depth[(side+1)%grove::sides])+.033f)cut=true;
      }
      if(!cut){
       V r={0,0,size*(j==1||j==4?.4f:1)};

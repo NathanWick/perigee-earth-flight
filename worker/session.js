@@ -257,7 +257,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===7&&(!Number.isSafeInteger(a[1])||a[1]<0||a[1]>110000000))return response({},400)
    if(a[0]===6&&(!Number.isInteger(a[1])||a[1]<0||a[1]>5||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000))return response({},400)
    if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>143||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
-   if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.abs(a[1])>30000000||Math.abs(a[2])>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
+   if(a[0]===1&&(a[3]<1||a[3]>99||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.abs(a[1])>30000000||Math.abs(a[2])>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>(a[3]>21?9:3.6)))return response({},400)
    if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>143))return response({},400)
    if(a[0]===3&&![0,1,2,3,4,5,6,7,8].includes(a[1]))return response({},400)
    actions.push(sql('INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,0,?)',stream,pilot,id,JSON.stringify(a),now))

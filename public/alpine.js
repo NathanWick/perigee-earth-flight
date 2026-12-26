@@ -1031,13 +1031,17 @@ const alpine=(()=>{
        float id=kind==0||kind==15?0.:kind==1?4.:kind==2||kind==7||kind==9?3.:kind==8?5.:kind==10||kind==11?2.:kind==14?6.:1.;
        // Find the trunk this belongs to, also while it falls or lies. Its
        // bark is laid out from the root, exactly as on the standing model.
-       float best=.9;vec2 uv=vec2((fieldPhase.x+rel.x/chartEast+rel.y+fieldPhase.y)*1.1,(camera.z+rel.z)/1.3);vec3 up=vec3(0.,0.,1.);
+       float best=.9;bool giant=false;vec2 uv=vec2((fieldPhase.x+rel.x/chartEast+rel.y+fieldPhase.y)*1.1,(camera.z+rel.z)/1.3);vec3 up=vec3(0.,0.,1.);
        for(int i=0;i<8;i++){
         if(i>=boleCount)break;
         vec4 q=vec4(rel,1.),rule=boles[i*4+3];vec3 p=vec3(dot(boles[i*4],q),dot(boles[i*4+1],q),dot(boles[i*4+2],q));
         if(p.z<rule.z||p.z>rule.w)continue;
         float wide=rule.x-rule.y*p.z,off=length(p.xy)/wide-1.;off=off>0.?off*.6:-off;
-        if(off<best){best=off;uv=vec2(atan(p.y,p.x)*.4774648+.75,p.z*11.+.88);up=normalize(boles[i*4+2].xyz);}
+        if(off<best){
+         // The rows shrink with the height, which tells the giants apart.
+         best=off;giant=dot(boles[i*4+2].xyz,boles[i*4+2].xyz)<.00226;up=normalize(boles[i*4+2].xyz);
+         uv=giant?vec2(atan(p.y,p.x)*1.4323945+2.25,p.z*15.5+1.24):vec2(atan(p.y,p.x)*.4774648+.75,p.z*11.+.88);
+        }
        }
        // The shade of its own crown stays on a trunk while it is cut.
        vec3 key=normalize(vec3(sunSlope,1.));

@@ -20,8 +20,12 @@ API(standSites) Site* siteData(){return sites;}
 // Dense undergrowth, the canopy of taller trees, the original wide lattice
 // with every planted tree, and the city's far blocks.
 // Then bushes and ferns, those along the city's streets, and the garden beds.
-enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds};
-constexpr int squares[]={160,320,640,0,36};
+// Last the giant redwoods, which show from much farther away.
+enum Layer {Dense,Canopy,Lattice,City,Brush,Shrubbery,Beds,Giants};
+constexpr int squares[]={160,320,640,0,36,0,0,640};
+// The giants have a shape of their own, after those of the trees and bushes.
+constexpr int Redwood=32;
+int shapeOf(int kind,U id,float x,float y){return !kind&&sequoia::owns(id,x,y)?Redwood:kind;}
 API(standSquare) int square(int layer){return squares[layer];}
 bool dead(U id,float x,float y){return history::dead(x,y)||succession::snag(id,x,y);}
 // `dead` counts the years since the tree died.
@@ -29,7 +33,7 @@ V bark(int kind,float ht,U id,float dead,bool burnt){
  constexpr U tones[]={0x6d4a35,0x5d8a55,0x8a6e4c,0x7a5a41,0x66503d,0x84684b,0x6e5b4b,0x8d7354,0x7d4f38,0x94795a,0xc9c7ad,0xe4e0d2,0x8b7560,0x64523c,0x8f8a7f,0x63503f};
  if(burnt)return rgb(0x2b2320)*(.85f+.3f*rand1(id+7));
  if(dead>=0)return succession::deadwood(id,dead);
- V c=rgb(grove::redwood(ht)?0x84432e:tones[kind]);
+ V c=rgb(kind==Redwood?0x8a4a33:grove::redwood(ht)?0x84432e:tones[kind]);
  return c*(.88f+.24f*rand1(id+7));
 }
 bool standing(Fir t,U id,float z){
@@ -67,8 +71,9 @@ Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *falle
  const float full=fallen?1:succession::treeScale(id,t.x,t.y);
  const bool burnt=fallen?fallen->charred:ashen||history::charred(t.x,t.y);
  Site s;
- s.z=z;s.h=t.h;s.turn=turn(id);s.kind=kind;
- s.width=variation::spread(id);s.girth=grove::girth(t.x,t.y,t.h);s.reach=reach;
+ const int shape=shapeOf(kind,id,t.x,t.y);
+ s.z=z;s.h=t.h;s.turn=turn(id);s.kind=shape;
+ s.width=variation::spread(id);s.girth=grove::girth(t.x,t.y,t.h)*(shape==Redwood?.5f:1);s.reach=reach;
  s.leaf=treeLeaf(kind,id,t.x,t.y,z);
  s.snow=winterCover(t.x,t.y,z);
  s.leafy=gone||weather::bare(t.x,t.y)?-1-(burnt):succession::leafing(kind,id,t.x,t.y,z);
@@ -78,7 +83,7 @@ Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *falle
  }
  // Snow on the ground finds the leaves already down.
  if(s.leafy>0&&s.leafy<=1&&!evergreen(kind))s.leafy*=1-.86f*s.snow;
- const V wood=bark(kind,t.h,id,gone?fallen?0:succession::deadFor(id,t.x,t.y):-1,burnt);
+ const V wood=bark(shape,t.h,id,gone?fallen?0:succession::deadFor(id,t.x,t.y):-1,burnt);
  s.bark=float(pack(wood)&0xffffff);
  s.pick=.999f*rand1(id+583)+(!gone&&full<.5f?2:0);
  if(broken>=0&&!gone){if(s.leafy>0)s.leafy*=1-sm(12,30,broken);}
@@ -97,7 +102,8 @@ bool pressed(Fir &t,U id,float z,history::Fate &f,bool tended=false){
  if(history::quiet()||(grove::total&&grove::cell(fl(t.x),fl(t.y)).used))return false;
  f=history::tree(t.x,t.y,id);
  if(f.laid<0||modified(fl(t.x),fl(t.y))||(hollows::near(t.x,t.y)&&rockCover(t.x,t.y)<=0))return false;
- if(!tended)t.h*=succession::fallenScale(id,f)/succession::treeScale(id,t.x,t.y);
+ if(!tended)t.h*=succession::fallenScale(id,f,t.x,t.y)/succession::treeScale(id,t.x,t.y);
+ if(grove::giant(t.h))t.h=fl(t.h+.5f);
  return !woodland::blocked(t,z);
 }
 // Trees that lie about since something knocked them over, for the page to
@@ -283,12 +289,26 @@ API(standBrushStamp) U brushVersion(int layer){
 // take several milliseconds, so it may be collected a few rows per call.
 API(standStamp) U version();
 struct Pending{int layer,i,j,row;U key;} pending={-1,0,0,0,0};
+API(giantsWithin) int giantsWithin(float x,float y,float reach){
+ return !planet::barren()&&(!blank::kind||sequoia::everywhere())&&sequoia::range(x,y,reach);
+}
 // The number of trees, or -1 while rows are left.
 int collect(int layer,int i,int j,int rows){
  const U key=version();
  if(pending.layer!=layer||pending.i!=i||pending.j!=j||pending.key!=key||!pending.row){pending={layer,i,j,0,key};filled=0;}
  const int from=pending.row;pending.row=0;
  if(planet::barren())return 0;
+ if(layer==Giants){
+  const int side=squares[Giants];const double west=double(i)*side,south=double(j)*side;
+  sequoia::visit(float(west)+side*.5f,float(south)+side*.5f,side*.5f,[&](Fir t,U id){
+   if(t.x<west||t.x>=west+side||t.y<south||t.y>=south+side)return false;
+   const float z=terrainZ(t.x,t.y);
+   history::Fate fate;const bool fell=pressed(t,id,z,fate);
+   if(fell||standing(t,id,z))put(t,id,z,0,rand1(id+963)<.3f?5200:1900+1100*rand1(id+964),west,south,fell?&fate:nullptr);
+   return false;
+  });
+  return filled;
+ }
  if(layer>=Brush){if(layer==Brush)brush(i,j);else if(layer==Beds)bedding();else shrubbery(i,j);return filled;}
  if(layer==City){
   const metro::Sprout *list;const int n=metro::distant(i,j,list);
@@ -407,14 +427,16 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  if(grove::bend)grove::pivot=grove::pivot+(rig.oldTile-modelTile);
  const float u=x-modelTile.x,v=y-modelTile.y,a=turn(id);
  const bool burnt=history::charred(x,y);
- const auto t=trunk(kind);
+ const auto t=trunk(kind,ht);const int shape=shapeOf(kind,id,x,y);
  const float wood=ht*grove::girth(x,y,ht);
  fade=fog(d);
  grove::roots=a;
  const V low={u,v,z-.08f*ht},top={u+cos1(a)*t.lean*ht,v+sin1(a)*t.lean*ht,z+t.top*ht};
- grove::barkKind=kind;
- grove::trunk(low,top,wood*t.low,wood*t.high,bark(kind,ht,id,succession::deadFor(id,x,y),burnt),7,z,d,stump);
- grove::barkKind=-1;grove::roots=-.14f;
+ // The giants have the stringy bark of cedars.
+ grove::barkKind=shape==Redwood?8:kind;
+ if(shape==Redwood&&grove::giant(ht))grove::folds={ht,int(3*.999f*rand1(id+583))};
+ grove::trunk(low,top,wood*t.low,wood*t.high,bark(shape,ht,id,succession::deadFor(id,x,y),burnt),7,z,d,stump);
+ grove::barkKind=-1;grove::roots=-.14f;grove::folds={};
  if(shadowPass||crownCount>=crownLimit)return;
  auto &c=crowns[crownCount++];
  c.site=describe({x,y,ht},id,z,kind,2240);
@@ -439,7 +461,7 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
 // stands is on the graphics card already.
 void near(){
  constexpr float reach=126;
- auto one=[&](Fir p,U id,float z){
+ auto one=[&](Fir p,U id,float z,float reach=126){
   const float d2=sq(p.x-X)+sq(p.y-Y);
   if(d2>reach*reach)return;
   if(grove::gone(p.x,p.y)){pine(p.x,p.y,p.h,id,z);return;}
@@ -454,6 +476,8 @@ void near(){
  for(int j=-7;j<=7;j++)for(int i=-7;i<=7;i++)if(grovePart::owns(2*(bx+i),2*(by+j))){
   Fir p;if(naturalFirAt(bx+i,by+j,p))one(p,seed(bx+i,by+j),terrainZ(p.x,p.y));
  }
+ // A cut in a giant, or its stump, shows across the whole valley.
+ if(grovePart::owns(0,1)&&(grove::total||grove::marked))sequoia::visit(X,Y,1600,[&](Fir p,U id){one(p,id,terrainZ(p.x,p.y),1600);return false;});
  woodland::grounds::each([&](Fir p,U id){
   if(grovePart::owns(fl(p.x/woodland::spacing),fl(p.y/woodland::spacing))&&sq(p.x-X)+sq(p.y-Y)<reach*reach)one(p,id,terrainZ(p.x,p.y));
  });

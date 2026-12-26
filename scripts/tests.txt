@@ -277,6 +277,7 @@ test-rack.mjs | 1
 test-rain-chip.mjs | 6
 test-rangers.mjs | 9
 test-recipe-pin.mjs | 1
+test-redwoods.mjs | 20
 test-remains.mjs | 30
 test-render-range.mjs | 6
 test-reroute.mjs | 35 | water

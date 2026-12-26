@@ -22,7 +22,8 @@ struct Cut{int x,y;bool used,removed,chipped;float height,cx,cy,radius;};
 constexpr int cutSlots=131072,cutLimit=cutSlots*3/4;
 Cut table[cutSlots];
 int total=0;
-API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}stored=false;++treeStamp;}
+float broadest=0; // the thickest stump that was drawn
+API(clearGrove) void clear(){if(total){memset(table,0,sizeof table);total=0;}broadest=0;stored=false;++treeStamp;}
 Cut& cell(int x,int y){
  U k=seed(x,y)&(cutSlots-1);
  while(table[k].used&&(table[k].x!=x||table[k].y!=y))k=(k+1)&(cutSlots-1);
