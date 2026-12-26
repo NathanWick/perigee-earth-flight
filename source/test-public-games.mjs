@@ -26,7 +26,7 @@ assert.deepEqual(await ask('POST','',{game:balloon,trial:true},none),[200,{fits:
 {
  const [,{games}]=await ask('GET','/examples',undefined,none);assert.equal(games[0].id,'balloons');assert(games.length>7)
  for(const game of games)assert.deepEqual(await ask('POST','/check',{game},none),[200,{fits:true}],game.id+' can be sent as it is')
- const [,parts]=await ask('GET','/parts',undefined,none);assert(parts.actors.includes('Grey wolf')&&!parts.actors.includes('Orca')&&parts.animals.includes('Orca')&&parts.signals.includes('touch')&&parts.solids.length===4)
+ const [,parts]=await ask('GET','/parts',undefined,none);assert(parts.actors.includes('Grey wolf')&&!parts.actors.includes('Orca')&&parts.animals.includes('Orca')&&parts.signals.includes('touch')&&parts.solids.length===5)
 }
 async function wrong(change,words,extra={}){
  const game=copy(balloon);change(game)
