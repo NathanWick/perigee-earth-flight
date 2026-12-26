@@ -214,6 +214,7 @@ const giants=(()=>{
  // Where it is at a time: place, heading, stride count, strides a second,
  // and how to find any other place along the same way.
  function whereabouts(o,t){
+  if(o.aloft&&!o.mover)return {...o.aloft.stand,rate:0,lap:o.lap||0,standing:true,loose:true}
   if(o.mover)return o.mover.whereabouts(o,t,G)
   const p=o.errand
   if(p&&t>=p.at){
@@ -300,7 +301,7 @@ const giants=(()=>{
   const start=steady(o,t),go=byPace(Math.max(1e-4,to-e0),moving,cruise*pace,0,3.4)
   const old=o.errand&&t>=o.errand.at&&steady(o,t)<(o.errand.done??Infinity)?o.errand:null
   const arrive=to===e0?start:start+go.span
-  o.errand={...more,at:t,start,base,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old&&!w.gear,
+  o.errand={...more,at:t,start,base,from:e0,to,go,arrive,end:arrive+hold,done:Infinity,pace,along:along&&!old&&!w.gear&&!w.loose,
    clock:old?old.clock:clock(o,t),halt:e0+lead+(walk?.62*brake:0),place:e=>e<=e0+lead||!walk?w.place(Math.min(e,walk?e:e0)):line.at(walk.at(e-e0-lead)[0])}
   // Strides counted by the errand before stay counted.
   o.lap=o.count=0
@@ -402,6 +403,87 @@ const giants=(()=>{
   const {x,y}=o;move()
   if(dt>.001&&dt<3)o.going=mix(o.going??0,Math.hypot(o.x-x,o.y-y)/dt,1-Math.exp(-dt/.5))
  }
+ // --- Off its feet --------------------------------------------------------
+ // Somebody strong enough can lift one (things.loose) and let it fall. It is
+ // one rigid body about its middle while it is up. What walks goes back to its
+ // way from wherever it comes down, like after any other errand. What flies or
+ // swims in the ground is carried off beside its own path and finds back to it.
+ // In a shared world its place belongs to everybody, so nobody lifts it there.
+ const middleOf=o=>o.mover?0:600*o.k
+ function lift(o){
+  const t=liveWorld.now()
+  if(!o.hp||room||driven===o||held()?.id===o.id||o.palm)return null
+  pose(o,t)
+  if(!o.aloft){
+   const {x,y,b,e}=whereabouts(o,t),stand={x,y,b,e,place:()=>stand}
+   o.aloft={at:[o.x,o.y,o.z],vel:[0,0,0],stand,held:-9}
+   o.moves.length=0
+  }
+  const a=o.aloft,up=middleOf(o)
+  return {kind:'titan',blows:true,alive:()=>o.aloft===a&&o.hp>0,at:()=>[a.at[0],a.at[1],a.at[2]+up],velocity:()=>[...a.vel],pull:()=>9.81,push(d){a.vel=a.vel.map((v,i)=>v+d[i]);a.held=s.time}}
+ }
+ function drift(o,t,dt){
+  const a=o.aloft,h=Math.min(dt,.1),holding=s.time-a.held<.3,own=[o.x,o.y,o.z]
+  if(holding)a.back=null
+  else if(o.mover)a.back??={falls:own[2]<m.terrainLevel(own[0],own[1])+60*o.k}
+  if(a.back&&!a.back.falls){
+   // Its own wings, or the ground it swims in, take it back beside its path.
+   // What is left between the two shrinks, however fast it goes itself.
+   const off=a.back.off??=a.at.map((v,i)=>v-own[i]),slow=Math.exp(-.8*h)
+   a.vel=a.vel.map(v=>v*slow)
+   const far=Math.hypot(...off),left=1-Math.min(1,Math.min(90,.25*far+4)*h/(far||1))
+   for(const i of [0,1,2])off[i]=(off[i]+a.vel[i]*h)*left
+   a.at=own.map((v,i)=>v+off[i])
+   if(a.back.dug)a.at[2]=own[2]+m.terrainLevel(a.at[0],a.at[1])-m.terrainLevel(own[0],own[1])
+   else a.at[2]=Math.max(a.at[2],Math.min(own[2],m.terrainLevel(a.at[0],a.at[1])+90*o.k))
+   if(Math.hypot(...off.slice(0,a.back.dug?2:3))<1&&Math.hypot(...a.vel)<4||!o.hp){o.aloft=null;return}
+  }else{
+   a.vel[2]-=9.81*h;a.at=a.at.map((v,i)=>v+a.vel[i]*h)
+   const floor=m.terrainLevel(a.at[0],a.at[1])-(o.mover?0:(small(o)?22*o.k:22))
+   if(a.at[2]<=floor){
+    const fall=-a.vel[2];a.at[2]=floor;a.vel[2]=Math.max(0,a.vel[2])
+    if(a.back){a.back={falls:false,dug:true};a.vel=[0,0,0];comeDown(o,t,fall,a.at)}
+    if(!holding&&!o.mover){
+     a.stand.x=a.at[0];a.stand.y=a.at[1]
+     const here={x:a.at[0],y:a.at[1],b:a.stand.b};a.stand.place=()=>here
+     setOff(o,t,null,{kind:'landed',hold:3+Math.min(5,fall/12)})
+     o.aloft=null;for(const l of o.rig?.legs||[])l.rev=-1
+     comeDown(o,t,fall);return
+    }
+   }
+  }
+  a.stand.x=a.at[0];a.stand.y=a.at[1]
+  if(!o.mover)return
+  const by=a.at.map((v,i)=>v-own[i]),moved=p=>p.map((v,i)=>i<3?v+by[i]:v)
+  ;[o.x,o.y,o.z]=a.at;o.row[0]+=by[0];o.row[1]+=by[1];o.row[2]+=by[2];o.hidden=false
+  for(const n of ['face','eye','saddle'])if(o[n])o[n]=moved(o[n])
+  for(const n of ['tips','feet','points'])if(o[n]&&Array.isArray(o[n][0]))o[n]=o[n].map(moved)
+ }
+ function comeDown(o,t,speed,at=[o.x,o.y]){
+  const [x,y]=camera?[camera.x,camera.y]:[o.x,o.y],power=sat(speed/70)
+  if(speed>3)burst(o,t,[at[0],at[1]],(150+230*power)*o.k,false,x,y,.5+1.6*power)
+ }
+ // Whoever is on a line of sight, limb by limb, for things.loose. One of that
+ // size can be meant from as far away as it is tall.
+ function loose(line,far){
+  if(room||!near.length||watching)return []
+  const list=[]
+  for(const o of near){
+   const t=liveWorld.now()
+   if(!o.hp||o.hidden||o.palm||driven===o||held()?.id===o.id||s.climb?.id===o.id||o.born>=0&&t-o.born<settle)continue
+   const limit=Math.max(far,1300*o.k),mid=[o.x,o.y,o.z+middleOf(o)]
+   if(!things.beside(line,limit,...mid,1000*o.k))continue
+   let parts=0
+   for(const l of solids(o.x,o.y,1)){
+    if(l.titan!==o.id||!things.beside(line,limit,l.x,l.y,l.z+l.h/2,l.r+l.h/2))continue
+    const b=l.bone,at=[0,1,2].map(i=>(b[i]+b[i+3])/2),d=Math.hypot(at[0]-line.x,at[1]-line.y,at[2]-line.z)
+    // Not through a hill.
+    if(!parts++&&d>60&&[.2,.4,.6,.8].some(f=>m.terrainLevel(mix(line.x,at[0],f),mix(line.y,at[1],f))>mix(line.z,at[2],f)+20))break
+    list.push({key:'titan/'+o.id,name:o.name,kg:l.mass,bone:b,foot:null,limit,open:true,mid:[...mid,(o.mover?300:640)*o.k],low:middleOf(o),hold:()=>lift(o)})
+   }
+  }
+  return list
+ }
  function pose(o,t){
   if(o.poseTime===t)return
   const dt=Math.max(0,Math.min(3,t-(o.poseTime??t)))
@@ -409,7 +491,9 @@ const giants=(()=>{
   if(o.mover){
    if(tempo(o)!==1&&o.mover.hurry){o.mover.hurry(o,(tempo(o)-1)*dt);o.astray=true}
    else if(room&&o.astray&&o.born<0){o.astray=false;o.mover.settle?.(o)}
-   return clocked(o,dt,()=>posed(o,t))
+   clocked(o,dt,()=>posed(o,t))
+   if(o.aloft)drift(o,t,dt)
+   return
   }
   if(t-o.last>240&&o.last!==-1e12){
    // Legs mend. An arm that came off lies somewhere, so it stays off.
@@ -417,6 +501,7 @@ const giants=(()=>{
    o.last=-1e12;o.hp=hp;o.dead=-1e12
   }
   shift(o,t,dt)
+  if(o.aloft)drift(o,t,dt)
   const at=whereabouts(o,t),total=at.e,leg=Math.floor(total/span),d=total-leg*span
   o.way=at.place
   const yaw=o.yaw=at.b,cs=Math.cos(yaw),sn=Math.sin(yaw)
@@ -445,15 +530,15 @@ const giants=(()=>{
   if(o.palm)o.calm=leg // nobody leaps with somebody in their hand
   const leaps=at.route&&!small(o)&&o.calm!==leg&&((leg%legs)+legs)%legs===3&&!(t>=o.lameAt&&(o.pace<1||leg===o.grounded))
   const flight=leaps?(d-o.crest+hop/2)/hop:0,u=sat(flight),air=4*u*(1-u)
-  const tuck=smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
+  const up=o.aloft,tuck=up?1:smooth(0,.79,air),compress=leaps?88*smooth(.42,0,Math.abs(flight+.09))+104*smooth(.38,0,Math.abs(flight-1.07)):0
   const left=plant(o,r,0,total,cs,sn,tuck),right=plant(o,r,1,total,cs,sn,tuck)
   // It stands on its feet. The land between them counts as well, but where
   // that is a cliff the body doesn't fall over it all at once.
   const mid=(left+right)/2,give=34*o.k,floor=mid+.6*give*Math.tanh((base-mid)/give)-compress*o.k
   const leap=air*o.apex+tuck*(mix(o.take,o.land,u)-floor)
-  o.air=air;o.progress=at.route?d:1
+  o.air=up?1:air;o.progress=at.route?d:1
   const sunk=small(o)?22*o.k:22 // how deep the soles press in
-  o.z=floor-sunk+leap
+  o.z=up?up.at[2]:floor-sunk+leap
   const age=t-o.last,death=t-o.dead
   const phase=t*.51+o.seed,hit=smooth(.78,0,age)
   // Examine the verge during alternate rest stops. Ease into the crouch
@@ -1868,7 +1953,7 @@ const giants=(()=>{
   place(o.x+o.k*(at[0]*cs-at[1]*sn),o.y+o.k*(at[0]*sn+at[1]*cs));s.feet=o.z+o.k*at[2]+.05
   s.v=dt>0?Math.min(pace*o.k,moved/dt):0;s.stride+=footCadence(s)*dt
   r.plane=[...alpine.local(s),s.feet,(D[0]*cs-D[1]*sn)/Math.max(.35,D[2]),(D[0]*sn+D[1]*cs)/Math.max(.35,D[2])]
-  if(r.u>7.2&&!r.crowned){r.crowned=true;notify(o.name+"'s head · "+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Tap Drive':'E')+' to be '+o.name)}
+  if(r.u>7.2&&!r.crowned){r.crowned=true;notify(o.name+"'s head · "+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Tap Drive':'Y')+' to be '+o.name)}
   return true
  }
  function unboard(o,r,t,spot){
@@ -2316,7 +2401,7 @@ const giants=(()=>{
  function hosts(){
   if(!m||s.trip||(s.body||0)!==(globalThis.groundId||0))return []
   const t=liveWorld.now()
-  return near.filter(o=>o.hp&&(o.born<0||t-o.born>settle)&&o.d<(o.mover?.call??2600)*o.k+20&&(!o.mover||o.mover.host)).map(o=>{
+  return near.filter(o=>o.hp&&!o.aloft&&(o.born<0||t-o.born>settle)&&o.d<(o.mover?.call??2600)*o.k+20&&(!o.mover||o.mover.host)).map(o=>{
    if(o.mover)return {id:o.id,name:o.name,x:o.x,y:o.y,z:o.z,...o.mover.host?.(o,t,G)}
    const on=onIt(o),far=!on&&o.d>520*o.k+20
    return {id:o.id,name:o.name,x:o.x,y:o.y,z:o.z,h:1240*o.k,r:330*o.k,reach:2300*o.k,on,far,
@@ -2486,5 +2571,5 @@ const giants=(()=>{
   const [x,y]=alpine.local(s),z=(s.feet??0)+1.7,a=around(o,x,y,z),b=around(o,x+off[0],y+off[1],z+off[2]),d=b.map((v,i)=>v-a[i]),n=Math.hypot(...d)
   const hit=alpine.hydro().titanRay(...a,...d.map(v=>v/n),n+1);return hit<0?1:Math.min(1,Math.max(0,hit-1)/n)
  }
- return {frame,draw,attach,hide,equip,airs,demises,palm,footing,clear,hosts,seats,reins,ceiling,whole,farthest,afar,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},speeds,interact,canFly,blast,shadow,stun(){stunned=s.time+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids}
+ return {frame,draw,attach,hide,equip,airs,demises,palm,footing,clear,hosts,seats,reins,ceiling,whole,farthest,afar,haze,lodge,lodger:id=>actors.get(id),power(step){return scope&&!!globalThis.marksman?.change(step)},tremor,fire,key,zoom,magnification,releaseAim,locate,summon,ride,spring,leave(){dismount()},speeds,interact,canFly,blast,shadow,stun(){stunned=s.time+5;releaseAim();for(const o of actors.values())if(o.prey===pilotId)o.prey=null},solids,loose}
 })()

@@ -590,21 +590,21 @@ const pad=(()=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return
   const k=e.code
   if(!keyboardWheel){
-   if(k!=='Tab'&&k!=='KeyQ'||e.shiftKey||e.repeat||!started||paused||panel||s.trip||s.homing||s.exitHop||
+   if(k!=='Tab'&&k!=='Backquote'||e.shiftKey||e.repeat||!started||paused||panel||s.trip||s.homing||s.exitHop||
       document.querySelector?.('dialog[open]'))return
    // A just-closed dialog can leave focus on an invisible slider until
    // the next layout. Only visible editors own native Tab traversal.
    if(e.target?.closest?.('input,select,textarea,[contenteditable=true]')?.getClientRects().length)return
-   if(k==='KeyQ'&&s.walk&&fieldcraft.sawKey?.('next')){e.preventDefault();e.stopImmediatePropagation();return}
-   const menu=k==='KeyQ'&&s.walk&&fieldcraft.modifiers?.()
-   if(k==='KeyQ'&&!menu)return
+   if(k==='Backquote'&&s.walk&&fieldcraft.sawKey?.('next')){e.preventDefault();e.stopImmediatePropagation();return}
+   const menu=k==='Backquote'&&s.walk&&fieldcraft.modifiers?.()
+   if(k==='Backquote'&&!menu)return
    prepareWheel()
    if(menu)showModifier(menu,true,true)
    else{keyboardWheel=true;layoutWheel(wheel)}
   }else if(globalThis.fixDesk?.talking){
    const key={Enter:'send',NumpadEnter:'send',Escape:'cancel',Backspace:'cancel',Tab:'cancel',KeyT:'edit',KeyN:'new',ArrowUp:'up',ArrowDown:'down'}[k]
    if(key&&(!e.repeat||k.startsWith('Arrow')))fixDesk.talkKey(key)
-  }else if(modifier&&k==='KeyQ'){
+  }else if(modifier&&k==='Backquote'){
    if(!e.repeat)confirmKey()
   }else if(!modifier&&(k==='Slash'||k==='KeyF')){
    if(!e.repeat)findMenu(false)
@@ -647,7 +647,7 @@ const pad=(()=>{
  $('wheelStep').onpointerdown=e=>e.stopPropagation()
  $('wheelStep').onclick=e=>{e.stopPropagation();if(!modifier)findMenu(false)}
  window.addEventListener('keyup',e=>{
-  if(e.code==='KeyQ'&&modifier&&keyboardWheel&&releaseChoice){
+  if(e.code==='Backquote'&&modifier&&keyboardWheel&&releaseChoice){
    releaseChoice=false
    if(choice)confirmKey()
    e.preventDefault();e.stopImmediatePropagation()
@@ -1342,7 +1342,7 @@ const pad=(()=>{
    }
    if(pressed[2]){guidance();ready=false;return}
    if(pressed[12]){orbitAssist();ready=false;return}
-   if(pressed[13]){handlers.KeyY();ready=false;return}
+   if(pressed[13]){handlers.FlyHome();ready=false;return}
    if(pressed[14])handlers.KeyV()
    if(pressed[3]&&!s.landed){aimTarget(innerWidth/2,innerHeight/2);return}
    if(pressed[11]){

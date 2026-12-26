@@ -122,10 +122,10 @@ function lessonList(){
   {id:'garden',name:'Grow a garden',note:'Till, sow and harvest',icon:'garden',solo:true,steps:[
    {say:'Take out the hoe: '+wheel+' › World › Garden hoe, or {the tool bar|Shift + J|the tool bar}',done:()=>!!garden.walking},
    {say:'Aim at bare soil and hold {RT|Click|Till}',done:b=>b.saw('till')},
-   {say:'Seeds are next on the tool bar: {RB|Q|the seed packet}. Choose a kind, then a seed, with {D-pad and A|the arrows and Enter|a tap}',done:()=>!!garden.sowing&&!garden.choosing},
+   {say:'Seeds are next on the tool bar: {RB|`|the seed packet}. Choose a kind, then a seed, with {D-pad and A|the arrows and Enter|a tap}',done:()=>!!garden.sowing&&!garden.choosing},
    {say:'Aim at the dark soil and plant with {RT|Click|Plant}',done:b=>b.saw('plant')},
    {say:'Put the seeds away with {B|Esc|Done}',done:()=>!garden.walking}
-  ],end:'{LT + right stick|Q|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
+  ],end:'{LT + right stick|`|The seed dial} has more kinds. Come back when they are grown and harvest them the same way'},
   {id:'fish',name:'Catch a fish',note:'Cast, hook and reel in',icon:'water',steps:[
    tool('fishing rod','Shift + 4',()=>trail.rod),
    {say:'Look out over a pond, a river or the sea. Hold {RT|Click|Cast}, and let go when the ring lies on open water',done:b=>b.saw('cast')},
@@ -140,11 +140,11 @@ function lessonList(){
   {id:'drive',name:'Drive something',note:'Trucks, cars and tractors',icon:'drive',steps:[
    {say:'Open '+wheel+' › Vehicles and pick one',done:()=>!!s.rover},
    {say:'Drive: {RT|W|Up} goes, {LT|S|Down} slows and reverses, {Left stick|A D|the left pad} steers',done:b=>!!s.rover&&b.moved()>40},
-   {say:'Get out with {Y|E|Exit}',done:()=>!s.rover}
+   {say:'Get out with {Y|Y|Exit}',done:()=>!s.rover}
   ],end:'It stays where you left it. While driving, {D-pad left|V|Camera} goes to the roof, the hood and the back'},
-  {id:'beam',name:'Lift and hurl',note:'The gravity beam, for anything loose',icon:'beam',steps:[
+  {id:'beam',name:'Lift and hurl',note:'The gravity beam, for anything at all',icon:'beam',steps:[
    tool('Lodestone','Shift + 3',()=>trail.beaming),
-   {say:'Aim at a rock, a log, a felled tree or a vehicle and carry it: keep {RT|the left mouse button|Grab} held down',tip:()=>globalThis.lodestone?.target?'':'A ring shows what it can lift, up to 26 metres away',done:b=>b.saw('beamhold')},
+   {say:'Aim at a tree, a rock, a vehicle or somebody and carry it: keep {RT|the left mouse button|Grab} held down',tip:()=>globalThis.lodestone?.target?'':'A ring shows what it can lift, up to 26 metres away, and a Titan from farther',done:b=>b.saw('beamhold')},
    {say:'Look around and it follows. {↑ / ↓|The mouse wheel|Walking} moves it farther or nearer',done:b=>b.turned()>.7},
    {say:'Look where it should go and hurl it with {LT|a right-click|a tap on the view}, still holding',tip:()=>globalThis.lodestone?.holding===false?'It slipped away. Take hold of something again':'',done:b=>b.saw('hurl')}
   ],end:'Heavy things leave slower but hit harder. Let go of {RT|the mouse button|Grab} to put a thing down gently instead'},

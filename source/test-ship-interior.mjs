@@ -24,7 +24,7 @@ const still=()=>api.step(idle,1/60)
 aloft(450,42);api.toggle();assert(api.third)
 let p=api.camera(1.6),{eye}=p.cabin
 assert(shipInterior.open(...eye,.05)&&eye[1]<api.stage.y-1.5,'camera is behind the walker')
-api.key('KeyV');assert(api.active&&!api.third);api.key('KeyE');assert(!api.active&&firstPerson)
+api.key('KeyV');assert(api.active&&!api.third);api.key('KeyY');assert(!api.active&&firstPerson)
 // Walk into everything from everywhere, watching from behind.
 aloft(450,42);firstPerson=false;api.toggle()
 let seed=5,far=[9,-9,9,-9];const rand=()=>(seed=seed*16807%2147483647)/2147483647

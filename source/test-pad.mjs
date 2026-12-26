@@ -45,7 +45,7 @@ const boot=()=>Function('navigator','document','$','events','localStorage',`
  const landingSpeed={close(){},available:()=>false,padInput:()=>false}
  let wakes=0
  function wakeAudio(){wakes++}
- const handlers={KeyK:()=>events.push('orbit hold'),KeyY:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
+ const handlers={KeyK:()=>events.push('orbit hold'),FlyHome:()=>events.push('home'),KeyV:()=>events.push('camera'),KeyM:()=>events.push('sound')}
  function openPanel(p){panel=p}
  function menu(v){paused=v}
  function canToggleMenu(){return true}

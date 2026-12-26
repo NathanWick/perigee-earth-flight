@@ -300,7 +300,7 @@ drawn=false
 for(let k=0;k<4;k++){
  s=home();const start=s.time=era+=1000;giants.actors.clear();posts.length=0;put(0,0)
  const o=giants.actor(1,[-600,1500,1.04,-1.2,k,start]);let q,top=0,last=null,ways=0
- for(const key of ['Digit6','Digit7','KeyE'])assert(!giants.interact(key)&&!s.climb,'no button puts you on a Titan')
+ for(const key of ['Digit6','Digit7','KeyY'])assert(!giants.interact(key)&&!s.climb,'no button puts you on a Titan')
  const run=(until,controls,each=()=>{})=>{
   const end=s.time+until.limit
   while(!until()){

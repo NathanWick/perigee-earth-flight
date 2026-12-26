@@ -23,7 +23,7 @@ Nathan's rule: a rock, an animal, a person, a tree, a vehicle and a Titan are th
 - `public/mounts.js` does the mounting for every kind and knows none of them. It uses the `s.climb` slot, so everything that waits for free hands already waits. A kind with `hosts` answers Y / E when nothing else does. The rest is on the quick wheel, under Mount. Nothing is saved: after a reload the player falls from where they sat.
 - `lens` in a seat is how far above it a driving camera stands (`mounts.camera`, `mounts.lens`).
 - An animal is ridden, not sat on: a kind answers `beast(o)` with `{id,type,scale,name,home}` and mounts.js hands it to `companions.ride`. The city's dragon is one. `home` is its place `{x,y,z,a,out}`: it keeps its size, `out(true)` empties the place while anybody in the room rides it, and it flies back by itself once its rider is off. Nothing of that is saved.
-- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from there you can walk over its arm to its head. From anywhere on it, or near its feet, Y / E takes its reins. A kind whose reins have `perch()` keeps whoever lets go standing on it.
+- A Titan still lowers its hand for you to walk onto (`o.palm` in giants.js); from there you can walk over its arm to its head. From anywhere on it, or near its feet, Y takes its reins. A kind whose reins have `perch()` keeps whoever lets go standing on it.
 - Mount means drive for a kind with `reins(o)`: it returns `{steer(dt,input), strike(kind), call(), off(), lens(p,third,eye)}`, and mounts.js passes on the stick, the look and the buttons. Third person starts by itself, the camera belongs to the kind. A kind without `reins` still carries a passenger.
 - A host can say `far:true` (named, but out of reach), `on:true` (the player stands on it already) and `ask:{label,do}`, a second thing it does when asked (F, or up on the pad). `mounts.show` and the prompt in trail.js do the rest.
 - Wild and tame animals are still ridden through `companions.ride`, which steers them. Check with `node source/test-mounts.mjs`.
@@ -42,12 +42,15 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 
 ## Held from afar
 
-`things.loose(line, far)` lists whatever lies loose along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
+`things.loose(line, far)` lists whatever somebody very strong could lift along a line of sight, of every kind, for `public/lodestone.js` (the gravity beam) or anything else that moves things without touching them. A kind joins in with one `loose(line, far)` that returns rows:
 
 - `key`, `name`, `kg` and an outline as in "Pointing at things". `things.beside(line, far, x, y, z, r)` tells whether it is near the line at all.
-- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls.
+- What is tall or has many limbs gives the outline that was aimed at and says where the rest is: `mid` `[x, y, z, r]` is the middle of the whole thing and how far it reaches, `low` how far its underside is below that. `limit` lets something big be meant from farther away than `far`, and `open` skips the test for a free way.
+- `hold()` wakes it and returns its body, or nothing when it will not come: `{kind, alive(), at(), velocity(), push([x, y, z]), pull(), meets}`. `push` adds metres per second, `pull` is the fall it feels, `meets` says that its own physics already strikes people, animals and walls, and `blows` that it deals every blow by itself.
 - The owner keeps the body, its fall, its contacts and what is saved. The beam only pushes. Never move or save a thing anywhere else.
-- Now: logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
+- Lifting changes no save format. A rooted tree is felled at its foot and its stump cleared, by the edits an axe makes, before it leaves the ground (`uproot` in camp.js). People and animals are off their feet, hang limp, get up 2 seconds after they land, and a fall of about 7 metres hurts them (`loose` in trail.js; pets are spared). A Titan is one rigid body while it is up, and walks back to its way from where it came down; Umbra and the worm drift back to their own path (`lift` and `drift` in giants.js).
+- Not yet: buildings, street things, bushes, fish, animals in the zoo, characters of a running game and the city's dragon.
+- Now: people and animals (trail.js), Titans (giants.js), rooted trees, logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
 - Test: `node source/test-lodestone.mjs`.
 
 ## What things are and what they are made of

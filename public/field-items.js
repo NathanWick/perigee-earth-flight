@@ -311,7 +311,7 @@ globalThis.fieldItems=(()=>{
    if(task){task=null;notify('Work stopped')}
    close()
   }else if(picker){
-   if(k==='KeyE')take()
+   if(k==='KeyY')take()
    if(k==='ArrowUp'||k==='ArrowDown')cycle(k==='ArrowUp'?-1:1)
    if(k==='ArrowLeft'||k==='ArrowRight')select(picker.index+(k==='ArrowRight'?1:-1))
    if(k==='Enter'||k==='KeyX'||k==='Space')choose()
@@ -335,7 +335,7 @@ globalThis.fieldItems=(()=>{
   bar.querySelector('strong').textContent=name(o)
   bar.querySelector('footer').textContent=typeof pad!=='undefined'&&pad.using?
    pad.legend((switchable?'↑↓ Item · ':'')+'← → Action · A Use · '+(bench(o)?'Y Pick up · ':'')+'B Back'):
-   (switchable?'↑↓ Item · ':'')+'← → Action · Enter Use · '+(bench(o)?'E Pick up · ':'')+'Esc Back'
+   (switchable?'↑↓ Item · ':'')+'← → Action · Enter Use · '+(bench(o)?'Y Pick up · ':'')+'Esc Back'
   const list=bar.querySelector('div')
   list.replaceChildren(...options.map((opt,i)=>{
    const b=document.createElement('button')
