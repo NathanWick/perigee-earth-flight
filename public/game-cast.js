@@ -1081,7 +1081,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function footing(a,x,y,z,ground){
   deck=null
   for(const c of carriers)if(c!==a&&c.body&&afloat.near(c,x,y,0)&&!frames.on(c,a)){
-   const at=frames.local(c,[x,y,z]),top=aboveDeck(c,at)?decks.floor(c.def,...at):null
+   const at=frames.local(c,[x,y,z]),top=!aboveDeck(c,at)?null:c.top?(q=>q<=at[2]+.55?q:null)(c.top(at[0],at[1])):decks.floor(c.def,...at)
    if(top!==null){const h=frames.world(c,[at[0],at[1],top])[2];if(h>ground){ground=h;deck=c}}
   }
   return ground
@@ -1103,7 +1103,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // After it has moved: does it lie on a floor of something, and stay inside?
  function settleOn(a,low){
   if(!deck){if(a.rest)frames.free(a);return}
-  if(a.rest?.of===deck&&!a.def.ghost){
+  if(a.rest?.of===deck&&!a.def.ghost&&!deck.top){
    const at=frames.local(deck,a.p),[f,r]=decks.clear(deck.def,at[0],at[1],at[2]-low,Math.min(.5,a.r),Math.max(.8,2*a.r))
    if(f!==at[0]||r!==at[1]){a.p=frames.world(deck,[f,r,at[2]]);a.v[0]*=.3;a.v[1]*=.3}
   }
@@ -1437,6 +1437,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
   for(const a of carriers)if(!sails(a))stand(a)
+  if(world.carriers)carriers.push(...world.carriers())
   heats()
   for(const a of actors){
    if(a.gone)continue
@@ -1483,6 +1484,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Whoever stands on a ship sees every jerk of it, so ships are shown where
   // they are at this very moment.
   const part=lag/STEP
+  world.carriers?.()
   for(const a of actors)if(!a.gone&&!a.holder&&!a.rest){
    a.shown=a.body?afloat.ahead(a,lag):glide(a,part)
    if(a.body&&a.def.aboard)settled(a,part)

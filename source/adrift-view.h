@@ -47,7 +47,7 @@ void draw(bool flying){
 void refresh(int id,V shift){
  const auto &b=lots[id];
  ++revision;bedCache::brush(fl((b.west+b.east)*.5f+shift.x),fl((b.south+b.north)*.5f+shift.y),int(mx(b.east-b.west,b.north-b.south)*.5f)+3);
- ++grove::woodStamp;stored=false;moved=true;++serial;++regions::happened;
+ ++grove::woodStamp;stored=false;places.change();++regions::happened;
 }
 // Off the ground. Answers 0 for what isn't a building or has no place of its own.
 API(houseLift) int houseLift(int id){

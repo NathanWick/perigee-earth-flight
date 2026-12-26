@@ -2428,8 +2428,8 @@ const giants=(()=>{
  function seats(h){
   const o=actors.get(h.id);if(!o?.hp||!o.eye||!near.includes(o)&&!o.hidden)return []
   if(o.mover)return o.mover.seat?[o.mover.seat(o,G)]:[]
-  const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),b=62*o.k
-  return [{name:'Crown',yaw:Math.PI/2-o.yaw,at:[mix(o.face[0],o.eye[0],.7)-b*cs,mix(o.face[1],o.eye[1],.7)-b*sn,mix(o.face[2],o.eye[2],.7)]}]
+  const cs=Math.cos(o.yaw),sn=Math.sin(o.yaw),head={p:o.face.map((n,i)=>mix(n,o.eye[i],.7)),axes:[[cs,sn,0],[sn,-cs,0],[0,0,1]]}
+  return [{name:'Crown',yaw:frames.course(head),at:frames.world(head,[-62*o.k,0,0])}]
  }
  function reins(h){
   const o=actors.get(h.id);if(!o)return null
