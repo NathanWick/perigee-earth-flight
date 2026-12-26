@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="./god.css?v=411"><link rel="stylesheet" href="./creature-speeds.css?v=417">
 <link rel="stylesheet" href="./field-guide.css?v=415">
 <link rel="stylesheet" href="./gear.css?v=171">
+<link rel="stylesheet" href="./toon-maker.css">
 <link rel="stylesheet" href="./kits.css?v=283">
 <link rel="stylesheet" href="./water-gauge.css?v=171">
 <link rel="stylesheet" href="./cinema.css?v=450">
@@ -637,10 +638,24 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
-  <article data-release="476">
+  <article data-release="478">
    <h3>First steps on the Moon</h3>
    <p>A new simulation of a real event: Apollo 11. Stand at the window while the Eagle comes down over the craters with Aldrin calling out the height, or be Neil Armstrong and put up the camera, the flag, the moonquake detector and the laser mirror, fill the rock box and take off again. Or watch all of it with a free camera. The times, the heights and the words on the radio are real. Open it at nomanscraft.com/simulations.</p>
    <p>Games can now send aircraft, ships and landers along a course with the sound of their engines, begin on the Moon, dress people in space suits and keep a place open. On the Moon the Sun now stands as high as it does on the real one that day, and tall gray hills no longer rise behind the horizon.</p>
+  </article>
+  <article data-release="477">
+   <h3>Create your own toon</h3>
+   <p>Open Character and pick Create a toon. Choose a face, haircut, hat, beard, body, skin, clothes and any color you like, and watch your toon change as you go. Turn it with the mouse, a finger or the right stick. Surprise me rolls a new one.</p>
+   <p>Give it a name and keep up to twelve. You can also be a troll. Friends in a shared world see your toon too. Toons stay on this computer.</p>
+   <p>The portraits of people under Character now have their eyes open.</p>
+   <h3>Floods stay when you sail away</h3>
+   <p>A flood or tsunami no longer disappears when another wave begins somewhere else, as it did when the ark reached the sea. Several waves now run at once, each to its own end. Digging or undoing something during a flood doesn't end it either, and when it is over you see the water go down.</p>
+   <p>On a computer that runs the game slowly, moving water far away now shows too. Before, a flooded valley could look dry from a distance.</p>
+  </article>
+  <article data-release="476">
+   <h3>Giant redwoods</h3>
+   <p>California has giant redwoods now, along the coast and in the Sierra Nevada. They stand 48 to 86 m tall on trunks 4 to 8 m thick, with folded red bark and burnt hollows at the foot. You can fell, lift and burn them like any other tree, though an axe needs about twenty blows. Your ship can take you there: choose Giant redwoods, California. In the World builder, the Redwood world is covered with them.</p>
+   <p>A saved world file with a felled tree in it opens again.</p>
   </article>
   <article data-release="475">
    <h3>Build your own planet</h3>
@@ -3518,9 +3533,11 @@
 </div>
 <div id="pilotPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
+ <h3 class="lookTitle">Your toons</h3>
+ <div id="toonGrid"></div>
  <fieldset id="skinTones"><legend>Skin <span id="skinName"></span></legend></fieldset>
  <div id="pilotGrid"></div>
- <h3 id="lookTitle">Look like someone you can meet</h3>
+ <h3 class="lookTitle">Look like someone you can meet</h3>
  <div id="lookGrid"></div>
 </div>
 <div id="kitsPage" class="menuPage" hidden>
@@ -3804,7 +3821,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./camp.js?v=464"></script>
 <script src="./controller.js?v=460"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=465"></script><script src="./characters.js?v=438"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=463"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=457"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=456"></script><script src="./phone-screen.js?v=456"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=463"></script><script src="./workbench.js?v=467"></script><script src="./play.js?v=460"></script><script src="./flood.js?v=456"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=435"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=465"></script><script src="./characters.js?v=438"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=463"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=457"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=456"></script><script src="./phone-screen.js?v=456"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=463"></script><script src="./workbench.js?v=467"></script><script src="./toon-maker.js"></script><script src="./play.js?v=460"></script><script src="./flood.js?v=456"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=435"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=456"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=472"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=472"></script><script src="./parkour.js?v=433"></script><script src="./journeys.js?v=351"></script>

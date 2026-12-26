@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## Create your own toon
+
+- Character › Create a toon (`public/toon-maker.js`, `toon-maker.css`): body, face, hair, hat, clothes and extras with a live picture. A toon is an ordinary `look` of `public/characters.js`. Read "Make a toon" in `docs/characters.md`.
+- Toons stay on the device (`perigee.toons`), Nathan's choice. Saves and accounts don't hold them. Friends in a room get the 29 numbers of the look with the live position, not the name.
+- Test: `node source/test-toon-play.mjs [url] [picture folder]` against a local game, with mouse, a simulated controller and touch. Not tried: a real controller or phone.
+
 ## The live page is packed
 
 - Since build 473 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
@@ -86,7 +92,9 @@
 - `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
 - `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
 - On the open sea a push alone leaves a ripple. A tsunami without `life` therefore passes `heaves`, the sixth argument of `startSurge`: the water wells up and runs out as a ring. A meteor's push, rivers, land and fed waves don't use it. `breaking` in earth.cpp gives any wave at sea its light and white water, for the far ground and, through `ink`, for the near water.
-- A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it takes over. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
+- A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it gets a grid of its own (`waves` in surge.h, six at once, about 0.15 ms a frame each), and where grids overlap they add up. A seventh takes the place of the calmest. Never let one wave end another: until build 473 there was one grid, and the first wave at sea wiped out the flood behind the player.
+- An edit to the ground re-surveys only the columns it touches (`follow`, `settle`), and undo keeps the waves (`kept`). When a wave is over its water sinks at 0.3 m/s at most (`sinking`), so a deep flood takes some ten seconds to go.
+- Moving water far away is redrawn from slices of survey (`waterSlice` in water-pass.h). Two of three slices go to the ground near the eye and every third to the farther bands, and `surveyWater` in alpine.js gives slow frames more time. When the near ground always went first, a flood never showed from a distance below about 25 frames a second. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
 - Test: `node source/test-forces.mjs`.
 
 ## Looking around the Earth outside the game
@@ -1073,6 +1081,9 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 - With WebGL2, `public/trees.js` draws every standing tree. It grows three mature shapes and a sapling for each of the 16 kinds from one table (`kinds`), at three levels of detail, and photographs each from 8 sides and 3 heights for the distance. Without WebGL2, or on a card with fewer than 20 texture units, `treeline.attach` returns null and the engine draws its older trees, so keep both.
 - `source/stand.h` says which trees stand in a square of the map. `standFill` depends on the world and the date alone, never on the camera, so squares stay on the card until `standStamp` changes. A tree's place, number, size and age are the engine's own (`woodland::at`, `forestCell`, `succession`): nothing about trees is saved anew.
 - A tree lives its `ages::Tree` years and then stands dead for `succession::standing` years: one in five its full time, by the height it grew to (8 to 200 years), the others two to five. `deadFor` gives the years since, `deadwood` the colour, brown at first and silver later. Dead trees keep their height but for a fifth. Bushes end as bare sticks (`shrubDead`). About 7 of 100 trees and 10 of 100 bushes are dead at any time.
+- Giant redwoods (`source/sequoia.h`) stand on a lattice of 23 m, only where `sequoia::country` is above 0: the Californian coast from Big Sur to the Oregon line and the groves of the Sierra. That one function decides where they grow. They are 48 to 86 m tall in whole metres and 4 to 8 m thick at the foot, and `woodland::every` hands them out with all other trees, so fire, axes, beams and animals need no case of their own. Ordinary trees make room (`crowds`). They don't die of age. `grove::giant(h)`, `giant(h)` in camp.js, means taller than 21 m.
+- Giants are drawn as shape `REDWOOD` (32) in their own squares of 640 m (layer 7, `Giants`), out to 5.2 km. A touched one is drawn by the engine with the same folds and hollow: `Folds` in woodcut.h and `folds`, `lobe`, `hollow` in trees.js are one set of numbers.
+- A felled tree keeps its height in 11 bits of its record. Codes 22 to 99 are a giant's height in metres, all others hundredths of a metre (`heightCode` in camp.js). Lying giants rest where their weight is lowest (`trunkPose`). Test: source/test-redwoods.mjs.
 - Crowns hold a steady lean downwind that grows with the wind (`sail` in trees.js), so the wind can be read from trees 50 to 200 m away.
 - The info of a tree or bush (I key) reads `standTree` and `standBush`, which describe the very site that is drawn; `things.growing` puts it into words. Never work out alive or dead a second way. Test: source/test-plant-state.mjs.
 - The look follows from the date. `succession::leafing` and `foliage` give leaves and colour, `winterCover` the snow, `treeScale` the age. Never play days forward to find a look.

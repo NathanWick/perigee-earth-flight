@@ -2,6 +2,7 @@
 // The procedural site and its mature size never change. An event on the
 // ground restarts succession there (history.h), while felled/cleared sites
 // stay in the build journal.
+namespace sequoia {bool owns(U id,float x,float y);}
 namespace succession {
 using ages::year;
 using ages::phase;
@@ -26,15 +27,26 @@ float age(U k,float x,float y){
  if(f.withered>=0)return ageOn(k,regions::day-f.withered,f.aged,f.before);
  return ageOn(k,regions::day,f.any,f.from);
 }
+// Giant redwoods outlive every date the game can show: they were centuries old
+// when the world began, and none dies of age.
+float ancient(U k){return 600+1700*rand1(k+601);}
+// Grown from a seed, one is as tall as a house in ten years, has half its
+// height at 60 and all of it after four centuries.
+float giantScale(float years){return mn(1,.04f+1.14f*years/(years+75));}
+float giantAge(U k,float x,float y){
+ const auto f=history::tree(x,y,k);
+ return f.any&&f.withered<0?mx(0,regions::day-f.from)/year:ancient(k)+regions::day/year;
+}
 bool snag(U k,float x,float y){
- return age(k,x,y)>lifetime(k);
+ return !sequoia::owns(k,x,y)&& age(k,x,y)>lifetime(k);
 }
 // The years it lived. Deadwood grows no older.
-API(treeAge) float lived(U k,float x,float y){return mn(age(k,x,y),lifetime(k));}
+API(treeAge) float lived(U k,float x,float y){return sequoia::owns(k,x,y)?giantAge(k,x,y):mn(age(k,x,y),lifetime(k));}
 // Years since it died, however that was, or -1 while it lives.
 API(treeDead) float deadFor(U k,float x,float y){
  const auto f=history::tree(x,y,k);
  if(f.dead)return f.died/year;
+ if(sequoia::owns(k,x,y))return -1;
  const float a=age(k,x,y)-lifetime(k);
  return a>0?a:-1;
 }
@@ -48,10 +60,12 @@ float scaleAt(U k,float a){
 API(treeGrowth) float treeScale(U k,float x,float y){
  // Burnt trees keep their size for as long as they stand.
  if(history::charred(x,y))return 1;
+ if(sequoia::owns(k,x,y))return giantScale(giantAge(k,x,y));
  return scaleAt(k,age(k,x,y));
 }
 // The size of the tree that lies here, on the day it came down.
-float fallenScale(U k,const history::Fate &f){
+float fallenScale(U k,const history::Fate &f,float x,float y){
+ if(sequoia::owns(k,x,y))return f.aged?giantScale(mx(0,regions::day-f.laid-f.before)/year):1;
  return f.stock?1:scaleAt(k,ageOn(k,regions::day-f.laid,f.aged,f.before));
 }
 float plantAge(U k,float x,float y,int layer){
@@ -100,7 +114,7 @@ float leafing(int kind,U k,float x,float y,float z){
 V foliage(V leaf,U k,float x,float y,float z,Layer layer,int kind=0){
  if(!climate::enabled)return leaf;
  auto sky=response(x,y,z);
- float a=layer==Tree?age(k,x,y)/lifetime(k):plantAge(k,x,y,layer);
+ float a=layer==Tree?sequoia::owns(k,x,y)?.5f:age(k,x,y)/lifetime(k):plantAge(k,x,y,layer);
  float old=sm(layer==Grass?.63f:.81f,1,a);
  float young=1-sm(0,layer==Tree?.19f:.36f,a);
  float early=(rand1(k+847)-.5f)*1.65f+.6f*old-.45f*young;

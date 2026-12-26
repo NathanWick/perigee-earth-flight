@@ -13,6 +13,7 @@ float warmth=0;                // degrees Celsius above the Earth
 float amount=1;                // of trees. 1 is what the climate gives, 2 is packed
 bool everywhere=false;         // trees grow in any climate
 int kind=-1;                   // the one kind of tree, in the order of public/trees.js
+constexpr int Redwoods=16;        // the giants of sequoia.h, all over the land
 B deep[360*720];               // sea floor, as in ocean-grid.inc
 // Degrees of latitude that the polar caps withdraw for the warmth.
 float caps(){return 1.4f*warmth;}

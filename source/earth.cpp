@@ -437,6 +437,7 @@ float basinDepth(float x,float y,float edge,bool sea){
  return depth;
 }
 API(waterDepth) float waterDepth(float x,float y);
+API(terrainLevel) float freeSurface(float x,float y);
 #include "orifice.h"
 namespace ground{float drink(double,double);float damp(double,double);} // ground.h
 namespace hollows{void boulder(V,V,V,U,int);} // underground.h
@@ -480,40 +481,52 @@ API(pile) int pile(int x,int y,int top){
 API(startSurge) int startSurge(int x,int y,int strength,int rate,int far,int heaves){
  using namespace runoff::surge;
  if(strength<1||strength>5||rate<1||rate>4)return 0;
+ follow();
  const bool open=heaves&&land(x,y)<.12f,wells=open||waterDepth(x,y)<.3f;
  const float wide=mx(2+strength,mn(900,far)/float(half));
- const bool joins=active&&last==revision&&sprung<springs&&rate==scale&&wide<=spacing+.01f&&mx(ab(x-cx),ab(y-cy))<spacing*(half-mound);
+ Wave *into=nullptr;
+ for(auto &w:waves)if(!into&&w.on&&w.sprung<springs&&rate==w.scale&&wide<=w.spacing+.01f&&mx(ab(x-w.cx),ab(y-w.cy))<w.spacing*(half-w.mound))into=&w;
+ const bool joins=into;
  if(!joins){
-  if(active)stop();
-  cx=x;cy=y;scale=rate;spacing=wide;age=remaining=hold=rest=0;sprung=0;
+  for(auto &w:waves)if(!w.on){into=&w;break;}
+  // Every grid is taken: the calmest water makes room.
+  if(!into){into=waves;for(auto &w:waves)if(w.high<into->high)into=&w;into->stop();}
+  auto &w=*into;
+  w.cx=x;w.cy=y;w.scale=rate;w.spacing=wide;w.age=w.remaining=w.hold=w.rest=w.high=0;w.sprung=0;
   // The front keeps its size on wider columns.
-  mound=mx(3,11*(2+strength)/spacing);
-  drag=(open?.05f:.21f)*sq((2+strength)/spacing);
+  w.mound=mx(3,11*(2+strength)/wide);
+  w.drag=(open?.05f:.21f)*sq((2+strength)/wide);
  }
- const float a=(x-cx)/spacing+half,b=(y-cy)/spacing+half;
- spring[sprung++]={a,b,age,wells?(open?1.5f:1.f)*(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
- rest=mx(rest,age);
- const float core=6*(2+strength)/spacing,inner=core/6;
+ auto &w=*into;
+ const float a=(x-w.cx)/w.spacing+half,b=(y-w.cy)/w.spacing+half;
+ w.spring[w.sprung++]={a,b,w.age,wells?(open?1.5f:1.f)*(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
+ w.rest=mx(w.rest,w.age);
+ const float core=6*(2+strength)/w.spacing,inner=core/6;
+ // Other waves are no part of the level of rest.
+ still=true;
  for(int j=0;j<n;j++){
   const float dx=j%side-a,dy=j/side-b;
-  auto &c=grid[j];
+  auto &c=w.grid[j];
   if(!joins){
-   const float u=cx+(j%side-half)*spacing,v=cy+(j/side-half)*spacing;
+   const float u=w.cx+(j%side-half)*w.spacing,v=w.cy+(j/side-half)*w.spacing;
    c={freeSurface(u,v),waterDepth(u,v),0,0,0,0};
   }
   const float d=root(sq(dx)+sq(dy)),k=wells||d>=core?0:sm(core,inner,d)*(1.1f+.42f*strength)*root(mn(c.depth,20))*mn(c.depth,18)/mx(d,inner);
   c.u+=k*(dx+.5f);c.v+=k*(dy+.5f);
  }
- last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
+ still=false;
+ if(!joins){w.on=true;++active;}
+ latest=into;last=revision;world=planet::id;w.stamp=++runoff::epoch;++runoff::layout;
  return joins?2:1;
 }
 // More water keeps coming behind the wave that has just begun, for so long.
 API(feedSurge) int feedSurge(int seconds){
  using namespace runoff::surge;
- if(!active||!sprung||seconds<1||seconds>600)return 0;
- auto &w=spring[sprung-1];
- if(age>w.born)return 0;
- w.hold=age+seconds;hold=mx(hold,w.hold);rest=mx(rest,hold);
+ if(!latest||!latest->on||!latest->sprung||seconds<1||seconds>600)return 0;
+ auto &w=*latest;
+ auto &q=w.spring[w.sprung-1];
+ if(w.age>q.born)return 0;
+ q.hold=w.age+seconds;w.hold=mx(w.hold,q.hold);w.rest=mx(w.rest,w.hold);
  return 1;
 }
 // The heat of an explosion on the water around it. Everything within `full`
@@ -1302,7 +1315,7 @@ float chartWater(float x,float y,runoff::Sample flow){
 V breaking(float x,float y,V water){
  namespace wave=runoff::surge;
  if(runoff::busy||!wave::near(x,y))return water;
- const float reach=wave::spacing,high=wave::displacement(x,y);
+ const float reach=wave::columns(x,y),high=wave::displacement(x,y);
  auto at=[&](float u,float v){return wave::near(u,v)?wave::displacement(u,v):0;};
  const float east=(at(x+reach,y)-at(x-reach,y))/(2*reach),north=(at(x,y+reach)-at(x,y-reach))/(2*reach),steep=root(sq(east)+sq(north));
  if(steep<.002f&&ab(high)<.02f)return water;
@@ -2386,7 +2399,9 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
  if(kind){grove::shaped=twin;canopy(kind,x,y,z,ht,d,id,stump,transition,look,turn);return;}
  // A low-poly crown occupies the same location all the way into the haze.
  // The inner branch tiers overlap it as they unfold with proximity.
- float lod=d/detailScale,alt=h/detailScale;
+ // A giant shows from as much farther away as it is larger.
+ const float large=mx(1,ht/18);
+ float lod=d/detailScale/large,alt=h/detailScale/large;
  float outer=treeCover(d);
  // Let the same silhouette take over before branchlets become subpixel.
  float from=quick?76:compact?142:225,to=quick?155:compact?260:423;
@@ -2458,7 +2473,7 @@ void pineModel(float x,float y,float ht,U id,float ground=-1e8f,bool stump=false
   float ratio=tier/7.f;
   float growth=tier%2==1?canopy:tier==0||tier==4?sm(345,196,lod):1;
   if(growth<.002f)continue;
-  float bottom=(.19f+.42f*(1-variation::depth(look))*(1-ratio)+.678f*ratio+.027f*rand1(look+33+tier))*ht;
+  float bottom=(grove::giant(ht)?.42f+.52f*ratio:.19f+.42f*(1-variation::depth(look))*(1-ratio)+.678f*ratio+.027f*rand1(look+33+tier))*ht;
   float span=ht*variation::spread(look)*(.199f-.158f*ratio)*(.91f+.22f*rand1(look+tier))*growth*far;
   V peak={u,v,z+bottom+ht*mn(1-bottom/ht,.285f-ratio*.102f)};
   int sides=(quick&&lod>75)||(compact&&lod>112)?5:5+int((look+tier)%3);
@@ -2600,12 +2615,14 @@ Cell &forestCell(int i,int j){
  // Offset signed Earth coordinates before taking the non-power-of-two modulus.
  return cells[U(i+12800000)%forestWidth+forestWidth*(U(j+12800000)%forestWidth)];
 }
+namespace sequoia {bool crowds(float x,float y);}
 bool naturalFirAt(int i,int j,Fir &p){
  if(planet::barren())return false;
  Cell &entry=forestCell(i,j);
  if(!entry.state||entry.i!=i||entry.j!=j||entry.streams!=district::ready+2*raceway::enabled+4*watershed::mark()){
   entry.streams=district::ready+2*raceway::enabled+4*watershed::mark();
   entry.i=i;entry.j=j;entry.rev=0;entry.state=placeFir(i,j,entry.tree)?2:1;
+  if(entry.state==2&&sequoia::crowds(entry.tree.x,entry.tree.y))entry.state=1;
   if(entry.state==2&&district::ready){
    float x=entry.tree.x,y=entry.tree.y;auto line=district::at(x,y);
    if(line.road<1||line.water<0||district::weight(x,y)>.55f&&rand1(seed(i,j))>.036f)entry.state=1;
@@ -2657,8 +2674,8 @@ void pressedPine(float x,float y,float ht,U id,float ground){
  const auto f=history::tree(x,y,id);
  if(f.laid<0)return;
  // Street trees are tended and come without a sapling's size.
- ht*=succession::fallenScale(id,f)/succession::treeScale(id,x,y);
- ht=mn(ht,21);
+ ht*=succession::fallenScale(id,f,x,y)/succession::treeScale(id,x,y);
+ if(!sequoia::owns(id,x,y))ht=mn(ht,21);
  const auto [z,slope]=restOf(x,y,f.dx,f.dy,ht);const float l=1/root(1+slope*slope);
  // Upright until the front of the blast gets here, then over it goes.
  const float t=f.laid<1?weather::struck(x,y):9,down=t<=0?0:mn(1,t*t*.35f);
@@ -2735,6 +2752,7 @@ void forestScene(int allowance=groveBudget){
  if(stand::live&&gpu&&!shadowPass){stand::near();return;}
  if(!regions::cleared(X,Y,1205))woodland::draw(allowance);
  planted([](Fir p,U id,int row){if(grovePart::owns(4*row,0))pine(p.x,p.y,p.h,id);return false;});
+ if(grovePart::owns(0,1))sequoia::visit(X,Y,mn(1500,treeReach()),[](Fir p,U id){pine(p.x,p.y,p.h,id);return false;});
  float reach=treeReach()+15;
  if(regions::cleared(X,Y,reach+16))return;
  int cx=fl(X/19),cy=fl(Y/19);

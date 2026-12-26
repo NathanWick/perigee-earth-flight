@@ -1,12 +1,15 @@
 // Local damage is independent of the short shake animation. Finished trees
 // use the existing shared felling journal. No geometry is stored per frame.
+float angleOf(float y,float x);
 namespace stand {
 void grain(int start,int kind);void wrap(int start,U bark,int column,int sides,float length,bool far);
 // A tree's own turn, kept through every change of detail and every cut.
 float turn(U id){return rand1(id+10)*TAU;}
 // Shape numbers shared with public/trees.js. A trunk is one straight cone.
 struct Trunk {float lean,top,low,high;};
-Trunk trunk(int kind){
+// A giant is thick for most of its height and ends in a blunt, weathered top.
+Trunk trunk(int kind,float ht=0){
+ if(ht>21)return {0,.93f,.0223f,.0062f};
  if(!kind||kind==8||kind==15)return {0,1,.0223f,.0012f};
  if(kind==1)return {0,.52f,.031f,.021f};
  if(kind==2||kind==7||kind==9)return {.16f,.93f,.024f,.014f};
@@ -18,8 +21,11 @@ constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
 // home grove and nest saplings compatible with old builds.
 bool redwood(float ht){return ab(ht-20.46f)<.005f;}
+// The giants of source/sequoia.h, 48 to 86 m tall once they are grown.
+bool giant(float ht){return ht>21;}
 float girth(float x,float y,float ht){
  if(redwood(ht))return 1.78f;
+ if(giant(ht))return mix(1.3f,1.72f+.62f*rand1(seed(fl(x),fl(y))+03571),sm(21,45,ht));
  if(ht<4||x*x+y*y<10000)return 1;
  float t=rand1(seed(fl(x),fl(y))+03571);
  return .94f+.69f*t*t;
@@ -93,7 +99,9 @@ API(notch) float notch(float x,float y,float dir,float strength){
 // The two slopes are linear, so only tips, edges and crossings matter.
 
 struct Section {
- float height[4*rings+6],depth[4*rings+6];int count;
+ // Besides the marks there is room for the ends, a collar and the folds.
+ static constexpr int most=4*rings+16;
+ float height[most],depth[most];int count;
  void split(float z){
   if(z<=height[0]||z>=height[count-1])return;
   int k=1;while(height[k]<z)k++;
@@ -107,13 +115,15 @@ struct Section {
   height[count]=z;depth[count++]=d;
  }
 };
-void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
+// `j` may lie between two columns of the marks: thick trunks have finer sides.
+void profile(Section &s,Notch *m,float j,float lo,float hi,float width){
+ const int one=int(j)%sides,two=(one+1)%sides;const float part=j-fl(j);
  int n=m?m->n:0;
  float a[rings+2],b[rings+2];
  a[0]=lo;b[0]=0;
  for(int i=0;i<n;i++){
   const auto &w=m->marks[i];
-  a[i+1]=w.height;b[i+1]=w.depth[j];
+  a[i+1]=w.height;b[i+1]=mix(w.depth[one],w.depth[two],part);
  }
  a[n+1]=hi;b[n+1]=0;
  // Extend the deeper flank of each V across shallower nearby hits.
@@ -147,9 +157,31 @@ void profile(Section &s,Notch *m,int j,float lo,float hi,float width){
 int barkKind=-1;
 // Bearing of one root flare. The other four are spaced evenly.
 float roots=-.14f;
+// Half the height of a V cut that goes all the way in. A giant would need a
+// wedge as tall as a door, so its cuts are flatter for their depth.
+float wedge(float r){return r>1?.42f+.07f*r:mn(.36f,.083f+.88f*r);}
+// The folds and the burnt hollow at the foot of a giant, the same numbers as
+// `folds`, `lobe` and `hollow` in public/trees.js. `pick` is the shape it grew.
+struct Folds {
+ float ht=0;int pick=0;
+ float lobe(float a)const{constexpr float n[]={8,9,7};return sq(.5f+.5f*cos1(n[pick]*a+.9f*sin1(2*a+1)));}
+ float hollow(float a,float z)const{
+  constexpr float tops[]={.012f,.07f,.03f};
+  const float top=tops[pick],t=sat(1-z/top),open=::root(t);
+  if(z>=top)return 0;
+  const float near=ab(angleOf(sin1(a-1.3f),cos1(a-1.3f)));
+  return (1-sm(.22f*open,.62f*open+.05f,near))*sm(0,.3f,t);
+ }
+ float wide(float a,float z)const{
+  const float k=sat(1-z/.055f),up=sat(1-z/.45f);
+  return (1+k*k*(.13f+.40f*lobe(a))+up*.07f*(lobe(a)-.4f)+.02f*sin1(3*a+z*40))*(1-.42f*hollow(a,z));
+ }
+ float shade(float a,float z)const{return mix(.62f,1,sm(-.02f,.06f,z))*mix(1,.12f,hollow(a,z))*mix(1,.72f+.4f*lobe(a),sat(1-z/.5f));}
+};
+Folds folds;
 void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stump=false){
  float x=base.x+modelTile.x,y=base.y+modelTile.y;
- auto cut=!walkTrees::baking&&marked&&d<90?findMark(fl(x),fl(y),false):nullptr;
+ auto cut=!walkTrees::baking&&marked&&d<(folds.ht?1600:90)?findMark(fl(x),fl(y),false):nullptr;
  if(!stump&&!severed&&(!cut||!cut->n)){
   // Retain the round silhouette through the branch and crown transitions.
   float lod=d/treeScale();
@@ -161,7 +193,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  }
  if(stump){
   auto &root=cell(fl(x),fl(y));
-  root.cx=x;root.cy=y;root.radius=r0;
+  root.cx=x;root.cy=y;root.radius=r0;broadest=mx(broadest,r0);
  }
  bool chipped=stump&&cell(fl(x),fl(y)).chipped;
  float kerf=mn(top.z-z-.001f,atHeight(x,y)*(chipped?.51f:1.f));
@@ -172,19 +204,24 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  if(bend)pivot=center;
  // Root flares are part of the same bark mesh as the V cut. Separate
  // cylinders used to protrude through low wounds and leave open ends.
- const bool foot=!severed&&(stump||cut)&&d<90;
+ const bool foot=!severed&&(stump||cut)&&d<90&&!folds.ht;
+ const int around=!folds.ht?sides:d<60?72:d<250?36:18;
  const float collar=mn(r0*1.48f,mx(.035f,hi*.63f));
  V lastFoot={},bottom={base.x,base.y,base.z-.12f};
  // Each angular column is evaluated just once. Stitch neighbouring
  // profiles in height order, including asymmetric strikes around a trunk.
- Section columns[2];V verts[2][4*rings+6],lastRim={};
- for(int i=0;i<=sides;i++){
-  int j=i%sides;
-  float yaw=j*TAU/sides;
+ Section columns[2];V verts[2][Section::most],lastRim={};
+ for(int i=0;i<=around;i++){
+  int j=i%around;
+  float yaw=j*TAU/around;
   V normal={cos1(yaw),sin1(yaw),0};
   auto &s=columns[i&1],&prev=columns[(i+1)&1];
   V *p=verts[i&1],*q=verts[(i+1)&1];
-  profile(s,cut,j,lo,hi,mn(.36f,.083f+.88f*r0));
+  profile(s,cut,j*float(sides)/around,lo,hi,wedge(r0));
+  if(folds.ht){
+   constexpr float bends[]={0,.012f,.025f,.04f,.055f,.1f,.2f,.32f,.45f};
+   for(float t:bends)s.split(t*folds.ht);
+  }
   float flare=0;
   if(foot){
    s.split(0);s.split(.42f*collar);s.split(collar);
@@ -194,6 +231,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   for(int k=0;k<s.count;k++){
    float f=along(s.height[k]);
    float r=mix(r0,r1,f)*(1-s.depth[k]);
+   if(folds.ht)r*=folds.wide(yaw-roots,s.height[k]/folds.ht);
    if(foot)r*=1+flare*sq(sat(1-s.height[k]/collar))*(1-s.depth[k]);
    p[k]=mix(base,top,f)+normal*r;
   }
@@ -226,9 +264,12 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
      float level=(prev.height[a]+s.height[b]+(left?prev.height[a+1]:s.height[b+1]))/3;
      shade=shade*((.86f+.21f*rand1(j+47))*(.69f+.31f*sm(-.08f,collar,level)));
     }
+    if(folds.ht)shade=shade*folds.shade(yaw-roots,mx(0,(prev.height[a]+s.height[b])*.5f/folds.ht));
     if(ab(delta)>.0001f){
      float bite=mx(mx(prev.depth[a],s.depth[b]),left?prev.depth[a+1]:s.depth[b+1]);
      shade=mix(rgb(delta>0?0xfbc377:0xe69d60),rgb(0x97451f),bite*.78f)*(.94f+.12f*rand1(j+32));
+     // The heart of a redwood is red, with a pale rim under the bark.
+     if(folds.ht)shade=mix(shade,rgb(delta>0?0xc9714a:0xb05c3c),sm(.02f,.12f,bite))*(.93f+.14f*rand1(j*7+a+b));
     }
     const int start=count;
     surface(q[a],p[b],left?q[a+1]:p[b+1],shade);
@@ -239,7 +280,19 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   if(!stump&&!severed)continue;
   V edge=p[stump?s.count-1:0];
   if(i){
-   if(severed)surface(center,edge,lastRim,rgb(0xe7a457));
+   if(folds.ht){
+    // Many rings, pale only at the rim. Both ends show them.
+    constexpr int count=16;
+    V a=lastRim,b=edge;
+    for(int l=1;l<=count;l++){
+     const float w=1-(l-.45f*rand1(l+90))/count;
+     V u=l<count?mix(center,lastRim,w):center,v=l<count?mix(center,edge,w):center;
+     V tone=l<2?rgb(0xe9b57c):mix(rgb(l&1?0xbb6640:0xcf7d52),rgb(0x9c4d31),.6f*float(l)/count);
+     if(severed){surface(u,b,a,tone);if(l<count)surface(u,v,b,tone);}
+     else{surface(a,b,u,tone);if(l<count)surface(u,b,v,tone);}
+     a=u;b=v;
+    }
+   }else if(severed)surface(center,edge,lastRim,rgb(0xe7a457));
    else{
     constexpr float widths[]={1,.9f,.71f,.65f,.43f,.37f,.12f};
     constexpr U grain[]={0xe39953,0xffd58a,0xc98946,0xf7bd70,0xcf8544,0xffcf83};
