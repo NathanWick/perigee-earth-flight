@@ -46,10 +46,12 @@ globalThis.lodestone=(()=>{
   target=null;pulse={at:s.time,out:false}
   if(typeof trailSound==='function')trailSound('latch',.55)
   globalThis.instruments?.buzz('pump')
-  say('Holding '+label(o))
+  // A phone has no room for the line of controls, so it is told here.
+  say('Holding '+label(o)+(touching()?' · Tap the view to hurl':''))
   globalThis.lessons?.mark('beamhold')
   return true
  }
+ const touching=()=>!(typeof pad!=='undefined'&&pad.using)&&typeof mobileDisplay!=='undefined'&&!!mobileDisplay
  const own=()=>[s.east||0,s.north||0,(s.jump||0)>.02?s.jv||0:0]
  function letGo(why='Let go'){
   if(!held)return false
@@ -83,7 +85,24 @@ globalThis.lodestone=(()=>{
   globalThis.lessons?.mark('hurl')
   return true
  }
- const trigger=()=>out()?held?s.time-held.since<.18||hurl():grab():false
+ // The beam holds for as long as the button that took hold stays down. `grip`
+ // names that button, also after the thing slipped away or was hurled, so
+ // nothing new is taken hold of before a fresh press.
+ let grip=null
+ function press(source='pointer'){
+  if(!out())return false
+  if(grip!=null)return true
+  if(held)return letGo()
+  grip=source;grab()
+  return true
+ }
+ function release(source){
+  if(grip==null||source&&source!==grip)return
+  grip=null;letGo()
+ }
+ const throwIt=()=>out()&&held?hurl():false
+ // A tap has no letting go: the first one takes hold, the next one hurls.
+ const tap=()=>out()?held?grip==null&&s.time-held.since<.18||hurl():grab():false
  const reach=d=>{if(!held)return false;held.reach=clamp(held.reach+d,near,longest);return true}
  // Every step the body is asked for the speed of a critically damped spring to
  // its place, against its own fall. Weight sets the pace (things.heave).
@@ -158,9 +177,10 @@ globalThis.lodestone=(()=>{
  let turning=0
  function button(pressed,btn){
   if(!out())return false
-  if(pressed[7])return trigger()
+  if(pressed[7])return press('pad')
   if(!held)return false
-  if(pressed[6]||pressed[1]&&!s.wings&&!s.swim)return letGo()
+  if(pressed[6])return hurl()
+  if(pressed[1]&&!s.wings&&!s.swim)return letGo()
   if(btn[12]||btn[13]){
    const now=performance.now(),dt=Math.min(.05,(now-turning)/1000);turning=now
    return reach((btn[12]?1:-1)*Math.max(.02,dt)*6)
@@ -169,17 +189,18 @@ globalThis.lodestone=(()=>{
  }
  function key(k){
   if(!out())return false
-  if(k==='KeyX'||k==='Enter')return trigger()
+  if(k==='KeyX')return press('key')
+  if(k==='Enter')return tap()
   if(!held)return false
   if(k==='Backspace')return letGo()
   if(k==='BracketLeft'||k==='BracketRight')return reach(k==='BracketRight'?1:-1)
   return false
  }
  function hint(){
-  const using=typeof pad!=='undefined'&&pad.using,touch=!using&&typeof mobileDisplay!=='undefined'&&mobileDisplay
-  if(held)return label(held)+' · '+(using?pad.legend('RT hurl · LT let go · ↑↓ distance'):touch?'Tap to hurl':'Click to hurl · Right-click lets go · Wheel for distance')
+  const using=typeof pad!=='undefined'&&pad.using,touch=touching()
+  if(held)return label(held)+' · '+(using?pad.legend((grip?'Release RT to let go':'RT let go')+' · LT hurl · ↑↓ distance'):touch?(grip?'Lift to let go · ':'')+'Tap the view to hurl':(grip?'Release to let go':'Click to let go')+' · Right-click hurls · Wheel for distance')
   if(!target)return 'Lodestone · Aim at something loose'
-  return label(target)+' · '+(target.kg>most?'Too heavy to lift':using?pad.legend('RT grab'):touch?'Tap to grab':'Click to grab')
+  return label(target)+' · '+(target.kg>most?'Too heavy to lift':using?pad.legend('Hold RT to carry'):touch?'Hold Grab to carry':'Hold click to carry')
  }
  // Its own look: three strands of light, one from each prong, that wind about
  // each other and meet in a loop round the thing. Rings run home along them,
@@ -230,5 +251,5 @@ globalThis.lodestone=(()=>{
   for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(b[0],b[1],r*(1.02+.05*Math.sin(s.time*4+i*2)),r*.38,s.time*(i?.7:-.9)+i,0,tau);ctx.stroke()}
   ctx.restore()
  }
- return {slot,step,trigger,button,key,reach,letGo,draw,hint,get holding(){return !!held},get held(){return held},get target(){return target},get flying(){return flying},get answer(){return answer},launchSpeed,most,far}
+ return {slot,step,press,release,tap,hurl:throwIt,button,key,reach,letGo,draw,hint,get holding(){return !!held},get gripped(){return !!held&&grip!=null},get held(){return held},get target(){return target},get flying(){return flying},get answer(){return answer},launchSpeed,most,far}
 })()

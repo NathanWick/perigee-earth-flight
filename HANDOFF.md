@@ -276,6 +276,7 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 ## The Lodestone · a gravity beam
 
 - `public/lodestone.js` owns it: tool 18 on the belt, Shift + 3. It takes hold of a loose thing up to 26 m away and 9 t heavy, carries it and hurls it. It knows no kinds, see "Held from afar" in docs/things.md.
+- It holds for as long as the button stays down: `press(source)` takes hold, `release(source)` lets go (from `stopBeam` in trail.js, which every trigger, key, pointer and lost focus already reports to). LT, a right-click or Enter hurls what is held. A tap on the view and Enter have no letting go, so `tap()` grabs and the next one hurls.
 - Carrying is a damped spring. `things.heave` sets its pace, so a stone snaps along and a truck swings. A wall or a load in the way makes it strain for 1.6 s, then it lets go.
 - A hurl leaves at `launchSpeed(kg)` towards the place under the crosshair, high enough to make up for the fall. What it meets is hit by `things.strike` and by the `hurled` row in kinds.js.
 - Like the phone and the garden tools, hand 18 is borrowed: the save keeps the tool that was out before. What was moved is saved by its owner in the edits it always had, once it lies still.

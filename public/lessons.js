@@ -144,10 +144,10 @@ function lessonList(){
   ],end:'It stays where you left it. While driving, {D-pad left|V|Camera} goes to the roof, the hood and the back'},
   {id:'beam',name:'Lift and hurl',note:'The gravity beam, for anything loose',icon:'beam',steps:[
    tool('Lodestone','Shift + 3',()=>trail.beaming),
-   {say:'Aim at a rock, a log, a felled tree or a vehicle and take hold with {RT|Click|Grab}',tip:()=>globalThis.lodestone?.target?'':'A ring shows what it can lift, up to 26 metres away',done:b=>b.saw('beamhold')},
+   {say:'Aim at a rock, a log, a felled tree or a vehicle and carry it: keep {RT|the left mouse button|Grab} held down',tip:()=>globalThis.lodestone?.target?'':'A ring shows what it can lift, up to 26 metres away',done:b=>b.saw('beamhold')},
    {say:'Look around and it follows. {↑ / ↓|The mouse wheel|Walking} moves it farther or nearer',done:b=>b.turned()>.7},
-   {say:'Look where it should go and hurl it with {RT|Click|Hurl}',tip:()=>globalThis.lodestone?.holding===false?'It slipped away. Take hold of something again':'',done:b=>b.saw('hurl')}
-  ],end:'Heavy things leave slower but hit harder. {LT|Right-click|Choosing another tool} lets go gently instead'},
+   {say:'Look where it should go and hurl it with {LT|a right-click|a tap on the view}, still holding',tip:()=>globalThis.lodestone?.holding===false?'It slipped away. Take hold of something again':'',done:b=>b.saw('hurl')}
+  ],end:'Heavy things leave slower but hit harder. Let go of {RT|the mouse button|Grab} to put a thing down gently instead'},
   {id:'photo',name:'Take a photo',note:'Your phone and its album',icon:'photo',steps:[
    {say:'Take out your phone: '+wheel+' › Crew & wildlife › Phone{| or Shift + C|}',done:()=>!!trail.pocket},
    {say:'Point it at something and press {RT|Click|Photo}',done:b=>b.saw('photo')},

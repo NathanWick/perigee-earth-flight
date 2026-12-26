@@ -45,8 +45,8 @@ const far=o=>Math.hypot(...o.p)
 const times=[]
 for(const kg of [2,80,950,3100,8500]){
  const t=game(),o=t.thing('Thing',kg,0,16,1.5,kg>2000?2:.5)
- t.run(.1);assert.equal(t.beam.target.key,o);assert.match(t.beam.hint(),/Click to grab/)
- assert(t.beam.trigger());assert(t.beam.holding);assert.deepEqual(t.marks,['beamhold'])
+ t.run(.1);assert.equal(t.beam.target.key,o);assert.match(t.beam.hint(),/Hold click to carry/)
+ assert(t.beam.tap());assert(t.beam.holding);assert.deepEqual(t.marks,['beamhold'])
  let n=0;while(Math.abs(o.p[1]-(o.r+5))>.5&&n++<400)t.run(.05)
  times.push(n*.05);t.run(3)
  assert(t.beam.holding&&Math.hypot(...o.v)<.1,kg+' kg hangs still')
@@ -59,8 +59,8 @@ assert(times.every((t,i)=>!i||t>=times[i-1])&&times.at(-1)<6,'weight sets the pa
 // Hurled, it lands on the place under the crosshair, even when it hung beside
 // the line. The light one flies faster.
 for(const kg of [2,950]){
- const t=game(),o=t.thing('Rock',kg,0,8,1.5);t.run(.1);t.beam.trigger();t.run(3)
- o.p[0]+=1.2;t.standing.push({name:'Tree',y:30});t.beam.trigger()
+ const t=game(),o=t.thing('Rock',kg,0,8,1.5);t.run(.1);t.beam.tap();t.run(3)
+ o.p[0]+=1.2;t.standing.push({name:'Tree',y:30});t.beam.tap()
  assert(!t.beam.holding);assert.deepEqual(t.marks,['beamhold','hurl'])
  const speed=Math.hypot(...o.v);assert(Math.abs(speed-t.beam.launchSpeed(kg))<3)
  let n=0;while(o.p[1]<30&&!t.hits.length&&n++<300)t.run(dt)
@@ -72,34 +72,43 @@ assert(game().beam.launchSpeed(2)>game().beam.launchSpeed(3000)*1.5)
 // A person in the way is struck once, with the real weight. A body whose own
 // physics does that already is left to it.
 for(const meets of [false,true]){
- const t=game();t.thing('Log',110,0,6,1.5,.3,{meets,kind:meets?'timber':'item'});t.run(.1);t.beam.trigger();t.run(2)
- t.near.push({kind:'person',x:0,y:14,z:0,h:1.8,r:.35,mass:75,push:()=>0});t.beam.trigger();t.run(1.5)
+ const t=game();t.thing('Log',110,0,6,1.5,.3,{meets,kind:meets?'timber':'item'});t.run(.1);t.beam.tap();t.run(2)
+ t.near.push({kind:'person',x:0,y:14,z:0,h:1.8,r:.35,mass:75,push:()=>0});t.beam.tap();t.run(1.5)
  assert.equal(t.struck.length,meets?0:1);if(!meets){assert.equal(t.struck[0][2],110);assert(t.struck[0][1]>20)}
 }
 
 // Too heavy, or fast in the ground: it says so and nothing moves.
 {
- const t=game(),o=t.thing('Whale',30000,0,9,1.5,2);t.run(.1);assert.match(t.beam.hint(),/Too heavy/);t.beam.trigger()
+ const t=game(),o=t.thing('Whale',30000,0,9,1.5,2);t.run(.1);assert.match(t.beam.hint(),/Too heavy/);t.beam.tap()
  assert(!t.beam.holding&&!o.free);assert.match(t.notes.at(-1),/Too heavy/)
- const u=game();u.thing('Stone',3,0,9,1.5,.2,{stuck:true});u.run(.1);u.beam.trigger();assert(!u.beam.holding)
- const v=game();v.beam.trigger();assert.match(v.notes.at(-1),/Nothing loose/)
+ const u=game();u.thing('Stone',3,0,9,1.5,.2,{stuck:true});u.run(.1);u.beam.tap();assert(!u.beam.holding)
+ const v=game();v.beam.tap();assert.match(v.notes.at(-1),/Nothing loose/)
 }
 // Behind a wall it strains, then lets go. So it does when the thing is gone or
 // the tool is put away, and what is let go is not thrown.
 {
- const t=game(),o=t.thing('Rock',900,0,8,1.5);t.run(.1);t.beam.trigger();t.run(2);o.wall=4;t.beam.reach(9);t.run(4)
+ const t=game(),o=t.thing('Rock',900,0,8,1.5);t.run(.1);t.beam.tap();t.run(2);o.wall=4;t.beam.reach(9);t.run(4)
  assert(!t.beam.holding);assert.match(t.beam.answer,/Something holds it/)
- const u=game(),p=u.thing('Rock',9,0,8,1.5);u.run(.1);u.beam.trigger();u.run(1);p.live=false;u.run(.1);assert(!u.beam.holding)
- const v=game(),q=v.thing('Rock',9,0,20,1.5);v.run(.1);v.beam.trigger();v.run(.4);v.env.trail.beaming=false;v.run(dt)
+ const u=game(),p=u.thing('Rock',9,0,8,1.5);u.run(.1);u.beam.tap();u.run(1);p.live=false;u.run(.1);assert(!u.beam.holding)
+ const v=game(),q=v.thing('Rock',9,0,20,1.5);v.run(.1);v.beam.tap();v.run(.4);v.env.trail.beaming=false;v.run(dt)
  assert(!v.beam.holding&&Math.hypot(...q.v)<7.5);assert.deepEqual(v.marks,['beamhold'])
 }
 // The controller's own buttons, and only while the beam is out.
 {
  const t=game();t.thing('Rock',9,0,8,1.5);t.run(.1)
  assert(!t.beam.button({12:true},[]),'the pad keeps its other uses with nothing held')
- t.beam.button({7:true},[]);assert(t.beam.holding);t.run(.5);t.beam.button({6:true},[]);assert(!t.beam.holding);assert.deepEqual(t.marks,['beamhold'])
+ // Down takes hold, up lets go, with no second press. LT hurls meanwhile.
+ t.beam.button({7:true},[]);assert(t.beam.holding&&t.beam.gripped);t.run(.5);t.beam.release('key');assert(t.beam.holding,'another button going up changes nothing')
+ t.beam.release('pad');assert(!t.beam.holding);assert.deepEqual(t.marks,['beamhold'])
  t.run(.1);assert(t.beam.key('KeyX'));assert(t.beam.key('BracketRight'));assert(t.beam.key('Backspace')&&!t.beam.holding)
- t.env.trail.beaming=false;assert(!t.beam.button({7:true},[])&&!t.beam.key('KeyX'))
+ t.run(.1);t.beam.key('KeyX');assert(!t.beam.holding,'a button still down takes hold of nothing new');t.beam.release(null)
+ for(const hurl of [()=>t.beam.button({6:true},[]),()=>t.beam.hurl(),()=>t.beam.key('Enter')]){
+  const u=t.marks.length;t.thing('Rock',9,0,8,1.5);t.run(.3);t.beam.button({7:true},[]);assert(t.beam.holding);t.run(.3);hurl()
+  assert(!t.beam.holding);assert.deepEqual(t.marks.slice(u),['beamhold','hurl']);t.beam.release('pad');t.run(2)
+ }
+ // A tap has no letting go, so it stays held. The button then puts it down.
+ t.thing('Rock',9,0,8,1.5);t.run(.3);t.beam.tap();t.beam.release(null);assert(t.beam.holding&&!t.beam.gripped);t.beam.press('pointer');assert(!t.beam.holding);t.beam.release('pointer')
+ t.env.trail.beaming=false;assert(!t.beam.button({7:true},[])&&!t.beam.key('KeyX')&&!t.beam.press('pad'))
 }
 // It knows no kinds: every owner lists its own.
 assert(!/['"](animal|limb|actor)['"]\s*\?/.test(read('lodestone')))
