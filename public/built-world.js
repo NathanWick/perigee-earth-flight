@@ -23,6 +23,8 @@ globalThis.planetMaker=(()=>{
   trees:{lo:0,hi:2,def:1,name:'Trees',note:'None, as on the Earth, or thick forest'}}
  // Names of the kinds in public/trees.js, by number. `mixed` leaves it to the climate.
  const kinds={mixed:-1,redwood:16,pine:0,spruce:15,cedar:8,oak:12,maple:6,beech:14,birch:11,aspen:10,willow:13,acacia:3,palm:9,cactus:1}
+ // These keep their green in autumn, so their forests do too when seen from space.
+ const evergreen=['redwood','pine','spruce','cedar','acacia','palm','cactus']
  const kindNames={mixed:'What the climate grows',redwood:'Redwood',pine:'Pine',spruce:'Spruce',cedar:'Cedar',oak:'Oak',maple:'Maple',beech:'Beech',birch:'Birch',aspen:'Aspen',willow:'Willow',acacia:'Acacia',palm:'Coconut palm',cactus:'Cactus'}
  const plain=()=>({name:'New world',seed:1,...Object.fromEntries(Object.entries(dials).map(([k,d])=>[k,d.def])),tree:'mixed',everywhere:false})
  // Any record, from a link or a file, made safe: its name and its settings in one
@@ -248,7 +250,7 @@ globalThis.planetMaker=(()=>{
  function tint(from){const m=picture(from,64);let a=[0,0,0];for(let k=0;k<m.data.length;k+=4)for(let c=0;c<3;c++)a[c]+=m.data[k+c];return a.map(n=>n/(m.data.length/4)/255)}
  // Its one kind of tree for the engine, or -1.
  const treeOf=v=>v.tree==='redwood'?0:kinds[v.tree]
- return {treeOf,dials,kinds,kindNames,presets,plain,clean,pack,unpack,surprise,maps,spot,picture,globe,tint,lifted}
+ return {treeOf,dials,kinds,evergreen,kindNames,presets,plain,clean,pack,unpack,surprise,maps,spot,picture,globe,tint,lifted}
 })()
 // The planet this page stands on, when its address names one, and the one that
 // hangs in the sky as a neighbour (body 10 in universe.js): a built world seen

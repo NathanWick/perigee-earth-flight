@@ -4,10 +4,10 @@
 // keeps older ground as the Earth does around the village (built-world.js).
 const ownLand=(()=>{
  const v=globalThis.builtWorld,f=n=>Number(n).toFixed(6)
- if(!v)return {R:'6371000.',warmth:'0.',lift:'1.',hills:'1.',near:'',woods:'',leaf:'clamp(woods*(.55+.22*belt),0.,1.)',lights:'1.'}
+ if(!v)return {R:'6371000.',warmth:'0.',lift:'1.',hills:'1.',near:'',woods:'',leaf:'clamp(woods*(.55+.22*belt),0.,1.)',lights:'1.',turns:'1.'}
  const lift=planetMaker.lifted(v),k='(.55+.22*belt)'
  return {R:f(R),warmth:f(v.warmth),lift:f(lift),hills:f(Math.min(lift,.6+.4*lift)),near:'return 1.;',woods:v.everywhere?'woods=1.;':'',
-  leaf:v.trees>1?`mix(woods*${k},min(1.,woods*1.6),${f(v.trees-1)})`:`woods*${k}*${f(v.trees)}`,lights:'0.'}
+  leaf:v.trees>1?`mix(woods*${k},min(1.,woods*1.6),${f(v.trees-1)})`:`woods*${k}*${f(v.trees)}`,lights:'0.',turns:planetMaker.evergreen.includes(v.tree)?'.15':'1.'}
 })()
 const shaders = {
  common:`#version 300 es
@@ -64,7 +64,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float d=snowState.w;
   float hours=(24./PI)*acos(clamp(-s*d*inversesqrt(max(1e-12,(1.-s*s)*(1.-d*d))),-1.,1.));
   float stress=min(1.,.64*(1.-smoothstep(9.5,12.6,hours))+.55*(1.-smoothstep(2.,14.,temp)));
-  float turning=.88*stress*smoothstep(.115,.48,wet)*(.34+.75*wet)*.55*(1.-smoothstep(400.,2200.,height));
+  float turning=${ownLand.turns}*.88*stress*smoothstep(.115,.48,wet)*(.34+.75*wet)*.55*(1.-smoothstep(400.,2200.,height));
   return snowState.z*vec2(max(snow,holiday*snowState.y*(1.-smoothstep(5.,12.,temp))),turning);
  }
  vec3 leafColour(vec3 soil,float turning){
