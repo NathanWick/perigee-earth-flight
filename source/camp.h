@@ -990,7 +990,7 @@ U skinTone(int style,float code);
 #include "people.h"
 #include "person.h"
 #include "outfits.h"
-float pilot[80]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity, +64..67 ground under the boots, +68 pace of what the hands hold
+float pilot[80]; // +41 personal flight, +42 ledge transfer, +43..45 hand hold from the eye, +46 has a hold, +47 crouch, +48..62 climbing and falling, +63 slower in low gravity, +64..67 ground under the boots, +68 pace of what the hands hold, +76 hips turned to the right
  // +16 canopy opening, +17 seat, +18 signed step over the rim, +19 saddle half-width
 // +20 seated ankle drop, +21 helmet glance, +22 use gesture
 // +23 grounded, +24..26 body shift, +27..32 left and right ankle targets
@@ -1293,15 +1293,19 @@ void legs(V o,Motion &m){
  // Crouched, the knees open over turned-out boots. Standing still, the left
  // boot is ahead and the right one rests on its ball.
  const float duck=planted?pilot[47]:0,still=duck*(1-sm(.1f,1.6f,pilot[6]));
+ // Hips, knees and boots turn toward the way they go. The chest stays put.
+ const float hipTurn=planted?pilot[76]:0,turnC=cos1(hipTurn),turnS=sin1(hipTurn);
+ const V legR=r*turnC-f*turnS,legF=f*turnC+r*turnS;
  for(int k=-1;k<=1;k+=2){
-  V a=hip+r*(k*.125f);
+  V a=hip+legR*(k*.125f);
   float roll=0;
   if(planted&&pilot[4]){
    // The leading hip reaches with its leg and the free hip drops a little.
    const float *step=pilot+(k<0?27:30);
-   float ahead=mx(-1,mn(1,(step[1]+.01f)/.34f))*m.walk;
-   a=a+f*(.036f*ahead)-u*(.014f*m.walk*mx(0,k*cos1(pilot[5])));
-   roll=bootRoll(step[1],m.walk*(1-m.load))-(k>0?.5f*still:0);
+   const float fore=hipTurn?(step[1]+.01f)*turnC+step[0]*turnS-.01f:step[1];
+   float ahead=mx(-1,mn(1,(fore+.01f)/.34f))*m.walk;
+   a=a+legF*(.036f*ahead)-u*(.014f*m.walk*mx(0,k*cos1(pilot[5])));
+   roll=bootRoll(fore,m.walk*(1-m.load))-(k>0?.5f*still:0);
   }else if(pilot[4]&&m.jump>0&&!pilot[23])roll=-.42f*m.jump*(1-m.brace);
   float phase=sin1(pilot[5])*stride*k,upstep=mx(0,k*cos1(pilot[5]))*stride;
   V b=a-u*.37f+f*(.125f+.155f*phase+.13f*upstep+.09f*pilot[7]);
@@ -1360,11 +1364,11 @@ void legs(V o,Motion &m){
    const float *target=pilot+(k<0?27:30);
    c=origin+r*target[0]+f*target[1]+u*target[2];
    // Pivot on the ball of the foot at push-off and on the heel at contact.
-   if(roll<0)c=c+u*(-sin1(roll)*.15f)+f*((1-cos1(roll))*.15f);
+   if(roll<0)c=c+u*(-sin1(roll)*.15f)+legF*((1-cos1(roll))*.15f);
    else if(roll>0)c=c+u*(sin1(roll)*.07f);
    if(pilot[4])c=c+(r*(k*.098f)-f*(k*.244f))*m.load;
-   V leg=c-a,axis=norm(leg),pole=f+r*(.49f*k*m.load)+u*(1.2f*duck*mx(0,dot(axis,f))),forward=norm(pole-axis*dot(pole,axis));
-   if(duck)forward=norm(forward+r*(k*.12f*duck));
+   V leg=c-a,axis=norm(leg),pole=legF+legR*(.49f*k*m.load)+u*(1.2f*duck*mx(0,dot(axis,legF))),forward=norm(pole-axis*dot(pole,axis));
+   if(duck)forward=norm(forward+legR*(k*.12f*duck));
    // Stand tall when still. Flex into the stride before the first step.
    float reach=mix(.406f,.424f,mx(m.walk,mx(m.load,m.brace)));
    b=mix(a,c,.5f)+forward*root(mx(.0016f,sq(reach)-.25f*dot(leg,leg)));
@@ -1401,20 +1405,20 @@ void legs(V o,Motion &m){
    c=b+norm(mix(c-b,shin*.42f,m.release))*.42f;
   }
   V side=r*k;
-  V toe=norm(f*(1-.61f*fly)-u*(.86f*fly));
-  if(roll)toe=toe*cos1(roll)+norm(cross(r,toe))*sin1(roll);
-  V level=r;
+  V toe=norm(legF*(1-.61f*fly)-u*(.86f*fly));
+  if(roll)toe=toe*cos1(roll)+norm(cross(legR,toe))*sin1(roll);
+  V level=legR;
   if(duck){
-   const float out=k*(.2f*duck+.1f*still),ahead=dot(toe,f);
-   toe=toe+f*(ahead*(cos1(out)-1))+r*(ahead*sin1(out));level=r*cos1(out)-f*sin1(out);
+   const float out=k*(.2f*duck+.1f*still),ahead=dot(toe,legF);
+   toe=toe+legF*(ahead*(cos1(out)-1))+legR*(ahead*sin1(out));level=legR*cos1(out)-legF*sin1(out);
   }
   if(planted){
    // The sole lies on the ground, and the ankle stands square above it.
    const float *lie=pilot+(k<0?64:66);
    if(lie[0]||lie[1]){
-    V n=norm(u-f*lie[0]-r*lie[1]);
+    V n=norm(u-legF*lie[0]-legR*lie[1]);
     c=c+(n-u)*.111f;
-    toe=norm(toe+u*(dot(toe,f)*lie[0]));level=norm(r+u*lie[1]);
+    toe=norm(toe+u*(dot(toe,legF)*lie[0]));level=norm(legR+u*lie[1]);
    }
   }
   equipment::boots(b,c,toe,level,u);
