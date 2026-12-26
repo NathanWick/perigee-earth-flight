@@ -222,12 +222,13 @@ void flake(V v,float r,U color){
  tri(v+a,v+b,v-a,color,color,color);tri(v-a,v-b,v+a,color,color,color);
 }
 // Drops pass on the light of the whole sky, so they stay paler than it after
-// dark. Code 64 keeps the page from shading them a second time. Far drops
+// dark. Code 63 is code 64, light that the page doesn't shade, for what
+// falls: upscale.js must not blend it with the frames before. Far drops
 // take on the colour of the air in front of them.
 U distant(V color,const Shell &s){
  float day=params[170]?mix(gpu?.42f:.6f,1,grove::daylight):1;
  color=mix(color*day,haze,s.from&&gpu?(s.size>3?.52f:.3f)*(params[170]?grove::daylight:1):0);
- return params[170]?(pack(color)&0xffffff)|0x40000000:pack(color);
+ return params[170]?(pack(color)&0xffffff)|0x3f000000:pack(color);
 }
 // A thin crown of spray that opens and falls back. Hail bounces instead.
 void impact(V at,float t,float size,bool hail,U glint){

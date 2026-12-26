@@ -118,7 +118,9 @@ globalThis.rainChipPass=(gl,m)=>{
    }
    if(v.z<.05)return;
    gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
-  }`,`flat in vec3 ink;out vec4 pixel;void main(){pixel=vec4(ink,1.);}`)
+  }`,`flat in vec3 ink;out vec4 pixel;
+  // Not quite 1: by this upscale.js knows a drop from all else.
+  void main(){pixel=vec4(ink,254./255.);}`)
  // The same volumes as shells in source/storms.h.
  const shells=[[22,22,0,10.9,1,4500,0],[66,34,7.5,32,2.1,9000,2700],[200,100,24,98,4.6,11000,3600]]
  const view=new Float32Array(m.memory.buffer,m.rainChipView(),44)

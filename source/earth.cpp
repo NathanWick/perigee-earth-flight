@@ -4337,6 +4337,9 @@ namespace crossing {
   }
  }
 }
+// Where this frame's drops and flakes, vertex code 63, begin and end.
+static int fallFrom,fallTo;
+API(falling) int falling(int end){return end?fallTo:fallFrom;}
 API(visualPass) int visualPass(int id){
  if(dive::active){
   if(id==1)dive::draw();
@@ -4351,11 +4354,14 @@ API(visualPass) int visualPass(int id){
   // The volumes are small from high up, so they cost little there.
   case 5: weather::twister.on=0;if(h<=(weather::volume?9000:1200)&&params[134]==6)weather::cyclone();weather::hurricane();break;
   case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
-  case 7: if(h<=1200){
+  case 7:{
+   fallFrom=count;
+   if(h<=1200){
     if(params[134]==4||params[134]==6)weather::lightning();
     weather::rain();
    }
-   winter::flurry();break;
+   winter::flurry();fallTo=count;break;
+  }
   case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();boulders::hands=0;if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();angling::draw();}orchard::guests();lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;
  }
