@@ -16,17 +16,21 @@ struct Assembly {
  bool razed;     // edit 236 named it, see heaps.h
  float low,high;
  const Timber *first,*last;
- bool out;       // a resident that is away for a while (dragon.h)
+ bool out;       // a resident that is away for a while (dragon.h), or moved
+ bool moved;     // somebody put the whole of it elsewhere, see adrift.h
+ V shift;        // and this far from where it was built
  void include(V c,float x,float y){
   west=mn(west,c.x-x);south=mn(south,c.y-y);
   east=mx(east,c.x+x);north=mx(north,c.y+y);
  }
- bool lost(){
-  if(razed||out)return true;
+ // Not here. What was moved is found through adrift.h.
+ bool lost(){return out||fallen();}
+ bool fallen(){
+  if(razed)return true;
   if(!damage::count)return false;
   if(checked!=impactRevision){
    checked=impactRevision;
-   collapsed=impactBox((east+west)*.5f,(north+south)*.5f,(east-west)*.5f,(north-south)*.5f);
+   collapsed=impactBox((east+west)*.5f+shift.x,(north+south)*.5f+shift.y,(east-west)*.5f,(north-south)*.5f);
   }
   return collapsed;
  }
@@ -36,10 +40,10 @@ Assembly lots[assemblyLimit];
 int nextLot=1,activeLot;
 int beginLot(int &next,int end,int kind=0){
  if(next>=end)return 0;
- lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false,kind,false,1e9f,-1e9f,nullptr,nullptr,false};
+ lots[next]={1e9f,1e9f,-1e9f,-1e9f,0,false,kind,false,1e9f,-1e9f,nullptr,nullptr,false,false,{}};
  return next++;
 }
-void closeLots(int from,int to){for(int i=from;i<to;i++)lots[i].kind=0,lots[i].razed=false;}
+void closeLots(int from,int to){for(int i=from;i<to;i++)lots[i].kind=0,lots[i].razed=lots[i].out=lots[i].moved=false,lots[i].shift={};}
 struct Timber {
  V a,b,axis,side,normal,center;
  float length,w,t;
@@ -76,8 +80,8 @@ struct Timber {
   return ab(dot(axis,n))*.5f*length+(t?w*ab(v)+t*ab(u):w*root(v*v+u*u));
  }
  // Intersect a vertical line against the member, in its own frame.
- bool interval(float x,float y,float &lo,float &hi)const{
-  if(lost())return false;
+ bool interval(float x,float y,float &lo,float &hi)const{return !lost()&&section(x,y,lo,hi);}
+ bool section(float x,float y,float &lo,float &hi)const{
   if(round()){ // an upright dome, or a cone that narrows from w to t
    float r=root(sq(x-a.x)+sq(y-a.y))/w,k=style==12?0:t/w;
    if(r>1)return false;

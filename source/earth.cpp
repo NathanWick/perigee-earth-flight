@@ -2210,6 +2210,16 @@ void coat(int start,int type,float x,float y,float z,float yaw,float size,U id,f
  if(care::bandage(id)&&!shadowPass)care::wrap(start,anchor,dir,size*.105f);
 }
 #include "winter.h"
+// Drops, flakes and sparks: small things that move on by themselves with every
+// picture. They carry vertex code 63, glow like code 64, and are drawn unmixed
+// (`moving` in alpine.js), so that upscale.js can tell them from all else.
+namespace fleeting{
+ constexpr int most=24;
+ int range[2*most],n;
+ void add(int from,int to){if(to<=from||n==most)return;range[2*n]=from;range[2*n+1]=to;n++;}
+}
+// Range i of this frame begins at fleeting(2*i) and ends at fleeting(2*i+1), -1 after the last.
+API(fleeting) int fleetingRange(int i){return i>=0&&i<2*fleeting::n?fleeting::range[i]:-1;}
 #include "storms.h"
 #include "christmas.h"
 #include "seismic.h"
@@ -2570,6 +2580,7 @@ bool firAt(int i,int j,Fir &p){
 #include "motorcar-view.h"
 #include "portrait.h"
 #include "timber-town.h"
+#include "adrift-view.h"
 #include "walk-stands.h"
 #include "wayside.h"
 // The line on which a trunk of this length comes to rest, from its foot: it
@@ -4172,7 +4183,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  dynamicBase=0;vertexLimit=CAP;bodyChip::begin();toolkit::begin();hiding::seat.on=false;
  interaction::recording=true;
  interaction::used=0;
- W=width;H=height;gpu=hardware;nHull=hullCount;count=0;seen=0;grove::inFront=grove::Nothing;
+ W=width;H=height;gpu=hardware;nHull=hullCount;count=0;fleeting::n=0;seen=0;grove::inFront=grove::Nothing;
  flightStream=hardware==4;
  bool stream=flightStream||(hardware==2&&params[128]&&params[16]!=2&&params[2]<210);
  compact=((stream&&!flightStream)||(!gpu&&params[128]))&&params[144]!=1;
@@ -4356,9 +4367,6 @@ namespace crossing {
   }
  }
 }
-// Where this frame's drops and flakes, vertex code 63, begin and end.
-static int fallFrom,fallTo;
-API(falling) int falling(int end){return end?fallTo:fallFrom;}
 API(visualPass) int visualPass(int id){
  if(dive::active){
   if(id==1)dive::draw();
@@ -4374,12 +4382,12 @@ API(visualPass) int visualPass(int id){
   case 5: weather::twister.on=0;if(h<=(weather::volume?9000:1200)&&params[134]==6)weather::cyclone();weather::hurricane();break;
   case 6: weather::describeFront();if(h<=1200&&params[134]==5)weather::haboob();break;
   case 7:{
-   fallFrom=count;
+   const int from=count;
    if(h<=1200){
     if(params[134]==4||params[134]==6)weather::lightning();
     weather::rain();
    }
-   winter::flurry();fallTo=count;break;
+   winter::flurry();fleeting::add(from,count);break;
   }
   case 8: stand::retire(stand::moving);stand::part=stand::moving;framewood::fittings::draw();boulders::hands=0;if(params[170]){grove::action();grove::fires();portable::draw();goods::draw();plumbingArt::draw();station::draw();orchard::draw();care::draw();angling::draw();}orchard::guests();lamps::lenses();break;
   case 9: strata::flowstone::channels();tide::draw();if(params[170]&&count<vertexLimit-30000)grove::hands();break;

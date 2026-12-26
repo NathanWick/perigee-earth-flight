@@ -16,7 +16,10 @@ struct Door {
  bool slides;       // along the wall, in front of it
  int state;         // contact: 0 shut, 1 or -1 open to that side of `along`
  float swing;       // picture: the same, with every step between
- bool there()const{return leaf[0]&&!leaf[0]->lost();}
+ const Assembly &home()const{return lots[leaf[0]->lot];}
+ bool there()const{return leaf[0]&&(home().moved?!leaf[0]->removed&&!leaf[0]->away&&!lots[leaf[0]->lot].fallen():!leaf[0]->lost());}
+ // Everything above is where it was built. A building that was moved took its doors along.
+ V shift()const{return home().moved?home().shift:V{};}
  V across()const{return {-along.y,along.x,0};}
  float width()const{return leaves>1?half:2*half;}
  // Two leaves overlap by a hair, so nobody finds the crack between them.
@@ -51,7 +54,8 @@ API(doorLimit) int doorLimit(){return limit;}
 // and the end a single leaf hangs on, plus 4 for one that slides.
 API(doorAt) float *doorAt(int i){
  auto *d=find(i);if(!d)return nullptr;
- const float row[]={d->at.x,d->at.y,d->at.z,d->half,d->tall,float(d->state),d->swing,float(d->there()),d->along.x,d->along.y,float(d->leaves),float(d->hand+(d->slides?4:0))};
+ const V at=d->at+d->shift();
+ const float row[]={at.x,at.y,at.z,d->half,d->tall,float(d->state),d->swing,float(d->there()),d->along.x,d->along.y,float(d->leaves),float(d->hand+(d->slides?4:0))};
  for(int k=0;k<12;k++)sheet[k]=row[k];
  return sheet;
 }
@@ -61,7 +65,9 @@ API(doorsNear) int *doorsNear(float x,float y,float r){
  close[0]=0;
  for(int i=0;i<village+grounds&&close[0]<32;i++){
   auto &d=list[i];
-  if(ab(d.at.x-x)<=r&&ab(d.at.y-y)<=r&&d.there())close[++close[0]]=i;
+  if(!d.leaf[0])continue;
+  const V at=d.at+d.shift();
+  if(ab(at.x-x)<=r&&ab(at.y-y)<=r&&d.there())close[++close[0]]=i;
  }
  return close;
 }

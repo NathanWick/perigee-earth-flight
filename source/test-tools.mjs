@@ -67,7 +67,7 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
  for(const met of [1,0,1]){
   // Where the middle of the edge stands in view, right and up.
   const path=[];clock+=3 // At rest again.
-  for(const t of [0,.5*hit,.85*hit,hit,hit+.12,hit+.3,.99]){
+  for(const t of [0,.5*hit,.85*hit,hit,hit+.12,hit+.2,.99]){
    const r=hold(c=>{set(c,t);m.toolBite(t>=hit?met:0)},3),q=r.poses
    assert.equal(r.hands,1,`one hand holds the ${name}`)
    const at=(a,b)=>{const e=[0,1,2].map(k=>q[12+k]+a*q[8+k]+b*q[k]);return [e[0]/e[2],e[1]/e[2]]}
@@ -86,7 +86,7 @@ for(const {name,up,out,hit,mark,set,down} of strokes){
     assert(turn>70&&turn<126,`${name}: the haft meets the head at ${turn.toFixed(0)} degrees`)
    }
   }
-  const [,top,near,land,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
+  const [,top,near,land,,through]=path,off=Math.hypot(land[0]-mark[0]/mark[1],land[1]-mark[2]/mark[1])
   if(process.env.SHOW)console.log(name,path.map(p=>p.map(v=>v.toFixed(2)).join()).join(' '))
   assert(off<(name==='pickaxe'?.3:.14),`the ${name} lands ${off.toFixed(3)} off the mark`)
   assert(top[1]>land[1]+.3,`the ${name} comes from above`)
@@ -163,8 +163,50 @@ for(const long of [0,1]){
 }
 m.longBlade(0)
 
+// How a blow moves, 60 pictures a second. The tool turns round at the top without
+// a stop, the hand is past its fastest when the head is at its own, something
+// hard throws the head back, and nothing jumps on the way to rest.
+const blows=[
+ {name:'axe at a tree',up:.522,out:.17,hit:.218,span:.502,set:(c,t)=>{c[182]=1;c[181]=t;c.set([.05,1.3,-.12,2],115)}},
+ {name:'axe at a log',up:.522,out:.17,hit:.218,span:.502,set:(c,t)=>{c[182]=1;c[181]=t;c.set([0,1.2,-.408,1],115)}},
+ {name:'pickaxe',up:.471,out:.30,hit:.164,span:.49,hard:1,set:(c,t)=>{c[248]=7;c[249]=t}},
+ {name:'sword',up:.8,out:0,hit:.164,span:.49,hard:1,cut:1,set:(c,t)=>{c[248]=2;c[249]=t}},
+ {name:'wide cut',up:.8,out:0,hit:.231,span:.69,hard:1,cut:1,set:(c,t)=>{c[248]=2;c[250]=3;c[249]=t}},
+ {name:'longsword',up:1.05,out:0,hit:.231,span:.69,hard:1,cut:1,set:(c,t)=>{m.longBlade(1);c[248]=2;c[249]=t}}
+]
+for(const {name,up,out,hit,span,hard,cut,set} of blows)for(const met of [1,0]){
+ const path=[],dt=1/60;clock+=5
+ for(let i=0;i<78;i++){
+  const u=i*dt/span;clock+=dt-.05
+  const q=hold(c=>{set(c,u<1?u:0);m.toolBite(u*span>=hit?met:0)},3,1600,1000).poses
+  path.push({hand:[...q.slice(12,15)],head:[0,1,2].map(k=>q[12+k]+up*q[8+k]+out*q[k])})
+ }
+ const speed=part=>path.slice(1).map((p,i)=>Math.hypot(...p[part].map((v,k)=>v-path[i][part][k]))/dt)
+ const head=speed('head'),hand=speed('hand'),at=Math.floor(hit/dt),drive=head.slice(0,at),top=Math.max(...drive)
+ if(process.env.SHOW)console.log(name,met,head.map(v=>v.toFixed(0)).join(' '))
+ assert(top>8,`${name}: the head reaches only ${top.toFixed(1)} m/s`)
+ // One picture at most is slow at the top, where the way up becomes the way down.
+ const rise=Math.max(...drive.slice(0,Math.floor(at*.45))),turn=drive.slice(2)
+ assert(Math.min(...turn)>.12*rise&&turn.filter(v=>v<.2*rise).length<=1,`${name} stops between the way up and the way down`)
+ assert(hand.slice(at-2,at).every((v,i)=>v<.55*head[at-2+i]),`${name}: the head whips past the hand`)
+ const after=head.slice(at+1)
+ if(met&&hard)assert(Math.max(...after.slice(1,5))>1.2,`${name}: something hard throws it back`)
+ assert(Math.max(...after.slice(9))<11,`${name} drifts back without a jump`)
+ assert(Math.hypot(...path.at(-1).head.map((v,k)=>v-path[0].head[k]))<.03,`${name} comes to rest where it was`)
+ if(cut&&!met){
+  const x=path.map(p=>p.head[0]/p.head[2]),low=Math.min(...x.slice(at)),high=Math.max(...x.slice(0,at))
+  assert(high-low>.7,`${name}: the point crosses only ${(high-low).toFixed(2)} of the view`)
+ }
+ m.longBlade(0)
+}
+{ // From the eyes the view goes along with the shoulders, and points true at the hit.
+ const sway=t=>{hold(c=>{c[182]=1;c[181]=t},3);return Math.hypot(...floats(m.strokeSway(),3))}
+ clock+=5;sway(0);assert(sway(.2)>.004&&sway(.2)<.03);assert(sway(.218/.502)<.0005);assert(sway(.7)>.004&&sway(.7)<.03)
+ clock+=5;assert.equal(floats(m.strokeSway(),3).length,3)
+}
+
 // Chips fly, lie still and then are gone. The view looks down to where they land.
 const count=()=>hold(c=>c.set([0,.8,.6,0,.6,-.8],10),3).triangles,before=count(),z=m.elevation(0,-1.6)
 m.woodChips(0,-1.6,z+1,1.57,12,3,5)
 clock+=.5;assert(count()>before+100,'chips fly');clock+=.9;assert(count()>before+100,'chips lie on the ground');clock+=3;assert(count()<before+60,'chips are gone')
-console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, clear arms and chips, wrists that bend like real ones and straight swords passed`)
+console.log(`Held tools: ${kinds.length} models, ${points} points, ${Object.keys(held).length} grips, one-handed strokes, swings without a stop, clear arms and chips, wrists that bend like real ones and straight swords passed`)

@@ -6291,14 +6291,14 @@ const fieldcraft=(()=>{
   if(tree?.wood?.loose)return beamKey('KeyF')
   if(!tree&&inWay('axe',ownWood)){
    swing={start:s.time,struck:false,any:true}
-   if(audio)trailSound('swing')
+   if(audio)trailSound('swing',1,null,null,.12/(globalThis.toolCare?.pace('axe')||1))
    return true
   }
   if(!tree){
    // An empty swing animates, but cannot acquire a hit after wind-up.
    if(c?.[248]===1&&!snake){
     swing={start:s.time,struck:true}
-    if(audio)trailSound('swing')
+    if(audio)trailSound('swing',1,null,null,.12/(globalThis.toolCare?.pace('axe')||1))
     return true
    }
    if(!action)notify('Axe · Aim at a tree within '+axeReach+' m · F to lift timber')
@@ -6307,7 +6307,7 @@ const fieldcraft=(()=>{
   if(!within(tree)&&tree.d<=axeReach){notify('Turn '+turnHint()+' toward the trunk');return false}
   if(tree.d>axeReach){notify('Step closer to the trunk');return false}
   swing={key:tree.key,start:s.time,struck:false,tree:{...tree,saw:null}}
-  if(audio)trailSound('swing')
+  if(audio)trailSound('swing',1,null,null,.12/(globalThis.toolCare?.pace('axe')||1))
   return true
  }
  // One log from a stump, or its second and last.

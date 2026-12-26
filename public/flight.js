@@ -1206,12 +1206,13 @@ function soundEnvelope(gain,at,length,peak,attack=.005){
  gain.exponentialRampToValueAtTime(.00001,at+length)
 }
 // Short, layered one-shots share the ambient noise buffer and mute bus.
-function trailSound(kind,pitch=1,range=null,blast=null){
+// `late` holds a sound back, in seconds: a swing is loudest where the head is fastest.
+function trailSound(kind,pitch=1,range=null,blast=null,late=0){
  if(!audio||!ac||!fxBus||paused||!soundLive)return
  const levelAtEar=blast?(.68+.082*blast.power)*(blast.small?.58:1)/Math.sqrt(1+range/680):
   range==null?1:smooth(32,12,range)/(1+.17*range)
  if(!levelAtEar)return
- const now=ac.currentTime,rate=pitch*(.96+.08*Math.random())
+ const now=ac.currentTime+late,rate=pitch*(.96+.08*Math.random())
  const throughWater=underwaterAudio&&kind==='seaImpact'
  let destination=range==null||throughWater?fxBus:blast?blastBus:outsideBus
  // High frequencies lose energy faster than the long pressure wave.
@@ -1227,7 +1228,7 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   const air=ac.createBiquadFilter();air.type='lowpass';air.Q.value=.5
   air.frequency.value=16000/(1+range/7);air.connect(destination);destination=air
  }
- if(!blast&&globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,destination))return
+ if(!blast&&globalThis.fieldAudio?.play(ac,kind,rate,levelAtEar,destination,late))return
  if(blast&&ac.createStereoPanner){
   const pan=ac.createStereoPanner()
   pan.pan.value=.76*blast.pan;pan.connect(destination);destination=pan

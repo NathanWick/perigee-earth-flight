@@ -1879,7 +1879,7 @@ const trail=(()=>{
   swing=hands-preload*windup.span;struck=false
   // Through the air, until it meets something.
   m.toolBite?.(0)
-  fieldcraft.swish()
+  if(audio)trailSound('swing',long?.85:1.15,null,null,Math.max(0,windup.span*(.164/.49-preload)-.09))
  }
  function lightStyle(){return windup?.style===0&&hands-swing<(long?1.6:1.27)?1:0}
  function bladeFrame(){
@@ -2503,7 +2503,8 @@ const trail=(()=>{
     return true
    }
    if(hands-swing>.46/toolPace()){
-    swing=hands;struck=true;fieldcraft.swish()
+    swing=hands;struck=true
+    if(state.hand!==5)fieldcraft.swish();else if(audio)trailSound('swing',.95,null,null,.07/toolPace())
     if(state.hand===6)stroke={player:s,mode:spadeModes[spade]}
     else fieldcraft.useCraft(state.hand,sling?'Sling':'Place')
    }
@@ -2845,20 +2846,33 @@ const trail=(()=>{
   }
   navigate(x,y,dt,true)
  }
- function draw(p){
-  if(s.walk&&state.hand===1&&!hidden&&!paused&&!panel&&c[249]>0&&c[249]<.83){
-   const heavy=c[250]>=2,jab=c[250]===1&&!long,phase=c[249],angle=(phase-.5)*2.3
-   ctx.save()
-   ctx.translate(W*.5,H*.52)
-   ctx.scale(H/700,H/700)
-   ctx.lineCap='round';ctx.strokeStyle=heavy?'#ffce76':'#c9f4ff'
-   ctx.globalAlpha=Math.min(.72,(.83-phase)*2,phase*3)
-   ctx.lineWidth=heavy?2+(c[250]-2)*4:2.2
-   ctx.beginPath()
-   if(jab){ctx.moveTo(69*(1-phase),55*(1-phase));ctx.lineTo(0,0)}
-   else ctx.arc(0,134,134,angle-1.95,angle-1.57)
-   ctx.stroke();ctx.restore()
+ // The bright arc behind the blade: where its outer half really was in the last
+ // moments, so it belongs to the sword from either camera.
+ let cuts=[],bladeAt=-1
+ function drawCut(){
+  const seen=s.walk&&state.hand===1&&!hidden&&!paused&&!panel&&m.bladeOnScreen&&new Float32Array(m.memory.buffer,m.bladeOnScreen(),5)
+  const phase=c[249],mark=.164/.49
+  if(!seen||!(phase>mark*.45&&phase<.75)){cuts=[];return}
+  if(seen[4]!==bladeAt){bladeAt=seen[4];cuts.push({at:hands,p:[...seen.slice(0,4)]})}
+  cuts=cuts.filter(q=>hands-q.at<.11)
+  if(cuts.length<2)return
+  const heavy=c[250]>2||long
+  ctx.save();ctx.fillStyle=heavy?'#ffe3ae':'#d8f3ff'
+  for(let i=1;i<cuts.length;i++){
+   const a=cuts[i-1],b=cuts[i],before=cuts[i-2]||a,after=cuts[i+1]||b
+   // Between two pictures the point runs on a curve, not on a chord.
+   const bend=k=>(a.p[k]+b.p[k])*.75-(before.p[k]+after.p[k])*.25
+   const far=Math.hypot(b.p[2]-a.p[2],b.p[3]-a.p[3])
+   ctx.globalAlpha=(heavy?.34:.26)*Math.min(1,far*9)*(1-(hands-a.at)/.11)
+   if(!(ctx.globalAlpha>.01))continue
+   ctx.beginPath();ctx.moveTo(a.p[0]*W,a.p[1]*H);ctx.lineTo(a.p[2]*W,a.p[3]*H)
+   ctx.quadraticCurveTo(bend(2)*W,bend(3)*H,b.p[2]*W,b.p[3]*H)
+   ctx.lineTo(b.p[0]*W,b.p[1]*H);ctx.closePath();ctx.fill()
   }
+  ctx.restore()
+ }
+ function draw(p){
+  drawCut()
   if(!s.walk)way.hidden=true
   if(!s.walk&&!s.trip&&!s.homing&&!s.auto&&!s.launch&&s.body===(globalThis.groundId||0)&&s.h<10000&&!p.mirror&&m&&state.quest){
    // Keep guidance visible when flying between reserves. The ground
