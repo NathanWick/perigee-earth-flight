@@ -13,7 +13,7 @@ const ship={...arkKind,model:carve(ark),size:1,r:8}
 // Water of depth d(x,y,t) over a flat bed, running at u,v.
 function basin(o={}){
  const w={depth:0,u:0,v:0,bed:()=>0,...o},player={p:[500,500,1],v:[0,0,0],yaw:0},heard=[]
- const world={sea:(x,y)=>{const b=w.bed(x,y),d=Math.max(0,w.depth-b);return [b+d,d,d?w.u:0,d?w.v:0,b]},floor:(x,y)=>w.bed(x,y),depth:(x,y)=>Math.max(0,w.depth-w.bed(x,y)),gravity:()=>9.81,player:()=>player,walk:(from,x,y)=>w.depth-w.bed(x,y)>1.2?null:w.bed(x,y),bumps:o.bumps,broke:o.broke}
+ const world={sea:(x,y)=>{const b=w.bed(x,y),d=Math.max(0,w.depth-b);return [b+d,d,d?w.u:0,d?w.v:0,b]},floor:(x,y)=>w.bed(x,y),depth:(x,y)=>Math.max(0,w.depth-w.bed(x,y)),gravity:()=>9.81,player:()=>player,walk:(from,x,y)=>w.depth-w.bed(x,y)>1.2?null:w.bed(x,y),bumps:o.bumps,weather:o.weather,broke:o.broke}
  const cast=createCast({kinds:{ark:ship,crate:{name:'Crate',look:'crate',r:.5,floats:.4,weight:1},horse:{name:'Horse',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,floats:1,speed:4,mind:[{go:'home'}]},cow:{name:'Cow',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,carried:true},cart:{name:'Cart',look:'crate',r:1,kg:300,steer:{speed:10}},...o.kinds},...o.scene},world,(n,f)=>heard.push([n,f]),3,o.plan||{setup:{start:[]}})
  cast.begin({signals:['afloat','aground','wet','dry','saw']})
  return {w,cast,player,heard,go:t=>{for(let i=0;i<t*60;i++)cast.step()},told:n=>heard.filter(h=>h[0]===n).length}
@@ -24,7 +24,7 @@ function basin(o={}){
  const b=basin(),a=b.cast.make('ark',{p:[0,0,5]});b.go(1)
  const keel=a.body.box.keel;near(a.p[2],-keel,.02,'on the ground');assert(a.kg>5e4,'it weighs what it pushes aside')
  Object.assign(b.w,{depth:.5,u:2});b.go(5);near(a.p[0],0,.01,'shallow water does not move it');assert.equal(b.told('afloat'),0)
- b.w.depth=4;b.go(15);near(a.p[2],4-1.2-keel,.1,'its draft is under water');near(a.v[0],2,.1,'as fast as the stream');assert.equal(b.told('afloat'),1)
+ b.w.depth=4;b.go(60);near(a.p[2],4-1.2-keel,.25,'its draft is under water');near(a.v[0],2,.1,'as fast as the stream');assert.equal(b.told('afloat'),1)
  b.w.depth=.2;b.go(8);near(a.p[2],-keel,.03,'aground');near(a.v[0],0,.001,'at rest');assert.deepEqual([b.told('afloat'),b.told('aground')],[1,1])
  assert.equal(b.heard.filter(h=>h[0]==='wet'&&h[1].name==='Ark').length,1)
 }
@@ -111,6 +111,33 @@ function basin(o={}){
  q.jv=4.4;step(.3);assert(q.jump>.4,'a jump');step(1);assert.equal(q.jump,0);assert.equal(decks.on,a)
  // Out of the door, over the ramp and into the water.
  q.yaw=decks.course(a);step(Math.abs(decks.at[0])/2.9+.02,{forward:decks.at[0]>0?-1:1});step(6,{side:1});assert.equal(decks.on,null,'off the ramp: '+decks.at)
+}
+// More wave, more rock, the larger ship less, and none on the ground.
+{
+ const rock=(o,t=70)=>{const b=basin({depth:14,...o}),a=b.cast.make('ark',{p:[0,0,14]});let most=0;b.go(20);for(let i=0;i<t*60;i++){b.cast.step();most=Math.max(most,Math.hypot(a.body.pitch,a.body.roll))}return most}
+ const calm=rock({}),river=rock({u:6}),storm=rock({weather:()=>[25,0]})
+ assert(calm>.002&&calm<.05,'calm water breathes: '+calm);assert(river>1.6*calm&&storm>1.6*river&&storm<.8,'rougher water rocks it more: '+[calm,river,storm])
+ assert(rock({depth:0,weather:()=>[25,0]})<.001,'a gale does nothing to a ship on land')
+}
+// All that is on board leans with it. Built-in parts never move, animals and
+// loose cargo slide when it leans far, stay between the walls, and the animals
+// go back to their places when it is calm.
+{
+ const pen={name:'Pen',look:'crate',r:.12,hover:.001,model:carve({parts:[[0,-1.5],[0,1.5]].map(at=>({shape:'box',at:[...at,.6],size:[3,.1,1.2],color:'#884422'})).concat([[1.5,0],[-1.5,0]].map(at=>({shape:'box',at:[...at,.6],size:[.1,3,1.2],color:'#884422'})))})}
+ const berths=[[4,0,0,0],[4,0,0,0],[-4,0,0,30]],def={...ship,holds:6,berths}
+ const b=basin({depth:14,kinds:{ark:def,pen,box:{name:'Box',look:'crate',r:.4,carried:true}},plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'pen',aboard:'ark',berth:1},{kind:'cow',aboard:'ark',berth:2},{kind:'box',aboard:'ark',berth:3}]}}})
+ const a=b.cast.actors.find(o=>o.kind==='ark'),of=k=>b.cast.actors.find(o=>o.kind===k),cow=of('cow'),cage=of('pen'),box=of('box'),where=o=>decks.local(a,o.p)
+ b.go(5);const start=[cow,cage,box].map(where)
+ const lean=(r,t,p=0)=>{for(let i=0;i<t*60;i++){Object.assign(a.body,{roll:r,pitch:p,nod:0,sway:0});b.cast.step();b.cast.advance(0)}}
+ lean(.08,3,.1)
+ for(const o of [cow,cage])for(let i=0;i<3;i++)near(o.axes[i].reduce((s,v,j)=>s+v*a.axes[i][j],0),1,1e-6,o.kind+' leans with the deck')
+ ;[cow,cage,box].forEach((o,i)=>near(Math.hypot(...where(o).map((v,j)=>v-start[i][j])),0,.01,'a gentle lean moves nobody'))
+ lean(.4,4);const slid=[cow,cage,box].map(where)
+ near(Math.hypot(...slid[1].map((v,j)=>v-start[1][j])),0,.01,'the pen is part of the ship')
+ assert(slid[0][1]<start[0][1]-.4&&slid[0][1]>-1.5,'the cow slides down to the fence: '+slid[0]);assert(slid[2][1]<-1.5&&slid[2][1]>-3.4,'the box to the wall: '+slid[2]);assert.equal(cow.want,'rest','it could not stay on its feet')
+ lean(0,15);near(where(cow)[1],start[0][1],.05,'the cow walks back');near(where(box)[1],slid[2][1],.4,'the box stays where it slid');assert.notEqual(cow.scramble>.05,true)
+ // A sudden stop throws them forward.
+ const at=where(box)[0];a.body.kick=[-4,0];lean(0,1.5);assert(where(box)[0]>at+.4,'a blow against the bow: '+[at,where(box)[0]])
 }
 // The real water: a tsunami brings its own current, lifts a ship that lay dry,
 // carries it down the valley and sets it down.

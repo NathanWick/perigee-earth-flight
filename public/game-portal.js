@@ -19,6 +19,18 @@ globalThis.gamePortal=(()=>{
   page().location.assign(to)
  }
  function home(){try{return sessionStorage.getItem(homeStore)==='/world'?'/world':'/'}catch{return '/'}}
+ // The pages outside the game work with a controller too (public/home/pad.js).
+ // They open in this tab, because a controller can't close another one, and
+ // begin where the player last was. Every save is finished first.
+ const padHere=()=>typeof pad!=='undefined'&&pad.using
+ async function site(to){
+  try{to??=JSON.parse(sessionStorage.getItem('nmc.sitePage'))}catch{}
+  try{await worlds.settle()}catch(e){return notify(e.message,'warning')}
+  try{if(padHere())sessionStorage.setItem('nmc.sitePad',JSON.stringify({ps:pad.legend('A')!=='A',by:0}))}catch{}
+  leave(to||'/homepage')
+ }
+ const website=document.getElementById('websiteButton')
+ if(website)website.onclick=()=>site()
  function luggage(id){
   try{const q=JSON.parse(sessionStorage.getItem('nmc.ownGame'));return q?.alone&&[id,'p'+id].includes(q.game?.id)?q:null}catch{return null}
  }
@@ -104,7 +116,7 @@ globalThis.gamePortal=(()=>{
   itemDial.show({title:'Games by players',detail:sort==='new'?'Newest first':'Most played first',exit:back(inside),items:[
    ...got.games.map(g=>({name:g.name,note:'By '+g.author+' · '+g.about,art:games.art(g.icon),examples:[],choose:pick(()=>play(g.id))})),
    ...got.games.length>1?[{name:sort==='new'?'Most played':'Newest',note:'Change the order',art:games.art('again'),examples:[],choose:()=>{sort=sort==='new'?'played':'new';open(inside)}}]:[],
-   {name:'Make a game',note:'Opens nomanscraft.com/games in a new tab',art:games.art('portal'),examples:[],choose:pick(()=>{if(!page().open('/games#make','_blank'))notify('Open nomanscraft.com/games in your browser to make one')})}
+   {name:'Make a game',note:padHere()?'Opens nomanscraft.com/games':'Opens nomanscraft.com/games in a new tab',art:games.art('portal'),examples:[],choose:pick(()=>{if(padHere())site('/games#make');else if(!page().open('/games#make','_blank'))notify('Open nomanscraft.com/games in your browser to make one')})}
   ]})
  }
  // Real events, from their records. Each opens in a world of its own.
@@ -120,5 +132,5 @@ globalThis.gamePortal=(()=>{
  }
  const asked=new URLSearchParams(location.search),id=globalThis.simWorld||asked.get('game')
  if(id&&/^[\w-]{2,40}$/.test(id)&&!(globalThis.voyage?.page&&globalThis.voyage.page!==globalThis))follow(id,asked.get('as')||undefined)
- return {open,events,idOf,leave,home,play,get wanted(){return wanted}}
+ return {open,events,idOf,leave,site,home,play,get wanted(){return wanted}}
 })()

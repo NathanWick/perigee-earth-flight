@@ -99,7 +99,11 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('json').te
 // A game with nothing to do in it, only to walk about at the place.
 $('walk').onclick=()=>{
  const game={id:'draft',name:'Look around',note:'Walk about at the place you chose',icon:'dash',intro:'Look around. Leave from the quick wheel',solo:true,vars:{score:0},modes:[{id:'look',name:'Look around',note:'No goal and no clock'}],show:[['Look around','']],end:[{if:{score:{min:1}}}],rules:[],results:[{title:'Done',tone:'good',text:'You had a look'}],...record()}
- localStorage.setItem('nmc.gameDraft',JSON.stringify(game));window.open('../?game=draft&world=own','_blank')
+ localStorage.setItem('nmc.gameDraft',JSON.stringify(game))
+ if(globalThis.sitePad?.using){sessionStorage.setItem('nmc.scoutKept',JSON.stringify({start,startFacing,spots}));location.href='../?game=draft&world=own'}
+ else window.open('../?game=draft&world=own','_blank')
 }
+// Back from walking there with a controller, which stays in one tab.
+try{const kept=JSON.parse(sessionStorage.getItem('nmc.scoutKept'));sessionStorage.removeItem('nmc.scoutKept');if(kept)({start,startFacing,spots}=kept)}catch{}
 write()
 choose(at).then(()=>say(''))
