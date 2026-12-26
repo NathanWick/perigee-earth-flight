@@ -111,7 +111,7 @@ globalThis.afloat=(()=>{
   // Water inside it says how it wants to lie (flooding.js).
   if(a.flood&&wet){const w=a.flood,top=b.box.keel+w.tall,c=Math.cos(w.list),low=Math.min(b.box.keel*c,top*c)-b.W*Math.abs(Math.sin(w.list))
    // It may come to rest on the bottom, on its keel, its side or its deck.
-   const lies=level/wets-w.line-b.box.keel,z=Math.max(lies,floor-low);rests=z>lies+.02;if(z>lies)w.line-=z-lies
+   const lies=level/wets-w.line-b.box.keel,z=Math.max(lies,floor-low),rests=z>lies+.02;if(z>lies)w.line-=z-lies
    b.mean=z+b.box.keel;b.toPitch=-w.trim;b.toRoll=-w.list;b.under=false;if(rests){b.held=1;b.walls.length=0}}
   // The way out of a bank is down its slope.
   b.walls=b.walls.map(([f,r,x,y])=>{
