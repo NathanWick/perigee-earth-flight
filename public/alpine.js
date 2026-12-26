@@ -1930,7 +1930,17 @@ const alpine=(()=>{
     gl.depthRange(0,1)
    }
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,start,size,draw)
-   else draw(start,size)
+   else{
+    // Drops and flakes are solid. Mixed in, they would lose their mark for upscale.js.
+    const a=start+m.falling(0)-split,b=start+m.falling(1)-split
+    if(sight&&b>a&&a>=start&&b<=start+size){
+     sight.rain=true
+     if(a>start)draw(start,a-start)
+     gl.blendFuncSeparate(gl.ONE,gl.ZERO,gl.ONE,gl.ZERO);draw(a,b-a)
+     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+     if(b<start+size)draw(b,start+size-b)
+    }else draw(start,size)
+   }
   }
   function silhouette(x,y,w,h,scale,split){
    if(!m.targetRanges)return
@@ -2240,7 +2250,6 @@ const alpine=(()=>{
   globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
-   if(sight&&m.falling?.())sight.rain=true
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
    if(sight)sight.rain=true
    gl.useProgram(program);gl.bindVertexArray(vao)
