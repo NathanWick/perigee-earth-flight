@@ -17,7 +17,7 @@ globalThis.worldBuilder=(()=>{
   land:n=>Math.round(100*n)+'%',
   pieces:n=>n<.75?'One or two giants':n<1.4?'A few, as on the Earth':n<2.1?'Many':'Islands everywhere',
   mountains:n=>n<.1?'Flat':n<.75?'Hills':n<1.25?'As on the Earth':n<1.7?'High':'Twice the Earth',
-  warmth:n=>n?(n>0?'+':'−')+Math.abs(n)+' °C':'As on the Earth',
+  warmth:n=>(n=Math.round(n))?(n>0?'+':'−')+Math.abs(n)+' °C':'As on the Earth',
   rain:n=>n<.2?'Desert':n<.75?'Dry':n<1.25?'As on the Earth':n<1.7?'Wet':'Dripping wet',
   trees:n=>n<.05?'None':n<.75?'Few':n<1.25?'As on the Earth':n<1.7?'Thick':'As thick as it gets'}
  function draw(){

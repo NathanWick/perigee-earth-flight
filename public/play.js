@@ -307,7 +307,7 @@ const playMenu=(()=>{
    itemDial.show({title:'Earthworks',items,exit,list,listName:'All controls'})
   }else if(id==='labPage'){
    globalThis.showTrials?.()
-   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map'),{...action($('worldBuilderLaunch'),'World builder','atlas'),note:'Make a planet and fly there'},{...action($('effectStudioLaunch'),'Effects Studio','flame'),note:'Frame by frame'}]
+   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map'),{...action($('worldBuilderLaunch'),'World builder'),art:()=>{const i=document.querySelector(':is(#padWheel,#dialArt) [data-action="atlas"] svg').cloneNode(true);if(!i.classList.contains('art'))i.classList.add('siteArt');return i},note:'Make a planet and fly there'},{...action($('effectStudioLaunch'),'Effects Studio','flame'),note:'Frame by frame'}]
    const wildlife=new Set(['people','sound','fear','risk','falls','range','tag'])
    const flags=Array.from($('labCards').children,b=>({
     wildlife:wildlife.has(b.dataset.trial),
