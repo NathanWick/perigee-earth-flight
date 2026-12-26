@@ -45,7 +45,7 @@ assert(Math.max(...xs)<ark.x+45+12&&Math.min(...xs)<ark.x-45)
 const kept=JSON.stringify(ark.trail);w.follow(t);assert.equal(JSON.stringify(ark.trail),kept,'a paused game keeps its wakes')
 // Once it is gone its wake fades, and then costs nothing.
 ark.fresh=false
-for(let i=0;i<200;i++)w.follow(t+=.1)
+for(let i=0;i<280;i++)w.follow(t+=.1)
 assert.equal(w.movers.size,0)
 w.stir('raft',{x:0,y:0,yaw:1,long:2,wide:1,go:[0,0]});w.follow(t+=.1)
 assert.equal(w.movers.get('raft').trail.length,0,'a hull that lies still has no wake')

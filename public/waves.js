@@ -106,6 +106,8 @@ globalThis.waves=(()=>{
    }
    float amount=max(max(crest,surf),max(stirred.x,white));
    float foam=amount*smoothstep(1.-amount,1.35-.6*amount,mix(net,.55+.4*air.r*air.b/max(.05,air.g),smoothstep(.12,1.6,pixel)));
+   // From high up the threads of a wake run together into one pale track.
+   foam=max(foam,.85*smoothstep(.04,.6,stirred.x)*smoothstep(.2,.9,pixel));
    // Waves too small for a pixel still spread the light.
    float lost=smoothstep(.4,18.,pixel)*open+.64*smoothstep(.05,2.2,pixel);
    float steep=${(SLOPE*.75/.75).toFixed(3)}*chop;
@@ -138,7 +140,7 @@ globalThis.waves=(()=>{
    return mix(col,white,w.foam*.92);
   }`
  // -- what stirs the water ----------------------------------------------------
- const KEEP=16,movers=new Map
+ const KEEP=24,movers=new Map
  // How much a hull stirs the water: its speed against the square root of its
  // length, as with real ships. A long one gets some more, or it would show nothing.
  const push=(speed,long)=>speed<.25?0:sat(.15+speed/(.95*Math.sqrt(Math.max(.6,long))))
@@ -225,7 +227,7 @@ globalThis.waves=(()=>{
     float white=0.,high=0.,hull=0.;
     if(what<.5){ // the churned path behind it
      float rim=1.-smoothstep(.72,1.,abs(q.x)),old=1.-q.y;
-     white=force*rim*pow(old,1.6)*(.78+.22*smoothstep(.25,.8,abs(q.x)));
+     white=force*rim*old*(.78+.22*smoothstep(.25,.8,abs(q.x)));
     }else if(what<1.5){ // an arm of its wake
      float old=1.-q.y;
      high=force*old*exp(-4.5*q.x*q.x);white=high*old*(.45+.5*old);
