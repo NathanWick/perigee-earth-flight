@@ -49,11 +49,8 @@ API(fireFuel) float* fuelAt(float x,float y,float half){
  };
  woodland::every(x,y,half*1.42f,[&](Fir t,U){add(t);return n>=treeLimit;});
  // Giants stand far apart. What carries a fire from one to the next is the
- // deep litter of needles and shed boughs under their crowns.
- if(!n)sequoia::visit(x,y,half+11,[&](Fir t,U){
-  if(ab(t.x-x)<=half&&ab(t.y-y)<=half||sq(t.x-x)+sq(t.y-y)>sq(half+11)||grove::gone(t.x,t.y)||history::charred(x,y))return false;
-  fuel[1]=mx(fuel[1],.3f*t.h);return false;
- });
+ // deep litter of needles and shed boughs that covers the soil of such woods.
+ if(!sequoia::none(x,y)&&!history::charred(x,y))fuel[1]=mx(fuel[1],18*sm(.1f,.5f,sequoia::country(x,y)));
  // Garden beds burn like the bushes they are.
  if(x*x+y*y<sq(95+half))woodland::gardenNear(x,y,half*1.42f,[&](const garden::Plant &t){
   if(t.n>=garden::manor||ab(t.p.x-x)>half||ab(t.p.y-y)>half)return;

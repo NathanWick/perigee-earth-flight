@@ -60,3 +60,16 @@ assert(Math.abs(span(own())-span(back))<.05,'the same tree in hand')
 assert(game.kit.beamKey('Backspace'));for(let i=0;i<80;i++)frame(.05);draw()
 assert(own()[2]<wasm.terrainLevel(own()[0],own()[1])+5,'down again')
 console.log('Redwoods:',blows,'blows for',spot.h,'m,',(2*thick).toFixed(1),'m thick')
+
+// Fire runs through the litter under them, from one far tree to the next.
+{
+ const {m}=await import('./earth-fixture.mjs')
+ Function(read('public/matter.js','utf8'))();m.resetWorld()
+ const g={groundId:0,godMode:{record(){}},atmosphere:{wind:()=>[9,2],rain:()=>0,emit(){},cancel(){}}}
+ const fire=Function('globalThis','alpine','forge','fieldcraft','room','notify',read('public/wildfire.js','utf8')+';return globalThis.wildfire')(
+  g,{hydro:()=>m,local:q=>[q.x,q.y],notice:m.noticeWait},{godEdit:(x,y,r,k)=>m.edit(x,y,r,k)?'e':null},{timberNear:()=>false},'',()=>{})
+ const f=fire.ignite(spot.x+5,spot.y+12,{power:3,seed:3})
+ for(let t=0;fire.burning&&t<900;t+=.25)fire.step({rain:0},.25)
+ assert(f.burnt>300&&f.span>100,'a forest fire '+f.burnt+' '+f.span)
+ console.log('A fire there spreads over',Math.round(f.span),'m')
+}
