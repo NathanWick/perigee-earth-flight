@@ -5,8 +5,8 @@ import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 import {ark,arkKind} from './ark.mjs'
 const file=n=>read('public/'+n+'.js','utf8')
-Object.assign(globalThis,{window:globalThis,s:{body:0},localGravity:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
-;(0,eval)(['makings','elbow-room','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
+Object.assign(globalThis,{window:globalThis,s:{body:0},localGravity:()=>9.81,gravityHere:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
+;(0,eval)(['makings','elbow-room','frames','warmth','effects','weighing','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
 const createCast=(0,eval)(file('game-cast')+';createCast'),source=file('games')
 const carve=(0,eval)('(()=>{'+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid'))+';return carve})()')
 const ship={...arkKind,model:carve(ark),size:1,r:8}
@@ -46,15 +46,15 @@ const world={sea:()=>[0,0,0,0,0],floor:()=>0,depth:()=>0,gravity:()=>9.81,player
  cow.slid=[1.6,0];a.astir=true;cast.advance(1/60)
  let walked=0;for(let i=0;i<500&&!walked;i++){cast.step();walked=cow.slid[0]<1.5}
  assert(walked,'it walks home')
- const even=uneven(cast,()=>decks.local(a,cow.p),40);assert(even<.02,'and glides along the deck: '+even)
+ const even=uneven(cast,()=>frames.local(a,cow.p),40);assert(even<.02,'and glides along the deck: '+even)
 }
 {
  // A pen on the ship with a cow in it. Both are where the deck is, between steps too.
  const cast=createCast({kinds:{ark:{...ship,holds:4,berths:[[0,0,0,0]]},pen:{name:'Pen',look:'pen',model:carve({parts:[{shape:'box',size:[3,3,.2],color:'#aa7744'}]}),size:1,r:1.5,aboard:true,holds:2,berths:[[.5,.4,.1,0]]},cow:{name:'Cow',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,carried:true}}},
   {...world,sea:()=>[14,14,0,0,0],depth:()=>14},()=>{},3,{setup:{start:[{kind:'ark',at:[0,0]},{kind:'pen',aboard:'ark'},{kind:'cow',aboard:'pen'}]}})
  cast.begin({signals:[]});for(let i=0;i<300;i++)cast.step()
- const a=cast.actors.find(o=>o.kind==='ark'),cow=cast.actors.find(o=>o.kind==='cow'),first=(cast.advance(0),decks.local(a,cow.p));assert.equal(cow.holder.kind,'pen')
- let off=0;for(let i=0;i<90;i++){a.v=[6,2,0];a.body.spin=.05;cast.advance(.004+.02*random());off=Math.max(off,Math.hypot(...decks.local(a,cow.p).map((q,j)=>q-first[j])))}
+ const a=cast.actors.find(o=>o.kind==='ark'),cow=cast.actors.find(o=>o.kind==='cow'),first=(cast.advance(0),frames.local(a,cow.p));assert.equal(cow.holder.kind,'pen')
+ let off=0;for(let i=0;i<90;i++){a.v=[6,2,0];a.body.spin=.05;cast.advance(.004+.02*random());off=Math.max(off,Math.hypot(...frames.local(a,cow.p).map((q,j)=>q-first[j])))}
  assert(off<1e-5,'a cow in a pen on board stays where it stands: '+off)
 }
 // ---- The engine --------------------------------------------------------------

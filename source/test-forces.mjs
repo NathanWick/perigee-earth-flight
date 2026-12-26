@@ -7,7 +7,7 @@ import {readFileSync as read} from 'node:fs'
 import {species as listed} from '../worker/species.js'
 import '../public/cast-skills.js'
 const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild'))
-Function(file('game-check'))();Function(file('makings'))();Function(file('elbow-room'))();Function(file('cast-mind'))()
+Function(file('effects'))();Function(file('game-check'))();Function(file('makings'))();Function(file('elbow-room'))();Function(file('frames'))();Function(file('warmth'))();Function(file('weighing'))();Function(file('cast-mind'))()
 const {gameCheck,castSkills}=globalThis
 const {createCast,narration}=Function(file('game-cast')+'\nreturn {createCast,narration}')(),gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()
 assert.deepEqual(castSkills.forces,gameCheck.strikes,'characters know the same forces')

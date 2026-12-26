@@ -2,6 +2,8 @@
 // can add a game. A game is data that public/game-check.js knows, so nothing
 // a stranger sends is ever run as code. Whoever adds one gets a key, shown
 // once, that changes or removes it. docs/games-api.md explains it to them.
+import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/game-list.js'
 const hex=/^[a-f0-9]{32}$/,code=/^[a-z0-9]{8}$/
@@ -106,8 +108,9 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  // A game may use the characters of a cast, which has to be there and seen.
  async function missing(game){
   if(game.cast===undefined)return []
-  const things=await all('SELECT t.id FROM cast_things t JOIN casts c ON c.id=t.cast_id WHERE t.cast_id=? AND c.hidden=0 AND t.abstract=0 AND t.kind<>?',game.cast,'ability')
-  return things.length?globalThis.gameCheck.check(game,species,new Set(things.map(t=>t.id))):['game.cast: there is no cast "'+game.cast+'"']
+  const things=await all('SELECT t.id FROM cast_things t JOIN casts c ON c.id=t.cast_id WHERE t.cast_id=? AND c.hidden=0 AND t.abstract=0 AND t.kind NOT IN (?,?,?)',game.cast,'ability','package','world')
+  const worlds=game.world?.planet===undefined?[]:await all('SELECT t.id FROM cast_things t WHERE t.cast_id=? AND t.abstract=0 AND t.kind=?',game.cast,'world')
+  return things.length?globalThis.gameCheck.check(game,species,new Set(things.map(t=>t.id)),new Set(worlds.map(t=>t.id))):['game.cast: there is no cast "'+game.cast+'"']
  }
  const using=(id,game)=>game.cast===undefined?null:all('INSERT INTO cast_games(game,cast_id) VALUES(?,?) ON CONFLICT(game) DO UPDATE SET cast_id=excluded.cast_id',id,game.cast)
  const show=r=>({id:r.id,name:r.name,author:r.author,about:r.about,icon:r.icon,plays:r.plays,made:new Date(r.stamp).toISOString(),changed:new Date(r.changed).toISOString(),play:origin+'/games/'+r.id,...r.hidden!==undefined&&{hidden:!!r.hidden,reports:r.reports}})

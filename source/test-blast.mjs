@@ -185,7 +185,7 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  globalThis.instruments={quake:(force,ground)=>buzzes.push([force,!!ground])}
  m.resetWorld()
  const api=Function('ctx','s','$','alpine','motionFx','trail','forge','fieldcraft',`
-  const W=800,H=600,pointInView=()=>[400,300,1];let firstPerson=false,room='',ac
+  const gravityHere=()=>9.81,W=800,H=600,pointInView=()=>[400,300,1];let firstPerson=false,room='',ac
   function trailSound(){} function notify(t){throw Error(t)}
   ${js('world-events')};return globalThis.worldEvents`)({save(){},restore(){},fillRect(){lit.push(this.globalAlpha)},createRadialGradient:()=>({addColorStop(){}})},s,get,
   {height:()=>m.terrainLevel(...here),local:()=>here,hydro:()=>m,belowRock:()=>false,blastVolumes:true},{epicentre(){}},{eventHit(){}},{godEdit:()=>1},{timberNear:()=>false})

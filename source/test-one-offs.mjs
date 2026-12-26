@@ -13,11 +13,15 @@ const now={
  looks:globalThis.gameCheck.looks,
  people:[...new Set(everyone.map(c=>c.name))],
  bodiesInCode:uses('./',/\bPlan [a-z]\w*(=|\{|;)/,/\.(h|cpp)$/),
+ // Health is taken by things.harm, or by harm in game-cast.js, and gravity is
+ // asked for (docs/object-architecture.md).
+ takesHealth:uses('../public/',/\.hp\s*(-=|=\s*Math\.max\(0)/,/\.js$/),
+ ownGravity:uses('../public/',/\b9\.81\b/,/\.js$/),
  scriptedMinds:uses('../public/',/\bmind\s*\(\s*\w+\s*,\s*dt\s*\)\s*\{|\bfunction \w*(brain|think|mind)\w*\(/i,/\.js$/)}
 let known;try{known=JSON.parse(read(where,'utf8'))}catch{known=now}
-const added=Object.entries(now).flatMap(([k,v])=>v.filter(n=>!known[k].includes(n)).map(n=>k+': '+n))
+const added=Object.entries(now).flatMap(([k,v])=>v.filter(n=>!known[k]?.includes(n)).map(n=>k+': '+n))
 if(added.length){
- console.error('These are written into the code:\n  '+added.join('\n  ')+'\nA new character, object or ability is a record in a cast. It needs no build.\nRead docs/casts.md. If this really is a shared system for everybody, add it to source/known-one-offs.json and say why in the pull request.')
+ console.error('These are written into the code:\n  '+added.join('\n  ')+'\nA new character, object or ability is a record in a cast. It needs no build.\nHealth and gravity have shared functions.\nRead docs/casts.md and docs/object-architecture.md. If this really is a shared system for everybody, add it to source/known-one-offs.json and say why in the pull request.')
  process.exit(1)
 }
 if(process.argv.includes('--write'))write(where,JSON.stringify(Object.fromEntries(Object.entries(now).map(([k,v])=>[k,[...v].sort()])),null,1)+'\n')

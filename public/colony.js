@@ -3,7 +3,7 @@
 // done to the next, never from frame to frame, so a family that is watched, one
 // that is left alone and one whose days are skipped all end up the same.
 //
-// What a member does next is weighed as everywhere else (castMind.weigh), by the
+// What a member does next is weighed as everywhere else (weighing.js), by the
 // drives in its record: water, food, shelter, rest, company and `build`. What it
 // can do are the crafts in its record: swim, gnaw, carry, place. Nothing in here
 // knows what a beaver is. docs/casts.md explains the record of a place.
@@ -246,7 +246,7 @@ globalThis.colony=(()=>{
   // the drive that wins.
   function wishes(m,k,t){
    const q=kinds.get(m.who),d=q.drives,out=[],age=(t-m.born)/DAY,light=env.light(t)
-   const say=(why,need,plan)=>{if(d[why]&&need>(d[why].hours?.22:0))out.push({why,weight:castMind.weigh(d[why],need)*(why==='build'||why==='rest'?1:castMind.lean({nature:m.nature},why)),plan})}
+   const say=(why,need,plan)=>{if(d[why]&&need>(d[why].hours?.22:0))out.push({why,weight:castMind.weight(m,why,d[why],need),plan})}
    say('water',m.needs.water??0,()=>[go(edge(m)),{do:'drink',secs:50,met:'water'}])
    say('food',m.needs.food??0,()=>meal(m))
    say('shelter',.78*light,()=>[go(home()),{do:'sleep',secs:1.2*HOUR,met:'rest',part:.4}])
@@ -421,8 +421,8 @@ globalThis.colony=(()=>{
    S.members.forEach((m,k)=>{
     const now=pose(m,S.t),d=Math.hypot(now.x-x,now.y-y)
     if(d>reach||m.why==='safety'||m.act?.do==='sleep'||!m.act)return
-    const q=kinds.get(m.who),fear=q.drives.safety&&castMind.weigh(q.drives.safety,1-d/reach)*castMind.lean(m,'safety')
-    const here=q.drives[m.why]?castMind.weigh(q.drives[m.why],m.why==='build'?1-filled():m.needs[m.why]??.3):.1
+    const q=kinds.get(m.who),fear=q.drives.safety&&castMind.weight(m,'safety',q.drives.safety,1-d/reach)
+    const here=q.drives[m.why]?castMind.weight(m,m.why,q.drives[m.why],m.why==='build'?1-filled():m.needs[m.why]??.3):.1
     if(!(fear>here))return
     m.x=round(now.x);m.y=round(now.y)
     for(const a of [m.act,...m.plan])if(a?.piece){const p=piece(a.piece);if(p?.by){if(p.s===Held)drop(p,m.x,m.y,S.t);else delete p.by}}

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {ark,arkKind} from './ark.mjs'
 const file=n=>read('public/'+n+'.js','utf8'),near=(a,b,e,why)=>assert(Math.abs(a-b)<=e,(why||'')+': '+a+' is not '+b)
-Object.assign(globalThis,{s:{body:0},localGravity:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
-;(0,eval)(['makings','elbow-room','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
+Object.assign(globalThis,{s:{body:0},localGravity:()=>9.81,gravityHere:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
+;(0,eval)(['makings','elbow-room','frames','warmth','effects','weighing','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
 const createCast=(0,eval)(file('game-cast')+';createCast'),source=file('games')
 const carve=(0,eval)('(()=>{'+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid'))+';return carve})()')
 const ship={...arkKind,model:carve(ark),size:1,r:8}
@@ -80,9 +80,9 @@ function basin(o={}){
 {
  const b=basin({depth:5,u:2,plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'cow',aboard:'ark',count:12}]}}});b.go(6)
  const a=b.cast.actors.find(o=>o.kind==='ark'),cows=b.cast.actors.filter(o=>o.kind==='cow');assert.equal(a.held.length,12)
- for(const c of cows){const [f,r,u]=decks.local(a,c.p);assert(Math.abs(f)<11&&Math.abs(r)<3.4&&Math.abs(u-.7)<.1,'inside, on the floor: '+[f,r,u])}
+ for(const c of cows){const [f,r,u]=frames.local(a,c.p);assert(Math.abs(f)<11&&Math.abs(r)<3.4&&Math.abs(u-.7)<.1,'inside, on the floor: '+[f,r,u])}
  for(const c of cows)for(const d of cows)if(c!==d)assert(Math.hypot(c.p[0]-d.p[0],c.p[1]-d.p[1])>1.2,'not in each other')
- b.w.depth=0;b.go(5);b.cast.act([{drop:'who'}],b.cast.about(a)&&{actors:{who:a}});assert(cows.every(c=>!c.holder&&decks.local(a,c.p)[0]>11),'they leave over the bow')
+ b.w.depth=0;b.go(5);b.cast.act([{drop:'who'}],b.cast.about(a)&&{actors:{who:a}});assert(cows.every(c=>!c.holder&&frames.local(a,c.p)[0]>11),'they leave over the bow')
 }
 // Places on board: the one asked for, else the next free one, and nobody moves
 // when somebody else leaves.
@@ -90,7 +90,7 @@ function basin(o={}){
  const b=basin({plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'cow',aboard:'ark',berth:7,count:2},{kind:'cow',aboard:'ark'}]}}});b.go(1)
  const a=b.cast.actors.find(o=>o.kind==='ark'),cows=b.cast.actors.filter(o=>o.kind==='cow');assert.deepEqual(cows.map(c=>c.place),[6,7,0])
  const more=b.cast.make('cow',{p:[0,30,.7]});b.cast.act([{take:'what',for:'who',berth:7}],{actors:{who:a,what:more}});assert.equal(more.place,8,'the next free one')
- b.go(.1);const was=decks.local(a,cows[2].p);b.cast.act([{remove:'what'}],{actors:{who:a,what:cows[0]}});b.go(.1);decks.local(a,cows[2].p).forEach((n,i)=>near(n,was[i],.001,'it stays where it was'))
+ b.go(.1);const was=frames.local(a,cows[2].p);b.cast.act([{remove:'what'}],{actors:{who:a,what:cows[0]}});b.go(.1);frames.local(a,cows[2].p).forEach((n,i)=>near(n,was[i],.001,'it stays where it was'))
  const next=b.cast.make('cow',{p:[0,30,.7]});b.cast.act([{take:'what',for:'who',berth:7}],{actors:{who:a,what:next}});assert.equal(next.place,6)
 }
 // Floors, walls, the door and the ramp.
@@ -113,10 +113,10 @@ function basin(o={}){
  step(3,{side:-1});near(decks.at[1],-3.4+.125+.28,.03,'the far wall holds')
  step(1);const at=[...decks.at],yaw=q.yaw,turned=a.body.yaw;Object.assign(b.w,{depth:5,u:3});a.helm={forward:1,side:1,until:1e9};step(12)
  assert(a.p[0]>15&&Math.abs(a.body.yaw-turned)>.8,'it moves and turns');at.forEach((n,i)=>near(decks.at[i],n,.03,'and takes the player along'))
- near(Math.sin(q.yaw-yaw),Math.sin(turned-a.body.yaw),.02,'the view turns with it');const w=decks.world(a,decks.at);near(pos[0],w[0],.01);near(q.feet,w[2],.01)
+ near(Math.sin(q.yaw-yaw),Math.sin(turned-a.body.yaw),.02,'the view turns with it');const w=frames.world(a,decks.at);near(pos[0],w[0],.01);near(q.feet,w[2],.01)
  q.jv=4.4;step(.3);assert(q.jump>.4,'a jump');step(1);assert.equal(q.jump,0);assert.equal(decks.on,a)
  // Out of the door, over the ramp and into the water.
- q.yaw=decks.course(a);step(Math.abs(decks.at[0])/2.9+.02,{forward:decks.at[0]>0?-1:1});step(6,{side:1});assert.equal(decks.on,null,'off the ramp: '+decks.at)
+ q.yaw=frames.course(a);step(Math.abs(decks.at[0])/2.9+.02,{forward:decks.at[0]>0?-1:1});step(6,{side:1});assert.equal(decks.on,null,'off the ramp: '+decks.at)
 }
 // More wave, more rock, the larger ship less, and none on the ground.
 {
@@ -132,7 +132,7 @@ function basin(o={}){
  const pen={name:'Pen',look:'crate',r:.12,hover:.001,model:carve({parts:[[0,-1.5],[0,1.5]].map(at=>({shape:'box',at:[...at,.6],size:[3,.1,1.2],color:'#884422'})).concat([[1.5,0],[-1.5,0]].map(at=>({shape:'box',at:[...at,.6],size:[.1,3,1.2],color:'#884422'})))})}
  const berths=[[4,0,0,0],[4,0,0,0],[-4,0,0,30]],def={...ship,holds:6,berths}
  const b=basin({depth:14,kinds:{ark:def,pen,box:{name:'Box',look:'crate',r:.4,carried:true}},plan:{setup:{start:[{kind:'ark',at:[0,0]},{kind:'pen',aboard:'ark',berth:1},{kind:'cow',aboard:'ark',berth:2},{kind:'box',aboard:'ark',berth:3}]}}})
- const a=b.cast.actors.find(o=>o.kind==='ark'),of=k=>b.cast.actors.find(o=>o.kind===k),cow=of('cow'),cage=of('pen'),box=of('box'),where=o=>decks.local(a,o.p)
+ const a=b.cast.actors.find(o=>o.kind==='ark'),of=k=>b.cast.actors.find(o=>o.kind===k),cow=of('cow'),cage=of('pen'),box=of('box'),where=o=>frames.local(a,o.p)
  b.go(5);const start=[cow,cage,box].map(where)
  const lean=(r,t,p=0)=>{for(let i=0;i<t*60;i++){Object.assign(a.body,{roll:r,pitch:p,nod:0,sway:0});b.cast.step();b.cast.advance(0)}}
  lean(.08,3,.1)
@@ -160,12 +160,34 @@ function basin(o={}){
  const [far,down]=run(907,-2932);assert(far>60&&down>15,'down the valley: '+far+' m, '+down+' m lower')
  assert(run(3600,-140)[0]>20)
 }
+// How deep a thing lies follows from its weight and its load, by the same
+// calculation for a raft, a car and a ship.
+{
+ const {box,line,lift,displaced}=buoyancy;near(line(box(4,2,1),4000),.5,1e-9,'half the water of its box');assert.equal(line(box(4,2,1),8001),null,'too heavy');near(lift(4000,box(4,2,1)),2,1e-9)
+ const log=[{size:2,mid:0,half:.3,round:true}];near(displaced(log,line(log,1100)),1.1,1e-3,'a round log')
+ const parts=[{shape:'box',at:[0,0,.05],size:[6,2.4,.1],color:'#884422'},...[-1.15,1.15].map(y=>({shape:'box',at:[0,y,.5],size:[6,.1,.8],color:'#884422'}))],boat={name:'Boat',look:'crate',r:1,hover:.001,model:carve({parts}),floats:true,kg:900,aboard:true,holds:12,steer:{turn:30}}
+ const kinds=o=>({ark:{...boat,...o},stone:{name:'Stone',look:'crate',r:.3,kg:2500,carried:true}}),lies=(o,t=8,w={})=>{const b=basin({depth:6,...w,kinds:kinds(o)}),a=b.cast.make('ark',{p:[0,0,6]});b.go(t);return {b,a,deep:()=>6-(a.p[2]+a.body.box.keel)}}
+ const empty=lies({});near(empty.deep(),900/(600*6*2.4),.06,'its draft follows from its weight');assert(lies({kg:3000}).deep()>empty.deep()+.2,'a heavier one lies deeper')
+ const {b,a,deep}=empty,put=()=>b.cast.act([{take:'what',for:'who'}],{actors:{who:a,what:b.cast.make('stone',{p:[0,3,6]})}})
+ put();b.go(8);near(deep(),3400/8640,.08,'and so does one with a load');put();b.go(8);near(deep(),5900/8640,.08)
+ put();put();put();b.go(12);assert(a.p[2]<1,'too much on it and it goes under: '+a.p[2]);const from=a.p[2]
+ while(a.held.length)b.cast.act([{remove:'what'}],{actors:{who:a,what:a.held[0]}});b.go(12);assert(a.p[2]>from+4,'empty again it comes up')
+ // Older records name the draft, and it stays what it was.
+ near(lies({floats:.5,kg:undefined}).deep(),.5,.06)
+ // A motor by its power, a sail by the wind, a keel against the drift.
+ const go=(o,helm,w={},t=60)=>{const q=lies({kg:1500,...o},4,w),d=q.a.body;if(helm.yaw!==undefined)d.yaw=helm.yaw;q.a.helm={forward:1,side:0,until:1e9,...helm};q.b.go(t);const c=Math.cos(d.yaw),n=Math.sin(d.yaw);return {along:q.a.v[0]*c+q.a.v[1]*n,side:q.a.v[0]*n-q.a.v[1]*c,lean:Math.abs(d.roll)}}
+ const slow=go({motor:{power:4}},{}),fast=go({motor:{power:32}},{});assert(slow.along>1.5&&fast.along>1.6*slow.along&&fast.along<14,'eight times the power, about twice the speed: '+[slow.along,fast.along])
+ near(go({motor:{power:32},steer:{speed:3}},{}).along,3,.3,'no faster than its helm allows')
+ const north=()=>[0,9],sail={sail:{area:18}},run=a=>go(sail,{yaw:a},{weather:north},50),before=run(Math.PI/2),across=run(0),into=run(-Math.PI/2)
+ assert(before.along>1.5&&across.along>1.5,'before the wind and across it: '+[before.along,across.along]);assert(into.along<.3,'never straight into it: '+into.along)
+ const held=go({...sail,keel:{deep:1.2}},{yaw:0},{weather:north},50);assert(Math.abs(held.side)<.6*Math.abs(across.side),'a keel holds its line: '+[across.side,held.side]);assert(go(sail,{yaw:0,forward:0},{weather:north},30).along<.3,'no way with the sail down')
+}
 // The words of a record: the guide's own example is right, and mistakes are named.
 {
  const guide=read('docs/games.md','utf8'),part=guide.slice(guide.indexOf('## Boats, and')).split('```')[1].replace(/^js/,''),record=(0,eval)('({'+part+'})')
  const game=change=>{const g=structuredClone({id:'flood',name:'Flood',note:'A boat waits',intro:'Wait for the water',solo:true,minutes:5,vars:{score:0},show:[['Score','{score}']],results:[{title:'Score',text:'{score}'}],modes:[{id:'one',name:'One',note:'Alone'}],...record});change?.(g.scene.kinds.ark,g);return gameCheck.check(g,['Red deer'])}
  assert.deepEqual(game(),[]);const wrong=(change,word)=>assert(game(change).some(q=>q.includes(word)),word+': '+game(change))
- wrong(k=>k.floats=40,'floats');wrong(k=>k.steer.speed=900,'speed');wrong(k=>k.sail=1,'unknown field sail');wrong(k=>k.look='crate','aboard needs a model');wrong(k=>k.fixed=true,'something fixed')
+ wrong(k=>k.floats=40,'floats');wrong(k=>k.steer.speed=900,'speed');wrong(k=>k.wing=1,'unknown field wing');wrong(k=>k.sail=1,'must be an object');wrong(k=>{k.keel={deep:1};delete k.floats},'needs floats');assert.deepEqual(game(k=>Object.assign(k,{floats:true,kg:9e4,keel:{deep:1},sail:{area:120},motor:{power:80}})),[]);assert.deepEqual(game(k=>k.floats={full:.4,tall:2}),[]);wrong(k=>k.look='crate','aboard needs a model');wrong(k=>k.fixed=true,'something fixed')
  wrong(k=>{k.berths=[[0,0,0,0]];delete k.holds},'berths');wrong((k,g)=>g.narrator.setup.start[1].aboard='raft','aboard')
  assert.deepEqual(game((k,g)=>{g.narrator.setup.start[1].berth=3;g.scene.kinds.deer.berth=2}),[]);wrong((k,g)=>g.narrator.setup.start[0].berth=3,'berth')
 }

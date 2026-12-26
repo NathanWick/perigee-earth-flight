@@ -100,12 +100,12 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
   toggleAttribute(k,v){this.attrs[k]=v} setAttribute(k,v){this.attrs[k]=v} close(){}}
  const nodes={},notes=[],env={G:{},now:0,dial:null,timers:0}
  const $=id=>nodes[id]??=new Node(),picked=[]
- const world={G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0],height:()=>0,hydro:()=>({})},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
+ const world={get effects(){return env.G.effects},G:env.G,species,s:{walk:true,body:0},alpine:{local:()=>[env.x||0,0],height:()=>0,hydro:()=>({})},R:1,room:null,paused:false,panel:'',started:true,mobileDisplay:false,
   pad:{using:true,legend:t=>t},trail:{selected:-1,select(i){picked.push(i)}},itemDial:{show:o=>env.dial=o},menu(){},notify:t=>notes.push(t),sound(){},
   performance:{now:()=>env.now},setInterval:()=>{env.timers++;return 1},clearInterval(){env.timers=0},getComputedStyle:()=>({visibility:'visible'}),
   document:{hidden:false,createElement:()=>new Node(),getElementById:$,body:{classList:{contains:()=>false}}}}
  // `s` and the other globals change during play, as in the game.
- const code=['signals','game-check','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.')
+ const code=['signals','effects','game-check','game-list','game-cast','way-arrow','games'].map(file).join('\n').replaceAll('globalThis.','G.')
  const {signals,games}=Function('W','with(W){'+code.replace(/^const /gm,'var ')+'\nreturn {signals:G.signals,games:G.games}}')(new Proxy(world,{has:(t,k)=>k in t||k==='signals'||k==='$',get:(t,k)=>k==='signals'?env.G.signals:k==='$'?$:t[k]}))
  const beat=(n=1)=>{for(let i=0;i<n;i++){env.now+=1000;for(let k=0;k<4;k++)games.frame(.25);games.step()}}
  assert(!signals.live('animal')&&!signals.live('travel')&&!games.active&&!env.timers,'nothing runs without a game')
@@ -204,7 +204,7 @@ console.log('Rules, clock, results, referee and clean exit passed')
  const c=new Float32Array(m.memory.buffer,m.config(),256)
  const stub=()=>({children:[],setAttribute(){},after(){},append(b){this.children.push(b);els[b.id]=b},querySelector(){return stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
  const els={},$=id=>els[id]??=stub()
- const lib=['physics','universe','wild','signals','lives','natures','decide','kinds','things','herd','traffic','characters','marksman','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+ const lib=['effects','physics','universe','wild','signals','lives','weighing','natures','decide','kinds','things','herd','traffic','characters','marksman','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
   .replace('return {flush:save,attach','return {flush:save,hurt,crash,readAnimals,attach')
  const reserves=read('public/reserves.js','utf8').split('function reservePoint')[0]
  Function('m','c','$','document','localStorage','assert','const trials={sound:true,fear:true,falls:true},heard={},room="",H=1080;const liveWorld={on(k,f){heard[k]=f},post(a){heard[a[0]]?.(a,{mine:true,age:0,time:s.time})},now:()=>s.time};'+reserves+lib+`

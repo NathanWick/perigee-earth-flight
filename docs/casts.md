@@ -39,23 +39,62 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `id`, `name` | Required. The id is one word that starts with a small letter |
 | `about` | One sentence for people and other agents. Always write it |
 | `is` | The **type** it is one of. It inherits everything from there |
+| `with` | **Packages** laid over the type, such as `["medicine","science"]`, below |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part`, `display`, `ability`, `place` or `change` |
+| `kind` | `creature`, `object`, `part`, `display`, `package`, `ability`, `place`, `world` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
-| `floats`, `aboard`, `steer`, `holds`, `berths` | It floats with that draft in metres, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
+| `lasts` | `true`: each of them is remembered from one play to the next, below |
+| `effects` | How strongly it gives an effect and how strongly it gets one, below |
+| `heat`, `degrees`, `mild` | Kilowatts it gives off, how warm it starts, between which degrees it is comfortable ([games.md](games.md), "Warmth") |
+| `floats`, `keel`, `sail`, `motor`, `aboard`, `steer`, `holds`, `berths` | It floats as deep as its weight makes it, has parts that drive and hold it, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
+| `feels`, `wants` | Shares and wishes of its own making, below |
 | `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |
 | `habits` | Up to four of its own, in the words below |
 | `voice` | Up to eight notes in hertz, 0 is a rest |
 | `life` | How a kind lives in the wild, below. The engine's own animals are made of it |
 | `lore` | What players learn about it, below. Every creature needs it |
 | `wild` | The exact name of a built-in animal, which the engine then draws. Instead of a `body` |
+
+### Packages: what several can have
+
+```json
+{"id":"medicine","name":"Medicine","kind":"package","type":"trade","about":"Knows how to treat wounds",
+ "abilities":{"mend":{"amount":8}},"nature":{"social":[0.7,1]},"effects":{"damage":{"gives":0.5}}},
+{"id":"science","name":"Science","kind":"package","type":"trade","about":"Can't leave anything unexamined",
+ "drives":{"look":{"base":0.4}},"nature":{"curious":[0.8,1]}},
+{"id":"villager","name":"Villager","is":"person","abstract":true,"about":"What all of them share","model":{"parts":[…]}},
+{"id":"healer","name":"Healer","is":"villager","with":["medicine"]},
+{"id":"scholar","name":"Scholar","is":"villager","with":["medicine","science"]}
+```
+
+- A record builds on one type (`is`) and takes up to six packages (`with`). They are laid over what it inherits in the order they are named, and what the record itself says wins. A type hands its packages down.
+- A package has `hp`, `speed`, `turn`, `nature`, `drives`, `abilities`, `habits`, `voice`, `effects`, `feels` and `wants`, and nothing about shape. Its habits are added to those of the record. All abilities and habits together are at most 12.
+- Its id is a tag of everybody who has it, so a rule can say `when:{who:'medicine'}`.
+- While a game runs, `{change:'who',to:{learn:'medicine'}}` gives one of them the whole package and `forget` takes it away again. That works for anything, also for a rock, and the others of its kind stay as they are.
+- Twenty of a kind are twenty individuals: each draws its nature from the ranges with the seed of the game.
+
+### Giving and getting: `effects`
+
+```json
+{"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
+```
+
+`gives` multiplies the damage it does and `gets` the damage done to it, each from 0 to 100 for damage. `false` is 0, `true` is 1, and what is left out is 1. So this sentinel hits twice as hard and nothing can hurt it, `{"gives":0}` is harmless and can be destroyed, and a thing that says nothing behaves as ever.
+
+- At 0 no health is lost and no `hurt` is told. It still collides, is pushed, falls, trades and thinks. To let things pass through it, use `solid`, `passes` or `ghost` of a game's kind.
+- Types hand it down one number at a time. A game's own kind may say it too and then wins, also one number at a time.
+- A rule changes it for one of them: `{change:'who',to:{effects:{damage:{gets:0}}}}`. Conditions are such rules.
+- For one of the built-in animals, a record of kind `change` says how blows and bites count, `{"wild":"Lion","effects":{"damage":{"gives":0}}}`. Falls, vehicles, floods and other animals act on wild ones as ever.
+- What stands or drives in the world is changed the same way, with `thing` in place of `wild`: `{"id":"firmLamps","name":"Firm lamps","kind":"change","thing":"lampPost","effects":{"damage":{"gets":0}}}`. The names are `vehicle` (any that is driven), `titan`, the buildings `house` and `cabin`, and what stands on a street: `lampPost`, `trafficLight`, `hydrant`, `bench`, `stall`, `bin`, `planter`, `bush` and `car` for a parked one (`fixtures` in `GET /api/casts/parts`). At 0 no tool, vehicle, blast or fall brings it down, a crater under it still does. It holds while the game runs, for all of the kind, and not in shared worlds.
+- `"gravity":{"gets":0.2}` makes it fall slower, times its `weight` in a game, from -5 to 5: at 0 it drifts, below 0 it rises. Its `kg`, and so how hard it hits, stays. In the open world it acts on animals that were thrown or felled.
+- `effects` in `GET /api/casts/parts` lists every effect there is.
 
 ### Which fields a record needs
 
@@ -100,6 +139,25 @@ The built-in animals have their lore in `public/casts/mammals.json`, `birds.json
 
 There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate`, `young` and `build`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. `build` belongs to a family that lives at a place (below). The code is `public/cast-mind.js` for games and for families, and `source/minds.h` for the wild.
 
+### Wants of its own: `feels` and `wants`
+
+`drives` are the wishes everybody knows. Anything else that a character should weigh is data too, under any name you like:
+
+```json
+{"id":"lamplighter","name":"Lamplighter","is":"person",
+ "feels":{"cold":{"hours":0.5,"start":0},"hope":0},
+ "wants":{
+  "warm":{"base":0.05,"rise":3,"for":{"cold":1},"against":{"danger":0.8},"go":{"seek":"fire","stop":2},"meets":["cold"]},
+  "follow":{"rise":1,"for":{"hope":1},"go":{"seek":"lamp"}}}}
+```
+
+- `feels` names shares from 0 to 1. A number stays until a rule changes it. `{hours, start}` grows from `start` to full in that many hours, and an hour passes in a minute. A rule of the game changes one with `{feel:'who',what:'cold',by:0.2}`.
+- `wants` names choices, at most 8. `for` says which shares speak for it and how much each counts, `against` which speak against it.
+- Shares can be anything in `feels`, a need of its `drives` that has `hours` (`food`, `rest`, `look`), or one of these: `hurt`, `danger` (how near its hunter is), `crowded`, `alone`, `laden` (how full its hands or hold are), `cold` and `hot` (how far outside its `mild` degrees it is, thirty degrees count as all of it). A name that nobody feels counts as 0.
+- Several shares never average. Each closes a part of what is left to 1, so one that is nearly full decides, however calm the others are. What speaks against a want loses its say as the need nears its limit: half thirsty, it stays away from the lion, at 99 percent it walks past it.
+- `go` is one of `{seek:'tag'}`, `{flee:'tag'}`, `{go:'home'}` or `{stay:true}`, with `within`, `stop` in metres and `pace` up to 1. `meets` lists the shares that sink while it is there.
+- The rule is `public/weighing.js`, the same for everybody.
+
 ### How a kind lives in the wild
 
 `life` says what the engine needs to know about its own animals: where they stay, how many keep together, how they flee, what they find to eat, how fast they go, their antlers, calls and prints. `source/ecology.mjs` works out the engine's table from it. Every field may be left out, unless it says needed. A cast can carry a `life`, but in a game the actor goes by `speed`, `nature` and `drives` so far.
@@ -133,7 +191,7 @@ A record of kind `change` says what is different about one of the game's own ani
 ```
 
 - It holds while the game with this cast runs, or after opening `/?cast=ID` when the cast has nothing but changes. Then everything is as before. It is never saved, and in a world shared with others it does nothing.
-- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives` and `life`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
+- It may have `group`, `hunts`, `kg`, `hp`, `nature`, `drives`, `life` and `effects`. What `steady` in `GET /api/casts/parts` lists stays as it is, such as homes and group sizes, because saves and drawings go by them.
 - Everybody's prey is worked out again, so a lighter elephant gets new hunters. That takes about a millisecond, once.
 - `public/animal-kinds.js` does it, with the same code that `source/ecology.mjs` and `source/natures.mjs` use for the build, and `source/given.h` takes the numbers in the engine. The page loads it only when a change is asked for.
 
@@ -160,10 +218,10 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 ```
 
 - `every`: seconds between two uses, at least .3.
-- `if`: `near` (`prey`, `hunter`, `friend`, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
-- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal`, `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
+- `if`: `near` (`prey`, `hunter`, `friend`, `patient` for a friend who is hurt, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
+- `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal` (itself), `mend` (whoever `near` found), `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability or a package), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
 
-A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
+A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends, unless its kind `lasts`.
 
 **Crafts** are abilities that work on land, water and wood: `swim` (`speed`, `sink`), `gnaw` (`pace`, centimetres of trunk in ten minutes), `carry` (`kg`, `slow`) and `place` (`seconds`). Any animal can have them, with its own numbers, under `abilities` like the others. They have no moment of their own (`every`, `do`): a drive such as `build` puts them to use. They are in `crafts` in `public/cast-skills.js`.
 
@@ -196,6 +254,18 @@ A `body` is a list of rows along the spine and the engine does the rest: skin, l
 - `grow`: horns, plates, spikes, clubs and fans on the body, head or tail, at most 72 in all
 
 See it from every side with `node source/fauna-sheet.mjs --body public/casts/dinosaurs.json#raptor`.
+
+### Characters that stay
+
+`lasts:true` on a creature or an object, or on a kind of a game, makes each of them somebody in particular. The third guard of the last time is the third guard of the next: with the nature it drew, the packages and abilities it learnt or lost, the kind it became, the side it is on and the effects a rule changed about it. Health, place and goods start afresh. Whoever died is somebody new.
+
+It belongs to the game and to the player's world: `perigee.known` in the save, checked by `public/remember.js` like every other entry. It holds names and numbers only, and a name that is gone by then is passed over. A draft, a look at a cast and a game in a world of its own keep nobody.
+
+**Build 480 only reads this.** Pages from before it refuse a save with an entry they don't know when it comes from online or from a file. So `writes` in `remember.js` is turned on in a later release.
+
+## A world
+
+`{id:'isles', name:'Wet isles', about:'…', kind:'world', is:'earth', world:{land:.1, rain:2, sea:1.2}}` is a planet. It has no body and stands in no scene. A game of the same cast plays on it with `world:{planet:'isles'}`. The settings and their limits: [worlds.md](worlds.md).
 
 ## The tables
 

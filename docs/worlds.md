@@ -22,14 +22,28 @@ A world is a planet made from settings. It is the Earth's own engine with other 
 | `warmth` | -35 | 35 | 0 | Degrees Celsius above or below the Earth. Moves snow, ice caps and the tree line |
 | `rain` | 0 | 2 | 1 | From desert to dripping wet |
 | `trees` | 0 | 2 | 1 | How thick forests are |
+| `air` | 0.2 | 3 | 1 | How thick the air is, next to the Earth. Wind pushes harder in thick air and a fall is slower |
+| `sea` | 0.8 | 1.4 | 1 | How heavy its water is, next to fresh water. Whatever floats rides higher in heavy water |
 | `tree` | | | `mixed` | One kind for every forest: a name from `kinds` |
 | `everywhere` | | | `false` | Trees also where they would not grow |
 
 `planetMaker.clean(record)` makes any record safe: numbers are brought inside the table, unknown settings are dropped. A redwood world has pines until the engine knows redwoods (`treeOf`).
 
+The sea and the air belong to the world and have no record of their own: how heavy they are stands here, how they flow comes from `alpine.flow`, how warm they are from the climate.
+
+## In the database
+
+A world is a record of kind `world` in a cast ([casts.md](casts.md)), with the fields above and nothing else. `is` may also name another world of the same cast, and then only the difference counts. `public/cast-check.js` refuses a setting it doesn't know or a number outside the table. `GET /api/casts/things?kind=world` lists them all, and `GET /api/casts/parts` gives the table as `worlds`.
+
+A game plays on one with `world:{planet:'its id'}`, in the cast that the game names. Such a game opens on a fresh copy of the planet, and nothing of it is kept.
+
 ## Where a world lives
 
-In its address, and nowhere else: `/?world=own&planet=<planetMaker.pack(record)>`. That link opens the same planet for anyone. The page is a temporary world like a game's (`globalThis.ownWorld`): nothing built or collected there is kept, and no save, account or room holds anything of it. **Keeping worlds would add to saves: ask the owner first.**
+Its address says everything about the planet itself: `/?world=own&planet=<planetMaker.pack(record)>`. That link opens the same planet for anyone.
+
+What somebody builds and collects there is kept in their browser, on a shelf apart from their own worlds: the database `Perigee.planets`, in the same form as `Perigee.worlds` (`public/world-vault.js`, `env.apart`). A page from before this never looks there, so no save changed. Each planet has one place on the shelf, named by its settings without its name (`planetMaker.idOf`). The World builder lists them and can forget one. Not kept: anything while the address names a `game`, and anything in a browser without a database. Not there yet: online saves and friends on a planet.
+
+**Whatever is built stands on the land these settings give.** So the same settings must give the same land forever. `source/test-built-world.mjs` notices when they don't. A better shape needs a new setting whose `def` is the old land.
 
 ## From record to planet
 
@@ -49,4 +63,5 @@ Each planet is a page and stands on body 0 of its own sky. The other one is body
 1. A row in `dials` with `lo`, `hi`, `def`, `name` and `note`. The slider, the check and the link follow. Its words go in `words` in `world-builder.js`.
 2. Use it where the maps are made, if it is about the shape of land, or pass it on through `worldRecipe`. With its `def` the planet must be as it was before.
 3. If it shows from space, use it in `colour` or the constants in `scene.js` too, so that the globe and the ground agree.
-4. Add it to the table above and run `node source/test-built-world.mjs` and `node source/test-landform.mjs`. The second one shows that the Earth has not moved.
+4. Its `def` must leave every kept planet as it is.
+5. Add it to the table above and run `node source/test-built-world.mjs` and `node source/test-landform.mjs`. The second one shows that the Earth has not moved.

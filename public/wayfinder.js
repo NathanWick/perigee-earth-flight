@@ -62,7 +62,7 @@ globalThis.wayfinder=(()=>{
    left-=dt
    if(trip.pause>0){trip.pause-=dt;continue}
    if(trip.drop!=null){
-    trip.speed=0;trip.fall+=dt*9.81
+    trip.speed=0;trip.fall+=dt*gravityHere()
     r.visualZ=r.floor=Math.max(trip.drop,r.floor-dt*trip.fall)
     if(r.floor<=trip.drop)delete trip.drop
     continue

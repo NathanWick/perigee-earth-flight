@@ -1,7 +1,7 @@
 // The World builder in the Dev lab: sliders, a live globe and the way there.
 // It only makes a record (built-world.js, docs/worlds.md). The planet itself
-// is built when somebody goes there. Nothing of it is in a save: this device
-// remembers the last settings, and a link carries a whole world.
+// is built when somebody goes there, and a link carries a whole world. What
+// somebody builds on one is kept in this browser (world-vault.js), and listed here.
 globalThis.worldBuilder=(()=>{
  const by=id=>document.getElementById(id),page=by('builderPage'),P=globalThis.planetMaker,store='nmc.worldBuilder'
  if(!page||!P)return null
@@ -19,6 +19,8 @@ globalThis.worldBuilder=(()=>{
   mountains:n=>n<.1?'Flat':n<.75?'Hills':n<1.25?'As on the Earth':n<1.7?'High':'Twice the Earth',
   warmth:n=>(n=Math.round(n))?(n>0?'+':'−')+Math.abs(n)+' °C':'As on the Earth',
   rain:n=>n<.2?'Desert':n<.75?'Dry':n<1.25?'As on the Earth':n<1.7?'Wet':'Dripping wet',
+  air:n=>n===1?'As on the Earth':n.toFixed(2)+' × Earth',
+  sea:n=>n===1?'As on the Earth':n.toFixed(2)+' × fresh water',
   trees:n=>n<.05?'None':n<.75?'Few':n<1.25?'As on the Earth':n<1.7?'Thick':'As thick as it gets'}
  function draw(){
   P.globe(map,canvas.width,turn,.35,image.data);pen.putImageData(image,0,0)
@@ -58,6 +60,25 @@ globalThis.worldBuilder=(()=>{
    make('button','Surprise me',{type:'button',title:'Everything by chance',onclick(){v=P.surprise();changed()}}))
   by('builderName').onchange=()=>{v=P.clean({...v,name:by('builderName').value});changed()}
  }
+ // The planets somebody has been to. Forgetting one asks a second time.
+ let shelf=null
+ async function visited(){
+  const box=by('builderVisited'),list=await (shelf??=openPlanets(globalThis)).then(q=>q?.list()).catch(()=>null)||[]
+  const here=globalThis.builtWorld&&P.idOf(builtWorld)
+  box.replaceChildren();by('builderKept').hidden=!list.length
+  for(const w of list){
+   const row=make('div','',{className:'saveSlot'}),open=make('button','',{type:'button'}),info=make('span'),gone=make('button','×',{type:'button',disabled:w.id===here})
+   info.append(make('strong',w.name),make('small',(w.id===here?'You are here':new Date(w.updated).toLocaleDateString())+' · '+w.edits+' edits'))
+   open.append(info,'Choose ›');open.onclick=()=>{v=P.clean({...P.unpack(w.id),name:w.name});changed();by('builderNote').textContent='You have been here before. Fly there and it is as you left it.'}
+   gone.setAttribute('aria-label','Forget '+w.name)
+   gone.onclick=async()=>{
+    if(gone.textContent==='×'){gone.textContent='Forget?';return}
+    try{await (await shelf).forget(w)}catch(e){note(e.message)}
+    void visited()
+   }
+   row.append(open,gone);box.append(row)
+  }
+ }
  const note=text=>{by('builderNote').textContent=text}
  // The page that owns the address bar goes, never a frame inside it.
  async function leave(){
@@ -72,7 +93,7 @@ globalThis.worldBuilder=(()=>{
  }
  function jump(){
   if(globalThis.builtWorld){ // From one built world straight to another.
-   ;(globalThis.voyage?.page||globalThis).location.assign('/?world=own&planet='+encodeURIComponent(P.pack(v)));return
+   ;(globalThis.voyage?.page||globalThis).location.assign(P.address(v));return
   }
   if(blocked())return note(blocked())
   neighbour.choose(v);void leave()
@@ -81,17 +102,17 @@ globalThis.worldBuilder=(()=>{
  by('builderJump').onclick=jump
  by('builderHome').onclick=()=>void leave()
  by('builderLink').onclick=async()=>{
-  const link=location.origin+'/?world=own&planet='+encodeURIComponent(P.pack(v))
+  const link=location.origin+P.address(v)
   try{await navigator.clipboard.writeText(link);note('Link copied. Anyone who opens it lands on this planet.')}catch{note(link)}
  }
  function show(){
-  build();changed()
+  build();changed();void visited()
   const away=!!globalThis.builtWorld
   by('builderHome').hidden=!away
   by('builderFly').textContent=away?'Fly back to the Earth':'Fly there'
   by('builderJump').textContent=away?'Go to this new planet':'Go there now'
-  note(away?'You are on '+builtWorld.name+'. What you build or collect here is not kept. Your own world waits as you left it.':
-   blocked()||'What you build on such a planet is not kept yet. Your own world stays as it is.')
+  note(away?'You are on '+builtWorld.name+(worldVault.lasting?'. What you build and collect here is kept in this browser.':'. This browser keeps nothing of it.')+' Your own world waits as you left it.':
+   blocked()||'What you build on a planet is kept in this browser. Your own world stays as it is.')
   if(!drawing)drawing=requestAnimationFrame(spin)
  }
  return {show,get world(){return v},set world(o){v=P.clean(o);changed()},fly,jump}
