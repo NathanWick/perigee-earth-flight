@@ -6,7 +6,6 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m,cityFixture} from './city-fixture.mjs'
 m.seedPark()
-globalThis.keepsMoves=true
 const lib=cityFixture(true),{s,at,civic,forge,collapse}=lib,city=civic.city
 const edits=()=>forge.history().filter(e=>e.op[4]===238).map(e=>e.op)
 const all=()=>Array.from({length:512},(_,i)=>collapse.house(i)).filter(Boolean)

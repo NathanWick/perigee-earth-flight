@@ -8,7 +8,7 @@ const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const saved=()=>JSON.parse(data.get('perigee.loose.v1')).items
 let here=[0,0],props,cargo
 function boot(){
- const room={keepsMoves:true}
+ const room={}
  Function('globalThis','s','fieldcraft','$','localStorage','trail','alpine','notify','species',`
  const lifeProfiles=[{sexes:{horn:'antler'}}],room='',panel='',paused=false,earthBoot={state:{}},family=()=>'Mammals',view=p=>p
  const cargo=globalThis.cargo={loft(o){return {o}}}
@@ -49,6 +49,8 @@ for(const [name,{u,w,z,size,garden}] of Object.entries(found)){
  const shown=()=>pulls().find(a=>Math.hypot(a[0]-o.x,a[1]-o.y)<.05)
  same(shown(),'in the beam')
  assert(!props.solids.some(q=>Math.hypot(q.x-o.x,q.y-o.y)<.1),'leaves stop nobody')
+ // Set down where it stood, the beam finds it again.
+ const again=props.loose(line,26).find(e=>e.key===o);assert(again&&Math.abs(again.kg-row.kg)<.01,name+' weighs as much out of the ground')
  // Somewhere else, it holds back whoever walks through it there.
  o.x+=3;o.z=m.elevation(o.x,o.y);const soft=m.softAt(o.x,o.y,o.z);tick(.6)
  assert(m.softAt(o.x,o.y,o.z)>=Math.max(soft,.15),name+' holds a walker back')

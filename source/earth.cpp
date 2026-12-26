@@ -2850,26 +2850,7 @@ void flora(){
   space({x,y,groundAt(x,y)-.14f*k},id%60,k,d);
   if(site.rock&&boulders::carded()&&!shadowPass)return;
   if(!site.rock){
-   V green=mix(rgb(0x235834),rgb(0x89903f),rand1(id+6));
-   green=succession::foliage(green,id,x,y,site.z,succession::Shrub);
-   green=mix(green,rgb(0x48705c),winterCover(x,y)*.76f);
-   float fruit=sm(21,12,d/detailScale);
-   if(id%7==2){
-    for(int j=0;j<12;j++){
-     float a=j*2.4f,l=.26f+.53f*rand1(id+j+11);
-     V p=pos(.13f*cos1(a),.13f*sin1(a),.05f),w=axisY*(.045f*cos1(a))-axisX*(.045f*sin1(a));
-     V q=pos(.42f*cos1(a),.42f*sin1(a),l);
-     surface(p-w,p+w,q,green*(.77f+.05f*j));
-     if(j%3==0)rod(q,q+axisZ*.13f,.026f*k,.009f*k,rgb(0xdaba73),3);
-    }
-   }else{
-    oval(pos(0,0,.34f),{.58f,.53f,.55f},green,5);
-    for(int j=0;j<4;j++){
-     V tip=pos(.53f*cos1(j*2.4f),.46f*sin1(j*2.4f),.41f+.2f*rand1(id+j+95));
-     oval(tip,{.38f,.39f,.32f},green*(.73f+.14f*j),4);
-     if(fruit>.01f&&id%7)oval(tip+axisZ*.31f,V{.057f,.061f,.052f}*fruit,rgb(0xe84638),4);
-    }
-   }
+   woodland::stately(k,id,d,x,y,site.z);
   }else if(planet::barren()){
    V rock=mix(planet::tint,rgb(0x342c42),.36f+.4f*rand1(id+55));
    const auto lie=woodland::restOf(site,1);const float f=k/site.size;

@@ -68,7 +68,9 @@ console.log(list.length+' buildings of single members, '+felled+' knocked down, 
 forge.undo('remove');forge.resetExperiment()
 const pose=id=>collapse.house(id),carry=(b,x,y,z=0)=>{
  assert.equal(m.houseLift(b.house),1,'it comes off the ground')
- m.houseMove(b.house,x,y,m.houseRest(b.house,x,y,200)+z);m.houseSet(b.house)
+ const up=m.houseRest(b.house,x,y,200)+z;m.houseMove(b.house,x,y,up)
+ // As the beam puts it down: one edit in the journal.
+ if(!forge.put(b.house,[x,y,up]))m.houseSet(b.house)
 }
 const doorsAt=(x,y,r)=>{const p=m.doorsNear(x,y,r);return Array.from(new Int32Array(m.memory.buffer,p+4,new Int32Array(m.memory.buffer,p,1)[0]))}
 let moved=0,kept=0
