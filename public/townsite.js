@@ -11,7 +11,7 @@ globalThis.townsite=(()=>{
   const m=engine();if(!m)return 0
   const [e,n]=plan.middle||[0,0],shift=q=>q.map((v,i)=>i<4?v-(i%2?n:e):v)
   const rivers=stretches(plan.rivers).map(shift),roads=stretches(plan.roads).map(shift),clear=(plan.clear||[]).map(([a,b,r])=>[a-e,b-n,r])
-  new Float32Array(m.memory.buffer,m.quarterPlan(),2048).set([plan.reach,plan.blend??800,plan.level??4,(plan.turn||0)*Math.PI/180,...plan.block||[60,44],plan.lane??5,plan.seed||1,rivers.length,roads.length,clear.length,...[...rivers,...roads,...clear].flat()])
+  new Float32Array(m.memory.buffer,m.quarterPlan(),2048).set([plan.reach,plan.blend??800,plan.level??4,(plan.turn||0)*Math.PI/180,...plan.block||[60,44],plan.lane??5,plan.seed||1,rivers.length,roads.length,clear.length,plan.deep??3.2,plan.sea?1:0,plan.houses??1,plan.ground?parseInt(plan.ground.slice(1),16):-1,...[...rivers,...roads,...clear].flat()])
   const houses=m.quarterOpen(x+e,y+n)
   live={x:x+e,y:y+n,grip:plan.grip??22,burnt:0,from:0,to:0,start:0,over:1,houses}
   return houses

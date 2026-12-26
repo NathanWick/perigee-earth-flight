@@ -15,6 +15,11 @@ int nRivers,nRoads,nClear;
 bool on;U stamp;
 double zeroX,zeroY;
 float reach,blend,level,turnC=1,turnS,deep,wide,lane;U salt;
+// How deep its water gets, and whether that is an arm of the sea.
+float sound=3.2f;bool salty;
+// How many of its lots have a house, and the colour of its ground, below zero
+// for the trodden earth of a town.
+float homes=1;int lawn=-1;
 // Which houses of a block stand: eight along the street, two rows of them.
 unsigned short stands[side*side];
 constexpr int along=8;
@@ -56,9 +61,9 @@ float height(double x,double y,float rock){
  const float r=root(u*u+v*v);
  return mix(level*sm(.8f,2.6f,d),rock,sm(reach,reach+blend,r)*sm(0,80,d));
 }
-float depth(double x,double y,float ocean){return near(x,y)?mn(3.2f,.35f-.12f*bank(x-zeroX,y-zeroY)):ocean;}
+float depth(double x,double y,float ocean){return near(x,y)?mn(sound,.35f-(salty?.4f:.12f)*bank(x-zeroX,y-zeroY)):ocean;}
 V water(double x,double y,V sea){
- if(!near(x,y))return sea;
+ if(!near(x,y)||salty)return sea;
  // Tidal river water is green and a little muddy.
  return mix(rgb(0x3f5f5a),rgb(0x6f7a66),.5f*sm(-14,0,bank(x-zeroX,y-zeroY))+.3f*noise(float(x-zeroX)*.02f,float(y-zeroY)*.02f));
 }
@@ -80,7 +85,8 @@ V ground(double x,double y,V wild){
  const float i=p-wide*fl(p/wide+.5f),j=q-deep*fl(q/deep+.5f);
  const float path=mx(sm(lane*.5f+.8f,lane*.5f-.4f,mn(ab(i),ab(j))),sm(1,-1,street(u,v)));
  V c=mix(mix(rgb(0x8c7a5f),rgb(0x6f6a4c),b),rgb(0xa39a83),.35f*a);
- c=mix(c,mix(rgb(0xb3a487),rgb(0xc4b698),a),path);
+ if(lawn>=0)c=rgb(U(lawn))*(.82f+.3f*b)+V{.07f,.06f,.03f}*a;
+ c=mix(c,mix(rgb(0xb3a487),rgb(0xc4b698),a),lawn>=0&&cleared(u,v,0)?sm(1,-1,street(u,v)):path);
  c=mix(c,rgb(0x8f8d84),sm(3.2f,2.2f,d));
  if(front>=0){
   const float s=root(sq(u-burstX)+sq(v-burstY));
@@ -119,7 +125,7 @@ void lay(){
   U bits=0;
   for(int k=0;k<2*along;k++){
    const auto h=house(i,j,k);const V c=placed(h.p,h.q,0);const float r=root(h.hp*h.hp+h.hq*h.hq);
-   if(rand1(h.id+9)<.05f||sq(c.x)+sq(c.y)>sq(reach*(.9f+.1f*rand1(h.id+8))))continue;
+   if(rand1(h.id+9)<.05f||rand1(h.id+10)>homes||sq(c.x)+sq(c.y)>sq(reach*(.9f+.1f*rand1(h.id+8))))continue;
    if((shore<0&&bank(c.x,c.y)<r+3)||(path<0&&street(c.x,c.y)<h.hq+1)||cleared(c.x,c.y,r))continue;
    bits|=1u<<k;
   }

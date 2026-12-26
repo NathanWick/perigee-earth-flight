@@ -1279,7 +1279,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const c=route(row.along);if(!c)return false
   let q=a.trip
   if(q?.row!==row){
-   const o=c.at(0),up=a.age<.1&&a.lift?a.lift+world.floor(a.p[0],a.p[1],1e4):a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
+   const o=c.at(0),sea=world.depth?.(a.p[0],a.p[1])||0,up=a.age<.1&&(a.lift||sea&&a.def.floats===undefined)?(a.lift||0)+world.floor(a.p[0],a.p[1],1e4)+sea:a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
    q=a.trip={row,t:-(row.after||0),side:[d[0]*f[1]-d[1]*f[0],d[0]*f[0]+d[1]*f[1],up-o.p[2]].map(n=>Math.abs(n)<.5?0:n),f}
    a.axes=courses.pose(a.def.flies,o.v,o.a,world.gravity(),a.axes)
   }

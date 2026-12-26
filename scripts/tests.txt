@@ -180,6 +180,7 @@ test-ground-detail.mjs | 7
 test-ground-motion.mjs | 7
 test-ground-tile.mjs | 2
 test-haboob.mjs | 1
+test-harbor.mjs | 1
 test-herd-approach.mjs | 17
 test-hiding.mjs | 6
 test-highways.mjs | 1

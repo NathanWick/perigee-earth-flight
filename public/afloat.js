@@ -87,13 +87,13 @@ globalThis.afloat=(()=>{
  function look(a,world){
   const b=a.body,sits=b.draft=a.def.floats===undefined?undefined:Math.max(.01,draft(a.def,a.load)),climb=Math.max(.5,.25*(b.box.top-b.box.keel)),keel=a.p[2]+b.box.keel
   const n=b.points.length,seen=b.seen
-  let wets=0,mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0,level=0,deep=0,room=1e9
+  let floor=1e9,wets=0,mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0,level=0,deep=0,room=1e9
   b.walls.length=0
   for(let i=0;i<n;i++){
    const [f,r]=b.points[i],[x,y]=place(b,a.p,b.mid[0]+f,b.mid[1]+r),q=world.sea(x,y,Math.max(a.p[2],keel+.2)),at=seen[i]||=[0,0,0]
    const depth=q[1]>.05?q[1]:0,under=depth&&sits!==undefined?Math.min(1,depth/sits):depth?Math.min(1,depth/(b.box.top-b.box.keel)):0
    const lies=keel+b.pitch*(f+b.mid[0])+b.roll*(r+b.mid[1])
-   let bed=q[4]
+   let bed=q[4];floor=Math.min(floor,bed)
    // Ground much higher than the keel is a bank to run into, not to lie on.
    if(!b.fresh&&bed>lies+climb){if(f||r)b.walls.push([f,r,x,y]);bed=lies+climb}
    at[0]=bed;at[1]=Math.max(bed,depth&&sits!==undefined?q[0]-sits:-1e9)
@@ -109,7 +109,10 @@ globalThis.afloat=(()=>{
   b.stream=wet?[u/wet,v/wet]:[0,0];b.swirl=wet&&!b.small?turn/wet/(ff+rr)*n:0
   sea(b,a,world,n,level/n,deep/n,wet?room:0)
   // Water inside it says how it wants to lie (flooding.js).
-  if(a.flood&&wet){const w=a.flood;b.mean=Math.max(level/wets-w.line,Math.min(...seen.map(q=>q[0])));b.toPitch=-w.trim;b.toRoll=-w.list;b.under=false}
+  if(a.flood&&wet){const w=a.flood,top=b.box.keel+w.tall,c=Math.cos(w.list),low=Math.min(b.box.keel*c,top*c)-b.W*Math.abs(Math.sin(w.list))
+   // It may come to rest on the bottom, on its keel, its side or its deck.
+   const lies=level/wets-w.line-b.box.keel,z=Math.max(lies,floor-low);rests=z>lies+.02;if(z>lies)w.line-=z-lies
+   b.mean=z+b.box.keel;b.toPitch=-w.trim;b.toRoll=-w.list;b.under=false;if(rests){b.held=1;b.walls.length=0}}
   // The way out of a bank is down its slope.
   b.walls=b.walls.map(([f,r,x,y])=>{
    const d=.8,z=a.p[2],h=(x,y)=>world.sea(x,y,z)[4],e=h(x+d,y)-h(x-d,y),g=h(x,y+d)-h(x,y-d),l=Math.hypot(e,g)
@@ -200,7 +203,7 @@ globalThis.afloat=(()=>{
  // metres, and `long` if it is a gash along several of its rooms.
  function leak(a,hole){
   const b=a.body,h=hull(a.def);if(!b||!globalThis.flooding||a.def.floats===undefined)return false
-  const w=a.flood||=flooding.begin({long:2*b.L,wide:2*b.W,tall:h.tall,full:h.parts[0].size/(4*b.L*b.W*h.tall),line:Math.min(.95*h.tall,draft(a.def,a.load)),rooms:a.def.floats.rooms,walls:a.def.floats.walls})
+  const w=a.flood||=flooding.begin({long:2*b.L,wide:2*b.W,tall:h.tall,full:h.parts[0].size/(4*b.L*b.W*h.tall),line:Math.min(.95*h.tall,draft(a.def,a.load)),rooms:a.def.floats.rooms,walls:a.def.floats.walls,halves:a.def.floats.halves})
   flooding.leak(w,{...hole,at:[hole.at[0]-b.mid[0],hole.at[1]-b.mid[1],hole.at[2]-b.box.keel]});return true
  }
  // One step. `helm` is what a rider or its own mind wants: forward and side
@@ -290,7 +293,8 @@ globalThis.afloat=(()=>{
    b.pitch+=b.nod*dt;b.roll+=b.sway*dt
    const far=a.flood?.7:.5
    if(Math.abs(b.pitch)>far){b.pitch=near(b.pitch,-far,far);b.nod=0}
-   if(Math.abs(b.roll)>.6){b.roll=near(b.roll,-.6,.6);b.sway=0}
+   const over=a.flood?.over?2.7:.6
+   if(Math.abs(b.roll)>over){b.roll=near(b.roll,-over,over);b.sway=0}
   }
   b.moving=Math.hypot(u,v)>.02||Math.abs(b.spin)>.002||Math.abs(a.v[2])>.05||Math.abs(b.nod)+Math.abs(b.sway)>.004
   a.axes=frame(b.yaw,b.pitch,b.roll);a.w=[0,0,0]
