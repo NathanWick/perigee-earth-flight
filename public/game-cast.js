@@ -912,6 +912,23 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   return true
  }
+ // Lifted by somebody strong, or let go up there. It falls, bounces off walls,
+ // and gets up where it comes to rest.
+ function tossed(a,dt){
+  a.body=undefined;a.v[2]=Math.max(-60,a.v[2]-world.gravity()*(a.def.weight||1)*dt)
+  const to=a.p.map((q,i)=>q+a.v[i]*dt),hit=world.sweep?.(a.p,to,a.r)
+  if(hit){
+   const into=a.v[0]*hit.nx+a.v[1]*hit.ny
+   for(let i=0;i<2;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
+   if(into<0){a.v[0]-=1.3*into*hit.nx;a.v[1]-=1.3*into*hit.ny}
+  }
+  a.p=to
+  const rest=world.floor(a.p[0],a.p[1],a.p[2])+a.r*(a.def.rests??1)
+  if(a.p[2]>=rest)return
+  const speed=-a.v[2];a.p[2]=rest;a.v=[a.v[0]*.85,a.v[1]*.85,Math.max(0,.2*speed-.5)]
+  if(a.def.breaks&&speed>1)tell('landed',fact(a,null,{speed}))
+  if(!a.gone&&Math.hypot(...a.v)<.5){a.v=[0,0,0];a.w=[0,0,0];a.tossed=false}
+ }
  // The wind reaches the player too, unless they are inside something.
  function swept(){
   if(!hears.has('lifted')||you.holder||clock<(you.airAt||0))return
@@ -932,6 +949,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.old=[...a.p]
   if(world.wind&&carried(a,dt)){a.body=undefined;return}
   if(a.def.fixed||a.asleep)return
+  if(a.tossed)return tossed(a,dt)
   if(field)outlook(a)
   if(a.def.floats!==undefined&&legs(a)&&world.sea&&clock>(a.sound||0)){
    a.sound=clock+.2;const deep=(world.depth?.(a.p[0],a.p[1])||0)>a.def.floats*(a.adrift?.9:1)
@@ -1187,6 +1205,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

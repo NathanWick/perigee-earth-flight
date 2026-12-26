@@ -437,7 +437,7 @@ globalThis.things=(()=>{
 
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
- define('animal',{loose:(...line)=>typeof trail==='undefined'?[]:trail.loose?.(...line)||[],meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
+ define('animal',{loose:(...line)=>[...typeof trail==='undefined'?[]:trail.loose?.(...line)||[],...typeof companions==='undefined'?[]:companions.lofted?.(...line)||[]],meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
   home(o){
    const r=o.ref||o,i=r.house??r.journey?.house
    if(i!=null&&typeof park!=='undefined'){const [x,y]=park.center(i);return {x,y}}
