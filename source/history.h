@@ -29,6 +29,36 @@ float falls(float k){return sm(5.2f,2.2f,k);}
 float withers(float k){return .7f*sm(6.6f,3.6f,k);}
 struct Event {int day;U order;Kind kind;float x,y;bool foot;float c,s;float reach=0;bool along=false;};
 constexpr int most=12;
+// The land under a building that was put down on it. Nothing grows there while
+// it stands, and what stood there before is back once it has left.
+struct Floor {float x0,y0,x1,y1;} floors[metro::loadCap+adrift::limit];
+bool built(float x,float y){
+ static Plots<metro::loadCap+adrift::limit> plots;static U stamp;
+ if(!metro::loadCount&&!adrift::size)return false;
+ if(const U now=metro::loadSerial*104729u+adrift::serial+1;stamp!=now){
+  stamp=now;plots.clear();int n=0;
+  auto lay=[&](float x0,float y0,float x1,float y1,float z){
+   // On a roof or a bridge it takes nothing from the ground.
+   float top=-1e9f;
+   for(int i=0;i<5;i++)for(int j=0;j<5;j++)top=mx(top,terrainZ(x0+(x1-x0)*i*.25f,y0+(y1-y0)*j*.25f));
+   if(z>top+2)return;
+   floors[n]={x0-.7f,y0-.7f,x1+.7f,y1+.7f};auto &f=floors[n];plots.add(n++,f.x0,f.y0,f.x1,f.y1);
+  };
+  for(int k=0;k<metro::loadCount;k++){
+   auto &o=metro::loads[k];if(o.flying||o.lot<0)continue;
+   auto &b=metro::lots[o.lot];const V d=o.shift;
+   lay(b.x-b.reach()+d.x,b.y-b.depth()+d.y,b.x+b.reach()+d.x,b.y+b.depth()+d.y,metro::ground+d.z);
+  }
+  for(int k=0;k<adrift::size;k++){
+   auto &o=adrift::houses[k];if(!o.id||o.flying)continue;
+   auto &b=framewood::lots[o.id];const V d=o.shift;
+   lay(b.west+d.x,b.south+d.y,b.east+d.x,b.north+d.y,terrainZ((b.west+b.east)*.5f,(b.south+b.north)*.5f)+d.z);
+  }
+ }
+ bool yes=false;
+ plots.at(x,y,[&](int k){auto &f=floors[k];yes|=x>f.x0&&x<f.x1&&y>f.y0&&y<f.y1;});
+ return yes;
+}
 // The events over a point in the order they happened, the latest `most`.
 int events(float x,float y,Event *out){
  int n=0;
@@ -45,10 +75,11 @@ int events(float x,float y,Event *out){
    if(regions::heals(i)&&s.distance2(x,y)<sq(s.r))put({regions::healDay[i],regions::healOrder[i],s.kind==48?Burnt:s.kind==regions::Gale?Blown:s.kind==47?Cleared:Slid,float(s.x),float(s.y),false,s.kind<47?regions::healEast[i]:1,s.kind<47?regions::healNorth[i]:0,float(s.r),s.kind<47});
   }
  }
+ if(built(x,y)){out[0]={regions::day,~0u,Cleared,x,y,false,1,0};return 1;}
  tracks::over(x,y,[&](const tracks::Print &p){put({p.day,p.order,p.along?Slid:Trodden,p.x,p.y,p.r<=0,p.c,p.s,0,p.along});return false;});
  return n;
 }
-bool quiet(){return !regions::healing&&!tracks::occupied;}
+bool quiet(){return !regions::healing&&!tracks::occupied&&!metro::loadCount&&!adrift::size;}
 // Luck of a place, so that whoever asks about a plant needs no number of it.
 U spot(float x,float y){return hash(seed(fl(x*4),fl(y*4))^0x7a11edu);}
 // The latest event and the days since, for ground cover. Wind spares that.

@@ -25,6 +25,7 @@ globalThis.ponds=(()=>{
   for(const op of log){
    if(!Array.isArray(op)||op.length!==5)continue
    const [,a,b,z,m]=op
+   if(m===238){mark(a+z[1]/1000,b+z[2]/1000,24);continue}
    mark(a,b,m>=44&&m<=48?Math.abs(Array.isArray(z)?z[0]:z):m===49?z[0]:0)
    if(m===49){for(let i=3;i+1<z.length;i+=2)mark(z[i],z[i+1],z[0]);continue}
    if(m<50)continue

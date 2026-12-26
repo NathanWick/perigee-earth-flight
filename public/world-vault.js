@@ -139,6 +139,8 @@ function openWorldVault(env){
    return r>=3&&r<=12000&&head>end&&head<=1500000&&end>=-1500000&&
     [x,y,...points].every((n,i)=>Number.isSafeInteger(n)&&Math.abs(n)<=(i%2?16000000:30000000))
   }
+  if(m===238)return Array.isArray(z)&&z.length===4&&[x,y,...z].every(Number.isSafeInteger)&&(z[0]===0||z[0]===1)&&
+   Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&Math.abs(z[1])<=6e10&&Math.abs(z[2])<=3.2e10&&Math.abs(z[3])<=1e8
   if(!op.slice(1).every(Number.isSafeInteger))return false
   if(m===237)return z>=0&&z<=4&&Number.isInteger(z)&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000
   if(m===236)return z===0&&Math.abs(x)<=30000000&&Math.abs(y)<=16000000

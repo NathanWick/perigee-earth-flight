@@ -17,6 +17,10 @@ const forge=(()=>{
  let today=Math.floor(globalThis.worldVault?.current?.runtime?.garden?.days||0),laid=0
  let made=(()=>{try{return new Map(JSON.parse(globalThis.worldVault?.getItem(madeKey))?.marks)}catch{return new Map()}})()
  const saveMade=()=>globalThis.worldVault?.setItem(madeKey,JSON.stringify({marks:[...made]}))
+ // Something that was carried off and put down (238, public/collapse.js). Pages
+ // since build 467 lay such an edit; writing it is for a later build, so that
+ // nobody's open page meets one it can't read.
+ const writesMoves=()=>!!globalThis.keepsMoves,movesKept=()=>writesMoves()||log.some(e=>e[4]===238)
  const isTimber=op=>op[4]===60||op[4]===61||op[4]===63||op[4]>=232&&op[4]<=234
  // What stood before dates were kept counts as new on the day of the update.
  const oldest=log.find(e=>e.length===5)
@@ -112,6 +116,7 @@ const forge=(()=>{
   }
   if(slipOn(op)>=0)return slip(op)
   if(op[4]===49)return layRiver(op)
+  if(op[4]===238)return m.carryTo?.(op[1],op[2],op[3][0],op[3][1]/1000,op[3][2]/1000,op[3][3]/1000,+live)
   if(op[4]>=50&&op[4]<=63||op[4]>=232&&op[4]<=235){
    if(typeof fieldcraft!=='undefined'){
     const at=fieldcraft.editSite?.(op)
@@ -137,6 +142,7 @@ const forge=(()=>{
   let snapshot=0
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
    snapshot=m.snapshotFlow?.()||0
+   if(movesKept())m.movesHome?.()
    m.resetWorld();seed();rendered=[]
    globalThis.fieldStation?.restoreBed(m)
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
@@ -158,6 +164,7 @@ const forge=(()=>{
  }
  let attached=false
  function restart(){
+  if(movesKept())m.movesHome?.()
   m.resetWorld();rendered=[];seed()
   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
  }
@@ -201,13 +208,14 @@ const forge=(()=>{
   pending=id?read('queue'+id,[]):[]
   if(copy){
    // Preserve structural identities when exporting solo builds to a room.
-   pending=rendered.filter(e=>e[4]<44||e[4]>49&&e[4]!==236&&e[4]!==237).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
+   pending=rendered.filter(e=>e[4]<44||e[4]>49&&e[4]!==236&&e[4]!==237&&e[4]!==238).map(e=>[[60,61,63,232,233,234,235].includes(e[4])?e[0]:uuid(),e[1],e[2],e[4]===53||e[4]===57?0:e[3],e[4]])
    for(const op of pending)owned.add(op[0])
    save('mine'+id,[...owned]);save('queue'+id,pending)
   }
   s.feet=undefined
   const version=shared?+('8abc6def'.includes(shared[12])):+(globalThis.worldVault?.current?.streams===1)
-  if(globalThis.civic?.sync(shared)||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1)||globalThis.ponds?.lay(m,{shared,log}))restart()
+  const strewn=rendered.some(e=>e[4]===238)
+  if(globalThis.civic?.sync(shared)||strewn||m.worldStreams&&m.worldStreams(-1)!==version||m.racewayEnabled&&m.racewayEnabled(-1)!==+raceOn()||!wandering()&&m.riversAge?.(-1)||globalThis.ponds?.lay(m,{shared,log}))restart()
   if(shared&&!rendered.length)m.archiveStock?.()
   m.liveFlow?.(0)
   update()
@@ -984,6 +992,17 @@ const forge=(()=>{
   notify(name+' '+how+' · Undo with the laser'+(memoryOK?'':' · Storage full, session only'))
   return id
  }
+ // One edit for something carried off: the square metre it was built on, 1 for
+ // a thing of a street or 0 for a building, and how far away it stands, in
+ // millimetres. The last one counts, and undo goes back to the one before.
+ function put(id,at){
+  const p=writesMoves()&&!shared&&m?.carryTo&&m.houseHome(id)
+  if(!p)return false
+  const [x,y,thing]=new Int32Array(m.memory.buffer,p,3)
+  submit([uuid(),x,y,[thing,...at.map(n=>Math.round(n*1000))],238])
+  if(!memoryOK)notify('Storage full, session only')
+  return true
+ }
  // One edit for one thing on a city street: which way it lies, or 4 to clear
  // it away. A car that somebody drove off is cleared away too, and its id says
  // so: undo leaves it alone, because the car is somewhere else now, and an
@@ -1194,7 +1213,7 @@ const forge=(()=>{
  }
  function undo(impactOnly=false){
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||clearedOn(e)>=0||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===238||clearedOn(e)>=0||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.
@@ -1219,7 +1238,7 @@ const forge=(()=>{
   if(shared)submit([uuid(),op[0]])
   else{drop(new Set([op[0]]));save('solo',log);update()}
   globalThis.lessons?.mark('undo')
-  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':op[4]===47?'Plants restored':'Edit undone')
+  notify(op[4]>=40&&op[4]<=42?'Impact undone':op[4]===8?'Blast undone':op[4]===236?'Building restored':op[4]===237?'Street restored':op[4]===238?'Put back':op[4]===47?'Plants restored':'Edit undone')
  }
  function offset(q){
   if(!m||q.body!==(globalThis.groundId||0))return 0
@@ -1875,5 +1894,5 @@ const forge=(()=>{
    }
   }
  }
- return {journal:()=>log,get shared(){return !!shared},raze,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,relay,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {journal:()=>log,get shared(){return !!shared},raze,put,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,relay,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

@@ -918,13 +918,14 @@ Broken broken[brokenSlots];int brokenCount;U brokenVersion,stamps[columns*rows];
 // whoever asks about a place asks in its own frame. `items` are the porch of a
 // building, or the whole thing. The page counts these numbers after those of the
 // buildings of single members.
-constexpr int cityIds=1<<20,thingIds=1<<21,loadCap=8+16,loadItems=224;
+constexpr int cityIds=1<<20,thingIds=1<<21,loadCap=128,loadItems=224;
 struct Load {
  int id,lot,x,y,what;V shift;bool flying;int count;
  float x0,y0,x1,y1,high; // at home, all of it
  Item items[loadItems];
 };
 Load loads[loadCap];int loadCount;
+Plots<loadCap> loadPlots;bool loadsMoved;U loadSerial;
 Load *loadOf(int id){for(int k=0;k<loadCount;k++)if(loads[k].id==id)return loads+k;return nullptr;}
 bool awayFrom(int x,int y){for(int k=0;k<loadCount;k++)if(loads[k].lot<0&&loads[k].x==x&&loads[k].y==y)return true;return false;}
 int thingsAway(){int n=0;for(int k=0;k<loadCount;k++)n+=loads[k].lot<0;return n;}
@@ -1305,7 +1306,7 @@ void shell(int id){
 }
 API(metroStart) int  metroStartApi(float x,float y,float z){
  west=x-columns*pitchX*.5f;south=y-rows*pitchY*.5f;ground=z;
- total=shellCount=0;ready=false;falls=loadCount=0;
+ total=shellCount=0;ready=false;falls=loadCount=0;loadsMoved=true;++loadSerial;
  for(auto &p:plans)p.count=0;
  for(auto &q:streets)q.count=0;
  for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
@@ -1428,10 +1429,14 @@ float storey(int k,float x,float y,float below,float z){
 }
 // Everything that stands here after it was carried off, asked in its own frame.
 template<class F> void loadsAt(float x,float y,F f){
- for(int k=0;k<loadCount;k++){
+ if(loadsMoved){
+  loadsMoved=false;loadPlots.clear();
+  for(int k=0;k<loadCount;k++){auto &o=loads[k];if(!o.flying)loadPlots.add(k,o.x0+o.shift.x,o.y0+o.shift.y,o.x1+o.shift.x,o.y1+o.shift.y);}
+ }
+ loadPlots.at(x,y,[&](int k){
   auto &o=loads[k];const float u=x-o.shift.x,v=y-o.shift.y;
   if(!o.flying&&u>o.x0&&u<o.x1&&v>o.y0&&v<o.y1)f(o,u,v);
- }
+ });
 }
 float lowest(int k,float x,float y,float feet,float sky);
 float loadFloor(float x,float y,float below,float z){
