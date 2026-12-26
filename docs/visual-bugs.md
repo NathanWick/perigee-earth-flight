@@ -139,6 +139,7 @@ With the parts themselves steady (GAMES-01), three things still moved on their o
 
 - Dotted lines flashed along the pens, across panels and animals that stood nearer. A board of 120 m that runs past the eye ends in the near plane, and there a hundredth of a pixel is metres of depth, so its thin far edge came out in front. `brick` and `tube` in `coachwork.h` now cut anything longer than 6 m into pieces (`cuts`). Never draw one face from beside the eye to the far end of a long thing.
 - Animals leaned with the deck in steps of a whole degree, and those farther than 8 m kept an old pose for up to a tenth of a second while the ship moved on. The lean now goes in steps of 1/2048 rad, and a kept pose stands upright and is leaned by the deck of each frame (`leanRig` after `notice::Skin`).
+- Animals in a pen that is itself on board only moved with the steps of the game, up to 19 cm off the deck between two of them. `settled` in `game-cast.js` places everybody on board, however deep.
 - A game goes in 60 even steps a second, and pictures fall between them. Ships were shown at the right moment, everything else at the last step. `glide` in `game-cast.js` puts every thing on its way between two steps (`shown`). Whatever draws an actor reads `a.shown||a`, rules read `a`.
 
 Run `node source/test-steady-motion.mjs`.
