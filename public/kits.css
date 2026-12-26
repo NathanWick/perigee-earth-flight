@@ -10,9 +10,9 @@
 #kitsPage button.kitCard:is(:hover,:focus-visible){border-color:#95fcef;background:#215057}
 #worldBase{display:block;width:100%;font:16px Inter;color:#dcffff;background:#0e242f;border-radius:9px;border:1px solid #508f98;padding:10px;margin:9px 0}
 #worldFiles [hidden]{display:none!important}
-#worldShelf .saveSlot{display:flex;align-items:stretch;gap:6px}
-#worldShelf .saveSlot button:first-child{flex:1}
-#worldShelf .saveSlot button:last-child{width:42px;padding:0;justify-content:center;color:#ffbfac;font-size:24px}
+:is(#worldShelf,#builderVisited) .saveSlot{display:flex;align-items:stretch;gap:6px}
+:is(#worldShelf,#builderVisited) .saveSlot button:first-child{flex:1}
+:is(#worldShelf,#builderVisited) .saveSlot button:last-child{width:42px;padding:0;justify-content:center;color:#ffbfac;font-size:24px}
 #worldFiles #worldRevert{font-size:12px}
 #hoseAction{position:fixed;bottom:calc(94px + env(safe-area-inset-bottom));right:3vw;z-index:8;background:#092333e8;border:1px solid #5bc6cb;border-radius:12px;color:#c5faff;padding:12px 16px;font:15px Space}
 #diveSwitches:not([hidden]){position:fixed;right:max(14px,env(safe-area-inset-right));z-index:6;top:31%;display:flex;gap:6px}

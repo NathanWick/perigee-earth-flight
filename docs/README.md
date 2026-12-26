@@ -4,6 +4,7 @@ Read [AGENTS.md](../AGENTS.md) first, then the guide for what you change.
 
 | Guide | Read it before you |
 | --- | --- |
+| [object-architecture.md](object-architecture.md) | **Add a field, a capability, a rule of physics, or anything one object does to another.** The contract behind all other guides |
 | [casts.md](casts.md) | **Add or change any character, NPC, animal, object, part or ability.** They are records in the database |
 | [games.md](games.md) | Add a game, score, timer, goal or rule |
 | [games-api.md](games-api.md) | Change what others can send to `/api/games`, or ask of `/api/world` |

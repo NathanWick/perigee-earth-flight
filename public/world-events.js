@@ -42,7 +42,7 @@ globalThis.worldEvents=(()=>{
  const planeAlong=q=>q.age*airSpeed-q.lead
  function integrate(p,dt){
   const damping=Math.exp(-(.012+.30*canopyAt(p.elapsed+dt*.5))*dt)
-  const forward=p.forward*damping,vertical=(p.vertical-9.81*dt)*damping
+  const forward=p.forward*damping,vertical=(p.vertical-gravityHere()*dt)*damping
   p.along+=dt*(p.forward+forward)*.5
   p.z+=dt*(p.vertical+vertical)*.5
   p.forward=forward;p.vertical=vertical;p.elapsed+=dt

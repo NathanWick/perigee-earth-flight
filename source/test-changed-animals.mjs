@@ -36,5 +36,5 @@ K.set(kinds,[{wild:'Lion',life:{fierce:.1}}]);K.give(m);assert.deepEqual([before
 K.set(kinds,[]);K.stand(kinds,[]);K.give(m);assert.equal(JSON.stringify(lifeProfiles),shipped)
 const say=q=>castCheck.check({name:'Test',things:[{id:'a',name:'Aa',kind:'change',wild:'Lion',...q}]}).join()
 assert.equal(say({name:'Lion'}),'')
-for(const [q,why] of [[{life:{party:[1,3]}},/cannot change while/],[{life:{run:99}},/from 0.02 to 20/],[{is:'animal'},/stands alone/],[{body:{}},/unknown field body/],[{wild:undefined},/is missing/],[{nature:{bold:false}},/lowest, highest/]])assert.match(say(q),why)
+for(const [q,why] of [[{life:{party:[1,3]}},/cannot change while/],[{life:{run:99}},/from 0.02 to 20/],[{is:'animal'},/stands alone/],[{body:{}},/unknown field body/],[{wild:undefined},/needs wild/],[{nature:{bold:false}},/lowest, highest/]])assert.match(say(q),why)
 console.log('Animals changed while the game runs, and back again: '+took.toFixed(1)+' ms for all '+species.length)

@@ -113,8 +113,8 @@
 
 - Start, Dev lab, World builder: `public/world-builder.js` makes a record, `public/built-world.js` turns it into maps, `source/planet-recipe.h` holds the settings for the engine. Format, addresses and how to add a setting: [docs/worlds.md](docs/worlds.md).
 - A built world is the Earth's engine with other maps: `blank::kind` is `Built` (6) and `groundId` stays 0. Whatever asks `blank::kind` must decide whether it means "no Earth places" (any kind) or "empty land" (`blank::bare()`).
-- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach a save, and `beforeTrip` in worlds.js saves a traveller where the flight began.
-- Nothing on a built world is kept. Keeping worlds needs a save entry and Nathan's yes.
+- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach the save of the world at home, and `beforeTrip` in worlds.js saves a traveller where the flight began.
+- What is built on a planet is kept in a database of its own, `Perigee.planets` (`env.apart` in world-vault.js), which older pages never open. `worldVault.lasting` says whether this page keeps anything. A game on a planet (`world.planet`) keeps nothing.
 - Test: `node source/test-built-world.mjs`.
 
 ## The public list of games
@@ -1886,6 +1886,18 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## One contract for objects
+
+[docs/object-architecture.md](docs/object-architecture.md) is the contract, with what is live. Where the code is:
+
+- `public/effects.js`: what a thing gives and gets, resolved once a kind. Damage goes through `harm(a, points, by, from)` in `game-cast.js` and `things.passes` for the engine's own objects (`things.alter` changes them for one game).
+- `gravityHere()` in `physics.js`: the only source of gravity. Nothing has 9.81 of its own; `source/test-one-offs.mjs` watches that.
+- Packages: records of `kind:'package'`, laid over a type by `with` and learnt at run time by `pack` in `game-cast.js`.
+- `public/weighing.js`: how pressing a need is and which wish wins. `lift` is steep near the limit. `drives.h` has the same rule for the engine's animals, so change both.
+- `public/frames.js`: the one rule for whatever sits on or in something else.
+- `public/warmth.js` and `heats` in `game-cast.js`: degrees of a thing. Exact for any length of step, so it is looked at every quarter second to four seconds, far away eight times as rarely, and never if nothing about it depends on warmth.
+- `buoyancy` in `bodies.js`: how deep anything lies in water, from mass and volume.
+
 ## Boats in games
 
 - The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
@@ -1977,8 +1989,8 @@ bed, and `immerse` applies lift and drag to any velocity by the share that is
 under. Use these for anything heavy that enters water: vehicles, tumbling
 bodies and loose pieces already do.
 
-`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
-weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+`wade()` in buggy.js floats a vehicle (`sealed` in its spec, the share of its
+box that keeps water out; `buoyancy` makes lift and draft from it and its mass) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
 drains on land and starts again, so nothing in the truck bed is lost: Grapple
 suspension crawls out along the bed. None of it is in the save format; only
 where the vehicle stands is, as before. `rover.sink` takes the chase camera

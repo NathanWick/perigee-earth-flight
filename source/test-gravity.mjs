@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const worlds='const {localGravity,thrownGravity}=(()=>{'+['physics','universe'].map(n=>read('public/'+n+'.js','utf8')).join('\n')+'\nreturn {localGravity,thrownGravity}})()\n'
+const worlds='const {localGravity,gravityHere,thrownGravity}=(()=>{'+['physics','universe'].map(n=>read('public/'+n+'.js','utf8')).join('\n')+'\nreturn {localGravity,gravityHere,thrownGravity}})()\n'
 const lib=worlds+['kinds','makings','joinery','builder','timber-physics'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const simulate=Function('pieces','footing','fps',lib+`
 const g=createJoinery(),beams=new Map(),moves=[]

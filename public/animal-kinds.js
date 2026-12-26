@@ -121,6 +121,7 @@ function profilesOf(kinds,species,wildlife,reserves){
   Object.assign(p,{family:lives[i].shelf??family,build},fly&&{fly})
   if(lives[i].pet)p.pet=lives[i].pet
   p.hp=kinds[i].hp??(build==='bear'?155:big?206:build==='bird'?30:Math.max(14,Math.round(60*size)))
+  if(kinds[i].effects)p.effects=effects.of(kinds[i].effects)
   p.bite=build==='bear'?29:big?34:Math.round(10+6*size)
   p.tame=tame[i]??size
   if(paces[i])p.pace=paces[i]
@@ -246,7 +247,7 @@ function driven(profiles,kinds,species){
 // life that can change while the game runs. Where it lives, how many there are
 // and how big it is stay, because homes, saves and drawings go by them.
 const {steady}=castCheck
-const layers=['nature','drives','life']
+const layers=['nature','drives','life','effects']
 function changed(record,change){
  const out={...record}
  for(const k of ['group','hunts','kg','hp'])if(change[k]!==undefined)out[k]=change[k]
@@ -275,7 +276,7 @@ function tell(m,rows){
 // lighter hare or a new hunter matters to others too, and `give` writes them
 // into the engine and the page. In a room with others nobody has changes of
 // their own, only those that stand for everybody.
-const shown=['food','active','response','territorial','temper','fierce','trust','hp','gait','wings','prey','predators','meals','eats','menu','voice','foot','scat']
+const shown=['food','active','response','territorial','temper','fierce','trust','hp','gait','wings','prey','predators','meals','eats','menu','voice','foot','scat','effects']
 // `natural` is how everybody meets them: their records, with the changes that
 // stand for everybody. `now` is what one game makes of that.
 let base=null,natural=null,now=null

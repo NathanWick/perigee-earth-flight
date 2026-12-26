@@ -7,7 +7,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256)
 const stub=()=>({append(){},classList:{toggle(){},remove(){},add(){}},querySelector:()=>stub(),setAttribute(){},addEventListener(){}})
 const el={},$=id=>el[id]??=stub()
-const code=['blast','physics','universe','mirror','helios','session','kinds','things','natures','decide','titan-kinds','titan-worm','titan-wings','titan-moves','giants','mounts'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['blast','physics','universe','mirror','helios','session','kinds','things','weighing','natures','decide','titan-kinds','titan-worm','titan-wings','titan-moves','giants','mounts'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {frame,draw,attach,hide,equip','return {actors,actor,near:()=>near,frame,draw,attach,hide,equip')
 Function('m','c','$','document','window','assert','process','const handlers={};let clock=0;const performance={now:()=>clock};'+code+`
 const ambientLoad={level:0}

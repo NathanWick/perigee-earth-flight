@@ -272,7 +272,7 @@ function startSkydive(q){
  q.feet=dropFloor(q);q.jump=Math.max(.01,z-q.feet)
  // Estimate momentum carried into the drop using quadratic horizontal drag.
  // Search around that lead for a clear, reasonably flat landing zone.
- const duration=Math.sqrt(2*altitude/9.81)
+ const duration=Math.sqrt(2*altitude/localGravity(q.body))
  const resistance=.5*airDensity({body:q.body,h:z})*.54*q.v/88
  const lead=resistance?Math.log1p(resistance*(1-Math.exp(-.72*duration))/.72)/resistance:0
  const distance=Math.min(135,6+duration*3)

@@ -41,7 +41,7 @@ globalThis.gameUpdate=(()=>{
  }
  // What a reload would lose even after saving.
  function warning(){
-  if(globalThis.fieldSession||globalThis.devWorld)return 'This temporary world starts over when you refresh.'
+  if(globalThis.fieldSession||globalThis.devWorld&&!(globalThis.builtWorld&&worldVault.lasting))return 'This temporary world starts over when you refresh.'
   if(account.shared)return account.name?'':'You’re a guest here. What you built stays, but your pack and place are lost unless you sign in first.'
   return room?'What you built stays, and you rejoin from your own world. Your place and pack from this visit are lost.':''
  }

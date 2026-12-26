@@ -113,6 +113,7 @@ test-dug-network.mjs | 6 | water
 test-dusk.mjs | 3
 test-edit-overlay.mjs | 2
 test-effect-studio.mjs | 1
+test-effects.mjs | 1
 test-elbow-room.mjs | 1
 test-engine-pacing.mjs | 6
 test-enhanced.mjs | 1
@@ -154,6 +155,7 @@ test-forces.mjs | 1
 test-forest-continuity.mjs | 4
 test-fps-counter.mjs | 1
 test-frame-work.mjs | 2
+test-frames.mjs | 1
 test-furniture.mjs | 4
 test-game-cast.mjs | 1
 test-game-display.mjs | 1
@@ -253,6 +255,7 @@ test-older-rooms.mjs | 2
 test-one-offs.mjs | 1
 test-orbit-cache.mjs | 1
 test-other-world-drive.mjs | 1
+test-packages.mjs | 1
 test-pad.mjs | 1
 test-parkour.mjs | 1
 test-parts.mjs | 1
@@ -400,6 +403,7 @@ test-walk-camera.mjs | 3
 test-walk-forest.mjs | 6
 test-walk-home.mjs | 13
 test-wall-clearance.mjs | 1
+test-warmth.mjs | 1
 test-water-chip.mjs | 3
 test-water-clock.mjs | 1 | water
 test-water-gauge.mjs | 2 | water
@@ -419,6 +423,7 @@ test-waypoints.mjs | 1
 test-wayside.mjs | 1
 test-weather-audio.mjs | 1
 test-weather-reach.mjs | 3
+test-weighing.mjs | 1
 test-weight.mjs | 1
 test-wild-calls.mjs | 8
 test-wild-lives.mjs | 63
@@ -528,3 +533,4 @@ test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
 test-whirl.mjs | 1
+test-remember.mjs | 1

@@ -17,6 +17,7 @@ const flashes=[]
 const display={save(){},restore(){},fillRect(){flashes.push(this.globalAlpha)},createRadialGradient(){return {addColorStop(){}}}}
 const storms=readFileSync('public/physics.js','utf8'),path=Function('sat',storms.slice(storms.indexOf('const haboobPath='),storms.indexOf('// A tornado picked from'))+'return haboobPath')(v=>Math.max(0,Math.min(1,v)))
 // The hurricane's numbers sit next to those of the dust wall.
+globalThis.gravityHere=()=>9.81
 globalThis.cyclonePath=Function('sat','smooth',storms.slice(storms.indexOf('const cyclonePath='),storms.indexOf('// Rare dust fronts'))+'return cyclonePath')(v=>Math.max(0,Math.min(1,v)),(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)})
 const api=Function('path','ctx','s','$','alpine','motionFx','trail','forge','fieldcraft','Math','sounds',`
  const haboobPath=path,W=800,H=600,pointInView=()=>[400,300,1]

@@ -8,8 +8,11 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds']
- const forms={place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','lasts','nature','drives','abilities','habits','voice','wild','life','lore','floats','keel','sail','motor','aboard','steer','berths','holds','heat','degrees','mild','effects','with','feels','wants']
+ // What a package may bring. It is laid over whoever has it, so it says nothing
+ // about their shape, their size or what they are called.
+ const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects','feels','wants']
+ const forms={package:{fields:packed,shape:false},world:{fields:['world'],needs:['world'],shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','thing','group','hunts','kg','hp','nature','drives','life','effects'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -28,10 +31,13 @@ globalThis.castCheck=(()=>{
    drives:{safety:{base:.3,rise:1},water:{base:.1,rise:3,hours:18},food:{base:.12,rise:3,hours:30},rest:{base:.08,rise:2,hours:16},company:{base:.15,rise:1.5,hours:3},look:{base:.1,rise:1,hours:1}}},
   person:{is:'animal',group:'person',hp:100,speed:4,nature:{bold:[.3,.8],curious:[.4,.9],social:[.4,.9]}},
   machine:{is:'thing',kind:'creature',hp:120,speed:5,turn:8,nature:{bold:[.8,1],fierce:[.2,.8],patient:[.6,1]}}}
- const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4}
+ const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4,packages:6,skills:12}
  // What a change to a built-in animal leaves alone: homes, saves and drawings go by it.
  const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
- const layers=['nature','drives','abilities','lore','life']
+ // What stands or drives in the world without being an animal, by its row in
+ // kinds.js. A change says how each gives and gets damage.
+ const fixtures=['vehicle','titan','bush','lampPost','bench','stall','bin','hydrant','trafficLight','car','planter','cabin','house']
+ const layers=['nature','drives','abilities','lore','life','effects','feels','wants']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
  // are made of it (source/ecology.mjs). A list is one of these words, a pair the
@@ -86,19 +92,33 @@ globalThis.castCheck=(()=>{
  // Traits, drives and abilities are combined one by one, and an ability that is
  // false is taken away. A body or a model is taken whole, but for its coat.
  function whole(things,o){
-  return joined([...above(things,o).chain].reverse().concat(o),o)
+  return joined(levels(things,[...above(things,o).chain].reverse().concat(o)),o)
+ }
+ // Each type and the record itself, with the packages it names right before it.
+ // So a package adds to what is inherited, and what the record says still wins.
+ function levels(things,chain){
+  return chain.flatMap(t=>[...(Array.isArray(t?.with)?t.with:[]).map(id=>things.get(id)).filter(p=>p?.kind==='package'),t])
+ }
+ // A world with the settings of the worlds it starts from, or null.
+ function planetOf(things,t){
+  const chain=[];let q=t
+  while(q?.kind==='world'&&!chain.includes(q)){chain.unshift(q);if((q.is??'earth')==='earth')return {name:t.name,world:Object.assign({},...chain.map(w=>w.world))};q=things.get(q.is)}
+  return null
  }
  function joined(chain,o){
-  const out={}
+  const out={},packages=[],habits=[]
   for(const t of chain){
+   const pack=t.kind==='package'
+   if(pack){if(packages.includes(t.id))continue;packages.push(t.id);habits.push(...t.habits||[])}
    for(const [k,v] of Object.entries(t)){
-    if(['is','of','abstract','about','id'].includes(k))continue
+    if(['is','of','abstract','about','id','with'].includes(k)||pack&&!packed.includes(k)||pack&&k==='habits')continue
     if(layers.includes(k)&&plain(v)){out[k]={...out[k]};for(const [n,q] of Object.entries(v)){if(q===false)delete out[k][n];else out[k][n]=plain(q)&&plain(out[k][n])?{...out[k][n],...q}:q}}
     else if((k==='body'||k==='screen')&&plain(v)&&plain(out[k]))out[k]={...out[k],...v}
     else out[k]=v
    }
   }
-  return {...out,id:o.id,about:o.about||'',...o.is!==undefined&&{is:o.is}}
+  if(habits.length)out.habits=[...habits,...out.habits||[]]
+  return {...out,id:o.id,about:o.about||'',...o.is!==undefined&&{is:o.is},...packages.length&&{packages}}
  }
  const index=cast=>new Map((Array.isArray(cast?.things)?cast.things:[]).filter(plain).map(t=>[t.id,t]))
  // A model with the parts of others put in, so a wheel is written once.
@@ -181,9 +201,23 @@ globalThis.castCheck=(()=>{
     })
     return
    }
+   if(t.kind==='world'){
+    // A planet: the Earth, or another world, with other settings (docs/worlds.md).
+    const from=planetOf(things,t)
+    if(!from)bad(at+'.is','must be earth, or another world that leads back to it')
+    return planetMaker.check(t.world,at+'.world',bad)
+   }
+   if(t.kind==='package'){
+    if(t.is!==undefined)bad(at+'.is','a package stands alone')
+    if(!packed.some(k=>t[k]!==undefined))bad(at,'brings nothing. It may have '+packed.join(', '))
+   }
+   if(t.with!==undefined){
+    if(!Array.isArray(t.with)||t.with.length>limits.packages||new Set(t.with).size!==t.with.length)bad(at+'.with','must be a list of at most '+limits.packages+' different packages')
+    else t.with.forEach((p,j)=>{if(things.get(p)?.kind!=='package')bad(at+'.with['+j+']','there is no package "'+p+'"')})
+   }
    const {why}=above(things,t)
    if(why)return bad(at+'.is',why)
-   if(['ability','place','change'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
+   if(['ability','place','change','package','world'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
    const all=whole(things,t)
    if(things.has(t.is)&&(things.get(t.is).kind==='display')!==(t.kind==='display'))return bad(at+'.is','a thing of the screen builds on another one, and nothing else does')
    if(t.kind==='display'){
@@ -196,13 +230,21 @@ globalThis.castCheck=(()=>{
    num(t.size,.05,12,at+'.size');num(t.kg,.01,1e6,at+'.kg');num(t.hp,1,1e5,at+'.hp');num(t.speed,0,40,at+'.speed');num(t.turn,.1,60,at+'.turn');num(t.hover,0,60,at+'.hover')
    const vessel=gameCheck.vessel(bad);for(const k of Object.keys(vessel))if(t[k]!==undefined)vessel[k](t[k],at+'.'+k)
    gameCheck.vesselFits(all,!!all.model,bad,at)
-   if(t.fixed!==undefined&&typeof t.fixed!=='boolean')bad(at+'.fixed','must be true or false')
+   for(const k of ['fixed','lasts'])if(t[k]!==undefined&&typeof t[k]!=='boolean')bad(at+'.'+k,'must be true or false')
    if(t.nature!==undefined){if(!plain(t.nature))bad(at+'.nature','must be an object');else for(const [k,v] of Object.entries(t.nature)){
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
     else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
+   if(t.effects!==undefined)effects.check(t.effects,at+'.effects',bad)
+   weighing.check(t,at,bad)
    if(t.life!==undefined)checkLife(t.life,at+'.life',bad)
    if(t.kind==='change'){
     if(t.is!==undefined)bad(at+'.is','a change stands alone')
+    if((t.wild===undefined)===(t.thing===undefined))bad(at,'needs wild, the name of a built-in animal, or thing')
+    if(t.thing!==undefined){
+     if(!fixtures.includes(t.thing))bad(at+'.thing','must be one of '+fixtures.join(', '))
+     for(const k of Object.keys(t))if(!['id','name','about','kind','type','categories','thing','effects'].includes(k))bad(at+'.'+k,'a change to a thing takes only effects')
+     if(!plain(t.effects)||Object.keys(t.effects).some(k=>k!=='damage'))bad(at+'.effects','must be {"damage":{…}} for a thing')
+    }
     for(const k of steady)if(plain(t.life)&&t.life[k]!==undefined)bad(at+'.life.'+k,'cannot change while the game runs')
     if([t.nature,t.drives,t.life].some(q=>plain(q)&&Object.values(q).includes(false)&&q!==t.life))bad(at,'a change replaces, it takes nothing away')
    }
@@ -213,9 +255,10 @@ globalThis.castCheck=(()=>{
     const a=ability(things,k)
     if(!a)bad(at+'.abilities','nobody has written an ability "'+k+'". Known: '+[...Object.keys(castSkills.abilities),...Object.keys(castSkills.crafts)].join(', '))
     else if(v!==false)castSkills.checkSettings(v,plain(a.settings)?a.settings:{},at+'.abilities.'+k,bad)}}
-   if(Object.keys(all.abilities||{}).length>limits.abilities)bad(at+'.abilities','at most '+limits.abilities+', with those it inherits')
+   if(!all.packages&&Object.keys(all.abilities||{}).length>limits.abilities)bad(at+'.abilities','at most '+limits.abilities+', with those it inherits')
+   if(all.packages&&Object.keys(all.abilities||{}).length+(all.habits||[]).length>limits.skills)bad(at+'.with','at most '+limits.skills+' abilities and habits, with those of its packages')
    if(t.habits!==undefined){if(!Array.isArray(t.habits)||t.habits.length>limits.habits)bad(at+'.habits','must be a list of at most '+limits.habits);else t.habits.forEach((h,j)=>castSkills.check(h,at+'.habits['+j+']',bad))}
-   for(const [j,h] of (Array.isArray(t.habits)?t.habits:[]).entries())for(const d of Array.isArray(h?.do)?h.do:[])for(const k of ['learn','forget'])if(typeof d?.[k]==='string'&&!ability(things,d[k])?.do)bad(at+'.habits['+j+']','nobody has written an ability "'+d[k]+'"')
+   for(const [j,h] of (Array.isArray(t.habits)?t.habits:[]).entries())for(const d of Array.isArray(h?.do)?h.do:[])for(const k of ['learn','forget'])if(typeof d?.[k]==='string'&&!ability(things,d[k])?.do&&things.get(d[k])?.kind!=='package')bad(at+'.habits['+j+']','nobody has written an ability or a package "'+d[k]+'"')
    if(t.voice!==undefined&&(!Array.isArray(t.voice)||!t.voice.length||t.voice.length>8||t.voice.some(v=>v!==0&&!(v>=60&&v<=2000))))bad(at+'.voice','must be a list of 1 to 8 notes from 60 to 2000, or 0 for a rest')
    if(t.lore!==undefined){if(!plain(t.lore))bad(at+'.lore','must be an object');else for(const [k,v] of Object.entries(t.lore)){
     if(!has(lore,k))bad(at+'.lore','unknown field '+k+'. Known: '+Object.keys(lore).join(', '))
@@ -226,7 +269,7 @@ globalThis.castCheck=(()=>{
    if(all.body&&all.kind!=='creature')bad(at,'only a creature has a body')
    // Only a finished thing needs a shape. A type may leave it to those below.
    if(all.body&&(t.body||!things.has(t.is)))castBody.check(all.body,at+'.body',problems)
-   else if(!all.body&&!all.model&&!all.wild&&!t.abstract)bad(at,'needs a body or a model, or abstract:true if it is only a type')
+   else if(!all.body&&!all.model&&!all.wild&&!t.thing&&!t.abstract&&t.kind!=='package')bad(at,'needs a body or a model, or abstract:true if it is only a type')
    if(t.model!==undefined){
     if(!plain(t.model)||Object.keys(t.model).some(k=>k!=='parts')||!Array.isArray(t.model.parts)||!t.model.parts.length||t.model.parts.length>24)bad(at+'.model','must be {parts:[...]} with 1 to 24 parts')
     else{
@@ -252,12 +295,15 @@ globalThis.castCheck=(()=>{
  function missing(cast){
   const things=index(cast),out=[]
   if(Array.isArray(cast?.things))cast.things.forEach((t,i)=>{
-   if(!plain(t)||t.abstract||t.kind==='ability')return
+   if(!plain(t)||t.abstract||['ability','package','world'].includes(t.kind))return
    const all=whole(things,t)
    if(all.kind==='creature')for(const k of Object.keys(lore))if(k!=='latin'&&!all.lore?.[k])out.push('cast.things['+i+'].lore.'+k+': is missing. Every creature tells players about itself, in its own record or its type')
   })
   return out.slice(0,40)
  }
+ // What it can do by itself, ready to run. An ability has the same id wherever
+ // it came from, so nobody has one twice.
+ const skillsOf=(things,o,mark='')=>[...Object.entries(o.abilities||{}).filter(([k,own])=>own!==false&&!has(castSkills.crafts,k)).map(([k,own])=>({id:k,...castSkills.fit(ability(things,k),own===true?{}:own)})),...(o.habits||[]).map((h,i)=>({id:mark+'habit'+i,...castSkills.fit(h)}))]
  // Every record that can stand in a world, complete. Done once, on loading.
  function complete(cast){
   const things=index(cast),out=new Map()
@@ -267,18 +313,21 @@ globalThis.castCheck=(()=>{
    if(o.screen){out.set(t.id,{...o,skills:[],crafts:{}});continue}
    if(o.model)o.model={parts:built(things,o.model)}
    o.crafts=Object.fromEntries(Object.entries(o.abilities||{}).filter(([k])=>has(castSkills.crafts,k)).map(([k,own])=>[k,Object.fromEntries(Object.entries(castSkills.crafts[k].settings).map(([n,s])=>[n,own?.[n]??s.def]))]))
-   o.skills=[...Object.entries(o.abilities||{}).filter(([k])=>!has(castSkills.crafts,k)).map(([k,own])=>({id:k,...castSkills.fit(ability(things,k),own===true?{}:own)})),...(o.habits||[]).map((h,i)=>({id:'habit'+i,...castSkills.fit(h)}))]
+   o.skills=skillsOf(things,o)
    out.set(t.id,o)
   }
-  return {things:out,places:[...things.values()].filter(t=>t.kind==='place'),learn:name=>{const a=ability(things,name);return a?.do&&{id:name,...castSkills.fit(a,{})}}}
+  return {things:out,worlds:new Map([...things.values()].filter(t=>t.kind==='world'&&!t.abstract).map(t=>[t.id,planetMaker.clean(planetOf(things,t))])),places:[...things.values()].filter(t=>t.kind==='place'),learn:name=>{
+   const p=things.get(name);if(p?.kind==='package')return {id:name,package:true,skills:skillsOf(things,p,name+'.'),...Object.fromEntries(['nature','drives','voice','effects','feels','wants'].filter(k=>p[k]).map(k=>[k,p[k]]))}
+   const a=ability(things,name);return a?.do&&{id:name,...castSkills.fit(a,{})}
+  }}
  }
  // Rows for the tables, one for each thing, and one for each shared part.
  function rows(cast){
   const things=index(cast)
-  return {things:cast.things.map(t=>{const o=formOf(t.kind).shape||formOf(t.kind).screen?whole(things,t):t;return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract?1:0,data:JSON.stringify(t)}}),
-   uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k)),...(t.family||[]).map(f=>f.who)])].map(part=>({whole:t.id,part})))}
+  return {things:cast.things.map(t=>{const o=formOf(t.kind).shape||formOf(t.kind).screen?whole(things,t):t;return {id:t.id,kind:o.kind||'object',name:t.name,type:o.type||'',categories:[...new Set(o.categories||[])].join(','),is:t.is||'',of:t.of||'',group:o.group||'',hunts:(o.hunts||[]).join(' '),abstract:t.abstract||t.kind==='package'?1:0,data:JSON.stringify(t)}}),
+   uses:cast.things.flatMap(t=>[...new Set([...(t.model?.parts||[]).map(p=>p?.part).filter(Boolean),...Object.keys(t.abilities||{}).filter(k=>things.has(k)),...(t.family||[]).map(f=>f.who),...(t.with||[])])].map(part=>({whole:t.id,part})))}
  }
  // A record with what its own types give it, but without the types everything is built on.
- const own=(cast,id)=>{const things=index(cast),o=things.get(id);return o?joined([...above(things,o).chain].filter(t=>things.get(t.id)===t).reverse().concat(o),o):null}
- return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,lore,steady}
+ const own=(cast,id)=>{const things=index(cast),o=things.get(id);return o?joined(levels(things,[...above(things,o).chain].filter(t=>things.get(t.id)===t).reverse().concat(o)),o):null}
+ return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,packed,lore,steady,fixtures}
 })()

@@ -105,7 +105,7 @@ globalThis.collapse=(()=>{
   if(hit?.thing)return bump(hit,by,quiet)
   if(hit?.house)return batter(hit,by,quiet)
   if(!hit||!allowed()||c.mesh.metroLost(hit.lot))return false
-  const before=share(hit.lot),{broke,share:now}=things.wear('lot'+hit.lot,by,wall,thick(c.describe(hit.lot)))
+  const before=share(hit.lot),{broke,share:now}=things.wear('lot'+hit.lot,by,wall,thick(c.describe(hit.lot)),'house')
   blow(hit.point,Math.min(1.6,.5+things.through(by,wall)*.003))
   if(broke)return bring(hit.lot)
   const step=n=>Math.floor(n*4)
@@ -118,7 +118,7 @@ globalThis.collapse=(()=>{
  function batter(hit,by,quiet){
   const b=house(hit.house)
   if(!b||b.lost||!allowed())return false
-  const key='house'+b.house,before=things.worn.get(key)||0,{broke,share:now}=things.wear(key,by,b.kind.material,thickOf(b))
+  const key='house'+b.house,before=things.worn.get(key)||0,{broke,share:now}=things.wear(key,by,b.kind.material,thickOf(b),b.kind.id)
   blow(hit.point,Math.min(1.6,.5+things.through(by,b.kind.material)*.003),b.z)
   if(broke)return drop(b)
   const step=n=>Math.floor(n*4)
@@ -157,7 +157,9 @@ globalThis.collapse=(()=>{
  }
  // The edit keeps a square metre that only this house stands on, where it was
  // built, also when it was carried off since.
+ const firm=id=>!things.passes('damage',null,id)
  function drop(b,how){
+  if(firm(b.kind.id))return false
   if(b.lot!=null)return b.lot<0?scrap(b):bring(b.lot)
   const m=city().mesh,spot=()=>{
    for(let r=0;r<=.5;r+=.1)for(let k=0;k<8;k++){
@@ -197,8 +199,8 @@ globalThis.collapse=(()=>{
   if(!allowed())return false
   blow(hit.point,.35)
   // What is left on the ground holds one good blow.
-  const whole=t.state<0,{broke,more}=things.wear(key,by,material,whole?thick:Math.min(thick,40/kinds.materials[material].tough))
-  if(!broke){if(!quiet)notify(name+' · '+more+(more===1?' more hit':' more hits'));return true}
+  const whole=t.state<0,{broke,more}=things.wear(key,by,material,whole?thick:Math.min(thick,40/kinds.materials[material].tough),kindOf(t).id)
+  if(!broke){if(!quiet)notify(name+' · '+(more===Infinity?'Nothing harms it':more+(more===1?' more hit':' more hits')));return true}
   // A bush by a house gives what any other bush gives.
   if(clears){
    const id=forge.smash(t.x,t.y,4)
@@ -217,7 +219,8 @@ globalThis.collapse=(()=>{
   return topple(t,hit.dir)
  }
  function topple(t,dir,quiet=false){
-  const c=city(),m=c.mesh,way=heading(t,dir),{name,crash,breaks}=kindOf(t)
+  const c=city(),m=c.mesh,way=heading(t,dir),{name,crash,breaks,id}=kindOf(t)
+  if(firm(id))return false
   if(!forge.smash(t.x,t.y,way))return false
   t.far=Math.hypot(t.cx-alpine.local(s)[0],t.cy-alpine.local(s)[1])
   if(typeof trailSound==='function')trailSound(crash,.95+.1*Math.random(),t.far)
@@ -251,6 +254,7 @@ globalThis.collapse=(()=>{
   return Math.min(.4,lost)
  }
  function bring(lot){
+  if(firm('house'))return false
   const c=city(),b=c.describe(lot)
   things.worn.delete('lot'+lot)
   return forge.raze(Math.floor(b.x),Math.floor(b.y),c.title(c.where(lot,b.x,b.y,c.grade+.2)))
@@ -278,16 +282,16 @@ globalThis.collapse=(()=>{
   if(speed>=9&&m.houseAt)for(const d of [.1,.4,.9]){
    const id=m.houseAt(x+u*d,y+v*d,z)||m.houseAt(x+u*d,y+v*d,z+.6)
    if(!id)continue
-   rammed=s.time;strike({house:id,point:[x,y,z]},things.hit('vehicle',(speed-6)/4*clamp(mass/2000,.4,2)));return
+   rammed=s.time;strike({house:id,point:[x,y,z]},things.hit('vehicle',(speed-6)/4*clamp(mass/2000,.4,2),'vehicle'));return
   }
   const hit=m.metroThings&&city().inside(x,y,8)&&nearby(x+u*.4,y+v*.4,.4).find(t=>t.state<0)
-  if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},things.hit('vehicle',(speed-3)/3*clamp(mass/2000,.4,2)));return}
+  if(hit){rammed=s.time;strike({thing:hit,point:[x,y,z],dir:[u,v]},things.hit('vehicle',(speed-3)/3*clamp(mass/2000,.4,2),'vehicle'));return}
   if(speed<13)return
   for(const d of [.3,.8,1.4]){
    const lot=m.metroLotAt(x+u*d,y+v*d)
    if(lot<0)continue
    rammed=s.time
-   strike({lot,point:[x,y,z]},things.hit('vehicle',(speed-9)/5*clamp(mass/2000,.4,2)))
+   strike({lot,point:[x,y,z]},things.hit('vehicle',(speed-9)/5*clamp(mass/2000,.4,2),'vehicle'))
    return
   }
  }

@@ -1,3 +1,5 @@
+import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 // The names of every animal, read from the game's own list, so the server
 // checks a game against the same ones. Position is the animal's number.

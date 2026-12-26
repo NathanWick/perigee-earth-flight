@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {m} from './earth-fixture.mjs'
 const read=n=>readFileSync(new URL('../public/'+n+'.js',import.meta.url),'utf8')
-const species=Function(read('wild')+'\nreturn species')(),natures=Function(read('natures')+'\nreturn natures')()
+const species=Function(read('wild')+'\nreturn species')(),natures=Function(read('weighing')+read('natures')+'\nreturn natures')()
 const kind=n=>natures.of(species.indexOf(n))
 // 1. The numbers. A full need outweighs everything, whatever the kind.
 for(let t=0;t<species.length;t++){

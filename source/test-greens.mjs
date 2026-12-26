@@ -41,7 +41,7 @@ const same=(q,x,y)=>Math.hypot(q.x-x,q.y-y)<.02
 m.greensOn(1)
 
 // The farms. A plant the player can pick is drawn there once.
-const source=['wild','lives','natures','decide','habitat','makings','joinery','metro','aiming','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['wild','lives','weighing','natures','decide','habitat','makings','joinery','metro','aiming','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 globalThis.worldVault=undefined
 const {civic,farmland}=Function('$',source+';return {civic,farmland}')(()=>({}))
 m.seedPark();civic.install(m,[])

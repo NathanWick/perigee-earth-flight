@@ -2,9 +2,11 @@
 // of the continental rasters, the renderer heap, or a multiplayer room.
 globalThis.worlds=(()=>{
  const vault=worldVault,by=id=>document.getElementById(id)
+ // A planet from the World builder, kept on a shelf of its own (world-vault.js).
+ const kept=!!globalThis.builtWorld&&vault.lasting
  let loaded=false,suspended=false,switching=false,busy=false,flushing=false,timer,mode
  let lastError='',lastSolo
- const title=()=>{by('worldLabel').textContent=globalThis.simWorld?'Simulation · Temporary':globalThis.ownWorld?'Game · Temporary':globalThis.devWorld?'Dev · Temporary':vault.current.name}
+ const title=()=>{by('worldLabel').textContent=globalThis.simWorld?'Simulation · Temporary':kept?builtWorld.name:globalThis.ownWorld?'Game · Temporary':globalThis.devWorld?'Dev · Temporary':vault.current.name}
  const status=text=>{by('worldMessage').textContent=text}
  const when=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unsaved'
  const solo=()=>!globalThis.fieldSession&&loaded&&!suspended&&!room&&!switching&&!globalThis.voyage?.waiting
@@ -36,7 +38,7 @@ globalThis.worlds=(()=>{
   m.loadWater(8,0)
  }
  const scalars=q=>Object.fromEntries(Object.entries(q).filter(([,v])=>typeof v==='boolean'||Number.isFinite(v)))
- // Built worlds are not in a save. Somebody on the way to one is saved where
+ // A built world is never in the save of another. Somebody on the way to one is saved where
  // the flight began.
  function beforeTrip(q){
   const b=q.trip,out={...q,body:0,trip:null,v:0,vel:[0,0,0],thrust:0}
@@ -75,7 +77,7 @@ globalThis.worlds=(()=>{
   flushing=true
   try{
    fieldcraft.flush();trail.flush();companions.flush()
-   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.();globalThis.scenes?.save?.()
+   globalThis.plumbing?.save?.();globalThis.atmosphere?.save?.();globalThis.cargo?.save?.();globalThis.marketTrip?.save?.();globalThis.farmland?.save?.();globalThis.scenes?.save?.();globalThis.games?.keepLives?.()
    return {groundId:vault.current.groundId,sites:vault.current.sites,streams:[1,2].includes(vault.current.streams)?vault.current.streams:0,entries:vault.snapshot(),water:waterSnapshot(),runtime:{
     player:pilot(globalThis.games?.before(s)||s),hull:flightDeck.condition,firstPerson,sound:audio,
     seen:[...sightings],sky:{utc:skyTime.utc,speed:skyTime.speed,follow:skyTime.follow,figures:skyTime.figures},
@@ -191,10 +193,10 @@ globalThis.worlds=(()=>{
   by('worldStatus').textContent=solo()?'Autosave · '+when(w.updated):'Co-op expedition'
   status(solo()?lastError:'Leave co-op to manage your solo worlds.')
   for(const id of actions)by(id).disabled=!solo()
-  const dev=!!globalThis.devWorld
+  const dev=!!globalThis.devWorld&&!kept
   by('worldDev').textContent=dev?'Reset dev world':'Fresh dev world'
   by('worldDev').disabled=!solo()
-  by('exitDev').hidden=!dev
+  by('exitDev').hidden=!dev&&!kept
   by('worldRevert').disabled=dev||!w.checkpointAt||!solo()
   by('worldRevert').textContent=w.checkpointAt?'Restore · '+when(w.checkpointAt):'No restore point'
   if(dev){
@@ -202,6 +204,10 @@ globalThis.worlds=(()=>{
    by('worldStatus').textContent='Resets on reload'
    for(const id of actions)by(id).disabled=id!=='exportWorld'
    status('Your regular saves are isolated. Export before leaving to keep a copy.')
+  }
+  if(kept){
+   for(const id of ['freshWorld','copyWorld','renameWorld','importWorld'])by(id).disabled=true
+   if(!lastError)status('This planet is kept in this browser, apart from your own worlds.')
   }
   const m=alpine.hydro(),bits=m.waterWork()
   by('waterStatus').textContent=bits&16?'Water reached the simulation limit':bits&2?'Flow moving through '+(m.waterTravel()/1000).toFixed(1)+' km of river':bits&4?'Cave water flowing':bits&9?'Water settling':'Water at equilibrium'
@@ -213,7 +219,7 @@ globalThis.worlds=(()=>{
    label.textContent=other.name
    line.textContent=when(other.updated)+' · '+other.edits+' edits · '+other.pets+' pets'
    info.append(label,line);b.append(info,'Load ›');b.disabled=!solo()
-   b.onclick=()=>run(async()=>{await save();go(other.id)})
+   b.onclick=()=>run(async()=>{await save();if(kept){switching=true;(globalThis.voyage?.page||globalThis).location.assign(planetMaker.address({...planetMaker.unpack(other.id),name:other.name}))}else go(other.id)})
    const row=document.createElement('div'),remove=document.createElement('button')
    row.className='saveSlot';remove.textContent='×';remove.disabled=!solo()
    remove.setAttribute('aria-label','Delete '+other.name)
@@ -273,11 +279,11 @@ globalThis.worlds=(()=>{
  by('worldRevert').onclick=()=>confirmChange('revert','Replace newer progress with your save from '+when(vault.current.checkpointAt)+'?','Restore')
  by('worldDev').onclick=()=>run(async()=>{
   if(!globalThis.devWorld)await save()
-  const url=new URL(location.href);url.searchParams.set('dev','1');for(const k of ['sandbox','sim','world','game','as'])url.searchParams.delete(k)
+  const url=new URL(location.href);url.searchParams.set('dev','1');for(const k of ['sandbox','sim','world','game','as','planet'])url.searchParams.delete(k)
   switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  })
  by('exitDev').onclick=()=>{
-  const url=new URL(location.href);for(const k of ['dev','sim','world','game','as'])url.searchParams.delete(k);switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
+  const url=new URL(location.href);for(const k of ['dev','sim','world','game','as','planet'])url.searchParams.delete(k);switching=true;(globalThis.voyage?.page||globalThis).location.assign(url)
  }
  by('worldConfirm').onclick=()=>run(async()=>{
   if(mode==='delete'){await vault.remove(deleting.id,deleting.revision);await show();status('World deleted.');return}

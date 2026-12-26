@@ -303,5 +303,24 @@
   "giants.js",
   "things.js",
   "trail.js"
+ ],
+ "takesHealth": [
+  "game-cast.js",
+  "siege.js",
+  "trail.js"
+ ],
+ "ownGravity": [
+  "blast.js",
+  "bodies.js",
+  "buggy.js",
+  "cinema-fx.js",
+  "instruments.js",
+  "physics.js",
+  "plumbing.js",
+  "sandbox.js",
+  "titan-wings.js",
+  "titan-worm.js",
+  "universe.js",
+  "waves.js"
  ]
 }
