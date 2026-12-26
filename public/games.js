@@ -908,7 +908,7 @@ const games=globalThis.games=(()=>{
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
   // A sky that burns, or goes dark (sky-mood.js).
-  sky:(tint,share,light,over)=>globalThis.skyMood?.to(tint,share,light,over),
+  sky:(...o)=>globalThis.skyMood?.to(...o),
   dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
   // Fire in the town of the scene.
   burn:(share,over)=>globalThis.townsite?.burn(share,over),

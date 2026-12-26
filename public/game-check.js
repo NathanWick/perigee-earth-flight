@@ -226,7 +226,7 @@ globalThis.gameCheck=(()=>{
    event:{event:text(40,true),what:text(160,true),why:text(120,true),at:place,r:num(0,400),seconds:num(3,900,true),tone:one(['good','bad','']),over:flag},
    strike:{strike:one(strikes),name,at:(o,here)=>Array.isArray(o)?list(num(-20000,20000),2,2)(o,here):place(o,here),ring:span(0,5000),power:num(1,5,true),toward:place,heading:num(0,360),pace:num(0,80),wide:num(1,12),fall:num(3,60),high:num(20,2000),reach:num(100,900),fuse:num(3,600),kilotons:num(1,50000),life:num(5,600,true),harm:num(0,many,true),push:num(0,60,true),after:num(0,600,true)},
    calm:{calm:(o,here)=>{if(o!=='strike'&&!called.some(q=>q.strike===o||q.name===o))bad(here,'must be strike for all, or the sort or name of one that this game calls')}},
-   sky:{sky:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #c8401a')},share:num(0,1,true),light:num(.05,2,true),over:num(0,600,true),after:num(0,600,true)},
+   sky:{sky:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #c8401a')},from:num(-360,360),share:num(0,1,true),light:num(.05,2,true),over:num(0,600,true),after:num(0,600,true)},
    dim:{dim:num(0,1,true),over:num(0,30,true),after:num(0,600,true),tint:(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')}},
    burn:{burn:num(0,1),over:num(1,900,true)},
    noise:{noise:place,loud:num(0,400,true)},

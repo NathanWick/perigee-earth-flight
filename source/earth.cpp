@@ -3673,13 +3673,21 @@ void explorers(){
 bool openAir;
 API(openAir) void airOpen(int on){if(openAir!=(on>0)){openAir=on>0;viewChanged=true;}}
 // A colour over the whole sky and its haze (public/sky-mood.js): brighter low
-// down, as a sky that burns or lies under soot is.
-namespace mood {V tone={};float share=0;bool fresh=false;
-API(skyMood) void skyMood(float r,float g,float b,float much){tone={r,g,b};share=much;fresh=true;}
-V over(V sky,float z){return share>0?mix(sky,tone*(1.12f-.42f*sm(0,.7f,z)),share):sky;}
+// down, as a sky that burns or lies under soot is. With `narrow` it glows from
+// one side only, low over the land there.
+namespace mood {V tone={},side={};float share=0,narrow=0;bool fresh=false;
+API(skyMood) void skyMood(float r,float g,float b,float much,float east,float north,float one){
+ tone={r,g,b};share=much;side={east,north,0};narrow=one;fresh=true;
+}
+V over(V sky,V d){
+ if(share<=0)return sky;
+ float flat=root(d.x*d.x+d.y*d.y),there=flat>.001f?sm(.25f,1,dot(d,side)/flat)*sm(.62f,-.02f,d.z):0;
+ return mix(sky,tone*(1.12f-.42f*sm(0,.7f,d.z)),share*mix(1,there,narrow));
+}
+V all(V air){return share>0?mix(air,tone*1.12f,share*(1-.85f*narrow)):air;}
 }
 V clearSky(V d);
-V skyAt(float x,float y){V d=norm(front+right*x+up*y);return mood::over(clearSky(d),d.z);}
+V skyAt(float x,float y){V d=norm(front+right*x+up*y);return mood::over(clearSky(d),d);}
 V clearSky(V d){
  if(planet::barren()){
   float glow=sat(dot(d,grove::star));
@@ -4302,7 +4310,7 @@ API(prepareFrame) int prepareFrame(int width,int height,int hardware,int hullCou
  dustDensity=weather::frontVolume?0:.026f*weather::dust()*(weather::covered(X,Y,params[21]+h)?.08f:1);
  if(planet::barren())haze=planet::airless()?rgb(0x05060b):mix(planet::tint,rgb(0xfce4bc),.42f);
  if(mood::fresh){mood::fresh=false;changedLight=true;stored=false;}
- if(mood::share>0)haze=mood::over(haze,-1);
+ if(mood::share>0)haze=mood::all(haze);
  if(params[134]==5)haze=mix(haze,rgb(0xe09a61),weather::frontVolume?.1f*(1-weather::lifted):.14f*(1-weather::lifted)+.84f*weather::dust());
  static float pose[23],lastPose,wetAt,profile;static U rev;
  dive::active=dive::requested&&hardware!=3;

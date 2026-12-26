@@ -609,7 +609,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   },
   // A colour over the whole sky, and how much light comes through.
   sky(o,f,value){
-   const go=()=>world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2))
+   const go=()=>{
+    const a=o.from*Math.PI/180,side=o.from===undefined?null:frame.way(Math.sin(a),Math.cos(a)).slice(0,2)
+    world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2),side)
+   }
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
   // Fire goes through the fallen houses of the scene's town.
