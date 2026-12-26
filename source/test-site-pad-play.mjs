@@ -86,7 +86,10 @@ if(!part||part==='use'){
  await p.mouse.move(300,300);await p.mouse.move(340,330);await frames(p);assert.equal(await p.locator('.padBar').count(),0)
  await tap(p,DOWN);assert.equal(await p.locator('.padBar').count(),1)
  // R1 held down over the change of page does not run on to the one after it.
- await leave(p,RB,/^\/games$/);await p.evaluate(()=>padSet([5]));await p.waitForTimeout(300);await p.evaluate(()=>padSet());await p.waitForTimeout(200)
+ await leave(p,RB,/^\/games$/)
+ // The page takes a button down in its first half second for the old press.
+ const late=await p.evaluate(()=>{padSet([5]);return performance.now()});assert(late<450,'this computer was too busy to hold R1 in time ('+Math.round(late)+' ms): run the part "use" by itself')
+ await p.waitForTimeout(300);await p.evaluate(()=>padSet());await p.waitForTimeout(200)
  assert.match(p.url(),/\/games$/);assert(await p.locator('.padBar').isVisible());assert(await lit(p),'something is lit on arrival')
  // Search with the keyboard.
  await p.waitForSelector('#list .game');await light(p,'#find');await tap(p,A);assert(await p.locator('.padKeyboard').isVisible())
