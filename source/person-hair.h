@@ -256,7 +256,7 @@ void hat(const Wear &w,int level){
     const V gold=mix(rgb(l.trim),rgb(0x2a1a08),.72f*sm(.55f,-.5f,o.z))+rgb(0xfff0c0)*(.55f*sm(.93f,.99f,o.x*-.42f+o.y*.72f+o.z*.55f));
     put(c+d*(1+.035f*glass+.055f*rim),norm(V{o.x/size.x,o.y/size.y,o.z/size.z}),mix(mix(shell,shell*.72f,rim),gold,glass),Head);
    }
-   for(int j=1;j<=rows;j++)for(int i=0;i<cols;i++){const int p=first+(j-1)*(cols+1)+i,q=p+cols+1;join(p,q,q+1);join(p,q+1,p+1);}
+   for(int j=1;j<=rows;j++)for(int i=0;i<cols;i++){const int p=first+(j-1)*(cols+1)+i,q=p+cols+1;join(p,p+1,q+1);join(p,q+1,q);}
   }
   const Turn q[]={{-.030f,.112f,.112f,0,shell*.8f},{-.030f,.122f,.122f,0,b},{.004f,.122f,.122f,0,b},{.004f,.108f,.108f,0,b*.8f}};
   turned(c+Z*(-H-.026f),X,Y,Z,q,4,n,Head);
