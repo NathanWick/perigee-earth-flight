@@ -1,0 +1,51 @@
+#effectStudio{position:fixed;inset:0;z-index:5;color:#e9f4fb;font:13px/1.35 Space,system-ui,sans-serif}
+#effectStudio .pane{position:absolute;inset:0;cursor:grab;touch-action:none}
+#effectStudio .pane:active{cursor:grabbing}
+#effectStudio :is(aside,nav,.sheet){position:absolute;box-sizing:border-box;background:#0a1824eb;border:1px solid #c6efff36;border-radius:12px}
+#effectStudio aside{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));width:290px;max-height:calc(100% - 100px);overflow:auto;padding:12px}
+#effectStudio header{position:static;display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;padding:0;background:none;border:0;width:auto}
+#effectStudio header b{font-size:16px}
+#effectStudio .row{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;align-items:center;margin-top:8px}
+#effectStudio .row label{color:#a9c1d0}
+#effectStudio .row span{display:flex;flex-wrap:wrap;gap:4px}
+#effectStudio :is(button,select){box-sizing:border-box;min-height:30px;margin:0;padding:4px 9px;border:1px solid #c6efff40;border-radius:7px;background:#1b3142;color:#fff;font:inherit;cursor:pointer}
+#effectStudio .row select{width:100%}
+#effectStudio button:hover{background:#28475e}
+#effectStudio :is(button,select):focus-visible{outline:2px solid #ffd45e;outline-offset:1px}
+#effectStudio button[aria-pressed=true]{background:#ffd45e;border-color:#ffd45e;color:#13212c}
+#effectStudio aside p{display:grid;gap:3px;margin:12px 0 0;padding-top:10px;border-top:1px solid #c6efff26;color:#cfe0ea;font-size:12px}
+#effectStudio small{display:block;margin-top:10px;color:#a9c1d0;font-size:12px}
+#effectStudio nav{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);padding:8px}
+#effectStudio nav button{min-width:40px;min-height:36px}
+#effectStudio output{min-width:172px;padding:0 6px;text-align:center;font-variant-numeric:tabular-nums}
+#effectStudio .chips{display:flex;flex-wrap:wrap;gap:4px}
+#effectStudio .chip{display:flex;flex-wrap:nowrap;gap:0}
+#effectStudio .chip button:first-child{border-radius:7px 0 0 7px}
+#effectStudio .chip button+button{border-left:0;border-radius:0 7px 7px 0}
+#effectStudio aside.costs{display:none;left:auto;right:max(12px,env(safe-area-inset-right));width:330px}
+#effectStudio.costs aside.costs{display:block}
+#effectStudio .costs canvas{position:static;display:block;width:100%;height:60px;border-radius:6px;background:#06101a}
+#effectStudio .costs .chips{margin-top:10px}
+#effectStudio .report h4{margin:14px 0 4px;font-size:12px;font-weight:600;color:#a9c1d0}
+#effectStudio .report div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;margin-top:4px;font-size:12px}
+#effectStudio .report b{font-weight:500;font-variant-numeric:tabular-nums}
+#effectStudio .report i{grid-column:1/-1;height:3px;min-width:1px;border-radius:2px;background:#6fc3f7}
+#effectStudio .word{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);margin:0;padding:6px 12px;border-radius:8px;background:#0a1824eb}
+#effectStudio .word:empty{display:none}
+#effectStudio .sheet{top:12px;right:12px;bottom:84px;left:314px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));grid-auto-rows:max-content;align-content:start;gap:8px;padding:10px;overflow:auto}
+#effectStudio .sheet[hidden]{display:none}
+#effectStudio .sheet button{display:grid;gap:4px;padding:5px;text-align:left}
+#effectStudio .sheet canvas{position:static;width:100%;height:auto;border-radius:4px}
+#effectStudio.bare :is(aside,nav),#effectStudio.bare.costs aside.costs,#effectStudio.slim aside:not(.costs){display:none}
+#effectStudio.slim .sheet{left:12px}
+body.effect-studio :is(#hud,#padHints,#gameScreen,#gameCard,#touch,#walkControls,#note,#eventLive,#incoming,#lessonTip,#tip){visibility:hidden!important}
+body:has(:is(dialog[open],#padWheel:not([hidden]))) #effectStudio{visibility:hidden}
+@media(max-width:760px),(max-height:520px){
+ #effectStudio aside{width:230px;max-height:calc(100% - 156px);padding:9px;font-size:12px}
+ #effectStudio aside.costs{width:min(100% - 24px,300px)}#effectStudio.costs aside:not(.costs){display:none}
+ #effectStudio .row{grid-template-columns:minmax(0,1fr);gap:3px}#effectStudio .row label:empty{display:none}
+ #effectStudio .sheet{left:12px;bottom:140px}
+ #effectStudio nav{padding:6px;gap:4px}
+ #effectStudio output{min-width:150px}
+ #effectStudio small{display:none}
+}
