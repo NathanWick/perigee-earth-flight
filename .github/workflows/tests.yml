@@ -1,6 +1,7 @@
-# The full test run on GitHub's own computers, split over five of them, as many as it lends us at a time. They
-# are free for a public repository. Nothing here can deploy the game or read a
-# secret, so it is safe on a pull request from anybody.
+# The full test run on GitHub's own computers, split over five of them, as many
+# as it lends at a time. They are free for a public repository. Nothing here
+# can deploy the game or read a secret, so it is safe on a pull request from
+# anybody.
 name: Tests
 on:
   pull_request:
