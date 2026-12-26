@@ -108,7 +108,7 @@ globalThis.scenes={
  'roadster 120 mph':steady(s=>{Object.assign(s,{v:54,east:0,north:54,rover:{roadster:true,heading:0}})}),buggy:steady(s=>{Object.assign(s,{v:18,east:0,north:18,rover:{heading:0}})}),dive:steady((s,l)=>{Object.assign(s,{swim:true,dive:4,v:1})}),tractor:steady(s=>{Object.assign(s,{v:8,east:0,north:8,rover:{tractor:true,heading:0}})}),
  'ship burn':[6,(g,t,at)=>{if(!g.input){g.ship(300);g.input={forward:1}};Object.assign(g.s,{thrust:1,free:true,v:200,h:300,landed:false})}],
  // What a game can play by name, and fear from none to the most it can be.
- ...Object.fromEntries('snap rustle creak whisper breath knock growl sting shriek bell gate paper'.split(' ').map(k=>['game '+k,[4.5,(g,t,at)=>at(.4,()=>gameSounds.play(k))]])),
+ ...Object.fromEntries('snap rustle creak whisper breath knock growl sting shriek bell gate paper shatter crash propeller siren tram cicada simmer clink tick fire ring steps'.split(' ').map(k=>['game '+k,[7,(g,t,at)=>at(.4,()=>gameSounds.play(k))]])),
  'game fear':[14,(g,t,at)=>nerves.set(t/9)],
  'game caught':[5,(g,t,at)=>{nerves.set(1);at(1,()=>{gameSounds.play('shriek');gameSounds.play('growl')})}],
  'everything at once':[8,(g,t,at)=>{Object.assign(g.s,{rain:1,charge:1,wings:true,jump:30,v:260});g.local.shore=1;for(let i=0;i<5;i++)at(.5+i*.08,()=>{for(const k of ['rifle','timber','crack','touchdown'])g.trailSound(k)});for(let i=0;i<4;i++)at(.6+i*.3,()=>{g.trailSound('nuclear',1,2,{power:10,pan:0});g.trailSound('eruption',1,2,{power:10,pan:0})})}]

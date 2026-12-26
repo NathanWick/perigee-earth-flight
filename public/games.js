@@ -278,7 +278,7 @@ const games=globalThis.games=(()=>{
   apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
-  last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;chime(660,880)
+  last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;if(!game.cinema)chime(660,880)
   carry(run.open(),{});cast?.settle()
   then=performance.now();ticked=0;if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
@@ -356,7 +356,7 @@ const games=globalThis.games=(()=>{
    // One note, or a short tune with rests.
    if(typeof o.sound==='string'){globalThis.gameSounds?.play(o.sound);continue}
    if(o.sound){[o.sound].flat().forEach((n,i)=>n&&ring(n,.16,.06,i*.12));continue}
-   tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
+   tell(o.text,o.tone);if(!run.game.cinema)chime(o.tone==='bad'?220:o.tone==='good'?880:520)
   }
   if(run?.over)finish()
  }
@@ -1090,8 +1090,11 @@ const games=globalThis.games=(()=>{
  const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&!a.mind&&a.def.weight&&a.def.beast===undefined&&things.beside(line,far,...a.p,a.r)).map(a=>(
   {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
    at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*a.def.weight,push(d){a.asleep=false;a.v=a.v.map((n,i)=>n+d[i])}})}))
- function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
- function tell(text,tone='',ms=5000){if(run?.game.cinema)globalThis.vantage?.say(text,tone,ms);said={text,tone,until:performance.now()+ms}}
+ function tell(text,tone='',ms=5000){
+  const hold=run?.game.cinema&&text?Math.max(ms,Math.min(9000,2800+text.length*52)):ms
+  if(run?.game.cinema)globalThis.vantage?.say(text,tone,hold)
+  said={text,tone,until:performance.now()+hold}
+ }
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
   // Whoever wins on board stays there. A world of its own has no place to go
@@ -1101,7 +1104,7 @@ const games=globalThis.games=(()=>{
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   // What became of it all stays until the player has read it.
   shut=globalThis.ownWorld?Infinity:performance.now()+20000
-  chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
+  if(!run.game.cinema)chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
   draw()
  }
  function stop(){

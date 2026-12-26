@@ -118,5 +118,26 @@ near(treeline.middle(pose(2,1,0,[-120,6,9]),0),[-114.6,6,10.6])
   clock=Math.max(clock,began+16.7)
  }
  assert.equal(empty,0,'patches of forest were still empty in view')
+ // At 1,000 feet and 600 m/s, even a square built in pieces should use
+ // short slices while outside the draw distance. Check the return leg too.
+ forest.tend(0,y,reach,true,305)
+ let current='',rows=0
+ world.standPart=(layer,i,j)=>{
+  const key=[layer,i,j].join()
+  if(key!==current){current=key;rows=0}
+  clock+=cost[layer]/8
+  if(++rows<8)return -1
+  rows=0;return 0
+ }
+ const times=[]
+ for(let i=0;i<600;i++){
+  const began=clock;y+=i<300?10:-10
+  forest.tend(0,y,reach,false,305)
+  times.push(clock-began)
+  for(const q of forest.squares.values())if(q.stamp===null)
+   assert(away(q,0,y)>=depth[q.layer]*reach,'a tree square entered view unfinished '+[i,q.layer,q.away,away(q,0,y),forest.stats.waiting])
+  clock=began+1000/60
+ }
+ assert(times.sort((a,b)=>a-b)[570]<2.5,'distant squares took too much of the frame')
 }
 console.log('Trees on the card stand where the player meets them and follow the date',{trunks,summer:summer.length/16})

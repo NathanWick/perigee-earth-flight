@@ -43,7 +43,10 @@ API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  const bool plain=hand<0;
  if(hand<0){hand=0;memset(grove::equipment::kit,0,sizeof grove::equipment::kit);}
  memset(rgba,0,sizeof rgba);memset(pilot,0,sizeof pilot);memset(params,0,sizeof params);
- portable::task[0]=0;eye=cameraTail=modelTail={};right={1,0,0};up={0,0,1};front={0,1,0};
+ portable::task[0]=0;cameraTail=modelTail={};
+ // The rig is built around the chart's own middle. An eye anywhere else puts
+ // that distance into every corner, and far from the village they round apart.
+ eye={X,Y,0};right={1,0,0};up={0,0,1};front={0,1,0};
  T=time;co=cos1(angle);si=sin1(angle);
  chartEast=1;aspect=.96f;viewScale=.6175f;
  sun=norm(V{.31f*co+.83f*si,.83f*co-.31f*si,.69f});

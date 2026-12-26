@@ -94,3 +94,10 @@ for(const slot of ['head','torso','hands','boots','blade','guard','back']){
  assert(!bare.equals(portrait(0,angle)),slot+' should change rendered geometry')
 }
 console.log('Two cave systems, real chest geometry, range, one-shot loot, reload, isolated live portraits and seven visible slots passed')
+// The picture of a person is the same wherever the player stands. Far from the
+// start its corners used to round to a 2 m grid, and faces came out as stripes.
+{
+ const picture=(x,y)=>{c.set([x,y]);m.prepareFrame(320,180,1,0);return Buffer.from(m.memory.buffer,m.gearPortrait(11,0,2.2,-.25),480*600*4).toString('base64')}
+ const home=picture(0,0);assert(home.length>1e5&&/[^A]/.test(home))
+ for(const [x,y] of [[2074704,492399],[22694928,120479]])assert(picture(x,y)===home,'a portrait changes with the place')
+}

@@ -307,7 +307,11 @@ function flightView(){
  if(globalThis.godMode?.camera)return godMode.camera
  if(globalThis.questFilm?.pose)return questFilm.pose
  const vantageView=globalThis.vantage?.view
- if(vantageView)return vantageView
+ if(vantageView){
+  const v={...vantageView}
+  if(!globalThis.vantage?.opening){globalThis.worldEvents?.kick?.(v);globalThis.crossroads?.kick?.(v)}
+  return v
+ }
  const survey=typeof earthChart!=='undefined'&&earthChart.camera
  if(survey)return survey
  if(typeof park!=='undefined'&&park.watching){const shot=park.camera();if(shot)return shot}

@@ -1217,6 +1217,7 @@ globalThis.treeline=(()=>{
   }
   const corners=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,corners);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
   let stamp=0,cityFrom=null
+  const outside=(west,south,side,u,v,reach)=>Math.max(west-u,0,u-west-side)**2+Math.max(south-v,0,v-south-side)**2>reach*reach
   const nearest=(q,x,y)=>Math.hypot(Math.max(q.west-x,0,x-q.west-q.wide),Math.max(q.south-y,0,y-q.south-q.deep))
   // Keep every square in reach, and a border beyond it so that walking never
   // finds an empty one. The squares deepest inside the reach of their layer come
@@ -1246,9 +1247,9 @@ globalThis.treeline=(()=>{
     for(let layer=0;layer<3;layer++){
      const side=spans[layer],reach=depth[layer]*scale+side*.6
      for(let j=Math.floor((Math.min(y,ay)-reach)/side);j<=Math.floor((Math.max(y,ay)+reach)/side);j++)for(let i=Math.floor((Math.min(x,ax)-reach)/side);i<=Math.floor((Math.max(x,ax)+reach)/side);i++){
-      const q={layer,i,j,west:i*side,south:j*side,wide:side,deep:side,stamp:null,count:0,born:-1e9}
-      if(nearest(q,x,y)>reach&&(!lead||nearest(q,ax,ay)>reach))continue
-      const key=layer+','+i+','+j;keep.add(key);if(!squares.has(key))squares.set(key,q)
+      const west=i*side,south=j*side
+      if(outside(west,south,side,x,y,reach)&&(!lead||outside(west,south,side,ax,ay,reach)))continue
+      want(layer,i,j,west,south,side,side)
      }
     }
     if(globalThis.metro?.columns){
@@ -1278,7 +1279,15 @@ globalThis.treeline=(()=>{
     // What changed beside the player shows in this very frame. So does
     // everything the first time. Trees that should be in view already get more
     // of the frame.
-    const wait=!urgent&&q.away>(brushy(q)?q.data?14:40:70),until=began+(q.data?2:3.5+Math.min(3,12*Math.max(0,.9-q.rank)))
+    const wait=!urgent&&q.away>(brushy(q)?q.data?14:40:70)
+    // Spend the flight lead over several frames. Use actual distance here:
+    // a half-finished square gets first place in the queue even far ahead.
+    // Restore the full budget as the backlog grows or the square comes
+    // within the last 5% beyond its draw distance.
+    const distance=q.away/reachOf(q.layer)
+    const spare=lead?Math.max(0,Math.min(2.5-wanted.length*.05,50*(distance-1))):0
+    const budget=3.5-spare
+    const until=began+(q.data?2:budget+Math.min(3,12*Math.max(0,.9-distance)))
     if(wait&&performance.now()>until)break
     if(q.stamp!==stampOf(q)&&!fill(q,stampOf(q),wait&&until,urgent?-1e9:began)){begun=q;break}
     begun=null;wanted.pop()
