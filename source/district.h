@@ -10,8 +10,8 @@ struct Air {float elevation,wet;};
 Air weatherAt(float x,float y,bool ecological=true){
  if(blank::bare())return {blank::level,blank::wet()};
  if(!ready)return {0,.5f};
- float u=(.189593889f+x/(TAU*recipe::radius*.835711526f))*2048-.5f;
- float v=mx(0,mn(1534.99f,(.314944444f-y/(PI*recipe::radius))*1536-.5f));
+ float u=(.189593889f+recipe::across(x))*2048-.5f;
+ float v=mx(0,mn(1534.99f,(.314944444f-recipe::along(y))*1536-.5f));
  int i=fl(u),j=int(v);
  B *a=climate+2*((i&2047)+2048*j),*b=climate+2*(((i+1)&2047)+2048*j);
  float p=u-i,q=v-j;

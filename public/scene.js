@@ -1,10 +1,23 @@
 // Local positions are measured in metres from the sub-camera point. Keeping
 // the planet centre out of the projection matrix preserves near-ground detail.
+// A built world has its own size, warmth, heights and woods, and no spot that
+// keeps older ground as the Earth does around the village (built-world.js).
+const ownLand=(()=>{
+ const v=globalThis.builtWorld,f=n=>Number(n).toFixed(6)
+ if(!v)return {R:'6371000.',warmth:'0.',lift:'1.',hills:'1.',near:'',woods:'',leaf:'clamp(woods*(.55+.22*belt),0.,1.)',lights:'1.'}
+ const lift=planetMaker.lifted(v),k='(.55+.22*belt)'
+ return {R:f(R),warmth:f(v.warmth),lift:f(lift),hills:f(Math.min(lift,.6+.4*lift)),near:'return 1.;',woods:v.everywhere?'woods=1.;':'',
+  leaf:v.trees>1?`mix(woods*${k},min(1.,woods*1.6),${f(v.trees-1)})`:`woods*${k}*${f(v.trees)}`,lights:'0.'}
+})()
 const shaders = {
  common:`#version 300 es
  precision highp float;
  precision highp int;
- const float R=6371000., PI=3.14159265359;
+ const float R=${ownLand.R}, PI=3.14159265359;
+ // Degrees above the Earth, height of the land and of the hills on it.
+ const float warmth=${ownLand.warmth},lift=${ownLand.lift},hills=${ownLand.hills};
+ // 0 around the village, 1 where the land follows the maps of the whole planet.
+ float country(vec2 p){${ownLand.near}return smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)));}
  uniform vec4 world;
  uniform vec3 paint;
  uniform vec4 state; // altitude, lat, lon, simulation time
@@ -39,7 +52,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
  // Mirror climate::site using the regional grid already sampled for
  // terrain. Never bake weather into a retained geographic colour page.
  vec2 seasonalCover(float lat,float height,float wet,float holiday){
-  float s=sin(lat),annual=29.-48.*s*s-.0065*max(0.,height);
+  float s=sin(lat),annual=29.+warmth-48.*s*s-.0065*max(0.,height);
   float temp=annual+snowState.x*s;
   float snow=(1.-smoothstep(-4.,5.,temp))*(.17+.83*smoothstep(.045,.54,wet));
   // The engine tests every ridge and hollow against this line. Seen from
@@ -65,7 +78,7 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   float scatter=smoothstep(16000.,47000.,h)*(1.-smoothstep(98000.,220000.,h));
   return .89-scatter*.26*enhanced;
  }
- float districtWeight(vec2 p){
+ float districtWeight(vec2 p){${globalThis.builtWorld?'return 0.;':''}
   vec2 uv=(p+vec2(90112.,40960.))/131072.;
   vec2 edge=min(uv,1.-uv);
   return smoothstep(0.,5900.,min(edge.x,edge.y)*131072.)*smoothstep(6000.,10800.,max(abs(p.x-1800.)-1800.,abs(p.y)))*step(2.,float(textureSize(district,0).x));
@@ -570,11 +583,11 @@ ${typeof earthChart==='undefined'?'float mountains(vec2 p,float h){return h;} un
   return weight*hill*((54.+329.*alpine)*crown+(22.+45.*alpine)*b);
  }
  float watershedHeight(vec2 p,vec2 geo,float raw,float soil){
-  float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
+  float w=country(p)*(1.-districtWeight(p));
   if(w>0.){
    float h=textureLod(channels,mapUV(geo),0.).b*255.;
    h=h*h/7.;
-   raw=mix(raw,(.165*h+uplandsAt(p,h))*soil+raw*(.14+.65*smoothstep(50.,1550.,h)),w);
+   raw=mix(raw,(lift*.165*h+hills*uplandsAt(p,h))*soil+raw*(hills*(.14+.65*smoothstep(50.,1550.,h))),w);
   }
   return mountains(p,raw)*(1.+terrainTune.x);
  }
@@ -863,7 +876,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   float day=smoothstep(-.065,.095,mu);
   float haze=exp(-facing*4.7);
   float cloud=weather.x<-.95?0.:map.r;
-  float light=max(0.,map.b-.033)*(1.-.8*cloud)*(1.-day*.995);
+  float light=${ownLand.lights}*max(0.,map.b-.033)*(1.-.8*cloud)*(1.-day*.995);
   vec3 sea=mix(vec3(.01,.05,.133),vec3(.022,.25,.396),day);
   vec3 base=mix(sea,mix(vec3(.044,.092,.17),vec3(.235,.317,.247),day)*(.78+map.g*.46),land);
   // Keep the same land material under every refinement. The global
@@ -903,8 +916,8 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    float relief=(1.+terrainTune.x)*mountains(chartOrigin.xy+chartDelta,environment.x*environment.x*(255.*255./7.));
    float upland=smoothstep(200.,3100.,relief);
    climate=environment;
-   float cap=smoothstep(70.,81.,abs(degrees(geo.y)));
-   float frost=max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y);
+   float cap=smoothstep(70.,81.,abs(degrees(geo.y))-1.4*warmth);
+   float frost=max(0.,4950.+154.*warmth+terrainTune.z-2856.*geo.y*geo.y);
    float snow=max(cap,smoothstep(-230.,420.,relief-frost));
    // Match earth.cpp vegetation potential. A sub-pixel stand contributes
    // its expected crown cover. Sparse scrub never fills a whole cell.
@@ -913,7 +926,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    float belt=1.-smoothstep(1.,19.,abs(degrees(geo.y)));
    treeLimit=(1.-cap)*(1.-smoothstep(max(600.,frost)-800.,max(600.,frost),relief));
    float woods=treeLimit*(1.-.93*dry)*(.34+.75*environment.y)*smoothstep(.115,.48,environment.y);
-   leafArea=clamp(woods*(.55+.22*belt),0.,1.);
+   ${ownLand.woods}leafArea=${ownLand.leaf};
    vec3 cover=mix(vec3(.662,.659,.333),vec3(.251,.459,.208),environment.y);
    cover=mix(cover,vec3(.090,.271,.212),.70*leafArea);
    cover=mix(cover,vec3(.79,.623,.46),dry*.98);
@@ -968,7 +981,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
     // A Studio override changes the snow line and vegetation zones in
     // both renderers. Hand back control locally where that mask changes.
     float raw=environment.x*environment.x*(255.*255./7.);
-    float snow0=max(cap,smoothstep(-230.,420.,raw-max(0.,4950.-2856.*geo.y*geo.y)));
+    float snow0=max(cap,smoothstep(-230.,420.,raw-max(0.,4950.+154.*warmth-2856.*geo.y*geo.y)));
     float tuned=min(1.,abs(terrainTune.x)*1.2+abs(terrainTune.z)*.00055);
     float zoneChange=tuned*max(abs(snow-snow0),.42*min(1.,abs(terrainTune.x)*2.));
     surveyTrust=smoothstep(.04,.54,sum.a)*(1.-zoneChange);
@@ -988,7 +1001,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    // exposed stone and its shading from the walking renderer's 4 m samples.
    // Use projected footprint, independent of camera altitude or mesh spacing.
    vec2 address=chartOrigin.xy+chartDelta;
-   float natural=smoothstep(10500.,26500.,max(abs(address.x),abs(address.y)))*(1.-districtWeight(address));
+   float natural=country(address)*(1.-districtWeight(address));
    if(land>.01&&natural>0.){
     RockChart sites=rockChart(address);
     float footprint=max(length(pdx),length(pdy));
@@ -1083,17 +1096,17 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   }
   if(world.x==0.&&land>.01&&textureSize(district,0).x>1){
    vec2 p=chartOrigin.xy+chartDelta;
-   float w=smoothstep(10500.,26500.,max(abs(p.x),abs(p.y)))*(1.-districtWeight(p));
+   float w=country(p)*(1.-districtWeight(p));
    vec2 env=climate;
    float altitude=(1.+terrainTune.x)*mountains(p,env.x*env.x*(255.*255./7.));
-   float frost=max(0.,4950.+terrainTune.z-2856.*geo.y*geo.y);
+   float frost=max(0.,4950.+154.*warmth+terrainTune.z-2856.*geo.y*geo.y);
    // A low valley between snow-covered ridges must stay low when tinted.
    // Do not let the repeating fine lattice produce a grid of snow
    // caps once a summit is too small to carry meaningful relief.
-   float ridge=max(0.,valleyZ-.165*altitude)*1.75*(1.-smoothstep(6100.,22500.,distanceM));
+   float ridge=max(0.,valleyZ-lift*.165*altitude)*1.75*(1.-smoothstep(6100.,22500.,distanceM));
    ridge=clamp(ridge,-1650.,1720.);
    float cold=smoothstep(frost-230.,frost+420.,altitude+ridge+(grain.r-.5)*620.-min(.9,dot(reliefSlope,reliefSlope)) *580.);
-   cold=max(cold,smoothstep(70.,81.,abs(degrees(geo.y))));
+   cold=max(cold,smoothstep(70.,81.,abs(degrees(geo.y))-1.4*warmth));
    float dry=dryness;
    // Vary soils on a different scale from the repeating local relief.
    // Slopes and snow stay tied to the actual valley cross-section.
@@ -1199,7 +1212,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    float pixels=max(length(pdx),length(pdy));
    // Derive light from the actual 16 m ground heights per fragment.
    // Filter out the large repeating hills away from the local biome.
-   float closeSlope=(1.-smoothstep(10500.,26500.,max(abs(p.x),abs(p.y))))*(1.-metro)*(1.-smoothstep(320.,1300.,pixels));
+   float closeSlope=(1.-country(p))*(1.-metro)*(1.-smoothstep(320.,1300.,pixels));
    float ridgeGain=smoothstep(.02,.41,length(reliefSlope));
    float rockShade=1.;
    if(closeSlope>.001){
@@ -1208,7 +1221,7 @@ ${typeof regolith==='undefined'?'':regolith.shader}
     vec2 dz=vec2(terrainMap(chartDelta+e,lod).a-terrainMap(chartDelta-e,lod).a,
                  terrainMap(chartDelta+e.yx,lod).a-terrainMap(chartDelta-e.yx,lod).a);
     vec2 slope=dz*(637.5/e.x);
-    slope*=mix(1.,.48,smoothstep(10500.,26500.,max(abs(p.x),abs(p.y))));
+    slope*=mix(1.,.48,country(p));
     ridgeGain=max(ridgeGain,smoothstep(.04,.37,length(slope))*closeSlope);
     // Cap contrast on bright snow. The diffuse response of a normal
     // stays bounded even where a rock wall rises faster than its run.
@@ -1645,7 +1658,7 @@ async function buildRenderer(gl,fixedResolution=false){
  }
  // Loaded ahead for a trip, this page must not disturb the one in view.
  const unseen=!!globalThis.voyage?.waiting
- const coverDownload=earthBoot.download('ground-cover.webp?v=72').catch(()=>null)
+ const coverDownload=globalThis.builtWorld?Promise.resolve(new ImageData(new Uint8ClampedArray(builtWorld.maps.cover.buffer),2048,1536)):earthBoot.download('ground-cover.webp?v=72').catch(()=>null)
  async function upload(){
   while(next<files.length){
    const i=next++,name=files[i]
@@ -1681,7 +1694,8 @@ async function buildRenderer(gl,fixedResolution=false){
  // Unit 4 can be shared: the globe and sky never draw in the same pass.
  // NASA Blue Marble Next Generation via basemap-data 2.0.0. The existing
  // RGB map remains the source for cloud patterns and nighttime cities.
- try{
+ // A built world has no photograph. Its own ground cover, below, does it all.
+ if(!globalThis.builtWorld)try{
   const data=await earthBoot.download((mobile?'compact/':'')+'earth-color.webp')
   const limit=Math.min(max,mobile?2048:earthBoot.state.level===1?5400:earthBoot.state.level===2?2560:4096)
   const bitmap=await createImageBitmap(new Blob([data],{type:'image/webp'}),{resizeWidth:limit,resizeHeight:limit/2,resizeQuality:'high',colorSpaceConversion:'none'})
@@ -1698,7 +1712,7 @@ async function buildRenderer(gl,fixedResolution=false){
  // Make the ground hierarchy available from the first orbital frame.
  await coverDownload.then(async bytes=>{
   if(!bytes)return
-  const bmp=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'})
+  const bmp=await createImageBitmap(bytes instanceof ArrayBuffer?new Blob([bytes],{type:'image/webp'}):bytes,{colorSpaceConversion:'none',premultiplyAlpha:'none'})
   const unit=gl.getParameter(gl.ACTIVE_TEXTURE)
   const tex=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+16);gl.bindTexture(gl.TEXTURE_2D,tex)

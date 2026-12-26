@@ -136,7 +136,9 @@ globalThis.panelDial=(()=>{
    ...s.walk?[]:[{name:'Go home',art:wheelArt('base'),note:busy()||'Fly back to Pinecrest',disabled:!!busy(),choose:()=>handlers.FlyHome()},
     {name:'Chase sunset',art:wheelArt('sunset'),note:busy()||'Fly along with the evening',disabled:!!busy(),choose:()=>handlers.F4()}]
   ]
-  const start=order.indexOf(section)
+  // The places above are the Earth's. A built world has none of them yet.
+  if(globalThis.builtWorld)for(let i=items.length;i--;)if(['Wild Earth','Places','Towns & zoos','Zoo animals','Take me to','Fly me to','Go home'].includes(items[i].name))items.splice(i,1)
+  const start=globalThis.builtWorld?-1:order.indexOf(section)
   itemDial.show({title:'Travel',detail:'From '+titleOf(s.body),items,toggle,
    path:start<0?[]:[start,...path],exit(){},
    list:()=>openPanel(section==='planets'?'atlas':'reserves',true)})

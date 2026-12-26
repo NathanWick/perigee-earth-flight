@@ -16,5 +16,9 @@ int kind=-1;                   // the one kind of tree, in the order of public/t
 B deep[360*720];               // sea floor, as in ocean-grid.inc
 // Degrees of latitude that the polar caps withdraw for the warmth.
 float caps(){return 1.4f*warmth;}
+// Shares of the way round, and from pole to pole. The Earth keeps its own
+// constants, so that its ground stays the same to the last bit.
+float across(float x){return blank::kind?x/(TAU*radius*.835711526f):x/(TAU*6371000*.835711526f);}
+float along(float y){return blank::kind?y/(PI*radius):y/(PI*6371000);}
 }
 API(worldFloor) B *worldFloor(){return recipe::deep;}

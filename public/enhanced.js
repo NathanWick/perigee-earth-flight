@@ -146,7 +146,7 @@ globalThis.enhanced=(()=>{
     vec3 ray=normalize(vec3(dot(vec3(axes[0].x,axes[1].x,axes[2].x),vec3((uv*2.-1.)*lens,1.)),dot(vec3(axes[0].y,axes[1].y,axes[2].y),vec3((uv*2.-1.)*lens,1.)),dot(vec3(axes[0].z,axes[1].z,axes[2].z),vec3((uv*2.-1.)*lens,1.))));
     pixel=vec4(0.);
     if(ray.z<-.02||air.x<-.95)return;
-    const float R=6371000.;float h=home.w,b=(R+h)*ray.z;
+    const float R=${(6371000*(globalThis.builtWorld?.size||1)).toFixed(1)};float h=home.w,b=(R+h)*ray.z;
     // Heights over a round Earth, so a deck comes down to the horizon.
     float lo=b*b+(1800.-h)*(2.*R+1800.+h),hi=b*b+(4600.-h)*(2.*R+4600.+h);
     if(hi<=0.)return;

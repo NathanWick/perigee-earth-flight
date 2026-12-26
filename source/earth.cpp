@@ -171,8 +171,8 @@ float land(float x,float y){
  if(blank::bare())return blank::soil(x,y);
  if(atoll::near(x,y))return atoll::soil(x,y);
  if(quarter::near(x,y))return quarter::soil(x,y);
- float u=.189593889f+x/(TAU*recipe::radius*.835711526f);
- float v=.314944444f-y/(PI*recipe::radius);
+ float u=.189593889f+recipe::across(x);
+ float v=.314944444f-recipe::along(y);
  u-=fl(u);v=sat(v);
  float a=4*(u-148.f/360),b=3*(v-.1f);
  bool local=a>.001f&&a<.999f&&b>.001f&&b<.999f;
@@ -231,7 +231,7 @@ float earthSurface(float x,float y,float surface){
  float w=district::earthWeight(x,y);
  if(w<=0)return surface;
  auto a=district::weatherAt(x,y,false);
- const float land=recipe::lift*.165f*a.elevation+recipe::detail*(uplandsAt(x,y,a.elevation)+surface*(.14f+.65f*sm(50,1550,a.elevation)));
+ const float land=recipe::lift*.165f*a.elevation+recipe::detail*uplandsAt(x,y,a.elevation)+surface*(recipe::detail*(.14f+.65f*sm(50,1550,a.elevation)));
  const float z=mix(surface,land,w);
  return blank::kind?z:mountains(x,y,z);
 }
