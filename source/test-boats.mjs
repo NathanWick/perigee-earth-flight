@@ -8,7 +8,7 @@ const file=n=>read('public/'+n+'.js','utf8'),near=(a,b,e,why)=>assert(Math.abs(a
 Object.assign(globalThis,{s:{body:0},localGravity:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
 ;(0,eval)(['makings','elbow-room','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
 const createCast=(0,eval)(file('game-cast')+';createCast'),source=file('games')
-const carve=(0,eval)('('+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid')).trim()+')')
+const carve=(0,eval)('(()=>{'+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid'))+';return carve})()')
 const ship={...arkKind,model:carve(ark),size:1,r:8}
 // Water of depth d(x,y,t) over a flat bed, running at u,v.
 function basin(o={}){
@@ -101,7 +101,7 @@ function basin(o={}){
  let pos=[7.5+0,0];const q=s;Object.assign(s,{walk:true,yaw:0,jump:0,jv:0,east:0,north:0,v:0,stride:0})
  // The bow looks north (0,1), so its right side is east.
  globalThis.alpine={local:()=>pos.slice(),height:p=>Number.isFinite(p.feet)?p.feet:Math.max(0,b.w.depth)}
- Object.assign(globalThis,{chartMove:(q,x,y)=>{pos[0]+=x;pos[1]+=y},footGravity:()=>11.6,footCadence:q=>q.v*2,landOnFoot:q=>{q.jump=q.jv=0;q.falling=false},notify(){},games:{ships:()=>[a],around:{sea:(x,y)=>{const o=b.w.bed(x,y),d=Math.max(0,b.w.depth-o);return [o+d,d,0,0,o]}}}})
+ Object.assign(globalThis,{chartMove:(q,x,y)=>{pos[0]+=x;pos[1]+=y},footGravity:()=>11.6,footCadence:q=>q.v*2,hipStep(){},landOnFoot:q=>{q.jump=q.jv=0;q.falling=false},notify(){},games:{ships:()=>[a],around:{sea:(x,y)=>{const o=b.w.bed(x,y),d=Math.max(0,b.w.depth-o);return [o+d,d,0,0,o]}}}})
  const step=(t,c={})=>{for(let i=0;i<t*60;i++){b.cast.advance(1/60);if(!decks.step(q,1/60,c)){const f=c.forward||0,r=c.side||0;q.feet=undefined;chartMove(q,(f*Math.sin(q.yaw)+r*Math.cos(q.yaw))*3/60,(f*Math.cos(q.yaw)-r*Math.sin(q.yaw))*3/60);if(q.falling){q.jv-=.19;q.jump=Math.max(0,q.jump+q.jv/60);if(!q.jump){q.falling=false;q.jv=0}}}}}
  pos=[10,0];step(3.2,{side:-1});assert.equal(decks.on,a,'on board at '+pos);assert(decks.at[2]>-.1&&Math.abs(decks.at[1])<3.2,'inside: '+decks.at)
  step(3,{side:-1});near(decks.at[1],-3.4+.125+.28,.03,'the far wall holds')

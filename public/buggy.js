@@ -380,7 +380,7 @@ const buggy=(()=>{
   if(!m.parkedRigs)return
   if(typeof crumple!=='undefined')crumple.draw(m,0,s.rover)
   globalThis.pieces?.draw(m,x,y)
-  const data=new Float32Array(m.memory.buffer,m.parkedRigs(),1+27*12)
+  const data=new Float32Array(m.memory.buffer,m.parkedRigs(),1+27*12),tails=new Float32Array(m.memory.buffer,m.parkedTails(),24)
   const visible=[]
   for(const q of fleet()){
    const [u,v]=alpine.local(q),d=(u-x)**2+(v-y)**2
@@ -390,7 +390,7 @@ const buggy=(()=>{
   data[0]=Math.min(12,visible.length)
   for(let i=0;i<data[0];i++){
    const {u,v,q}=visible[i],row=data.subarray(1+27*i,28+27*i)
-   row.fill(0);pose(row,q);row.set([u,v,q.rover.z,-1],1)
+   row.fill(0);pose(row,q);row.set([u,v,q.rover.z,-1],1);tails.set([u-Math.fround(u),v-Math.fround(v)],2*i)
    if(typeof crumple!=='undefined')crumple.draw(m,i+1,q.rover)
   }
  }

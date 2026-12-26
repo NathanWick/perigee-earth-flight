@@ -11,7 +11,7 @@ globalThis.haboobPass=(gl,small)=>{
  const {link,noise:makeNoise,depthOf}=globalThis.stormKit(gl)
  const shared=`
   uniform vec2 lens;
-  uniform mat3 axes;
+  uniform mat3 back; // from the view to the land
   uniform vec3 base;
   uniform vec2 heading;  // points from the front into the storm
   uniform vec3 shape;    // height, force, strength
@@ -60,7 +60,7 @@ globalThis.haboobPass=(gl,small)=>{
    return min(min(face,crest)-k*k*.0055,side);
   }
   void main(){
-   vec3 ray=normalize(axes*vec3(uv*lens,1.)),eye=local(-base);
+   vec3 ray=normalize(back*vec3(uv*lens,1.)),eye=local(-base);
    float loose=smoothstep(.02,.5,cloud),white=smoothstep(.1,.6,cloud),raised=lift();
    ray=local(ray);
    vec2 range=span(eye,ray);
@@ -172,7 +172,7 @@ globalThis.haboobPass=(gl,small)=>{
   void main(){
    vec3 look=vec3((uv*2.-1.)*lens,1.);
    float reach=length(look),near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
-   vec2 range=span(local(-base),local(axes*look/reach));
+   vec2 range=span(local(-base),local(back*look/reach));
    if(range.y<=range.x)discard;
    // The scene stores .05 over its distance. The sky stores nothing.
    float t=near>0.?.05/near*reach-range.x:1e9;
@@ -250,7 +250,7 @@ globalThis.haboobPass=(gl,small)=>{
   return c>a&&d>b?[a,b,c,d]:null
  }
  const wrap=v=>v-Math.floor(v)
- function draw(v,{axes,lens,sun,ambient,w,h,target,level}){
+ function draw(v,{axes,back=axes,lens,sun,ambient,w,h,target,level}){
   const box=bounds(v,axes,lens)
   if(!box)return false
   noise??=makeNoise(NOISE)
@@ -267,7 +267,7 @@ globalThis.haboobPass=(gl,small)=>{
    gl.scissor(x,y,Math.min(W,Math.ceil((box[2]*.5+.5)*W)+pad)-x,Math.min(H,Math.ceil((box[3]*.5+.5)*H)+pad)-y)
   }
   const common=at=>{
-   gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens)
+   gl.uniformMatrix3fv(at.back,false,back);gl.uniform2fv(at.lens,lens)
    gl.uniform3f(at.base,v[1],v[2],v[3]);gl.uniform2f(at.heading,v[4],v[5])
    // A young storm rises out of the ground.
    gl.uniform3f(at.shape,v[6]*(.3+.7*v[0]),v[7],v[0]);gl.uniform1f(at.cloud,v[17])

@@ -69,6 +69,19 @@ globalThis.gameUpdate=(()=>{
   message='Refreshing…';display();reload()
  }
  button.onclick=setting.onclick=refresh
+ // The live page holds the newest notes only (scripts/vite/client-bundle.mjs).
+ // The others come when What's new is opened.
+ const older=$('olderNotes')
+ let fetching=false
+ if(older?.dataset?.from)document.querySelector('[data-page="changesPage"]')?.addEventListener('click',async()=>{
+  if(fetching)return
+  fetching=true
+  try{
+   const res=await fetch(older.dataset.from)
+   if(!res.ok)throw Error()
+   older.outerHTML=await res.text()
+  }catch{fetching=false;older.textContent='Older notes can’t be reached right now. Open this page again to retry.'}
+ })
  pill.onclick=()=>{quiet();if(!paused)toggleMenu()}
  $('settingsButton').addEventListener('click',()=>check(20000))
  document.addEventListener('visibilitychange',()=>check(minute))

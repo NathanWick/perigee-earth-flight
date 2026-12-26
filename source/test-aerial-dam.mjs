@@ -56,8 +56,8 @@ for(const range of [45,68,120,170,215]){
  for(let k=0;k<v.length;k+=4){
   const u=v[k],y=(v[k+2]+v[k+1])/1.414-range
   if(Math.abs(u)>4)continue
-  // 209 to 239 mean the same as 255, with the slope of the land.
-  const code=rgba[k+3]>>>24,full=code===255||code>208&&code<240
+  // 209 to 239 mean the same as 255, with the slope of the land. 2 to 60 are water.
+  const code=rgba[k+3]>>>24,water=code>1&&code<61,full=water||code===255||code>208&&code<240
   if(Math.abs(y)<.15){
    assert(code<=241&&!full,'river overlay on dry crest at '+range)
    dry++

@@ -164,6 +164,12 @@ bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regi
   a.ink=dot(now-calm,now-calm)>4?float(pack(now)&0xffffff):0;
  }
  if(a.ink>0)a.local=!a.wide;
+ // A river takes on the colour of the sea over its last few hundred metres.
+ // Its bed is shallower, and without this the two meet in a hard line.
+ if(fresh&&a.ink==0&&!a.wide&&edge<0&&soil>=.12f&&soil<.22f&&!planet::id){
+  const float deep=mix(basinDepth(x,y,edge,true),a.bed,sm(.12f,.22f,soil));
+  a.ink=float(pack(mix(mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,deep)),rgb(0x076383),.4f*sm(.24f,2.6f,deep)))&0xffffff);
+ }
  if(flow.depth>0){
   a.current=runoff::current(x,y,z);
   a.local=a.local||!a.wide&&(runoff::flood::water(int(x),int(y))>0||ab(sculpt::localOffset(x,y))>.01f);

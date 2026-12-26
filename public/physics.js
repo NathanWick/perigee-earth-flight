@@ -323,7 +323,7 @@ function walkStep(s,input){
  // Absorb footfalls in the vertical camera offset only. Never feed it
  // back into aiming, collision, targeting, hand position or physics.
  const contact=!s.rover&&!s.riding&&!s.third&&!s.swim&&!s.wings&&!s.falling&&!s.climb&&!s.scoped&&s.jump<=0
- const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v)):0
+ const gain=contact?smooth(.15,3,s.v)*mix(.013,.024,smooth(6.5,12,s.v))*(1-.6*sidestep(s)):0
  a.bob=mix(a.bob0,gain,1-Math.exp(-DT*14))
  // In low gravity the eye also rises and sinks with each floating stride.
  a.lope=mix(a.lope0,contact?footLope(s,s.v,Math.PI/2):0,1-Math.exp(-DT*14))

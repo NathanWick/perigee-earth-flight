@@ -704,11 +704,10 @@ const alpine=(()=>{
    uniform vec3 shipCenter;
    uniform float eastRatio;
    uniform vec2 focal;
-   uniform mat3 axes,prior;
+   uniform mat3 axes,back,prior;
    uniform vec3 translation;
    uniform vec4 craft[4];
    uniform int pass;
-   uniform float mistDepth;
    uniform float breeze;
    uniform vec3 walker;
    uniform vec3 camera;
@@ -727,20 +726,20 @@ const alpine=(()=>{
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
+   ${globalThis.waves?`uniform vec2 fieldPhase;${waves.vertex}`:''}
    ${globalThis.waterChip?.shader||''}
    ${globalThis.bodyChip?.shader||''}
    void main(){
     ${globalThis.waterChip?.main||''}
     ${globalThis.bodyChip?.main||''}
-    if(pass==5){
-     vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
-     paint=vec3(uv.x,1.-uv.y,0.);
-     gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
-     return;
-    }
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
     // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
     if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
+    // Codes 2..60 are water: whether it is, metres to the shore, inland or not.
+    if(terrain==1&&pass<2&&color.a<.243){
+     float code=color.a*255.;
+     titanHide=vec4(1.,code<43.?(code-2.)*2.:max(0.,code-44.)*5.,code<43.?0.:1.,0.);receiveSun=1.;
+    }
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
@@ -771,7 +770,7 @@ const alpine=(()=>{
      int who=v.a-66,joint=(v.r&3)+4*(v.g&3)+16*(v.b&3);
      vec4 frame=titan[who];
      float family=floor(frame.w/16.),a=frame.w-16.*family;
-     vec3 d=axes*pos-frame.xyz;
+     vec3 d=back*pos-frame.xyz;
      // A limb that came off lies any way it fell.
      vec4 turn=titanTurn[who];d-=2.*cross(turn.xyz,turn.w*d-cross(turn.xyz,d));
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
@@ -780,7 +779,7 @@ const alpine=(()=>{
      // color itself: part, along, around and light (titan-kinds.js).
      if(family>3.5)q=vec3(v.rgb);
      else if(who<4){
-      int at=4*(who*22+min(joint,21));vec4 g=vec4(axes*pos,1.);
+      int at=4*(who*22+min(joint,21));vec4 g=vec4(back*pos,1.);
       q=vec3(dot(titanBone[at],g),dot(titanBone[at+1],g),dot(titanBone[at+2],g));
       flank.x=titanBone[at+3].x+q.z;
       q.z+=float(joint)*317.;
@@ -854,7 +853,7 @@ const alpine=(()=>{
        n.yz=swivel*n.yz;
       }
       mat3 basis=mat3(craft[0].xyz,craft[1].xyz,craft[2].xyz);
-      delta=axes*shipCenter+basis*q;
+      delta=back*shipCenter+basis*q;
       n=basis*n;
       lightDir=craft[3].xyz;
       col=color.rgb*255.;
@@ -893,7 +892,7 @@ const alpine=(()=>{
    uniform vec4 titanShade[8];
    uniform int titanShades;
    uniform vec3 camera;
-   uniform mat3 axes;
+   uniform mat3 back;
    uniform int terrain;
    uniform vec2 cutOrigin,fieldPhase;
    uniform float wet,chartEast;
@@ -956,7 +955,7 @@ const alpine=(()=>{
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
-   uniform sampler2D mist;
+   ${globalThis.waves?waves.fragment:''}
    uniform highp sampler2DArray crowns; // distant forests, or the bark of trees.js
    uniform vec4 boles[32];uniform int boleCount; // below zero without that bark
    ${globalThis.treeline?.barkInk||'vec3 barkInk(vec2 uv,vec2 dx,vec2 dy,float id,vec3 bark,inout vec3 n,vec3 up){return bark;}'}
@@ -1009,18 +1008,18 @@ const alpine=(()=>{
              +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
    }
    void main(){
-    if(pass==5){outColor=texture(mist,paint.xy);return;}
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
-    if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,axes*point);
+    if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,back*point);
     vec3 streetGlow=vec3(0.);
+    vec4 pool=vec4(0.); // open water here: how much of it, metres to the shore, inland, haze
     if(pelage.z<-66.&&pelage.z>-70.){
-     vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+     vec3 rel=back*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
      if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
     }else if(pelage.z<-49.){
      if(boleCount>=0){
-      vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+      vec3 rel=back*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
       if(pelage.z<-70.){
        // Along the log is where its second coordinate grows.
        vec3 a=dFdx(rel),b=dFdy(rel);vec2 g=vec2(dFdx(pelage.y),dFdy(pelage.y)),h=vec2(dFdx(pelage.x),dFdy(pelage.x));
@@ -1057,7 +1056,7 @@ const alpine=(()=>{
     }
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
     if(terrain!=0||spring){
-     vec3 delta=axes*point;
+     vec3 delta=back*point;
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
@@ -1088,6 +1087,9 @@ const alpine=(()=>{
      // valleys, rivers and streets. No other planet may wear them.
      if(offworld.x>0.){
       ${typeof regolith==='undefined'?'':'if(offworld.y>0.||offworld.x>1.5)col=airlessGround(col,offworld.x-1.,world.xy,fieldPhase+vec2(delta.x/chartEast,delta.y),vec2(delta.x/chartEast,delta.y),dist,sunSlope,clamp((solarRay.z+.03)/.13,0.,1.))*offworld.z;'}
+     }else if(titanHide.x>.5&&immersion.x<=0.){
+      // Water. Nothing that belongs to the ground may show on it.
+      pool=vec4(1.,titanHide.yz,fog);
      }else{
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -1196,14 +1198,17 @@ const alpine=(()=>{
       float footprint=max(width,dist*.012);
       float interior=smoothstep(.5,3.,-water.y/footprint);
       float river=water.x*surveyWater*(1.-interior);
-      vec3 stream=streamTint(water.y,grain);
-      col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
+      // The same colours as the water of the mesh beside it (groundPaint).
+      vec3 stream=mix(vec3(.02,.42,.52),vec3(.26,.76,.75),clamp(.30+.17*grain+.42*smoothstep(-18.,0.,water.y),0.,1.));
+      river*=.94*smoothstep(48.,118.,dist);
+      col=mix(col,mix(stream,haze,fog),river);pool=vec4(river,max(0.,-water.y),1.,fog);
      }
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
       water=mix(water,sqrt(water),smoothstep(14.,64.,width))*reserveSupply(world.xy);
-      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*surveyWater*smoothstep(300.,1100.,dist));
+      water*=surveyWater*smoothstep(300.,1100.,dist);
+      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water);if(water>pool.x)pool=vec4(water,20.,1.,fog);
      }
      ${typeof metro==='undefined'?'':`if(cityFrame.w>0.&&abs(world.z-cityFrame.z)<.05+dist*.0004){
       vec2 p=cityFrame.xy+vec2(delta.x/chartEast,delta.y),q=min(p,vec2(${metro.span.map(v=>v.toFixed(1)).join()})-p);
@@ -1341,10 +1346,10 @@ const alpine=(()=>{
       col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
     }
-    if(titanShades>0&&pelage.z<5.5&&(receiveSun>.6||terrain!=0)&&caveLight.w<=0.)col*=1.-vec3(.50,.43,.30)*titanEclipse(axes*point);
+    if(titanShades>0&&pelage.z<5.5&&(receiveSun>.6||terrain!=0)&&caveLight.w<=0.)col*=1.-vec3(.50,.43,.30)*titanEclipse(back*point);
     if(point.z<25000.){
      float energy=0.;
-     vec3 rel=axes*point;
+     vec3 rel=back*point;
      if(point.z<128.&&(emitters[3].w>0.||fireCount>0)){
       if(emitters[3].w>0.){
        vec3 delta=rel-emitters[3].xyz;
@@ -1376,7 +1381,7 @@ const alpine=(()=>{
      }
     }
     if(pelage.z>5.5){
-     col=mix(titanSkin(col,titanHide,flank.x,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
+     col=mix(titanSkin(col,titanHide,flank.x,int(pelage.z-5.5),back*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
     }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
@@ -1410,7 +1415,7 @@ const alpine=(()=>{
     }
     // Storm triangles carry optical density in a reserved vertex range.
     if(terrain==0&&receiveSun>.202&&receiveSun<.245){
-     vec3 w=axes*point;
+     vec3 w=back*point;
      vec2 cell=(w.xy+fieldPhase)*.015625+vec2(.021,-.013)*w.z;
      float curl=texture(rock,cell+vec2(-.063,.029)*immersion.y).g;
      float density=(receiveSun*255.-52.)*.065+.13;
@@ -1420,7 +1425,7 @@ const alpine=(()=>{
     }
     // Dust and cloud around a guardian. The rim of each puff is alpha 1.
     if(terrain==0&&pass==0&&receiveSun<=.036&&receiveSun>.003){
-     vec3 w=axes*point;
+     vec3 w=back*point;
      vec3 cell=vec3(w.xy+fieldPhase-immersion.y*vec2(5.,2.),w.z+camera.z);
      // Close by the billows are finer, or a small puff is a smooth ball.
      float close=1.-smoothstep(250.,1100.,length(point)),mid=titanNoise(cell/31.),fine=titanNoise(cell/12.);
@@ -1430,10 +1435,17 @@ const alpine=(()=>{
      if(opacity<.012)discard;
      col*=.86+.24*curl;
     }
+    ${!globalThis.waves?'':`if(pool.x>.004&&immersion.x<=0.){
+     vec3 path=back*point;float mirror;
+     vec2 rel=vec2(path.x/chartEast,path.y);
+     float pixel=sqrt(length(dFdx(path.xy))*length(dFdy(path.xy)));
+     Sea w=seaAt(fieldPhase+rel,rel,pixel,pool.y,pool.z,0.,immersion.y);
+     col=mix(col,seaLit(col,w,normalize(path),ambient,wet,mirror),pool.x*(1.-pool.w));
+    }`}
     // Low mist has its own wind drift. Keep the near field crisp and
     // suppress it indoors, in caves, underwater and above the valleys.
     if(airLayer>0.&&terrain==1&&immersion.x<=0.&&camera.z<1850.&&length(point)>46.){
-     vec3 delta=axes*point;
+     vec3 delta=back*point;
      float d=length(delta);
      vec2 site=(fieldPhase+delta.xy)/1024.;
      float drift=texture(grass,site*2.+vec2(.002,.0008)*immersion.y).g;
@@ -1444,13 +1456,25 @@ const alpine=(()=>{
     }
     bool sea=receiveSun>.036&&receiveSun<.201&&terrain==0;
     if(sea||immersion.x>0.){
-     vec3 path=axes*point;
+     vec3 path=back*point;
      float d=length(path);
      vec3 ray=path/max(.01,d);
      vec2 uv=fieldPhase+path.xy;
      float t=immersion.y;
      float below=immersion.x;
-     if(sea){
+     ${!globalThis.waves?'':`if(sea&&below<=0.){
+      // The surface near the eye, by the same rule as the water beyond it. The
+      // graphics card's version says how much foam the current makes, the
+      // engine's has it in its colour.
+      vec2 rel=vec2(path.x/chartEast,path.y);
+      float pixel=sqrt(length(dFdx(path.xy))*length(dFdy(path.xy))),mirror;
+      bool told=titanHide.x>.5;
+      Sea w=seaAt(fieldPhase+rel,rel,pixel,told?titanHide.y:99.,told?titanHide.z:.4,told?titanHide.w:smoothstep(.51,.94,paint.r),t);
+      vec3 facet=cross(dFdx(path),dFdy(path));
+      float lip=1.-smoothstep(.21,.75,abs(facet.z)/max(1e-9,length(facet)));
+      col=mix(seaLit(col,w,ray,ambient,wet,mirror),col*ambient,lip);
+      opacity=clamp((receiveSun*255.-10.)/40.*(1.+mirror)+w.foam*.8,0.,1.);
+     }else `}if(sea){
       vec2 drift=texture(grass,uv/28.+vec2(t*.008,-t*.012)).rg-.47;
       uv+=drift*.78+vec2(.45*sin(.92*uv.y+t),.39*cos(.52*uv.x-.86*t));
       // Ripple normals, angle-dependent sky reflection and sun glitter.
@@ -1500,7 +1524,7 @@ const alpine=(()=>{
     // and urban detail. Keep even the smallest chart inside its mesh.
     float veil=0.,edge=1.,under=handoff.z;
     if(terrain==1){
-     vec2 p=(axes*point).xy;
+     vec2 p=(back*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
      float reach=9000.*(1.+clarity);
      float r=max(dot(p,p)/(reach*reach),dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
@@ -1510,7 +1534,7 @@ const alpine=(()=>{
      // With the globe behind it the edge of the ground thins out instead.
      // A summit above the horizon has only sky behind it, so it stays.
      if(handoff.z>0.){
-      float up=(axes*point).z/length(point)+sqrt(handoff.x/3185500.);
+      float up=(back*point).z/length(point)+sqrt(handoff.x/3185500.);
       under*=1.-smoothstep(-.002,.006,up);
      }
      col=mix(col,surfaceHorizon.rgb,veil*(1.-under));
@@ -1525,7 +1549,7 @@ const alpine=(()=>{
      else if(far>30000.){
       // The sky. Below the horizon there is only the globe. The edge is drawn
       // here, a little inside the globe's own, which has fewer pixels.
-      float up=(axes*point).z/far+sqrt(handoff.x/3185500.),pixel=fwidth(up);
+      float up=(back*point).z/far+sqrt(handoff.x/3185500.),pixel=fwidth(up);
       visibility=min(visibility,(1.-handoff.w)*mix(1.,smoothstep(-6.*pixel,-2.5*pixel,up),handoff.z));
      }else visibility=min(visibility,1.-handoff.y*smoothstep(1.04,3.65,far/max(1.,handoff.x)));
     }
@@ -1554,7 +1578,7 @@ const alpine=(()=>{
   function cityScene(p,x,y,w,h){
    const z=config[123],clear=clearAir(p),wet=p.weather[1],air=p.godSurvey?0:1
    const sun=config.subarray(171,174)
-   return {camera:[x,y,z],axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
+   return {camera:[x,y,z],axes:config.subarray(7,16),back:outward,focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
     sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
     haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
     air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet*(1-.75*clear)),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
@@ -1634,6 +1658,19 @@ const alpine=(()=>{
    gl.useProgram(program)
   }
   const sea=globalThis.waterChip?.attach(gl,m,loc)
+  const swell=globalThis.waves?.attach(gl,program,mobile||earthBoot.state.level===2)
+  // The player's own mark on the water: swimming, or in a vehicle that floats.
+  function swimmers(p,x,y){
+   const v=p.rover,[u,w]=p.walk?local(p):[x,y]
+   if(v?.wet>.05&&!v.sub){
+    waves.stir('ride',{x:u,y:w,yaw:Math.PI/2-p.yaw,long:2.3,wide:1.05,go:[p.east||0,p.north||0]})
+   }else if(p.walk&&p.swim&&!p.submarine&&eyeDepth(p)<=0)waves.stir('self',{x:u,y:w,yaw:Math.PI/2-p.yaw,long:.75,wide:.3,go:waded(u,w,config[3])})
+  }
+  let waders=null
+  function waded(x,y,t){
+   const dt=waders?t-waders[2]:0,go=dt>0&&dt<1?[(x-waders[0])/dt,(y-waders[1])/dt]:[0,0]
+   waders=[x,y,t];return go
+  }
   const bodies=globalThis.bodyChip?.attach(gl,m,loc)
   // Animals in the graphics card's version. They are solid, so they go before
   // water, smoke and all else that lets the light through.
@@ -1659,7 +1696,7 @@ const alpine=(()=>{
   // Slot 3 belongs to rocks.js.
   gl.bindBuffer(gl.UNIFORM_BUFFER,boneRoom);gl.bufferData(gl.UNIFORM_BUFFER,bones.byteLength,gl.DYNAMIC_DRAW)
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,'TitanBones'),4);gl.bindBufferBase(gl.UNIFORM_BUFFER,4,boneRoom)
-  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),back=loc('back'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1738,19 +1775,29 @@ const alpine=(()=>{
   // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
   const upscaler=globalThis.upscale?.attach(gl)
   let stage=null,sight=null
+  // From the view back to the land, for whatever finds a place again from what
+  // was projected: the paving, dust, shadows, and every kept mesh. Turning the
+  // axes over would do while they stand square, but a tilted pair doesn't. That
+  // put the ground 300 m away 20 cm off, to another side in every frame, and the
+  // streets of the city came and went.
+  const outward=new Float32Array(9)
   // Every frame looks past the last one by less than a pixel, and upscale.js
   // gathers them: that is what keeps thin stems and twigs whole. Tilting the
   // two flat axes a little toward the view moves the picture, and nothing else.
   // Pictures, maps, and the view from above, which is kept, stand for themselves.
   function lookAside(p,w,h){
-   sight=null
+   sight=null;outward.set(config.subarray(7,16))
    if(!stage)return
    const own=!!p.mirror||!!p.tune||!!p.mapPose||!!p.depthLens||p.h>=90&&config[15]<=-.975
    const by=upscaler.nudge(!own);if(!by)return
    // How far in front of the lens the one it follows may be, in metres.
    const far=p.shoulder&&!p.ownEye?2*Math.hypot(...p.shoulder)+1:0
    sight={near:far,axes:config.slice(7,16),lens:[p.fov*w/(2*h),p.fov/2],east:chartScale(p),place:globalThis.groundId||0}
-   for(let i=0;i<3;i++){config[7+i]+=by[0]*p.fov/h*config[13+i];config[10+i]+=by[1]*p.fov/h*config[13+i]}
+   const [a,b]=by.map(v=>v*p.fov/h)
+   for(let i=0;i<3;i++){
+    outward[6+i]-=a*outward[i]+b*outward[3+i]
+    config[7+i]+=a*config[13+i];config[10+i]+=b*config[13+i]
+   }
   }
   // The last step of a frame. Later effects belong right before it.
   function conclude(){
@@ -2011,7 +2058,7 @@ const alpine=(()=>{
    const obj=layers[i],start=range[offset]
    if(start<0)return
    if(i!==5)received=true
-   obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(config.subarray(7,16))
+   obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(outward)
    upload(obj,start,range[offset+1])
   }
   function drawGround(x,y,count,w,h,air,scale,soil,p){
@@ -2026,6 +2073,9 @@ const alpine=(()=>{
     for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
     priorLights.set(emitters)
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
+    // Water moves by itself: about eleven pictures a second of a view that stands still.
+    if(swell&&!p.mapPose&&earthBoot.state.level!==2&&Math.abs(p.time-(page.tide||0))>.09)dirty=true
+    if(dirty)page.tide=p.time
     priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
    }
    if(shockwaves(x,y,scale))dirty=true
@@ -2153,9 +2203,18 @@ const alpine=(()=>{
   let shadedBefore=0,allocated=0,lastShadow=-1
   // Event-only texture. Reuse the surface depth buffer without a GPU
   // readback or rebuilding the cached terrain when the trail moves.
-  const mistDepth=loc('mistDepth')
-  gl.uniform1i(loc('mist'),8)
-  let mistTexture,puffPass
+  let mistTexture,mistPass,mistDepth,puffPass
+  // A layer of smoke that was painted on a canvas, at one depth.
+  function hangMist(){
+   mistPass=gl.createProgram()
+   attach(gl.VERTEX_SHADER,`uniform float mistDepth;out vec2 uv;
+    void main(){vec2 q=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=vec2(q.x,1.-q.y);gl_Position=vec4(2.*q-1.,.1*mistDepth-1.,1.);}`,mistPass)
+   attach(gl.FRAGMENT_SHADER,`uniform sampler2D mist;in vec2 uv;out vec4 pixel;void main(){pixel=texture(mist,uv);}`,mistPass)
+   gl.linkProgram(mistPass)
+   if(!gl.getProgramParameter(mistPass,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(mistPass))
+   mistDepth=gl.getUniformLocation(mistPass,'mistDepth')
+   gl.useProgram(mistPass);gl.uniform1i(gl.getUniformLocation(mistPass,'mist'),8)
+  }
   function drawMist(layer,p,w,h){
    if(!layer)return
    if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud,p,w,h);return}
@@ -2176,11 +2235,12 @@ const alpine=(()=>{
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,layer.canvas)
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
-   gl.uniform1i(pass,5);gl.uniform1f(mistDepth,layer.inverse)
+   if(!mistPass)hangMist()
+   gl.useProgram(mistPass);gl.uniform1f(mistDepth,layer.inverse)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    gl.depthMask(false)
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
-   gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
+   gl.useProgram(program);gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
    gl.uniform1i(pass,0)
   }
   // A driver without room for the funnel's volume keeps the mesh funnel.
@@ -2221,7 +2281,7 @@ const alpine=(()=>{
   function lookNow(p,w,h){
    const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95&&!overhead.active
    const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0,wet=config[4]
-   return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
+   return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),back:outward,sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
     wet,near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,whole,
     clouds,cover:config[5],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]}
   }
@@ -2292,7 +2352,7 @@ const alpine=(()=>{
    for(const q of list){q.at=[(q.x-x)*east,q.y-y,q.z-config[123]];q.airless=airless}
    const {dust,haze,air}=blastEarth(list[0])
    const echoes=globalThis.shockwave?.echoes.length?shockwave.rings(m).map(w=>({...w,at:[(w.x-x)*east,w.y-y,w.z-config[123]]})):[]
-   const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
+   const drawn=blast.draw(list,{axes:config.subarray(7,16),back:outward,lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
     dust,haze,air,east,echoes,casters:L=>casters&&!p.godSurvey&&L[2]>1?shadows.flash({...casters,slope:[L[0]/L[2],L[1]/L[2]]}):null})
    if(!drawn&&blast.failed)m.blastVolume(0)
@@ -2314,7 +2374,7 @@ const alpine=(()=>{
    const storm=[[hurricane,cycloneView],[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
    const id=s.eventStorm?'strikes':'storm'
-   cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),back:outward,lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level});if(seen)globalThis.eventAtlas?.drew(id,seen)}})
    gl.useProgram(program);gl.bindVertexArray(vao)
@@ -2401,7 +2461,11 @@ const alpine=(()=>{
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
    }
    gl.uniform2f(fieldPhase,x%1024,y%1024)
-   gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
+   if(swell&&!globalThis.groundId){
+    swimmers(p,x,y)
+    swell.draw({x,y,h:p.h,time:config[3],wind:globalThis.breeze?.leaves(p.weather[1],0,config[3])||[.83,.56,.4],rain:p.weather[1]})
+   }
+   gl.uniformMatrix3fv(axes,false,config.subarray(7,16));gl.uniformMatrix3fv(back,false,outward)
    gl.uniform3f(camera,x,y,config[123])
    if(p.walk&&avatar[0]===2){
     gl.uniform4f(truckFrame,Math.sin(avatar[5]),Math.cos(avatar[5]),avatar[6],avatar[7])
@@ -2938,13 +3002,13 @@ const alpine=(()=>{
  function footfalls(q,plan,base,dt){
   if(!m||(q.body||0)!==(globalThis.groundId||0)||!Number.isFinite(base))return null
   const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third
-  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face),rx=fy,ry=-fx
+  const face=q.yaw-(third&&q.walkOrbit||0)+(q.hips||0),fx=Math.sin(face),fy=Math.cos(face),rx=fy,ry=-fx
   // Nobody picks each foothold at a run. The stride flows over the ground, and
   // settleBoots() takes the boots from one to the other.
   if(speed>(plan?.active?5.4:4.8))return null
   const idle=speed<.15,dx=idle?plan?.dx??fx:q.east/speed,dy=idle?plan?.dy??fy:q.north/speed
   const phase=q.stride||0,span=bootReach(q,speed,third),beat=footCadence({...q,v:speed}),pace=speed/Math.max(.1,beat)
-  const duck=(q.crouch||0)/crouchDrop,width=(third?.125:.169)+.05*duck
+  const duck=(q.crouch||0)/crouchDrop,width=bootWidth(q,speed,third)+.05*duck
   let stones
   const floor=(a,b)=>standable(a,b,base,stones??=steppingStones(x,y).filter(o=>Math.hypot(o.x-x,o.y-y)<o.r*1.5+3))
   // The ground under a whole sole: its highest point and how badly it lies.
@@ -2974,8 +3038,8 @@ const alpine=(()=>{
    return best
   }
   const natural=(k,b)=>{
-   const side=k*width,go=b.fore*span*smooth(.1,.9,speed)
-   return [x+rx*side-.01*fx+go*dx,y+ry*side-.01*fy+go*dy]
+   const side=k*width,go=b.fore*span,[u,v]=footWay(q,speed,dx,dy)
+   return [x+rx*side-.01*fx+go*u,y+ry*side-.01*fy+go*v]
   }
   // The lie of the land from one spot to another, a height every few
   // centimetres, without its edges: a hillside counts, a dug step does not.
@@ -3228,13 +3292,13 @@ const alpine=(()=>{
  // over from the stride.
  function bootsNow(q,plan){
   const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third,base=height(q)
-  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face)
+  const face=q.yaw-(third&&q.walkOrbit||0)+(q.hips||0),fx=Math.sin(face),fy=Math.cos(face)
   const dx=speed>.01?q.east/speed:fx,dy=speed>.01?q.north/speed:fy,span=bootReach(q,speed,third),pace=speed/Math.max(.1,footCadence({...q,v:speed}))
   return [0,1].map(i=>{
    const t=plan?.active&&plan.pos[i]
    if(t)return [...t]
-   const k=i?1:-1,b=bootStep((q.stride||0)+(k>0?0:Math.PI),span,pace),side=k*(third?.125:.169),go=b.fore*span*smooth(.1,.9,speed)
-   return [x+fy*side-.01*fx+go*dx,y-fx*side-.01*fy+go*dy,base+(q.jump||0)+.18*b.lift*smooth(.1,2.2,speed)]
+   const k=i?1:-1,b=bootStep((q.stride||0)+(k>0?0:Math.PI),span,pace),side=k*bootWidth(q,speed,third),go=b.fore*span,[u,v]=footWay(q,speed,dx,dy)
+   return [x+fy*side-.01*fx+go*u,y-fx*side-.01*fy+go*v,base+(q.jump||0)+.18*b.lift*smooth(.1,2.2,speed)]
   })
  }
  // A climb has just set both boots down. They stay there until they step.
@@ -3257,12 +3321,20 @@ const alpine=(()=>{
  // Somebody who walks on a Titan, in its hand or anywhere up there that isn't a
  // wall. Its skin is their ground then, and each boot finds its own spot on it.
  const onTitan=()=>typeof giants!=='undefined'&&s.climb&&!s.climb.mount&&!(s.climb.up>0)&&!(s.climb.road&&!(Math.hypot(s.climb.plane?.[3],s.climb.plane?.[4])<.8))
+ // The way the feet swing, as long as they reach: it grows with the first step.
+ function footWay(q,speed,dx,dy){
+  const go=smooth(.1,.9,speed)
+  return !q.climb&&q.going||[dx*go,dy*go]
+ }
  function footwork(p,third,speed,facing){
   const [x,y]=local(p),aloft=onTitan(),base=aloft?s.feet:height(p),eye=base+p.h
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
-  const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
+  // The hips turn toward the way they go, and boots and knees with them.
+  const hips=s.climb?0:s.hips||0,ch=Math.cos(hips),sh=Math.sin(hips),lx=fx*ch+rx*sh,ly=fy*ch+ry*sh,kx=rx*ch-fx*sh,ky=ry*ch-fy*sh
+  const sideways=sidestep(s),ahead=Math.abs(across*sh+along*ch)
+  const phase=s.stride||0,[goE,goN]=footWay(s,speed,dx,dy),goR=goE*rx+goN*ry,goF=goE*fx+goN*fy,raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
   const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
@@ -3283,16 +3355,16 @@ const alpine=(()=>{
   let support=Infinity,sag=0
   const soles=[]
   // A crouch sets the boots wider, and one ahead of the other at rest.
-  const duck=(p.crouch||0)/crouchDrop,still=duck*smooth(1.6,.1,speed),width=(third?.125:.169)+.05*duck+.03*still
+  const duck=(p.crouch||0)/crouchDrop,still=duck*smooth(1.6,.1,speed),width=bootWidth(s,speed,third)+.05*duck+.03*still
   for(const k of [-1,1]){
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
-   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span*stride,lift=Math.max(step*.72,boot.lift*raise)
-   const side=k*width+swing*across,fore=(third?-.01:-.027)+swing*along-k*.09*still
+   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span,lift=Math.max(step*.72,boot.lift*raise)
+   const side=k*width*ch+swing*goR,fore=(third?-.01:-.027)-k*width*sh+swing*goF-k*.09*still
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
-   const under=floor(e,n),toe=floor(e+.17*fx,n+.17*fy),sole=soleTilt(floor,e,n,fx,fy,rx,ry,under)
+   const under=floor(e,n),toe=floor(e+.17*lx,n+.17*ly),sole=soleTilt(floor,e,n,lx,ly,kx,ky,under)
    // On an even slope the whole sole lies on the ground.
    let z=sole?mix(under,Math.max(under,toe),lift):Math.max(under,toe)
    if(lift>0){
@@ -3318,7 +3390,9 @@ const alpine=(()=>{
    const fold=sprint*boot.lift*sat(.5-boot.fore),kick=1.6*fold*fold*(1-.6*sat(rise/.6))
    const flat=1-lift
    soles.push(...sole?[sole[0]*flat,sole[1]*flat]:[0,0])
-   pose.push(side,fore-.09*kick*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
+   // A sidestep skims the ground.
+   const back=.09*kick*sprint*ahead
+   pose.push(side-back*across,fore-back*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*(1-.6*sideways)*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
   }
   const offset=1.72-p.crouch-p.h
   pose[3]=Math.min(.39,Math.max(0,support)*.72+sag+offset*(offset<0?1:.6)+lope)
@@ -3332,13 +3406,14 @@ const alpine=(()=>{
     // A floating stride lifts them like any other.
     const b=bootStep(phase+(i?0:Math.PI),span,pace)
     pose[4+3*i]=rx*e+ry*n;pose[5+3*i]=fx*e+fy*n;pose[6+3*i]=t[2]-eye+.111+lope*Math.min(1,b.lift*3)
-    const under=floor(e,n),lie=1-smooth(.01,.16,t[2]-under),tilt=lie>0&&soleTilt(floor,e,n,fx,fy,rx,ry,under)
+    const under=floor(e,n),lie=1-smooth(.01,.16,t[2]-under),tilt=lie>0&&soleTilt(floor,e,n,lx,ly,kx,ky,under)
     soles[2*i]=tilt?tilt[0]*lie:0;soles[2*i+1]=tilt?tilt[1]*lie:0
    }
+   pose.hips=hips
    pose[3]=Math.min(.39,p.steps.line+1.72-p.crouch-eye+lope)
    hangBoots(pose)
   }
-  pose.soles=soles
+  pose.soles=soles;pose.hips=hips
   // The lowest a boot can be at a spot beside the body.
   pose.floor=(side,fore)=>floor(rx*side+fx*fore,ry*side+fy*fore)-eye+.111
   return pose
@@ -3523,15 +3598,24 @@ const alpine=(()=>{
    if(dt>1e-5)a.over[i]=Math.max(a.over[i]-5*dt,Math.min(need,a.over[i]+16*dt))
    pose[j+2]+=a.over[i]
   }
+  if(source==='stride'||source==='steps')partBoots(pose)
   if(source!=='climb')hangBoots(pose,source==='tread'?1.2:1.03)
+ }
+ // Boots that pass side by side keep a hand's width between the legs, also while
+ // the hips turn round in mid stride. One far ahead of the other needs no room.
+ function partBoots(pose){
+  const c=Math.cos(pose.hips||0),n=Math.sin(pose.hips||0),x=pose[7]-pose[4],y=pose[8]-pose[5]
+  const push=.5*Math.max(0,.2-(x*c-y*n)-.9*Math.max(0,Math.abs(x*n+y*c)-.12))
+  if(push){pose[4]-=push*c;pose[5]+=push*n;pose[7]+=push*c;pose[8]-=push*n}
  }
  // A leg bends, it never stretches. A boot out of reach hangs from the hips,
  // and one lifted up to the chest brings them along.
  function hangBoots(pose,reach=1.03){
   pose[3]=Math.max(pose[3],Math.max(pose[6],pose[9])+.38)
   for(const j of [4,7]){
-   const hip=j>4?.125:-.125,wide=Math.hypot(pose[j]-hip,pose[j+1]+.08),flat=Math.min(.85,wide)
-   if(wide>flat){pose[j]=hip+(pose[j]-hip)*flat/wide;pose[j+1]=(pose[j+1]+.08)*flat/wide-.08}
+   const k=j>4?.125:-.125,hip=k*Math.cos(pose.hips||0),fore=-.08-k*Math.sin(pose.hips||0)
+   const wide=Math.hypot(pose[j]-hip,pose[j+1]-fore),flat=Math.min(.85,wide)
+   if(wide>flat){pose[j]=hip+(pose[j]-hip)*flat/wide;pose[j+1]=fore+(pose[j+1]-fore)*flat/wide}
    pose[j+2]=Math.max(pose[j+2],pose[3]-.82-Math.sqrt(reach-flat*flat))
   }
  }
@@ -3679,6 +3763,7 @@ const alpine=(()=>{
     if(off&&turn)avatar[11]=turn
     avatar.set(boots,23)
     if(boots.soles)avatar.set(boots.soles,64)
+    avatar[76]=boots.hips||0
    }
    config[248]=config[182]=0
   }else if(cruise>0&&!off){
@@ -3696,6 +3781,7 @@ const alpine=(()=>{
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
    if(boots.soles)avatar.set(boots.soles,64)
+   avatar[76]=boots.hips||0
    if(off)avatar[61]=smooth(6.5,11,speed)*(1-crouch)
    // A glove reaches before the leading boot takes the weight. Keep the
    // real tool equipped and resume its normal pose after the transfer.
