@@ -329,6 +329,7 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |
 | `node source/test-cave-motion.mjs` | Walk into twelve generated cave mouths and boost into the rock. The player must stay on the same underground level and have room overhead. |
 | `node source/test-weather-reach.mjs` | Rain, hail and snow fall and land from near the eye out to 90 metres, equally far in every direction. Slow computers draw fewer. |
+| `node source/test-drill.mjs` | Hold the laser's Drill mode on open ground and on a cliff. The cut is smooth, the same at any frame rate, and one undo restores it. |
 | `node source/test-world-files.mjs` | World files can round-trip without changing unrelated saves. |
 
 For a browser pass, walk the shoreline and fly away while the reservoir rises. Return to check the escape route, then open the barrier and follow the recovering channel. Fell a tree, circle the stump during the fall, walk away until the forest changes detail and come back. Compare the cut, selection target and log position before and after reloading the test world.
