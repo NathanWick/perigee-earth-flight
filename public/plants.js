@@ -284,11 +284,17 @@ globalThis.plants=(()=>{
    float k=siteA.w*own*mix(.16,1.,pow(clamp(grown,0.,1.),.8)),fat=mix(1.,min(2.,1./sqrt(part)),.8)*(order>morph.y?1.:mix(1.,1.22,t));
    vec3 side=offset*k*open*fat;
    // Never thinner than the picture can show.
-   float w=length(side);if(w>0.)side*=max(1.,.5*d*pixel*own*open/w);
+   float w=length(side),least=.5*d*pixel*own*open;if(w>0.)side*=max(1.,least/w);
    vec3 p=anchor*k+spine*k*open;p.xy*=mix(1.,fat,.45);
    float bow=siteD.y;p.z-=bow*.75*length(p.xy);p.z*=1.-.42*bow;p.xy*=1.+.12*bow;
    p+=side;
    float c=cos(siteB.x),s=sin(siteB.x);mat2 turn=mat2(c,s,-s,c);
+   // A leaf seen on its edge has width too, or it breaks into dots.
+   vec3 look=vec3(foot.xy*turn,foot.z)/max(d,.01),stem=cross(facing,side);
+   if(w>0.&&dot(stem,stem)>.25*dot(side,side)){
+    vec3 across=cross(look,stem);across/=max(length(across),1e-6);float shown=dot(side,across);
+    p+=across*(shown<0.?-1.:1.)*max(0.,least-abs(shown));
+   }
    p.xy=turn*p.xy;vec3 n=normalize(vec3(turn*facing.xy,facing.z));
    float size=abs(tall)*siteA.w,high=tall<0.?clamp(.55+.5*p.z/size,0.,1.):clamp(p.z/max(.05,size),0.,1.2),flex=ink.a;
    // Gusts cross the field as broad waves, with a quick tremble on top.
