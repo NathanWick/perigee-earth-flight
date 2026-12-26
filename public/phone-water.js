@@ -102,7 +102,7 @@ globalThis.phoneWater=(()=>{
  let ocean
  function oceanVolume(m){
   if(ocean?.m===m)return ocean.volume
-  const radius=6371000,rad=Math.PI/180,rows=64,cols=128
+  const radius=6371000*(globalThis.builtWorld?.size||1),rad=Math.PI/180,rows=64,cols=128
   let depth=0
   for(let j=0;j<rows;j++){
    const y=radius*(Math.asin((j+.5)*2/rows-1)-33.31*rad)

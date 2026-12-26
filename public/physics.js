@@ -1,6 +1,7 @@
 // Earth-centred inertial coordinates, SI units. The powered flight controller
 // requests velocities in the local horizon frame. The integrator sees forces.
-const R=6371000,MU=3.986004418e14,RAD=Math.PI/180,TAU=2*Math.PI,DT=1/120
+// A built world (built-world.js) has its own size and pull.
+const R=6371000*(globalThis.builtWorld?.size||1),MU=3.986004418e14*(globalThis.builtWorld?globalThis.builtWorld.size**2*globalThis.builtWorld.gravity:1),RAD=Math.PI/180,TAU=2*Math.PI,DT=1/120
 const sat=x=>Math.max(0,Math.min(1,x)),mix=(a,b,t)=>a+(b-a)*t
 const smooth=(a,b,x)=>{let t=sat((x-a)/(b-a));return t*t*(3-2*t)}
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],length3=a=>Math.sqrt(dot(a,a))
@@ -660,6 +661,9 @@ function touchDown(q){
 // Gravity for an unpowered, airborne ship. Use the current body's GM
 // and radius even though the renderer uses a common reference sphere.
 const wells=[[R,MU],[1737400,4.90487e12],[3389500,4.28284e13],[2439700,2.2032e13],[6051800,3.24859e14],[69911000,1.266865e17],[58232000,3.79312e16],[25362000,5.79394e15],[24622000,6.836529e15],[695700000,1.3271244e20]]
+// The planet that hangs beside this one (built-world.js, body 10).
+function weighNeighbour(){const v=globalThis.neighbour?.world;if(v)wells[10]=[6371000*v.size,3.986004418e14*v.size**2*v.gravity]}
+weighNeighbour()
 // Fictional worlds use a stable radius and bulk density per Atlas address.
 // A single-entry cache keeps the 120 Hz inner loop allocation-free here.
 let lastWorld,generatedWell

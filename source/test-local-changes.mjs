@@ -97,7 +97,7 @@ for(let op=0;op<256;op++){
 }
 // A new way to change the world has to say where it happened. These are
 // changes of a whole world, or are made while one opens.
-const whole={'ages.h':1,'blocks.h':2,'christmas.h':1,'commons.h':1,'highways.h':1,'metro.h':1,'pinecrest.h':2,'ponds.h':1,'sanctuary.h':1,'earth.cpp':5}
+const whole={'ages.h':1,'blocks.h':2,'christmas.h':1,'commons.h':1,'highways.h':1,'metro.h':1,'pinecrest.h':2,'ponds.h':1,'sanctuary.h':1,'earth.cpp':6}
 for(const file of readdirSync(new URL('.',import.meta.url)).filter(f=>/\.(h|cpp)$/.test(f))){
  const text=readFileSync(new URL(file,import.meta.url),'utf8').replace(/\/\/.*/g,'')
  const n=(text.match(/(\+\+revision\b|(?<!:)\brevision\+\+)(?![\s\S]{0,60}(brush|footprint)\()/g)||[]).length

@@ -16,4 +16,4 @@
 
 New or changed scripts and styles: [Scripts](docs/scripts.md). Don't raise `?v=` numbers, the build names files by their content.
 
-For water changes, see [Water QA](WATER_QA.md) and run `npm run test:water` against the rebuilt engine. Run the general regression suite before releasing.
+For water changes, see [Water QA](WATER_QA.md) and run `npm run test:water` against the rebuilt engine. Run the general regression suite before releasing. `npm test` is that suite, and a new test needs a line in `scripts/tests.txt` ([Running the tests](docs/testing.md#running-the-tests)).

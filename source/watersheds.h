@@ -17,7 +17,7 @@ Id key(int i,int j){return first+(Id(i+131072)<<18)+(j+131072);}
 int east(Id k){return int((k-first)>>18)-131072;}
 int north(Id k){return int(k&262143)-131072;}
 bool eligible(float x,float y){
- return enabled&&!regional&&!blank::kind&&district::ready&&mx(ab(x),ab(y))>9600&&ab(x)<30000000&&ab(y)<16000000;
+ return enabled&&!regional&&!blank::bare()&&district::ready&&mx(ab(x),ab(y))>9600&&ab(x)<30000000&&ab(y)<16000000;
 }
 // Earth Studio can preview relief at different strengths. Never bake
 // its temporary settings into a cached watershed shared with gameplay.

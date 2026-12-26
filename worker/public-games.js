@@ -108,7 +108,7 @@ export async function publicGames(req,env,schema,species,sample,now=Date.now()){
  // A game may use the characters of a cast, which has to be there and seen.
  async function missing(game){
   if(game.cast===undefined)return []
-  const things=await all('SELECT t.id FROM cast_things t JOIN casts c ON c.id=t.cast_id WHERE t.cast_id=? AND c.hidden=0 AND t.abstract=0 AND t.kind<>?',game.cast,'ability')
+  const things=await all('SELECT t.id FROM cast_things t JOIN casts c ON c.id=t.cast_id WHERE t.cast_id=? AND c.hidden=0 AND t.abstract=0 AND t.kind NOT IN (?,?)',game.cast,'ability','package')
   return things.length?globalThis.gameCheck.check(game,species,new Set(things.map(t=>t.id))):['game.cast: there is no cast "'+game.cast+'"']
  }
  const using=(id,game)=>game.cast===undefined?null:all('INSERT INTO cast_games(game,cast_id) VALUES(?,?) ON CONFLICT(game) DO UPDATE SET cast_id=excluded.cast_id',id,game.cast)
