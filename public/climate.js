@@ -5,6 +5,8 @@ globalThis.worldClimate=(()=>{
  const day=86400000,rad=Math.PI/180,turn=2*Math.PI,j2000=Date.UTC(2000,0,1,12)
  const seasons=['Spring','Summer','Autumn','Winter']
  const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+ // A built world has its own size and warmth (built-world.js).
+ const radius=6371000*(globalThis.builtWorld?.size||1),warm=globalThis.builtWorld?.warmth||0
  const sat=n=>Math.min(1,Math.max(0,n))
  const wrap=(n,period)=>n-period*Math.floor(n/period)
  const origin=()=>typeof HOME_LAT==='number'?HOME_LAT:33.31*rad
@@ -44,7 +46,7 @@ globalThis.worldClimate=(()=>{
  // unresolved. Wetness limits occupancy, elevation limits broadleaves.
  function canopy(sine,z,wet,state){
   if(wet<=.115||z>=2200||state?.[2]==null)return 0
-  const t=29-48*sine*sine-.0065*Math.max(0,z)+state[0]*sine
+  const t=29+warm-48*sine*sine-.0065*Math.max(0,z)+state[0]*sine
   const d=state[2]
   const h=Math.acos(Math.max(-1,Math.min(1,-sine*d/Math.sqrt(Math.max(1e-12,(1-sine*sine)*(1-d*d))))))
   const short=sat((12.6-24*h/Math.PI)/3.1),chill=sat((14-t)/12)
@@ -58,7 +60,7 @@ globalThis.worldClimate=(()=>{
  }
  // Allocation-free version for software flight and overview samples.
  function snowCover(sine,z,wet,heat,holiday=0){
-  const annual=29-48*sine*sine-.0065*Math.max(0,z)
+  const annual=29+warm-48*sine*sine-.0065*Math.max(0,z)
   const temperature=annual+heat*sine
   const f=sat((5-temperature)/9),w=sat((12-temperature)/7)
   return Math.max(cover(f*f*(3-2*f),annual+17.5*Math.abs(sine)<=0,wet),holiday*w*w*(3-2*w))
@@ -74,12 +76,12 @@ globalThis.worldClimate=(()=>{
  // Same latitude bands and 6.5 K/km lapse as source/climate.h. Integrate
  // cos(zenith) between sunrise and sunset, including 24 h polar day.
  function at(x,y,z=0,moisture=.7,ms=skyTime.shown){
-  const lat=Math.max(-Math.PI/2,Math.min(Math.PI/2,origin()+y/6371000))
-  const lon=meridian()+x/(6371000*Math.cos(origin())),p=sunlight(ms)
+  const lat=Math.max(-Math.PI/2,Math.min(Math.PI/2,origin()+y/radius))
+  const lon=meridian()+x/(radius*Math.cos(origin())),p=sunlight(ms)
   const sine=Math.sin(lat),a=sine*p.sin,b=Math.max(1e-10,Math.cos(lat)*p.cos)
   const h=Math.acos(Math.max(-1,Math.min(1,-a/b)))
   const sun=sat((h*a+b*Math.sin(h))/1.26),hours=24*h/Math.PI
-  const annual=29-48*sine*sine-.0065*Math.max(0,z)
+  const annual=29+warm-48*sine*sine-.0065*Math.max(0,z)
   const temperature=annual+44*sine*p.heat
   const barren=!!globalThis.groundId&&typeof kind==='function'&&kind(globalThis.groundId)!==11
   const ice=annual+17.5*Math.abs(sine)<=0
@@ -114,7 +116,7 @@ globalThis.worldClimate=(()=>{
  }
  function current(q=s){
   const m=typeof alpine!=='undefined'&&alpine.hydro?.()
-  const [x,y]=m&&alpine.local?alpine.local(q):[(q.lon-meridian())*6371000*Math.cos(origin()),(q.lat-origin())*6371000]
+  const [x,y]=m&&alpine.local?alpine.local(q):[(q.lon-meridian())*radius*Math.cos(origin()),(q.lat-origin())*radius]
   const here=m&&(q.body||0)===(globalThis.groundId||0)
   const z=here?m.terrainLevel(x,y):0,depth=here?m.waterDepth(x,y):0
   // What the place is usually like, whatever fell there today.

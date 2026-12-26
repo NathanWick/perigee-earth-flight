@@ -431,11 +431,13 @@ function fieldStorage(env){
  // temporary world along, any other reload still starts it afresh.
  const luggage='perigee.carried'
  try{
-  const held=JSON.parse(env.sessionStorage.getItem(luggage))
-  env.sessionStorage.removeItem(luggage)
+  // A built world starts empty and leaves the luggage for the way home.
+  const held=env.builtWorld?null:JSON.parse(env.sessionStorage.getItem(luggage))
+  if(!env.builtWorld)env.sessionStorage.removeItem(luggage)
   if(held?.[0]===env.devWorld)for(const [k,v] of held[1])data.set(k,v)
  }catch{}
  function carry(){
+  if(env.builtWorld)return
   const rows=[...data],put=()=>env.sessionStorage.setItem(luggage,JSON.stringify([env.devWorld,rows]))
   try{put()}catch(e){
    // Too much for this tab. Leave the water behind rather than the player.
@@ -467,6 +469,11 @@ if(typeof document!=='undefined'){
   try{
    await (globalThis.account?.open()??worldVault.open())
    globalThis.groundId=worldVault.current.groundId||0
+   if(globalThis.builtWorld){
+    document.getElementById('phase').textContent='Shaping '+builtWorld.name
+    await new Promise(ok=>setTimeout(ok,30))
+    builtWorld.maps=planetMaker.maps(builtWorld);builtWorld.spot=planetMaker.spot(builtWorld.maps)
+   }
    const files=document.getElementById('gameFiles').content.querySelectorAll('script')
    const detail=document.getElementById('stepInfo'),retry=document.getElementById('retry')
    let loaded=0

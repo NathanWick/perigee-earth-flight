@@ -93,7 +93,7 @@ const playMenu=(()=>{
   wear(Number.isInteger(tone)&&tones[tone]?tone:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
- const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',eventPage:'Running events',worldTools:'World',gearPage:'Actions',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
+ const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',builderPage:'World builder',eventPage:'Running events',worldTools:'World',gearPage:'Actions',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
  function distanceSetting(id,output,state,initial,describe){
   const input=$(id),key='perigee.'+id
   if(!input||typeof earthBoot==='undefined')return
@@ -207,7 +207,7 @@ const playMenu=(()=>{
  }
  let selected=0,level=3
  let activePage=''
- const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',eventPage:'labPage',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
+ const parent={kitsPage:'optionsPage',pilotPage:'optionsPage',editPage:'labPage',eventPage:'labPage',builderPage:'labPage',weatherPage:'worldTools',giantsPage:'worldTools',waterPage:'worldTools'}
  // Travel, World and On foot live on the L1 + R1 or Tab wheel. Touch has no
  // wheel, and trips block it, so their menu cards remain there.
  function wheelReady(){
@@ -241,6 +241,7 @@ const playMenu=(()=>{
   if(id==='optionsPage'){globalThis.games?.settings();globalThis.settingsPage?.show()}
   if(id==='weatherPage')weather()
   if(id==='eventPage')globalThis.eventWatch?.show()
+  if(id==='builderPage')globalThis.worldBuilder?.show()
   if(!id||id==='worldTools')rules()
   dialog.scrollTop=0
   if(dialog.open){
@@ -301,7 +302,7 @@ const playMenu=(()=>{
    itemDial.show({title:'Earthworks',items,exit,list,listName:'All controls'})
   }else if(id==='labPage'){
    globalThis.showTrials?.()
-   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map'),{...action($('effectStudioLaunch'),'Effects Studio','flame'),note:'Frame by frame'}]
+   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map'),{...action($('worldBuilderLaunch'),'World builder'),art:()=>{const i=document.querySelector(':is(#padWheel,#dialArt) [data-action="atlas"] svg').cloneNode(true);if(!i.classList.contains('art'))i.classList.add('siteArt');return i},note:'Make a planet and fly there'},{...action($('effectStudioLaunch'),'Effects Studio','flame'),note:'Frame by frame'}]
    const wildlife=new Set(['people','sound','fear','risk','falls','range','tag'])
    const flags=Array.from($('labCards').children,b=>({
     wildlife:wildlife.has(b.dataset.trial),

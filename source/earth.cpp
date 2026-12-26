@@ -70,6 +70,7 @@ U stone[DIM*DIM];
 API(rock) U* rock(){return stone;}
 float raw(int i,int j){return relief[((j&mask)<<11)+(i&mask)];}
 #include "blank.h"
+#include "planet-recipe.h"
 #include "relief.h"
 #include "craters.h"
 #include "landform.h"
@@ -167,11 +168,11 @@ float cubic(float a,float b,float c,float d,float f){
 #include "quarter.h"
 float land(float x,float y){
  if(planet::id||!coastReady)return 1;
- if(blank::kind)return blank::soil(x,y);
+ if(blank::bare())return blank::soil(x,y);
  if(atoll::near(x,y))return atoll::soil(x,y);
  if(quarter::near(x,y))return quarter::soil(x,y);
- float u=.189593889f+x/(TAU*6371000*.835711526f);
- float v=.314944444f-y/(PI*6371000);
+ float u=.189593889f+recipe::across(x);
+ float v=.314944444f-recipe::along(y);
  u-=fl(u);v=sat(v);
  float a=4*(u-148.f/360),b=3*(v-.1f);
  bool local=a>.001f&&a<.999f&&b>.001f&&b<.999f;
@@ -230,10 +231,12 @@ float earthSurface(float x,float y,float surface){
  float w=district::earthWeight(x,y);
  if(w<=0)return surface;
  auto a=district::weatherAt(x,y,false);
- return mountains(x,y,mix(surface,.165f*a.elevation+uplandsAt(x,y,a.elevation)+surface*(.14f+.65f*sm(50,1550,a.elevation)),w));
+ const float land=recipe::lift*.165f*a.elevation+recipe::detail*uplandsAt(x,y,a.elevation)+surface*(recipe::detail*(.14f+.65f*sm(50,1550,a.elevation)));
+ const float z=mix(surface,land,w);
+ return blank::kind?z:mountains(x,y,z);
 }
 float bareRock(float x,float y,bool originalSurvey,district::Layer w){
- if(blank::kind)return blank::ground(x,y);
+ if(blank::bare())return blank::ground(x,y);
  float rough=sm(19,95,x*x+y*y);
  float soil=land(x,y);
  float surface=(originalSurvey?geology::atlas(x,y):sample(x,y))+rough*(noise(x*.27f,y*.27f)-.5f)*.18f;
@@ -267,7 +270,7 @@ float bareRock(float x,float y,bool originalSurvey,district::Layer w){
 #include "stream-chart.h"
 float countryRock(float x,float y,bool originalSurvey=false){
  if(planet::id)return planet::ground(x,y);
- if(blank::kind)return blank::ground(x,y);
+ if(blank::bare())return blank::ground(x,y);
  auto w=district::survey(x,y);
  float z=bareRock(x,y,originalSurvey,w);
  if(originalSurvey||!watershed::eligible(x,y))return z;
@@ -303,12 +306,20 @@ API(worldLand) int worldLand(int value){
 }
 // Which empty land lies there in place of the Earth, or none. See blank.h.
 API(blankLand) int blankLand(int value){
- if(value>=0&&value<=blank::Sea&&blank::kind!=value){
+ if(value>=0&&value<=blank::Built&&blank::kind!=value){
   blank::kind=value;
   watershed::forget();highways::forget();
   ++revision;
  }
  return blank::kind;
+}
+// The settings of a built world, right after blankLand(6). See planet-recipe.h.
+API(worldRecipe) void worldRecipe(float radius,float lift,float warmth,int kind,float amount,int everywhere){
+ recipe::radius=radius;recipe::scale=radius/6371000.;recipe::degrees=.000008993216f/float(recipe::scale);
+ recipe::lift=lift;recipe::detail=mn(lift,.6f+.4f*lift);
+ recipe::warmth=warmth;recipe::kind=kind;recipe::amount=amount;recipe::everywhere=everywhere!=0;
+ watershed::forget();highways::forget();
+ ++revision;
 }
 API(raceLane) int raceLane(float x,float y){return raceway::lane(x,y);}
 API(racewayEnabled) int racewayEnabled(int value){
@@ -374,7 +385,7 @@ bool dirty(float x,float y,U prior,U now){
 // air intervals, channel state or visual height. Compare the actual
 // fractional coordinates so neither side of a bank borrows the other.
 float surveyTerrain(float x,float y){
- auto survey=[&](){if(planet::id)return planet::ground(x,y);if(blank::kind)return blank::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);if(quarter::near(x,y))return quarter::height(x,y,rock);return ponds::grade(x,y,commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y))));};
+ auto survey=[&](){if(planet::id)return planet::ground(x,y);if(blank::bare())return blank::ground(x,y);float rock=countryRock(x,y);if(highways::size)rock=highways::grade(x,y,rock);if(atoll::near(x,y))return atoll::height(x,y);if(quarter::near(x,y))return quarter::height(x,y,rock);return ponds::grade(x,y,commons::grade(x,y,hollows::surface(x,y,raceway::height(x,y,rock),hollows::site(x,y))));};
  if(watershed::regional||!district::ready)return survey();
  struct Bed {float x,y,z;U key;};
  static Bed beds[32768][2];
@@ -833,14 +844,14 @@ float groundAt(float x,float y){return drawHeight(x,y);}
 #include "climate.h"
 // Regional climate gradients are independent of the seasonal paint
 // on Pinecrest. Use the same masks for the map and tree distribution.
-float latitudeAt(float y){return blank::kind==blank::Snow?82:ab(33.31f+y*.000008993216f);}
+float latitudeAt(float y){return blank::kind==blank::Snow?82:ab(33.31f+y*recipe::degrees);}
 // Use the same rain budget, snow line and polar cap as the globe shader.
 // Low boreal forest can remain green below the local snow line.
-float polar(float y){return sm(70,81,latitudeAt(y));}
-float frostLine(float y){return mx(0,4950+frostBias-.87f*sq(latitudeAt(y)));}
+float polar(float y){return sm(70,81,latitudeAt(y)-recipe::caps());}
+float frostLine(float y){return mx(0,4950+154*recipe::warmth+frostBias-.87f*sq(latitudeAt(y)));}
 float aridity(float y,district::Air a){return sm(.48f,.14f,a.wet)*sm(2900,1300,a.elevation)*(1-polar(y));}
 float dryland(float x,float y){
- if(blank::kind)return blank::kind==blank::Sand;
+ if(blank::bare())return blank::kind==blank::Sand;
  float lat=latitudeAt(y);
  float arid=sm(11,25,lat)*sm(40,28,lat);
  float rain=noise(.000013f*x+4,.000014f*y+2);
@@ -853,7 +864,7 @@ float dryland(float x,float y){
  return dry;
 }
 float forest(float x,float y){
- if(blank::kind)return 0;
+ if(blank::bare())return 0;
  if(planet::barren())return 0;
  float belt=sm(19,1,latitudeAt(y));
  float canopy=(1-polar(y))*(1-.93f*dryland(x,y));
@@ -864,6 +875,9 @@ float forest(float x,float y){
   float moisture=sm(.115f,.48f,a.wet);
   canopy*=mix(1,sm(snowLine,snowLine-800,a.elevation)*(.34f+.75f*a.wet)*moisture,w);
  }
+ if(recipe::everywhere)canopy=1;
+ if(recipe::amount>1)return mix(canopy*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y)),mn(1,canopy*1.6f),recipe::amount-1);
+ canopy*=recipe::amount;
  return canopy*sat(.21f+.22f*belt+1.53f*noise(.012f*x+13,.012f*y+6)-.85f*noise(.03f*x,.03f*y));
 }
 // The sky clock changes the exposed surface, never the bed, terrain
@@ -2550,7 +2564,7 @@ API(riversAge) float riversAge(int on){
  return district::drift;
 }
 bool placeFir(int i,int j,Fir &tree){
- if(blank::kind)return false;
+ if(blank::bare())return false;
  U id=seed(i,j);
  float x=(i+.07f+rand1(id+1)*.86f)*19,y=(j+.07f+rand1(id+2)*.86f)*19;
  if(commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||keeps::treeless(x,y)||ponds::bank(x,y)<1.4f)return false;
