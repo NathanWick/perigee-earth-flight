@@ -15,8 +15,8 @@ globalThis.rainTrial=(()=>{
  // moment (null ends that) and where the switch is.
  const subjects={
   rain:{name:'Rain',modes,where:'Start, Dev lab, Rain'},
-  look:{name:'Look',modes:[{id:'off',name:'Current look'},{id:'on',name:'Enhanced look'}],order:[0,1,1,0,0,1,1,0],show:id=>globalThis.enhanced?.force(id),where:'Settings, under Graphics'},
-  upscale:{name:'Upscaling',get modes(){return upscale.modes},show:id=>upscale.preview(id),where:'Start, Settings, Smart upscaling'}
+  look:{name:'Look',modes:[{id:'off',name:'Current look'},{id:'on',name:'Enhanced look'}],order:[0,1,1,0,0,1,1,0],show:id=>globalThis.enhanced?.force(id),where:'Settings, Picture, Fine-tune'},
+  upscale:{name:'Upscaling',get modes(){return upscale.modes},show:id=>upscale.preview(id),where:'Settings, Picture, Fine-tune'}
  }
  const usual=()=>picked??(chipWork.real?1:0)
  const now=()=>test?.kind==='rain'?test.steps[test.at]:usual()

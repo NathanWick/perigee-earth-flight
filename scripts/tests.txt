@@ -302,6 +302,7 @@ test-sandbox.mjs | 1
 test-saw.mjs | 2
 test-scout.mjs | 8
 test-search-keyboard.mjs | 1
+test-settings-page-play.mjs | by hand
 test-settings.mjs | 1
 test-settlement.mjs | 21
 test-sexes.mjs | 6
@@ -335,6 +336,7 @@ test-sprint-surfaces.mjs | 1
 test-stair-grip.mjs | 1
 test-stair-motion.mjs | 2
 test-stalker.mjs | 1
+test-hearing.mjs | 1
 test-stand.mjs | 5
 test-start-cache.mjs | 8
 test-step-up.mjs | 16
