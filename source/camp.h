@@ -159,8 +159,8 @@ void treeAction(float *guest=nullptr){
  float stop=falling?stopAngle(rootPoint,axis,radius,span,params[190]?0:.11f*ht):0;
  if(!falling||t<impact){
   float q=sat(t/impact);
-  // Increasing torque, followed by a small damped compression at contact.
-  float angle=falling?stop*(.16f*q+.41f*q*q+.43f*q*q*q):.028f*sin1(30*t)*sq(1-sat(t/.6f));
+  // It hangs on its hinge for a moment, then gathers speed all the way down.
+  float angle=falling?stop*q*(.07f+q*(.30f+.63f*q)):.028f*sin1(30*t)*sq(1-sat(t/.6f));
   sine=sin1(angle);cosine=cos1(angle);pivot=rootPoint;dir=axis;
   severed=falling;bend=true;
   // Keep the same nest, fork and leaves during both the shake and fall.

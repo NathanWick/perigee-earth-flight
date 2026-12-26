@@ -299,6 +299,18 @@ globalThis.collapse=(()=>{
  function blow([x,y,z],k,foot){
   for(let i=0;i<3;i++)puff(s.time+i*.03,x+random(-.2,.2),y+random(-.2,.2),z,random(-.5,.5),random(-.5,.5),random(-.1,.5),.18*k,.75*k,random(.9,1.7),.1,foot)
  }
+ // A trunk of height h comes down along a pose: dust and litter jump out on
+ // both sides, most where the crown lands. Nothing rises from water.
+ function thump(p,h,land,wet){
+  const n=Math.round(clamp(h*1.3,5,26)),u=p[3]-p[0],v=p[4]-p[1],l=Math.hypot(u,v)||1,nx=-v/l,ny=u/l,k=clamp(h/14,.35,1.4)
+  for(let i=0;i<n;i++){
+   const f=Math.sqrt(random(.02,1)),side=i%2?1:-1,x=p[0]+u*f,y=p[1]+v*f
+   if(wet([x,y]))continue
+   const z=land([x,y]),out=random(.8,3)*k
+   puff(s.time+.03*Math.random(),x+nx*side*.3,y+ny*side*.3,z+.15,nx*side*out+u/l*random(0,1),ny*side*out+v/l*random(0,1),random(.1,.6),random(.5,.8)*k,random(.6,1.3)*k,random(1.6,3.2),random(-.32,-.12),z)
+  }
+  if(puffs.length>320)puffs=puffs.slice(-320)
+ }
  // Dust leaves the foot of the walls, then rolls out along the streets when
  // the floors land. A taller building pushes it farther.
  function cloud(b){
@@ -396,6 +408,7 @@ globalThis.collapse=(()=>{
   if(t<last-1)puffs=[]
   const dt=clamp(t-last,0,.1)
   last=t
+  puffs=puffs.filter(p=>t<p.at+p.life)
   if(!c?.mesh)return
   if(air.size)afloat(dt)
   for(const q of c.falls){
@@ -419,7 +432,6 @@ globalThis.collapse=(()=>{
    if(k>=1.35||t<q.start-.5||!c.live){c.tips.splice(i,1);c.mesh.metroHold(q.x,q.y,0)}
   }
   for(let i=c.falls.length-1;i>=0;i--)if(c.falls[i].done)c.falls.splice(i,1)
-  puffs=puffs.filter(p=>t<p.at+p.life)
  }
  function shake_(q){
   const force=clamp(1.2-q.far/(20+q.height*1.4),0,1)*clamp(q.height/40,.25,1)
@@ -497,5 +509,5 @@ globalThis.collapse=(()=>{
  }
  // Whether the last hit finished what it struck.
  const finished=hit=>hit.house?!!house(hit.house)?.lost:hit.thing?hit.thing.state>=0||!nearby(hit.thing.cx,hit.thing.cy,.1).some(t=>t.x===hit.thing.x&&t.y===hit.thing.y&&t.state<0):!!city().mesh.metroLost(hit.lot)
- return {code,loose,aim,title,house,jolt,finished,strike,fuel,burn,plow,posts,nearby,allowed,slam,ram,notice,frame,clear,attach,share,get puffs(){return puffs}}
+ return {code,loose,aim,title,house,jolt,finished,strike,fuel,burn,plow,posts,nearby,allowed,slam,ram,thump,notice,frame,clear,attach,share,get puffs(){return puffs}}
 })()

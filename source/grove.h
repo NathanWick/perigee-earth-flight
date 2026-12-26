@@ -44,7 +44,7 @@ API(removeStump) void removeStump(int x,int y){
 }
 bool gone(float x,float y){return (total&&cell(fl(x),fl(y)).used)||(!history::quiet()&&history::tree(x,y).gone);}
 constexpr float kerf=1.08f;
-API(fallSeconds) float fallSeconds(float h){return mx(1.01f,1.46f*root(mx(0,h-kerf)/(14-kerf)));}
+API(fallSeconds) float fallSeconds(float h){return mx(1.15f,1.95f*root(mx(0,h-kerf)/(14-kerf)));}
 // Distance to a felled tree that lies away from its root, or below zero.
 float laid=-1;
 bool bend=false,severed=false;V pivot,dir,restShift;int trim;
