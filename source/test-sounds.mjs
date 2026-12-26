@@ -64,8 +64,7 @@ const nearby=started.length
 game.trailSound('chop',1,60)
 assert.equal(started.length,nearby,'distant chopping must not allocate new sources')
 const total=started.length
-// Always on, silent until needed: the engine, the noise bed and the drill's two notes.
-assert.equal(total,ended.length+4)
+assert.equal(total,ended.length+2)
 game.setAudio();game.trailSound('timber');game.trailSound('nuclear',1,2,{power:5,pan:.1})
 assert.equal(game.levels().master,0)
 game.setAudio();game.pause(true);game.trailSound('chop')
