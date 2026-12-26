@@ -570,7 +570,9 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Plan only for things and edges, never for a hillside. `lie` in `footfalls` is the land from one hold to the next without its edges, and every height of a swing or of the hips is measured from it. A long stride (the Moon, a sprint) covers up to 6 m, so it follows the stride until 2.6 m before it lands. Test on slopes and with `groundId` 1 and 2: `source/test-legs.mjs`.
 - A rock has only one shape, for the eye and for the boot: `stoneTop` asks `m.rockTread`. The radius and height in `contactSites` only say that one is near. Never stand on a dome made from them.
 - Villagers and other people step onto rocks up to 54 cm in `walkActor` (trail.js), slow down for them, and `bootSupport` in earth.cpp lifts their boots early.
-- Tests: `source/test-planted.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
+- Sideways (build 470): feet can't pass each other, so `bootWidth` in universe.js sets them wider apart by as much as they swing, and the leading boot steps out while the other closes up to 0.2 m. `sidestep(q)` says how much of a sidestep it is, and `footCadence` and `bootReach` make those steps short and quick. `hipStep` turns the hips (`q.hips`, `pilot[76]`) toward the way on a diagonal and in any run above 3.6 to 6.5 m/s, and the other way when backing up. It also eases `q.going`, the way the feet swing, so a change of direction brings the feet in under the body first. `partBoots` in alpine.js keeps the legs apart while the hips turn round. Stairs still place boots tread by tread (`stairPose`).
+- Based on published studies of sideways gait, not on video: people sidestep up to about 3 m/s, with a flight phase from about 1 m/s, and the feet stay low.
+- Tests: `source/test-planted.mjs`, `source/test-sidestep.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
 
 ## Build 412 · Events that set off events
 

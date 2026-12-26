@@ -2934,13 +2934,13 @@ const alpine=(()=>{
  function footfalls(q,plan,base,dt){
   if(!m||(q.body||0)!==(globalThis.groundId||0)||!Number.isFinite(base))return null
   const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third
-  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face),rx=fy,ry=-fx
+  const face=q.yaw-(third&&q.walkOrbit||0)+(q.hips||0),fx=Math.sin(face),fy=Math.cos(face),rx=fy,ry=-fx
   // Nobody picks each foothold at a run. The stride flows over the ground, and
   // settleBoots() takes the boots from one to the other.
   if(speed>(plan?.active?5.4:4.8))return null
   const idle=speed<.15,dx=idle?plan?.dx??fx:q.east/speed,dy=idle?plan?.dy??fy:q.north/speed
   const phase=q.stride||0,span=bootReach(q,speed,third),beat=footCadence({...q,v:speed}),pace=speed/Math.max(.1,beat)
-  const duck=(q.crouch||0)/crouchDrop,width=(third?.125:.169)+.05*duck
+  const duck=(q.crouch||0)/crouchDrop,width=bootWidth(q,speed,third)+.05*duck
   let stones
   const floor=(a,b)=>standable(a,b,base,stones??=steppingStones(x,y).filter(o=>Math.hypot(o.x-x,o.y-y)<o.r*1.5+3))
   // The ground under a whole sole: its highest point and how badly it lies.
@@ -2970,8 +2970,8 @@ const alpine=(()=>{
    return best
   }
   const natural=(k,b)=>{
-   const side=k*width,go=b.fore*span*smooth(.1,.9,speed)
-   return [x+rx*side-.01*fx+go*dx,y+ry*side-.01*fy+go*dy]
+   const side=k*width,go=b.fore*span,[u,v]=footWay(q,speed,dx,dy)
+   return [x+rx*side-.01*fx+go*u,y+ry*side-.01*fy+go*v]
   }
   // The lie of the land from one spot to another, a height every few
   // centimetres, without its edges: a hillside counts, a dug step does not.
@@ -3224,13 +3224,13 @@ const alpine=(()=>{
  // over from the stride.
  function bootsNow(q,plan){
   const [x,y]=local(q),speed=Math.hypot(q.east,q.north),third=!!q.third,base=height(q)
-  const face=q.yaw-(third&&q.walkOrbit||0),fx=Math.sin(face),fy=Math.cos(face)
+  const face=q.yaw-(third&&q.walkOrbit||0)+(q.hips||0),fx=Math.sin(face),fy=Math.cos(face)
   const dx=speed>.01?q.east/speed:fx,dy=speed>.01?q.north/speed:fy,span=bootReach(q,speed,third),pace=speed/Math.max(.1,footCadence({...q,v:speed}))
   return [0,1].map(i=>{
    const t=plan?.active&&plan.pos[i]
    if(t)return [...t]
-   const k=i?1:-1,b=bootStep((q.stride||0)+(k>0?0:Math.PI),span,pace),side=k*(third?.125:.169),go=b.fore*span*smooth(.1,.9,speed)
-   return [x+fy*side-.01*fx+go*dx,y-fx*side-.01*fy+go*dy,base+(q.jump||0)+.18*b.lift*smooth(.1,2.2,speed)]
+   const k=i?1:-1,b=bootStep((q.stride||0)+(k>0?0:Math.PI),span,pace),side=k*bootWidth(q,speed,third),go=b.fore*span,[u,v]=footWay(q,speed,dx,dy)
+   return [x+fy*side-.01*fx+go*u,y-fx*side-.01*fy+go*v,base+(q.jump||0)+.18*b.lift*smooth(.1,2.2,speed)]
   })
  }
  // A climb has just set both boots down. They stay there until they step.
@@ -3253,12 +3253,20 @@ const alpine=(()=>{
  // Somebody who walks on a Titan, in its hand or anywhere up there that isn't a
  // wall. Its skin is their ground then, and each boot finds its own spot on it.
  const onTitan=()=>typeof giants!=='undefined'&&s.climb&&!s.climb.mount&&!(s.climb.up>0)&&!(s.climb.road&&!(Math.hypot(s.climb.plane?.[3],s.climb.plane?.[4])<.8))
+ // The way the feet swing, as long as they reach: it grows with the first step.
+ function footWay(q,speed,dx,dy){
+  const go=smooth(.1,.9,speed)
+  return !q.climb&&q.going||[dx*go,dy*go]
+ }
  function footwork(p,third,speed,facing){
   const [x,y]=local(p),aloft=onTitan(),base=aloft?s.feet:height(p),eye=base+p.h
   const [rx,ry]=facing==null?p.basis[0]:[Math.cos(facing),-Math.sin(facing)],fx=-ry,fy=rx
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
-  const phase=s.stride||0,stride=smooth(.1,.9,speed),raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
+  // The hips turn toward the way they go, and boots and knees with them.
+  const hips=s.climb?0:s.hips||0,ch=Math.cos(hips),sh=Math.sin(hips),lx=fx*ch+rx*sh,ly=fy*ch+ry*sh,kx=rx*ch-fx*sh,ky=ry*ch-fy*sh
+  const sideways=sidestep(s),ahead=Math.abs(across*sh+along*ch)
+  const phase=s.stride||0,[goE,goN]=footWay(s,speed,dx,dy),goR=goE*rx+goN*ry,goF=goE*fx+goN*fy,raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.
   const lope=footLope(s,speed,phase),span=bootReach(s,speed,third)
   const pivot=third&&facing!=null&&s.orbitReturn?Math.min(1,Math.abs(s.walkOrbit)*2):0
@@ -3279,16 +3287,16 @@ const alpine=(()=>{
   let support=Infinity,sag=0
   const soles=[]
   // A crouch sets the boots wider, and one ahead of the other at rest.
-  const duck=(p.crouch||0)/crouchDrop,still=duck*smooth(1.6,.1,speed),width=(third?.125:.169)+.05*duck+.03*still
+  const duck=(p.crouch||0)/crouchDrop,still=duck*smooth(1.6,.1,speed),width=bootWidth(s,speed,third)+.05*duck+.03*still
   for(const k of [-1,1]){
    // Unweight each boot in turn while pivoting into the first stride.
    const step=pivot?Math.max(0,k*Math.sign(s.walkOrbit)*Math.sin(s.orbitReturn*2*Math.PI))*pivot:0
-   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span*stride,lift=Math.max(step*.72,boot.lift*raise)
-   const side=k*width+swing*across,fore=(third?-.01:-.027)+swing*along-k*.09*still
+   const boot=bootStep(phase+(k>0?0:Math.PI),span,pace),swing=boot.fore*span,lift=Math.max(step*.72,boot.lift*raise)
+   const side=k*width*ch+swing*goR,fore=(third?-.01:-.027)-k*width*sh+swing*goF-k*.09*still
    const e=rx*side+fx*fore,n=ry*side+fy*fore
    // Plant heel and toe on their own tread. Lift the swinging leg early
    // enough to clear a narrow step at speed, without snapping up the hips.
-   const under=floor(e,n),toe=floor(e+.17*fx,n+.17*fy),sole=soleTilt(floor,e,n,fx,fy,rx,ry,under)
+   const under=floor(e,n),toe=floor(e+.17*lx,n+.17*ly),sole=soleTilt(floor,e,n,lx,ly,kx,ky,under)
    // On an even slope the whole sole lies on the ground.
    let z=sole?mix(under,Math.max(under,toe),lift):Math.max(under,toe)
    if(lift>0){
@@ -3314,7 +3322,9 @@ const alpine=(()=>{
    const fold=sprint*boot.lift*sat(.5-boot.fore),kick=1.6*fold*fold*(1-.6*sat(rise/.6))
    const flat=1-lift
    soles.push(...sole?[sole[0]*flat,sole[1]*flat]:[0,0])
-   pose.push(side,fore-.09*kick*sprint*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
+   // A sidestep skims the ground.
+   const back=.09*kick*sprint*ahead
+   pose.push(side-back*across,fore-back*along,base-eye+.111+rise+(.18-.13*sat(rise/.6))*(1-.6*sideways)*lift+.24*kick+(boot.down?0:lope*Math.min(1,lift*3)))
   }
   const offset=1.72-p.crouch-p.h
   pose[3]=Math.min(.39,Math.max(0,support)*.72+sag+offset*(offset<0?1:.6)+lope)
@@ -3328,13 +3338,14 @@ const alpine=(()=>{
     // A floating stride lifts them like any other.
     const b=bootStep(phase+(i?0:Math.PI),span,pace)
     pose[4+3*i]=rx*e+ry*n;pose[5+3*i]=fx*e+fy*n;pose[6+3*i]=t[2]-eye+.111+lope*Math.min(1,b.lift*3)
-    const under=floor(e,n),lie=1-smooth(.01,.16,t[2]-under),tilt=lie>0&&soleTilt(floor,e,n,fx,fy,rx,ry,under)
+    const under=floor(e,n),lie=1-smooth(.01,.16,t[2]-under),tilt=lie>0&&soleTilt(floor,e,n,lx,ly,kx,ky,under)
     soles[2*i]=tilt?tilt[0]*lie:0;soles[2*i+1]=tilt?tilt[1]*lie:0
    }
+   pose.hips=hips
    pose[3]=Math.min(.39,p.steps.line+1.72-p.crouch-eye+lope)
    hangBoots(pose)
   }
-  pose.soles=soles
+  pose.soles=soles;pose.hips=hips
   // The lowest a boot can be at a spot beside the body.
   pose.floor=(side,fore)=>floor(rx*side+fx*fore,ry*side+fy*fore)-eye+.111
   return pose
@@ -3519,15 +3530,24 @@ const alpine=(()=>{
    if(dt>1e-5)a.over[i]=Math.max(a.over[i]-5*dt,Math.min(need,a.over[i]+16*dt))
    pose[j+2]+=a.over[i]
   }
+  if(source==='stride'||source==='steps')partBoots(pose)
   if(source!=='climb')hangBoots(pose,source==='tread'?1.2:1.03)
+ }
+ // Boots that pass side by side keep a hand's width between the legs, also while
+ // the hips turn round in mid stride. One far ahead of the other needs no room.
+ function partBoots(pose){
+  const c=Math.cos(pose.hips||0),n=Math.sin(pose.hips||0),x=pose[7]-pose[4],y=pose[8]-pose[5]
+  const push=.5*Math.max(0,.2-(x*c-y*n)-.9*Math.max(0,Math.abs(x*n+y*c)-.12))
+  if(push){pose[4]-=push*c;pose[5]+=push*n;pose[7]+=push*c;pose[8]-=push*n}
  }
  // A leg bends, it never stretches. A boot out of reach hangs from the hips,
  // and one lifted up to the chest brings them along.
  function hangBoots(pose,reach=1.03){
   pose[3]=Math.max(pose[3],Math.max(pose[6],pose[9])+.38)
   for(const j of [4,7]){
-   const hip=j>4?.125:-.125,wide=Math.hypot(pose[j]-hip,pose[j+1]+.08),flat=Math.min(.85,wide)
-   if(wide>flat){pose[j]=hip+(pose[j]-hip)*flat/wide;pose[j+1]=(pose[j+1]+.08)*flat/wide-.08}
+   const k=j>4?.125:-.125,hip=k*Math.cos(pose.hips||0),fore=-.08-k*Math.sin(pose.hips||0)
+   const wide=Math.hypot(pose[j]-hip,pose[j+1]-fore),flat=Math.min(.85,wide)
+   if(wide>flat){pose[j]=hip+(pose[j]-hip)*flat/wide;pose[j+1]=fore+(pose[j+1]-fore)*flat/wide}
    pose[j+2]=Math.max(pose[j+2],pose[3]-.82-Math.sqrt(reach-flat*flat))
   }
  }
@@ -3675,6 +3695,7 @@ const alpine=(()=>{
     if(off&&turn)avatar[11]=turn
     avatar.set(boots,23)
     if(boots.soles)avatar.set(boots.soles,64)
+    avatar[76]=boots.hips||0
    }
    config[248]=config[182]=0
   }else if(cruise>0&&!off){
@@ -3692,6 +3713,7 @@ const alpine=(()=>{
    if(off&&turn)avatar[11]=turn
    avatar.set(boots,23)
    if(boots.soles)avatar.set(boots.soles,64)
+   avatar[76]=boots.hips||0
    if(off)avatar[61]=smooth(6.5,11,speed)*(1-crouch)
    // A glove reaches before the leading boot takes the weight. Keep the
    // real tool equipped and resume its normal pose after the transfer.
