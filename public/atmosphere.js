@@ -911,7 +911,7 @@ globalThis.atmosphere=(()=>{
   // fill the view, so draw that soft sky smaller to stay within the budget. Whole
   // steps keep the canvases from being replaced every frame.
   const area=cards.reduce((n,c)=>n+covered(c,W,H),0)
-  const fit=Math.max(.3,Math.min(1,Math.floor(10*Math.sqrt(fillLimit/area))/10)),cw=Math.ceil(W*fit),ch=Math.ceil(H*fit)
+  const fit=Math.max(.3,Math.min(1,Math.floor(10*Math.sqrt(fillLimit/area))/10))||.3,cw=Math.ceil(W*fit),ch=Math.ceil(H*fit)
   const layers=[]
   let last=-1,ctx
   for(const c of cards){

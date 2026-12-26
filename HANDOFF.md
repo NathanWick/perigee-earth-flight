@@ -2,7 +2,7 @@
 
 ## Q and E step sideways
 
-- Nathan asked for Q and E to strafe as in World of Warcraft (build 455). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
+- Nathan asked for Q and E to strafe as in World of Warcraft (build 457). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
 - What E did is on Y (`KeyY`, the controller's letter), what Q did on ` (`Backquote`), and Fly home, which was on Y in the ship, on Shift + H (`handlers.FlyHome`).
 - The first button of a game is Y. `oldWords` in `public/games.js` keeps it on E in a game whose own text names the key E, because public games were written that way.
 - Tests: `source/test-foot-pace.mjs`, `source/test-game-display.mjs` and, against a running game, `node source/test-strafe-play.mjs`.
@@ -147,6 +147,7 @@ A player shares a house as a link and somebody else places it in another world. 
 - The end of `if(world.x==0.)` in scene.js blends the last land into the sky above the horizon. The enhanced look grades the full color where the picture is partly see-through (`whole`), or soft edges turn into bright lines.
 - Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
+- A planet that is pure black with the pilot lit means a broken input, not a dark night. Two do it: a number in `p.weather` that is not one (`mendSky` in physics.js heals it), and a smoke or cloud sheet the browser can't hand over (`composite` in scene.js skips it). A note sent from the game says under `globe` how much was black, the weather, the sheets and any graphics error (`gpuRender.report`). Neither was caught happening by itself (note 327), so look there first if it comes back.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
 
 ### Titans seen from high up
