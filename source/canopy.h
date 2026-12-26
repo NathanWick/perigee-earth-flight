@@ -143,7 +143,7 @@ void canopy(int kind,float x,float y,float z,float ht,float d,U site,bool stump,
      bool cut=false;
      if(m)for(int l=0;l<m->n;l++){
       auto &w=m->marks[l];
-      if(ab(w.height-height)<.36f*mx(w.depth[side],w.depth[(side+1)%grove::sides])+.033f)cut=true;
+      if(ab(w.height-height)<(wood*.0223f>1?grove::wedge(wood*.0223f):.36f)*mx(w.depth[side],w.depth[(side+1)%grove::sides])+.033f)cut=true;
      }
      if(!cut){
       V r={0,0,size*(j==1||j==4?.4f:1)};

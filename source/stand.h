@@ -434,8 +434,9 @@ void draw(float x,float y,float ht,U id,int kind,float d,float z,bool stump){
  const V low={u,v,z-.08f*ht},top={u+cos1(a)*t.lean*ht,v+sin1(a)*t.lean*ht,z+t.top*ht};
  // The giants have the stringy bark of cedars.
  grove::barkKind=shape==Redwood?8:kind;
+ if(shape==Redwood&&grove::giant(ht))grove::folds={ht,int(3*.999f*rand1(id+583))};
  grove::trunk(low,top,wood*t.low,wood*t.high,bark(shape,ht,id,succession::deadFor(id,x,y),burnt),7,z,d,stump);
- grove::barkKind=-1;grove::roots=-.14f;
+ grove::barkKind=-1;grove::roots=-.14f;grove::folds={};
  if(shadowPass||crownCount>=crownLimit)return;
  auto &c=crowns[crownCount++];
  c.site=describe({x,y,ht},id,z,kind,2240);

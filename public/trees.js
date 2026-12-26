@@ -52,7 +52,7 @@ globalThis.treeline=(()=>{
  // The trunk counts double here, and stand::describe halves the girth, so that
  // the pictures for the distance show it as thick as it is.
  const REDWOOD=32,GIANTS=7
- kinds[REDWOOD]={name:'Giant redwood',form:'conifer',giant:1,trunk:[0,.93,.0446,.0124],bark:Bark.strands,leaf:Leaf.cedar,wide:.125,from:.06,power:.8,droop:.14,whorls:40,ring:7,card:.058}
+ kinds[REDWOOD]={name:'Giant redwood',form:'conifer',giant:1,trunk:[0,.93,.0446,.0124],bark:Bark.strands,leaf:Leaf.cedar,wide:.125,from:.06,power:.8,droop:.14,whorls:40,ring:7,card:.037}
 
  // Grow one tree of height 1. Limbs are chains of points with a radius, leaves
  // are cards that carry a whole spray.
@@ -79,7 +79,7 @@ globalThis.treeline=(()=>{
     for(let j=0;j<=n;j++){const u=j/n;pts.push([out[0]*(start+long*u),out[1]*(start+long*u),z+long*(.42*u*u-sag*u)]);rad.push(mix(.0030+.022*long,.0006,Math.sqrt(u)))}
     limb(pts,rad,.7,rank,1)
     const at=u=>{const f=u*n,j=Math.min(n-1,Math.floor(f));return pts[j].map((v,c)=>mix(v,pts[j+1][c],f-j))}
-    const pair=Math.max(3,Math.round(long/(q.card*.23)))
+    const pair=Math.max(3,Math.round(long/(q.card*.17)))
     for(let j=0;j<pair;j++){
      const u=mix(.22,.92,(j+.5)/pair),p=at(u),len=q.card*mix(1.1,.75,u)*within(.8,1.2)
      for(const s of [-1,1]){
@@ -91,7 +91,7 @@ globalThis.treeline=(()=>{
     }
     spray(at(.8),add(out,[0,0,1],.12),[.3*(r()-.5),.3*(r()-.5),1],q.card*1.1,q.card*.8,.9,rank)
    }
-   const boughs=74
+   const boughs=96
    let turn=r()*TAU
    for(let i=0;i<boughs;i++){
     const t=(i+.8*r())/boughs,z=mix(from,.955,Math.pow(t,.94)),lump=.72+.5*Math.pow(Math.abs(Math.sin(i*1.7+variant*2.1)),2)*r()
@@ -104,7 +104,7 @@ globalThis.treeline=(()=>{
    // A few boughs hold on far below the crown, and bark sprouts in places.
    for(let k=0;k<5;k++)bough(mix(.20,from,(k+r())/5),r()*TAU,.03+.022*r(),.42,.55+.4*r())
    for(let k=0;k<12;k++){const a=r()*TAU,z=mix(.10,from,r()),out=[Math.cos(a),Math.sin(a),0],e=girth(z)*.93;spray([out[0]*e,out[1]*e,z],add(out,[0,0,1],.3*(r()-.3)),[0,0,1],q.card*.55,q.card*.5,.5,.6+.4*r())}
-   return shuffled({foot,folds:[8,9,7][variant]})
+   return shuffled({foot,from,folds:[8,9,7][variant]})
   }
   if(q.form==='conifer'){
    const whorls=young?Math.round(q.whorls*.6):q.whorls,from=young?.04:q.from+.03*variant,wide=q.wide*(young?1.15:1)
@@ -300,8 +300,10 @@ globalThis.treeline=(()=>{
     if(j)run+=Math.hypot(...add(points[j],points[j-1],-1))
     const first=out.vertices
     for(let i=0;i<=sides;i++){
-     const a=i*TAU/sides,n=add(s.map(v=>v*Math.cos(a)),t,Math.sin(a)),e=radii[j]*(typeof mat==='object'?mat.flare(a,j):1)
-     out.vertex(add(points[j],n,e),n,mat.shade?shades[j]*mat.shade(a,j):shades[j],i*wrap/sides,run*scale,mix(flexA,flexB,j/(points.length-1)),.37,rank,typeof mat==='object'?mat.id:mat,points[j],keep)
+     const a=i*TAU/sides;let n=add(s.map(v=>v*Math.cos(a)),t,Math.sin(a));const e=radii[j]*(typeof mat==='object'?mat.flare(a,j):1),at=add(points[j],n,e)
+     // Folds in the trunk catch the light on one side.
+     if(mat.folded){const by=(mat.flare(a+.02,j)-mat.flare(a-.02,j))/(.04*mat.flare(a,j));n=unit(add(n,add(s.map(v=>-v*Math.sin(a)),t,Math.cos(a)),-by))}
+     out.vertex(at,n,mat.shade?shades[j]*mat.shade(a,j):shades[j],i*wrap/sides,run*scale,mix(flexA,flexB,j/(points.length-1)),.37,rank,typeof mat==='object'?mat.id:mat,points[j],keep)
     }
     if(j)for(let i=0;i<sides;i++){out.tri(before+i,before+i+1,first+i);out.tri(first+i,before+i+1,first+i+1)}
     before=first
@@ -309,7 +311,7 @@ globalThis.treeline=(()=>{
   }
   // The trunk is the engine's cone, with roots that spread into the soil.
   const giant=q.giant&&!tree.young
-  const heights=giant?[[-.08,-.01,0,.004,.010,.018,.028,.04,.054,.07,.1,.16,.26,.4,.6,.8,1],[-.08,0,.01,.025,.045,.07,.12,.25,.5,1],[-.08,.004,.045,.10,.36,1]][level]:level===2?[-.08,.004,.045,.10,.36,1]:[-.08,-.015,.004,.02,.045,.10,.2,.36,.55,.78,1],sides=(giant?[48,24,12]:[14,9,9])[level]
+  const heights=giant?[[-.08,-.01,0,.003,.007,.012,.018,.025,.033,.042,.054,.07,.1,.16,.26,.4,.6,.8,1],[-.08,0,.01,.025,.045,.07,.12,.25,.5,1],[-.08,.004,.045,.10,.36,1]][level]:level===2?[-.08,.004,.045,.10,.36,1]:[-.08,-.015,.004,.02,.045,.10,.2,.36,.55,.78,1],sides=(giant?[72,28,12]:[14,9,9])[level]
   const line=heights.map(t=>{const z=t<=.1?t:mix(.1,top,(t-.1)/.9),k=(z+.08)/(top+.08);return [[lean*k,0,z],mix(r0,r1,k),z]})
   const flare={id:q.bark|TRUNK,flare:(a,j)=>{const z=line[j][2],k=sat(1-z/.05);return q.form==='palm'||q.form==='cactus'?1:1+k*k*(.22+.42*Math.pow(.5+.5*Math.cos(5*a),2))}}
   if(giant){
@@ -317,7 +319,8 @@ globalThis.treeline=(()=>{
    // long ago burnt a hollow into one side of the foot, as high as a house in
    // some and hardly there in others.
    const folds=tree.folds,lobe=a=>Math.pow(.5+.5*Math.cos(folds*a+.9*Math.sin(2*a+1)),2)
-   const hollow=(a,z)=>{const top=tree.foot,near=Math.abs(Math.atan2(Math.sin(a-1.3),Math.cos(a-1.3))),t=sat(1-z/top);return z>=top?0:ease(.52*Math.sqrt(t)+.06,.34*Math.sqrt(t),near)*ease(0,.25,t)}
+   const hollow=(a,z)=>{const top=tree.foot,near=Math.abs(Math.atan2(Math.sin(a-1.3),Math.cos(a-1.3))),t=sat(1-z/top);return z>=top?0:ease(.62*Math.sqrt(t)+.05,.22*Math.sqrt(t),near)*ease(0,.3,t)}
+   flare.folded=true
    flare.flare=(a,j)=>{const z=line[j][2],k=sat(1-z/.055),up=sat(1-z/.45);return (1+k*k*(.13+.40*lobe(a))+up*.07*(lobe(a)-.4)+.02*Math.sin(3*a+z*40))*(1-.42*hollow(a,z))}
    flare.shade=(a,j)=>{const z=line[j][2];return mix(1,.12,hollow(a,z))*mix(1,.72+.4*lobe(a),sat(1-z/.5))}
   }
@@ -350,7 +353,7 @@ globalThis.treeline=(()=>{
   const share=shares(q),spread=spreads(q)[level],count=share[level]*leaves.length,kept=share[Math.min(2,level+1)]*leaves.length
   for(let i=0;i<count;i++){
    const c=leaves[i],mat=q.leaf|LEAF,phase=c.turn,strips=c.strip,keep=i<kept?1:0
-   const light=p=>{const d=inside(p);return (c.ao||1)*mix(.36,1,ease(.25,1.02,d))*mix(.72,1,ease(centre[2]-size[2],centre[2]+size[2]*.3,p[2]))}
+   const light=p=>{const d=inside(p);return (c.ao||1)*mix(giant?.58:.36,1,ease(.25,1.02,d))*mix(.72,1,ease(centre[2]-size[2],centre[2]+size[2]*.3,p[2]))}
    if(strips){
     const step=level===2&&!c.hang?3:level===2?2:level===1?2:1,rows=strips.filter((_,j)=>j%step===0||j===strips.length-1),w=c.wide*.5*spread
     let before=0
@@ -1008,6 +1011,7 @@ globalThis.treeline=(()=>{
    }`,`
    precision highp int;
    in vec2 uv_;in vec3 normal_;in float open_,tone_,fine_,high_;flat in float crown_;flat in uint mat_;${weaving}
+   uniform bool column; // a giant: all wood below its crown, all green above
    out vec4 pixel;
    void main(){
     bool leafy=(mat_&128u)!=0u;vec4 t=leafy?texture(leaves,vec3(uv_,float(mat_&31u))):vec4(texture(barks,vec3(uv_,float(mat_&31u))).r,0.,0.,1.);
@@ -1016,7 +1020,8 @@ globalThis.treeline=(()=>{
     if(t.a<.42)discard;
     float b=(leafy?light:.42+.86*t.r)*pow(mix(.42,1.,open_),.75);
     if(fine_>.5){b=(.50+.80*t.r)*(.82+.36*tone_)*pow(mix(.42,1.,open_),.75);leafy=true;if(crown_<.5)b*=.5;}
-    else if(!leafy&&high_>0.){leafy=true;b*=crown_>.5?1.2:.55;}
+    else if(!leafy&&high_>0.){leafy=true;b*=column?.8:crown_>.5?1.2:.55;}
+    else if(column&&high_<-.05)leafy=false;
     b/=1.5;
     // Wood counts down and foliage up, so what mixes between them is dark, never a spark.
     b=clamp(b,0.,1.);pixel=vec4(leafy?.52+.47*b:.48-.47*b,normalize(normal_).xy*.5+.5,1.);
@@ -1160,7 +1165,7 @@ globalThis.treeline=(()=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,studio);gl.viewport(0,0,wide,tall)
    gl.clearColor(.75,.5,.5,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
    gl.useProgram(photo.program);pose(photo,model.q)
-   gl.uniform1f(photo.at('base_'),model.q.form==='broad'&&state<3?model.q.low*1.05:model.q.form==='shrub'&&state<3?-1:9);gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
+   gl.uniform1f(photo.at('base_'),model.crown&&state<3?model.crown:model.q.form==='broad'&&state<3?model.q.low*1.05:model.q.form==='shrub'&&state<3?-1:9);gl.uniform1i(photo.at('column'),model.crown?1:0);gl.uniform2f(photo.at('corner'),0,0);gl.uniform1f(photo.at('eastRatio'),1);gl.uniform1f(photo.at('cameraZ'),0)
    gl.bindVertexArray(model.array);places(lone,state)
    for(let t=0;t<tiers;t++)for(let w=0;w<ways;w++){
     const a=w*TAU/ways,e=slopes[t],front=[Math.cos(a)*Math.cos(e),Math.sin(a)*Math.cos(e),Math.sin(e)],right=[-Math.sin(a),Math.cos(a),0],up=cross(front,right)
@@ -1196,7 +1201,7 @@ globalThis.treeline=(()=>{
    gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,4,gl.BYTE,true,STRIDE,32)
    let high=0,broad=.02;const soil=kind<BUSH||kind===REDWOOD?0:.07 // leaves of a bush brush the ground
    for(let i=0;i<out.vertices;i++){const o=i*STRIDE/4;high=Math.max(high,f[o+2]);broad=Math.max(broad,Math.hypot(f[o],f[o+1]))}
-   const model={q:kinds[kind],array,mesh:parts,size:[broad*1.02,(high+.012+soil)/2],middle:(high-.006-soil)/2,bytes:data.length+out.indices*4}
+   const model={q:kinds[kind],crown:tree.from?tree.from+.03:0,array,mesh:parts,size:[broad*1.02,(high+.012+soil)/2],middle:(high-.006-soil)/2,bytes:data.length+out.indices*4}
    models[id]=model;extents.set([model.size[0],model.size[1],model.middle,0],id*4)
    gl.bindVertexArray(null)
    stats.models++
