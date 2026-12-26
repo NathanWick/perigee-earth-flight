@@ -1631,7 +1631,7 @@ const fieldcraft=(()=>{
   // break or fold under the weight. Find a rigid angle
   // above the shoulder of the slope, keeping the true length throughout.
   if(t.stage<3){
-   const crown=t.h*.045*(1-t.stage*.31)
+   const crown=t.h*(giant(t.h)?.018:.045)*(1-t.stage*.31)
    const support=(d,f)=>{
     const w=crown*smooth(.14,.62,f)*smooth(1.12,.78,f)
     const x=t.x+dx*d,y=t.y+dy*d
@@ -1640,7 +1640,18 @@ const fieldcraft=(()=>{
    }
    let angle=Math.atan2(dz,span)
    const steps=Math.max(24,Math.ceil(len/.22))
-   for(let i=0;i<4;i++){
+   if(giant(t.h)){
+    // So long and heavy a trunk settles until its weight is as low as the
+    // ground lets it, on two humps or bridging a hollow, foot in the air or not.
+    const beds=Array.from({length:49},(_,j)=>[len*j/48,support(len*j/48,j/48)])
+    const height=slope=>beds.reduce((v,[d,h])=>Math.max(v,h-slope*(d-len*.38)),-1e9)
+    let low=-1.5,high=1.5
+    for(let i=0;i<40;i++){
+     const a=low+(high-low)/3,b=high-(high-low)/3
+     if(height(a)<height(b))high=b;else low=a
+    }
+    angle=Math.atan((low+high)/2)
+   }else for(let i=0;i<4;i++){
     span=len*Math.cos(angle)
     let slope=-2
     for(let j=1;j<=steps;j++){
@@ -1651,8 +1662,8 @@ const fieldcraft=(()=>{
    }
    span=len*Math.cos(angle)
    const rise=len*Math.sin(angle)
-   lift=0
-   for(let j=1;j<=steps;j++){
+   lift=giant(t.h)?-1e9:0
+   for(let j=giant(t.h)?0:1;j<=steps;j++){
     const f=j/steps
     lift=Math.max(lift,support(f*span,f)-z-rise*f)
    }
@@ -5703,20 +5714,22 @@ const fieldcraft=(()=>{
   function reachTree(t,p,row){
    // The bare butt first, then the leafy volume with the branches resting
    // below a tall trunk. It shrinks with each pruning pass. Only the part in
-   // reach counts, never the upright stump's cell.
-   if(Math.min(p[0],p[3])>x+axeReach||Math.max(p[0],p[3])<x-axeReach||
-      Math.min(p[1],p[4])>y+axeReach||Math.max(p[1],p[4])<y-axeReach)return
+   // reach counts, never the upright stump's cell. A giant's bark lies metres
+   // from its middle, so its reach starts there.
+   const thick=giant(t.h)?t.r:0,reach=axeReach+thick
+   if(Math.min(p[0],p[3])>x+reach||Math.max(p[0],p[3])<x-reach||
+      Math.min(p[1],p[4])>y+reach||Math.max(p[1],p[4])<y-reach)return
    for(const [from,to,size] of [[0,8,t.r],[8,24,Math.max(t.r,t.h*.12*(1-t.stage*.31))]]){
     let first,last,at,f=-2
     for(let i=from;i<=to;i++){
      const v=[0,1,2].map(k=>p[k]+(p[k+3]-p[k])*i/24),dx=v[0]-x,dy=v[1]-y,d=Math.hypot(dx,dy)
-     if(d>axeReach||Math.abs(v[2]-c[21])>axeReach+.75)continue
+     if(d>reach||Math.abs(v[2]-c[21])>reach+.75)continue
      first??=v;last=v
      const facing=(dx*q.sy+dy*q.cy)/Math.max(.3,d)
      if(facing>f){f=facing;at=v}
     }
     if(!first)continue
-    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.hypot(at[0]-x,at[1]-y),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
+    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.max(.3,Math.hypot(at[0]-x,at[1]-y)-thick),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
     if(!aim||aim.cost>=best)continue
     best=aim.cost;focus=t;crown=row
     tree={wood:t,key,x:at[0],y:at[1],d:aim.range,f:1,aim,stage:t.stage,hits:t.stage,need:3}

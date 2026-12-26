@@ -150,7 +150,9 @@ function openWorldVault(env){
   if(m>=44&&m<=48)return Math.abs(x)<=30000000&&Math.abs(y)<=16000000&&z>=3&&z<=1500000
   if(m===39)return Math.abs(x)<=30000000&&Math.abs(y)<=15000000&&z>=-637100000&&z<=900000
   if(m===233)return Math.abs(x)<=1230000000000&&Math.abs(y)<=615000000000&&Math.abs(z)<=15000000000000
-  if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&Math.abs(z)<=42000000000000&&
+  if([60,61,62,63,232].includes(m))return Math.abs(x)<=(m===61?1230000000000:2400000000)&&Math.abs(y)<=2400000000&&
+   // A felled tree carries all 32 bits of its identity.
+   (m===61?Number.isSafeInteger(z):Math.abs(z)<=42000000000000)&&
    (m!==61||z>=0&&x-Math.floor(x/512)*512>=18)&&(m!==62||z>=1&&z<=5)&&(m!==232||z>=-1&&z<=2046)
   return Math.abs(x)<=16000000&&Math.abs(y)<=16000000&&m>=0&&m<232&&Math.abs(z)<=(m>=33&&m<=35?637100000:m>=20&&m<32?400000:4000)
  }
