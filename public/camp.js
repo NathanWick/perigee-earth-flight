@@ -4553,12 +4553,18 @@ const fieldcraft=(()=>{
   }
   return result
  }
- // Rocks on a line of sight that only sit in the ground. One with ore holds fast.
- function looseRocks(line,far){
+ // Rocks and bushes on a line of sight that come out of the ground. A rock
+ // with ore holds fast.
+ function looseSites(line,far){
   if(!m?.brushNear||scope())return []
-  let d=2
-  while(d<far&&line.z+line.w*d>m.terrainLevel(line.x+line.u*d,line.y+line.v*d)+.3)d+=.6
-  return sitesNear(line.x+line.u*d,line.y+line.v*d).filter(o=>o.rock&&!o.ore)
+  // Leaves can be met well before the line comes down to the soil behind them.
+  const seen=new Map()
+  for(let d=2,end=false;d<far+4&&!end;d+=4){
+   const x=line.x+line.u*d,y=line.y+line.v*d,up=line.z+line.w*d-m.terrainLevel(x,y)
+   end=up<-1.5
+   if(up<4)for(const o of sitesNear(x,y))if(!o.ore&&things.beside(line,far,...o.ball))seen.set(o.key,o)
+  }
+  return [...seen.values()]
  }
  function gatherLoose(hit,far=false){
   if(!hit||hit.ore||!far&&hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
@@ -8306,7 +8312,7 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},looseWood,looseRocks,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},looseWood,looseSites,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint

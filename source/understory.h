@@ -507,6 +507,44 @@ API(brushNear) float* brushNear(float x,float y){
 }
 // A rock's colour and facets come from its site, so a lifted one keeps them.
 API(rockLook) U rockLook(int x,int y,int layer){return layer?seed(x,y):hash(seed(x,y)^0x735389u);}
+// A bush without a model of its own, around the origin of the running space.
+void leafy(float size,U id,float d,V leaf,float snow){
+ // Keep a solid silhouette. The overlapping lobes grow out of a shared
+ // low-poly core. The site's species never depends on its faded size.
+ float dist=d/(detailScale*(.90f+.20f*rand1(id+32)));
+ float lobes=sm(quick?26:35,quick?13:18,dist);
+ float leaves=sm(22,12,dist),fruit=sm(17,10,dist);
+ float frost=sm(.12f,.74f,snow);
+ const float width=variation::spread(id),height=variation::depth(id);
+ if(lobes<1){
+  float core=size*(1-lobes*lobes);
+  V p=pos(0,0,size*.37f);
+  oval(p,{core*.60f*width,core*.59f*width,core*.44f*height},leaf,5);
+  if(frost>.01f)oval(p+axisZ*(.29f*core),{.51f*core,.48f*core,.14f*core*frost},rgb(0xd9ecff),4);
+ }
+ if(lobes<.01f)return;
+ float w=size*lobes;
+ const int clusters=variation::lobes(id);
+ for(int i=0;i<clusters;i++){
+  float a=TAU*i/clusters+.41f*rand1(id+725+i);
+  float reach=w*width*(.23f+.115f*rand1(id+920+i));
+  V p=pos(reach*cos1(a),reach*sin1(a),size*.37f+w*(.24f*rand1(id+750+i)-.11f));
+  float radius=w*(.86f+.31f*rand1(id+821+i));
+  oval(p,{radius*.39f*width,radius*.37f*width,radius*.33f*height},leaf*(.82f+.44f*rand1(id+324+i)),6);
+  if(leaves>.01f)for(int j=0;j<11;j++){
+   float a=j*2.4f+i+.52f*rand1(id+101*i+j),dx=cos1(a),dy=sin1(a);
+   V u=V{dx*width,dy*width,(.26f+rand1(id+51+j))*height}*(w*(.92f+.31f*rand1(id+i*97+j)));
+   V h=V{-dy,dx,0}*(.077f*w*leaves);
+   V b=p+u*.23f,t=b+u*(.18f*leaves);
+   V q=mix(b,t,.54f)+V{0,0,.042f*w*leaves};
+   V tint=leaf*(1.14f+.64f*rand1(id+j));
+   surface(b,q+h,t,tint*.9f);surface(b,t,q-h,tint);
+  }
+  if(frost>.01f)oval(p+axisZ*(.24f*w),{.33f*w,.3f*w,.12f*w*frost},rgb(0xd9ecff),5);
+  if(fruit>.01f&&id%4==1)for(int j=0;j<3;j++)
+   oval(p+axisX*(.34f*w)+axisY*(.06f*j)+axisZ*(.11f*w),V{.049f,.046f,.055f}*fruit,rgb(0xe34229),3);
+ }
+}
 // Visit the nearest rings first. A south-to-north scan used to spend the
 // mesh budget behind a bush, deleting it even at arm's length when turning.
 template<class Visit> void patchRings(int step,int radius,Visit visit){
@@ -553,41 +591,7 @@ void floor(){
   }else{
    V leaf=mix(rgb(0x195743),rgb(0x93ba35),rand1(id+38)*(.98f-snow*.63f));
    leaf=succession::foliage(leaf,id,a,b,site.z,succession::Shrub);
-   // Keep a solid silhouette. The overlapping lobes grow out of a shared
-   // low-poly core. The site's species never depends on its faded size.
-   float dist=d/(detailScale*(.90f+.20f*rand1(id+32)));
-   float lobes=sm(quick?26:35,quick?13:18,dist);
-   float leaves=sm(22,12,dist),fruit=sm(17,10,dist);
-   float frost=sm(.12f,.74f,snow);
-   const float width=variation::spread(id),height=variation::depth(id);
-   if(lobes<1){
-    float core=size*(1-lobes*lobes);
-    V p=pos(0,0,size*.37f);
-    oval(p,{core*.60f*width,core*.59f*width,core*.44f*height},leaf,5);
-    if(frost>.01f)oval(p+axisZ*(.29f*core),{.51f*core,.48f*core,.14f*core*frost},rgb(0xd9ecff),4);
-   }
-   if(lobes<.01f)return;
-   float w=size*lobes;
-   const int clusters=variation::lobes(id);
-   for(int i=0;i<clusters;i++){
-    float a=TAU*i/clusters+.41f*rand1(id+725+i);
-    float reach=w*width*(.23f+.115f*rand1(id+920+i));
-    V p=pos(reach*cos1(a),reach*sin1(a),size*.37f+w*(.24f*rand1(id+750+i)-.11f));
-    float radius=w*(.86f+.31f*rand1(id+821+i));
-    oval(p,{radius*.39f*width,radius*.37f*width,radius*.33f*height},leaf*(.82f+.44f*rand1(id+324+i)),6);
-    if(leaves>.01f)for(int j=0;j<11;j++){
-     float a=j*2.4f+i+.52f*rand1(id+101*i+j),dx=cos1(a),dy=sin1(a);
-     V u=V{dx*width,dy*width,(.26f+rand1(id+51+j))*height}*(w*(.92f+.31f*rand1(id+i*97+j)));
-     V h=V{-dy,dx,0}*(.077f*w*leaves);
-     V b=p+u*.23f,t=b+u*(.18f*leaves);
-     V q=mix(b,t,.54f)+V{0,0,.042f*w*leaves};
-     V tint=leaf*(1.14f+.64f*rand1(id+j));
-     surface(b,q+h,t,tint*.9f);surface(b,t,q-h,tint);
-    }
-    if(frost>.01f)oval(p+axisZ*(.24f*w),{.33f*w,.3f*w,.12f*w*frost},rgb(0xd9ecff),5);
-    if(fruit>.01f&&id%4==1)for(int j=0;j<3;j++)
-     oval(p+axisX*(.34f*w)+axisY*(.06f*j)+axisZ*(.11f*w),V{.049f,.046f,.055f}*fruit,rgb(0xe34229),3);
-   }
+   leafy(size,id,d,leaf,snow);
   }
  });
 

@@ -237,6 +237,11 @@ API(softAt) float softAt(double x,double y,float z){
   }
  }
  woodland::gardenNear(x,y,1.2f,[&](const garden::Plant &t){leaves(t.p.x,t.p.y,.86f*t.r,t.p.z+.77f*t.r);});
+ // One that was pulled up, wherever it lies now, but not in the arms of whoever asks.
+ for(int i=0;i<portable::used;i++){
+  const float *p=portable::rows[i];
+  if(int(p[3])==portable::Shrub&&!(int(p[6])&4))leaves(p[0],p[1],.68f*p[5],p[2]+p[5]);
+ }
  const int c=metro::inside(x,y)?metro::cellAt(x,y):-1;
  if(c>=0){
   auto &q=metro::scene(c%metro::columns,c/metro::columns);

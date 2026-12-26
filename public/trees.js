@@ -1388,6 +1388,22 @@ globalThis.treeline=(()=>{
    }
    gl.uniform1i(use.at('posed'),0);if(view)gl.uniform1i(use.at('shocks'),use===mesh?view.shocks||0:0)
   }
+  // Bushes that were pulled out of the ground, wherever they are now.
+  let pulls=0,pullKey=0
+  const pulled=()=>new Float32Array(m.memory.buffer,m.standPulls(),pulls*16)
+  function uprooted(x,y,use,levelOf){
+   if(!pulls)return
+   const c=pulled();gl.useProgram(use.program);gl.uniform1i(use.at('posed'),0)
+   for(let o=0;o<c.length;o+=16){
+    const dx=c[o]-x,dy=c[o+1]-y,level=levelOf(dx,dy,c[o+2]+c[o+3]/2,c[o+3]);if(level<0)continue
+    const id=modelOf(c[o+11],c[o+15]),model=models[id]||build(id),one=c.slice(o,o+16);one[0]=dx;one[1]=dy
+    gl.bindVertexArray(model.array);gl.bindBuffer(gl.ARRAY_BUFFER,stream);gl.bufferData(gl.ARRAY_BUFFER,one,gl.STREAM_DRAW);places(stream,0)
+    gl.uniform4f(use.at('stemShape'),model.q.trunk[0],model.q.trunk[1],model.q.trunk[2],0)
+    if(use===mesh){gl.uniform2f(use.at('range'),.001,1e9);gl.uniform3f(use.at('morph'),0,1,view.pixels);gl.uniform1f(use.at('flat_'),0)}
+    const [start,size]=model.mesh[level].all;gl.drawElementsInstanced(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4,1)
+    stats.triangles+=size/3;stats.draws++
+   }
+  }
   // Where the nearest trunks that the engine draws have their root and axis.
   // Three rows take a point beside the camera to the upright model, the last
   // holds its width at the soil, its taper, and the heights it covers.
@@ -1421,7 +1437,7 @@ globalThis.treeline=(()=>{
   function draw(u){
    view=u
    const [x,y,z]=u.camera,b=u.axes,tx=1/u.focal[0],ty=1/u.focal[1],K=u.pixels
-   stats.triangles=stats.draws=stats.near=stats.trees=stats.hidden=0
+   stats.triangles=stats.draws=stats.near=stats.trees=stats.hidden=0;pulls=m.standPullCount?.()||0
    const seen=(cx,cy,cz,r)=>{const dx=cx*u.east,X=b[0]*dx+b[1]*cy+b[2]*cz,Y=b[3]*dx+b[4]*cy+b[5]*cz,Z=b[6]*dx+b[7]*cy+b[8]*cz;return Z>-r&&Math.abs(X)<Z*tx+r*Math.hypot(1,tx)&&Math.abs(Y)<Z*ty+r*Math.hypot(1,ty)}
    gl.disable(gl.CULL_FACE)
    // Models.
@@ -1434,7 +1450,8 @@ globalThis.treeline=(()=>{
     return s>big?1:s>mid?2:4
    },.045)
    submit(lists,x,y,mesh,'all')
-   crowns(x,y,mesh,(dx,dy,mz,h)=>{const s=h*K/Math.max(1,Math.hypot(dx,dy,mz-z));return seen(dx,dy,mz-z,h*1.1)?s>big?0:s>mid?1:2:-1})
+   const near=(dx,dy,mz,h)=>{const s=h*K/Math.max(1,Math.hypot(dx,dy,mz-z));return seen(dx,dy,mz-z,h*1.1)?s>big?0:s>mid?1:2:-1}
+   uprooted(x,y,mesh,near);crowns(x,y,mesh,near)
    // Pictures of everything else, one call for each block.
    gl.useProgram(card.program);lights(card,u)
    gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album)
@@ -1509,7 +1526,8 @@ globalThis.treeline=(()=>{
    if(level<2){
     begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
     if(!level)submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:4),v.x,v.y,caster,'all')
-    crowns(v.x,v.y,caster,(dx,dy,z,h)=>Math.hypot(dx,dy)>reach+h?-1:2)
+    const near=(dx,dy,z,h)=>Math.hypot(dx,dy)>reach+h?-1:2
+    uprooted(v.x,v.y,caster,near);crowns(v.x,v.y,caster,near)
    }
    gl.bindVertexArray(null)
   }
@@ -1522,6 +1540,9 @@ globalThis.treeline=(()=>{
      const d=w.age*343-Math.hypot(w.x-view.camera[0],w.y-view.camera[1])
      if(d>-400&&d<2000){stamp++;break}
     }
+    // A bush in the beam moves its shadow along.
+    pulls=m.standPullCount?.()||0;let key=pulls;if(pulls){const c=pulled();for(let o=0;o<c.length;o+=16)key=key*31+c[o]*64+c[o+1]*4096+c[o+2]*512+c[o+7]*64|0}
+    if(key!==pullKey){pullKey=key;stamp++}
     const n=m.standCrownCount();if(n){const c=new Float32Array(m.memory.buffer,m.standCrowns(),n*36);let k=n;for(let i=0;i<n;i++)if(c[i*36+28]>0)k=k*31+c[i*36+19]*4096+c[i*36+24]*64+c[i*36+31]|0;if(k!==poseKey){poseKey=k;stamp++}}
     return stamp
    }}
