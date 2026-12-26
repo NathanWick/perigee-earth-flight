@@ -512,6 +512,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const a=o.arc?bearing(between(o.arc)):Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
    p=[x,y,z+between(o.up)]
    if(!o.up&&world.fits&&!world.fits(x,y,z,def.r??.5))continue
+   // Whoever plays as a thing can't leave the field, so nothing is put outside.
+   if(steerable&&field?.radius&&Math.hypot(...frame.of([x,y]))>field.radius)continue
    // `steep` asks for a way there that can be walked: so much up or down a metre.
    const lean=o.steep?Math.abs(z-world.floor(centre[0],centre[1],centre[2]+.5))/(d||1):0
    if(!best||lean<flat){best=p;flat=lean}
@@ -876,7 +878,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(field?.width){
    x=Math.max(Math.min(0,(-w-right)/dt),Math.min(Math.max(0,(w-right)/dt),x))
    y=Math.max(Math.min(0,(-(field.behind||0)-ahead)/dt),Math.min(Math.max(0,(field.ahead-ahead)/dt),y))
-  }else if(field?.radius){const [e,n]=[right+x*dt,ahead+y*dt],l=Math.hypot(e,n);if(l>field.radius&&l>Math.hypot(right,ahead))x=y=0}
+  }else if(field?.radius){const [e,n]=[right+x*dt,ahead+y*dt],l=Math.hypot(e,n);if(l>field.radius&&l>Math.hypot(right,ahead)){
+   // The player glides along the edge. A thing on a slider stops there.
+   const out=own?(x*right+y*ahead)/(Math.hypot(right,ahead)**2||1):0;x=own?x-out*right:0;y=own?y-out*ahead:0
+  }}
   const v=frame.way(x,y),go=Math.hypot(x,y);a.want='steer'
   if(afoot(a)){if(go>.05){a.aim=Math.atan2(v[1],v[0]);a.haste=go}return true}
   // `turn` is how fast it can change its way, in metres a second each second.

@@ -28,7 +28,7 @@ const me={name:'Me',look:'rock',r:1,kg:10,speed:4,solid:false,mind:[{steer:'play
 }
 // ---- It stays inside the field.
 {
- const {c,go,of}=stage({kinds:{me}},[{kind:'me',at:[0,0]}],{plan:{field:{radius:10}}});c.begin(plain);hand=[0,1,0];go(6);assert(of('me').p[1]<10.6);hand=[0,-1,0];go(1);assert(of('me').p[1]<8)
+ const {c,go,of}=stage({kinds:{me}},[{kind:'me',at:[0,0]}],{plan:{field:{radius:10}}});c.begin(plain);hand=[0,1,0];go(6);assert(of('me').p[1]<10.6);hand=[.5,1,0];go(2);assert(of('me').p[0]>1.5&&Math.hypot(of('me').p[0],of('me').p[1])<11,'along the edge');hand=[0,1,0];hand=[0,-1,0];go(1);assert(of('me').p[1]<8)
 }
 // ---- Growing: reach, weight and speed go along, and only this one.
 {
