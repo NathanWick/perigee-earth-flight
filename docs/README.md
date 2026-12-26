@@ -15,5 +15,6 @@ Read [AGENTS.md](../AGENTS.md) first, then the guide for what you change.
 | [notice.md](notice.md) | Draw or step anything that moves |
 | [graphics.md](graphics.md) | Change drawing, light or shadows |
 | [sound.md](sound.md), [sound-prompts.md](sound-prompts.md) | Change sound |
+| [scripts.md](scripts.md) | Add a script or style, or load something at the start |
 | [cloudflare.md](cloudflare.md) | Deploy, or touch the database |
 | [testing.md](testing.md) | Test or measure |

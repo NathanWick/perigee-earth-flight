@@ -34,8 +34,8 @@ const near=townsite.live;assert.equal(near.wave.ruin,townsite.falls(200,21))
 assert(Math.abs(shockwave.peak(200,near.wave.ruin)-21)<.5,'they stand where the wind is weaker')
 townsite.burn(.5,10);s.time=5;townsite.step();assert(Math.abs(near.burnt-.25)<1e-6,'the fire takes its time');s.time=60;townsite.step();assert.equal(near.burnt,.5)
 // What a game built casts a shadow, and moving it moves the shadow.
-const rows=new Float32Array(m.memory.buffer,m.pieceRows(),1+20*4),z=m.elevation(X,Y)
-const wall=x=>rows.set([1,16,x,Y+3,z+1,1,0,0,0,-1,0,1,0x888888,0,1,.1,1,1,.2,0,0]);rows[0]=0
+const rows=new Float32Array(m.memory.buffer,m.pieceRows(),1+22*4),z=m.elevation(X,Y)
+const wall=x=>rows.set([1,16,x,Y+3,z+1,1,0,0,0,-1,0,1,0x888888,0,1,.1,1,1,.2,0,0,0]);rows[0]=0
 for(let i=0;i<4;i++)frame();const empty=parts[16];wall(X+2);for(let i=0;i<4;i++)frame()
 assert.equal(parts[16]-empty,36,'a wall of a game stands in the light');let stamp=parts[17]
 for(let i=0;i<4;i++)frame();assert.equal(parts[17],stamp,'nothing is collected again while it stands still')

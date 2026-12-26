@@ -2,6 +2,7 @@
 // resolved, every file it names present, and the newest notes included.
 import {existsSync,readFileSync as read} from 'node:fs'
 import assert from 'node:assert/strict'
+import {pack} from '../scripts/vite/client-bundle.mjs'
 import worker from '../dist/server/index.js'
 const get=path=>worker.fetch(new Request('https://test.local'+path),{})
 const res=await get('/homepage')
@@ -9,8 +10,8 @@ assert.equal(res.status,200);assert.match(res.headers.get('content-type'),/^text
 const page=await res.text(),shell=read('source/shell.html','utf8')
 const slash=await get('/homepage/')
 assert.equal(slash.status,308);assert.equal(slash.headers.get('location'),'https://test.local/homepage')
-// The main address still opens the game.
-assert.equal(await (await get('/')).text(),shell)
+// The main address still opens the game, packed.
+assert.equal(await (await get('/')).text(),pack(process.cwd()).page)
 assert(!/[{}]/.test(page),'a control was not written {controller|keyboard|touch}')
 const controls=[...page.matchAll(/<kbd(?: class="path")? data-pad="([^"]*)" data-touch="([^"]*)">([^<]*)<\/kbd>/g)]
 assert(controls.length>50);assert.equal(controls.length,page.match(/<kbd/g).length)

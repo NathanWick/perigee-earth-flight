@@ -1,6 +1,7 @@
 import shell from '../source/shell.html?raw'
 import guide from '../source/homepage.html?raw'
 import { homepage } from './homepage.js'
+import { packed } from './packed.js'
 import { film } from './film.js'
 import films from './film-parts.js'
 import { sync } from './session.js'
@@ -108,6 +109,8 @@ export default {
   if(path==='/'||path==='/index.html'||path==='/world') return new Response(shell,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   const parts=(films as Record<string,typeof films.trailer>)[/^\/home\/([a-z]+)\.mp4$/.exec(path)?.[1]||'']
   if(parts&&env.ASSETS)return film(request,parts,part=>env.ASSETS.fetch(new URL(part,request.url).href))
+  // The files that exist never reach the Worker.
+  if(path.startsWith('/build/'))return packed(request,env.ASSETS)
   if(env.ASSETS) return env.ASSETS.fetch(request)
   return new Response('Not found',{status:404})
  }

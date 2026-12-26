@@ -83,7 +83,7 @@ globalThis.twisterPass=(gl,small)=>{
   layout(location=1) out vec4 near;
   layout(location=2) out vec4 far;
   uniform sampler3D noise;
-  uniform mat3 axes;
+  uniform mat3 back; // from the view to the land
   uniform vec2 lens;
   uniform vec3 base,sun,ambient,dust,haze;
   uniform vec4 shape;   // height, span, force, flash
@@ -103,7 +103,7 @@ globalThis.twisterPass=(gl,small)=>{
    return shape.y*(1.5+6.*shape.z*shape.z+8.*v+25.*v*v*v)+(24.+60.*shape.z)*open*open;
   }
   void main(){
-   vec3 ray=normalize(axes*vec3(uv*lens,1.));
+   vec3 ray=normalize(back*vec3(uv*lens,1.));
    float facing=1./length(vec3(uv*lens,1.));
    float H=shape.x,f=shape.z,foot=girth(0.);
    float skirt=foot*1.9+7.+15.*f,lift=9.+17.*f;
@@ -254,7 +254,7 @@ globalThis.twisterPass=(gl,small)=>{
   return c>a&&d>b?[a,b,c,d]:null
  }
  const wrap=(t,rate)=>{const v=t*rate;return v-Math.floor(v)}
- function draw(v,{axes,lens,sun,ambient,w,h,target,level}){
+ function draw(v,{axes,back=axes,lens,sun,ambient,w,h,target,level}){
   const [,bx,by,bz,height,span,force,time]=v,wide=v[21]||1
   const girth=wide*span*(1.5+6*force*force),mid=wide*span*(1.5+6*force*force+4+3.2)
   const box=bounds(v,axes,lens,(95+125*force+45)*wide,height*1.75*wide)
@@ -286,7 +286,7 @@ globalThis.twisterPass=(gl,small)=>{
   const {p,at}=march
   gl.useProgram(p)
   gl.uniform1i(at.noise,NOISE)
-  gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens)
+  gl.uniformMatrix3fv(at.back,false,back);gl.uniform2fv(at.lens,lens)
   gl.uniform3f(at.base,bx,by,bz);gl.uniform3f(at.sun,sun[0],sun[1],sun[2]);gl.uniform3fv(at.ambient,ambient)
   // A wide one has dug below the grass, so its dust is dark soil.
   const dug=Math.min(.9,(wide-1)/5),soil=[.25,.215,.18].map((c,i)=>v[8+i]+(c-v[8+i])*dug)

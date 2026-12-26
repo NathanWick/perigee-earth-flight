@@ -14,4 +14,6 @@
 7. **Give abilities to everyone.** The engine is a playground for worlds, and each game is played inside it. A feature asked for one character, tree or object becomes a property of all of them. New characters, objects and abilities are records ([Casts](docs/casts.md)). The people already in the world are data in `public/characters.js`, and what they can do lives once in `public/trail.js` ([Characters](docs/characters.md)).
 8. **Compose before you write.** Look for a capability that exists and give it a setting. Giving an effect and getting it are separate settings, and neither switches off anything else. Resolve records when they load, never in a step. Take health, move goods and apply gravity only through the shared functions ([Object architecture](docs/object-architecture.md)).
 
+New or changed scripts and styles: [Scripts](docs/scripts.md). Don't raise `?v=` numbers, the build names files by their content.
+
 For water changes, see [Water QA](WATER_QA.md) and run `npm run test:water` against the rebuilt engine. Run the general regression suite before releasing.

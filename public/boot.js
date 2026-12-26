@@ -129,6 +129,8 @@ const earthBoot=(()=>{
  async function setup(){
   show(2,'Loading the surface engine','Requesting Earth files')
   let got=[0,0,0,0]
+  // The live site puts some files in a folder named after their content.
+  const plain=path=>path.split('?')[0].split('/').pop()
   const atlasFiles=new Map(),names={'drainage.bin':'River network','district.png':'Lake shores','watershed.png':'Watersheds','slopes.webp':'Slopes'}
   let atlasStep='',waitingForChart=false
   function atlasProgress(label){
@@ -141,15 +143,15 @@ const earthBoot=(()=>{
   }
   async function layer(path){
    const file={bytes:0,done:false}
-   atlasFiles.set(names[path.split('?')[0]]||path,file)
+   atlasFiles.set(names[plain(path)]||path,file)
    try{return await download(path,(bytes,size)=>{Object.assign(file,{bytes,size});atlasProgress()})}
    finally{file.done=true;atlasProgress()}
   }
   const chart=globalThis.groundId||globalThis.blankLand||typeof earthChart==='undefined'?null:earthChart.load(layer,atlasProgress).catch(e=>{console.warn('Regional geography unavailable',e);return null})
-  const files=['earth3d.wasm?v=471','hull.bin?v=117','sward.webp','weather-field.bin?v=418']
+  const files=['earth3d.wasm?v=472','hull.bin?v=117','sward.webp','weather-field.bin?v=418']
   const load=files.map((name,i)=>download(name,(b,size)=>{
    got[i]=Math.min(1,b/(size||[600000,2045568,740000,425984][i]))
-   show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',name.split('?')[0]+' · '+Math.ceil(b/1024)+' KiB')
+   show(2+got.reduce((a,b)=>a+b,0)*7.5,'Downloading Earth',plain(name)+' · '+Math.ceil(b/1024)+' KiB')
   }))
   const [code,model,grass,clouds]=await Promise.all(load)
   await globalThis.scenes?.ready
