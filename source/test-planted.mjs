@@ -15,7 +15,8 @@ for(const third of [false,true])for(const [name,input,most] of [['creep',{forwar
  for(let i=0;i<240;i++)step(input)
  const track=[]
  for(let i=0;i<240;i++){step(input);track.push([boots(),g.local()])}
- const low=Math.min(...track.flatMap(([b])=>b.map(q=>q.z)))+.012
+ // A sidestep lifts the boots less than half as high.
+ const low=Math.min(...track.flatMap(([b])=>b.map(q=>q.z)))+(input.side?.0045:.012)
  let slid=0,gone=0
  for(let i=1;i<track.length;i++)for(const k of [0,1]){
   const [b,p]=track[i],[a,o]=track[i-1]
