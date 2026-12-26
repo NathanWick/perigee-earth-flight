@@ -6,7 +6,7 @@ import {game as g,wasm as m,c} from './timber-fixture.mjs'
 const {s}=g,DT=1/120
 const ground=(x,y)=>m.rockTread(x,y,m.elevation(x,y))
 function start(x,y,yaw,third){
- Object.assign(s,{time:0,accumulator:DT,walk:true,third,feet:undefined,jump:0,jv:0,skid:0,falling:false,wings:false,v:0,east:0,north:0,stride:0,walkOrbit:0,orbitReturn:0,ducking:false,crouch:0})
+ Object.assign(s,{time:0,accumulator:DT,walk:true,third,feet:undefined,jump:0,jv:0,skid:0,falling:false,wings:false,v:0,east:0,north:0,stride:0,going:null,hips:0,walkOrbit:0,orbitReturn:0,ducking:false,crouch:0})
  parkour.stop(s);g.at(x,y);Object.assign(s,{yaw,tilt:.2,feet:undefined})
 }
 // Both soles, the hips and how far each leg reaches, all in the world.

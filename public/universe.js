@@ -424,7 +424,48 @@ function footTempo(q){
 // A slow walk takes shorter steps: 0.7 m at a creep, 1.4 m at walking pace.
 // Boots, sound and prints all follow this one count.
 function footCadence(q){
- return Math.min(14,q.v*2.23*(q.riding?1:2-smooth(.5,3.1,q.v)))*footTempo(q)
+ const beat=Math.min(14,q.v*2.23*(q.riding?1:2-smooth(.5,3.1,q.v))),side=sidestep(q)
+ // Sideways the feet can't pass each other, so the steps are short and quick:
+ // about 0.55 m for both of them at a creep, 1.25 m at 3.2 m/s.
+ return (side?mix(beat,Math.min(17,2*Math.PI*q.v/mix(.55,1.25,Math.min(1,q.v/3.2))),side):beat)*footTempo(q)
+}
+// Where somebody goes, measured from the way the body faces. Right is positive.
+function wayOff(q){
+ const a=Math.atan2(q.east,q.north)-q.yaw+(q.third&&q.walkOrbit||0)
+ return Math.atan2(Math.sin(a),Math.cos(a))
+}
+// How much of a sidestep this is: 0 while the legs walk forward or back, 1
+// while they step to the side.
+function sidestep(q){
+ // On a Titan the way isn't kept in east and north.
+ if(q.riding||q.climb||!(q.v>.01)||!Number.isFinite(q.east+q.north))return 0
+ const [across,far]=swayOf(q)
+ return smooth(.3,.85,far>.02?across/far:Math.abs(Math.sin(wayOff(q)-(q.hips||0))))
+}
+// How far the feet swing to the side of the hips, and in all, from 0 to 1.
+function swayOf(q){
+ const [e,n]=q.going||[q.east/q.v*smooth(.1,.9,q.v),q.north/q.v*smooth(.1,.9,q.v)]
+ const face=q.yaw-(q.third&&q.walkOrbit||0)+(q.hips||0)
+ return [Math.abs(e*Math.cos(face)-n*Math.sin(face)),Math.hypot(e,n)]
+}
+// People sidestep up to about 3 m/s with their toes ahead. On a diagonal, and
+// at any faster pace, the hips turn to where they go while the eyes stay ahead,
+// and going back they turn the other way. `q.hips` is that turn, to the right.
+// `q.going` is the way the feet swing. On a change of direction they first come
+// in under the body, so no boot is flung from one side to the other.
+function hipStep(q,dt){
+ let goal=0
+ if(q.riding||q.swim||q.wings)q.hips=0
+ else if(q.v>.15){
+  const a=wayOff(q),size=Math.abs(a)
+  q.backing=size>(q.backing?1.65:1.85)
+  const way=q.backing?a-Math.sign(a)*Math.PI:a
+  goal=mix(way*(1-smooth(.8,1.45,Math.abs(way))),Math.max(-1.25,Math.min(1.25,way)),smooth(3.6,6.5,q.v))*smooth(.15,1,q.v)
+ }
+ q.hips=mix(q.hips||0,goal,1-Math.exp(-dt*11))
+ const go=q.v>.01?smooth(.1,.9,q.v)/q.v:0,k=1-Math.exp(-dt*18),old=q.going||[q.east*go,q.north*go]
+ q.going=[mix(old[0],q.east*go,k),mix(old[1],q.north*go,k)]
+ if(Math.abs(q.hips-goal)<.001)q.hips=goal
 }
 // Each stride floats where gravity is low. Highest midway between two boots.
 function footLope(q,speed=q.v,phase=q.stride||0){
@@ -451,7 +492,18 @@ function landsAhead(turn,length,pace){
  return (1-turn)*(2*Math.PI-2*down)*pace+Math.min(length,down*pace)
 }
 // How far a boot reaches from the hip.
-function bootReach(q,speed=q.v,third=q.third){return (.34+.13*(third?smooth(6,11,speed):0))*(1+.5*Math.max(0,1-footTempo(q)))}
+function bootReach(q,speed=q.v,third=q.third){return mix(.34+.13*(third?smooth(6,11,speed):0),.16,sidestep(q))*(1+.5*Math.max(0,1-footTempo(q)))}
+// How far each boot is from the middle. Sideways the leading boot steps out and
+// the other one closes up to it, never past it: they stay 0.2 m apart at least.
+function bootWidth(q,speed=q.v,third=q.third){
+ const wide=third?.125:.169,side=sidestep(q)
+ if(!side)return wide
+ const [across,far]=swayOf(q)
+ const span=bootReach(q,speed,third),pace=speed/Math.max(.1,footCadence({...q,v:speed}))
+ let most=0
+ for(let i=0;i<12;i++)most=Math.max(most,Math.abs(bootStep(i*Math.PI/12,span,pace).fore-bootStep(i*Math.PI/12+Math.PI,span,pace).fore))
+ return mix(wide,.1+.5*most*span*across,side*smooth(0,.3,far))
+}
 // Counts the boots put down so far. Each one lands a little before the body
 // passes over it, and that is the moment a step is heard.
 function bootsDown(q){
@@ -649,6 +701,7 @@ function run(q,dt,c){
   }
  }
  if(q.v<.012){q.v=q.east=q.north=0}
+ hipStep(q,dt)
  const sculpted=q.body===(globalThis.groundId||0)&&typeof forge!=='undefined'&&forge.active()
  if(sculpted)forge.settle(q)
  else q.feet=undefined
