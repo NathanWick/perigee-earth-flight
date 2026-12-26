@@ -533,4 +533,5 @@ test-wild-social.mjs | by hand
 test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
+test-whirl.mjs | 1
 test-remember.mjs | 1

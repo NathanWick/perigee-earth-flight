@@ -4,11 +4,11 @@ float force(){return params[244]?sat((params[244]-1)*.25f):.5f;}
 float pulse(){return params[245];}
 // Horizontal air speed and upward acceleration. The footprint is the
 // rendered funnel, with a quieter eye and a broader inflow at high grade.
-// Most funnels are one breadth wide. A wedge is several, and everything about
-// it grows alike: the funnel, its dust, the cloud above and the reach of its
+// Most funnels are one breadth wide. A wedge is several, a dust devil is a
+// small part of one, and everything about it grows alike: the funnel, its dust, the cloud above and the reach of its
 // wind. Its fastest wind stays the same.
 float breadth=1;
-API(stormBreadth) void stormBreadth(float wide){breadth=mx(1,mn(12,wide));}
+API(stormBreadth) void stormBreadth(float wide){breadth=mx(.05f,mn(12,wide));}
 V funnelWind(float x,float y,float h){
  if(params[134]!=6||h>110*breadth||h< -1)return {};
  float dx=(params[136]-x)/breadth,dy=(params[137]-y)/breadth,g=force();h/=breadth;
@@ -128,7 +128,7 @@ V streak(float u,float phase){
  float spiral=.5f+.5f*cos1(phase);
  V color=mix(rgb(0x997354),rgb(0x778794),sm(.03f,.36f,u));
  color=mix(color,mix(rgb(0x288dc2),rgb(0xb4ffff),spiral*spiral),a.spray*sm(.79f,.03f,u));
- color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u)/breadth);
+ color=mix(color,mix(rgb(0x724328),rgb(0x8eb449),spiral),a.leaf*sm(.76f,.06f,u)/mx(1,breadth));
  // A wide one has dug below the grass and is dark with earth.
  color=mix(color,mix(rgb(0x2f2a26),rgb(0x57504a),spiral),.85f*sat((breadth-1)/5)*sm(1.1f,.3f,u));
  float soot=sat(a.smoke+a.ash+a.fallout);
@@ -476,6 +476,8 @@ void cyclone(){
  if(sq(X-x)+sq(Y-y)>(volume?sq(3500*mn(2.5f,breadth)+h):sq(2000*mn(2.5f,breadth))))return;
  if(volume)describe(x,y,z,f,t,span);
  span*=breadth;
+ // What it tears loose is no larger than it can carry.
+ const float slight=mn(1,breadth),scrap=mn(1,1.2f*root(breadth));
  Placed site;const V foot=site.at(x,y,z);
  auto axis=[&](float u){return V{foot.x+breadth*u*(13+8*sin1(u*6+t*.47f)),foot.y+breadth*u*8*cos1(t*.36f+u*4),z+breadth*u*(94+88*f)};};
  // A single camera-facing layer avoids stacking the far and near
@@ -487,7 +489,7 @@ void cyclone(){
   for(int i=0;i<=28;i++){
    float a=TAU*i/28+u*5+t*1.76f;
    float radius=r*(1+.062f*sin1(a*4+u*14-t*6)+.055f*cos1(a*7-u*22));
-   V p=c+V{radius*cos1(a),radius*sin1(a),.58f*sin1(3*a+u*32)};
+   V p=c+V{radius*cos1(a),radius*sin1(a),.58f*slight*sin1(3*a+u*32)};
    float scud=noise(3*cos1(a)+u*3,3*sin1(a)-u*13+t*.73f);
    float band=.13f*cos1(4*a+32*u-6*t)+.08f*sin1(7*a+90*u-8*t);
    V col=streak(u,4*a+32*u-6*t)*(.74f-.3f*f+.36f*cos1(a+.82f)+.56f*scud+band);
@@ -509,7 +511,7 @@ void cyclone(){
   float u=rand1(i+55)+t*.23f;u-=fl(u);
   float a=2.4f*i+t*3.1f,r=(3+17*rand1(i))*span;
   V p=axis(u*.26f)+V{r*cos1(a),r*sin1(a),0};
-  V l={.22f*sin1(a),-.22f*cos1(a),.09f},w={.09f*cos1(a),.09f*sin1(a),.105f*sin1(7*t+a)};
+  V l=V{.22f*sin1(a),-.22f*cos1(a),.09f}*scrap,w=V{.09f*cos1(a),.09f*sin1(a),.105f*sin1(7*t+a)}*scrap;
   if(rand1(i+808)<load.leaf)
    face(p-l,p+w,p+l,pack(rgb(i%2?0xbeba61:0x649847)));
   else if(rand1(i+103)<load.spray)
@@ -520,9 +522,9 @@ void cyclone(){
   float u=rand1(i+311)+t*(.081f+.025f*rand1(i+20));u-=fl(u);
   float a=TAU*rand1(i+901)+t*(1.77f+.46f*rand1(i))+u*3;
   float r=span*(2.3f+6*f*f+9*u+25*u*u*u+14*sm(.21f,0,u))*(1+.41f*rand1(i+54));
-  V radial={cos1(a),sin1(a),0},sweep=V{-sin1(a),cos1(a),.42f}*(r*.19f+1.6f);
+  V radial={cos1(a),sin1(a),0},sweep=V{-sin1(a),cos1(a),.42f}*(r*.19f+1.6f*slight);
   V p=axis(u)+radial*r;
-  V up={0,0,1.1f+1.5f*rand1(i+444)};
+  V up={0,0,(1.1f+1.5f*rand1(i+444))*slight};
   U ink=(pack(streak(u,4*a+32*u-6*t))&0xffffff)|0x34000000;
   face(p-sweep,p+up,p+sweep,ink);
  }
@@ -532,7 +534,7 @@ void cyclone(){
   V p=axis(u*.52f)+V{cos1(a)*r,sin1(a)*r,0};
   float k=.13f+(.32f+.75f*f)*rand1(i+61);
   // A scrap passing the eye must not blot out the view.
-  k*=sm(.8f,9,modelCam(p).z);
+  k*=scrap*sm(.8f,9,modelCam(p).z);
   V tint=rand1(i+97)<load.spray?rgb(i%2?0xbdeeff:0x4caec3):
     rand1(i+27)<load.leaf?rgb(i%2?0x71503a:0x709443):rgb(i%2?0x534234:0x888279);
   face(p,p+V{-k*sin1(a),k*cos1(a),k*.22f},p+V{0,0,k*.63f},pack(tint));
