@@ -1,9 +1,12 @@
 // Loose pieces: whatever has come off something else. public/pieces.js moves
 // them and gives one row each: kind, place from the player, forward and right
-// axes, size, paint and style. Shapes fit the solid sizes over there.
+// axes, size, paint and style. Shapes fit the solid sizes over there. Then come
+// what a float leaves out of the place, up to a metre far from home, and how
+// many parts of the same model this one lies flush upon.
 namespace garage {
 constexpr int pieceMost=512; // as `shown` in public/pieces.js
-float pieceRow[1+pieceMost*20];
+constexpr int pieceSize=22;
+float pieceRow[1+pieceMost*pieceSize];
 API(pieceRows) float* pieceRows(){return pieceRow;}
 // One part of a model that a game brought as data (public/games.js): a box, a
 // ball, a tube or cone along its own up, or a ring. The row also gives half its
@@ -33,6 +36,7 @@ void part(V origin,const float *q){
  const V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]},u=cross(r,f);
  const float a=q[13],b=q[14],h=q[15],more=q[16];
  const Finish skin={rgb(U(q[11])),q[17],q[18],q[12]>0};
+ const coach::Lifted flush(q[21]);
  coach::begin(origin,false);coach::open=true;
  if(q[0]==16)coach::brick(origin,f*a,r*b,u*h,skin);
  else if(q[0]==17)coach::orb({origin,f,r,u},origin,{a,b,h},skin,a+b+h>3?16:12);
@@ -163,22 +167,25 @@ bool shades(const float *q){return q[0]>=modelPart&&q[0]!=20&&sq(q[1]-X)+sq(q[2]
 U shadeKey(){
  U key=0;
  for(int i=0;i<int(pieceRow[0])&&i<pieceMost;i++){
-  const float *q=pieceRow+1+20*i;
+  const float *q=pieceRow+1+pieceSize*i;
   if(!shades(q))continue;
   U k=U(q[0])+U(q[13]*64)*31+U(q[14]*64)*1009+U(q[15]*64)*9176;
   // Whole centimetres and degrees, so that what only trembles stays put.
-  for(int j=1;j<10;j++)k=hash(k*31u+U(fl(q[j]*(j<4?50.f:40.f))));
+  // Through int, because every number below zero would be 0 as a U.
+  for(int j=1;j<10;j++)k=hash(k*31u+U(int(fl(q[j]*(j<4?50.f:40.f)))));
+  for(int j=19;j<21;j++)k=hash(k*31u+U(int(fl(q[j]*50.f))));
   key+=k;
  }
  return key;
 }
 void castPieces(){
  for(int i=0;i<int(pieceRow[0])&&i<pieceMost;i++){
-  const float *q=pieceRow+1+20*i;
+  const float *q=pieceRow+1+pieceSize*i;
   if(!shades(q))continue;
   LocalRig rig;space({q[1],q[2],q[3]},0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
+  // Shadows know no tail (sun.h), so the corners carry it themselves.
   Supple soft;supple=false;
-  part(pos(0,0,0),q);
+  part(pos(0,0,0)+V{q[19],q[20],0},q);
  }
 }
 }

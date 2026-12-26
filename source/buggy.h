@@ -3,6 +3,9 @@
 // axle droop while airborne. Local X is forward and Y is the driver's right.
 struct Fleet {float n; float rig[12][27];} fleet;
 API(parkedRigs) float* parkedRigs(){return &fleet.n;}
+// What a float leaves out of the place of each, east and north.
+float fleetTails[12][2];
+API(parkedTails) float* parkedTails(){return fleetTails[0];}
 float guestCars[11][27];
 API(crewCars) float* crewCars(){return guestCars[0];}
 using coach::Finish;
