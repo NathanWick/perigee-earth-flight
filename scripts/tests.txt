@@ -299,6 +299,7 @@ test-sandbox.mjs | 1
 test-saw.mjs | 2
 test-scout.mjs | 8
 test-search-keyboard.mjs | 1
+test-settings-page-play.mjs | by hand
 test-settings.mjs | 1
 test-settlement.mjs | 21
 test-sexes.mjs | 6

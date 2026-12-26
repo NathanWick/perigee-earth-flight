@@ -84,11 +84,12 @@ async def main():
           pick('#optionsPage [data-page=kitsPage]')
           check(!$('kitsPage').hidden,'Content kits')
           tap(1);check(!$('optionsPage').hidden,'Kits return to Settings')
-          seek('#renderDistance')
           tap(7)
-          check(document.activeElement.dataset.settingGroup==='Lighting','Jump forward to lighting')
-          tap(6)
-          check(document.activeElement.id==='renderDistance','Jump back to graphics')
+          check(document.activeElement.id==='setPictureTab'&&!$('setPicture').hidden,'Next section')
+          tap(7);tap(6)
+          check(document.activeElement.id==='setPictureTab','Section before')
+          $('pictureMore').open=true
+          seek('#renderDistance')
           check($('menuPadHelp').textContent.includes('Adjust'),'Slider help')
           const distance=$('renderDistance').value
           tap(14);check($('renderDistance').value!==distance,'Slider moves')
@@ -100,9 +101,9 @@ async def main():
         await page.keyboard.press("ArrowUp")
         assert await page.evaluate("document.activeElement.id==='renderDistance'")
         await page.keyboard.press("PageDown")
-        assert await page.evaluate("document.activeElement.id==='beamToggle'")
+        assert await page.evaluate("document.activeElement.id==='setSoundTab'")
         await page.keyboard.press("PageUp")
-        assert await page.evaluate("document.activeElement.id==='renderDistance'")
+        assert await page.evaluate("document.activeElement.id==='setPictureTab'")
         counts = await page.evaluate("""()=>{
           const result={}
           for(const page of $('menu').querySelectorAll('.menuPage')){

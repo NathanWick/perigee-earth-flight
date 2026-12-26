@@ -433,7 +433,7 @@ const games=globalThis.games=(()=>{
  let flying=globalThis.playerSettings?.get(flightSetting)==='on'
  const mayFly=()=>flying||!(globalThis.simWorld||run&&!run.over)||!!run?.game.fly
  const flightWords='Flying in games · '
- function showFlight(){if(flightSwitch){flightSwitch.setAttribute('aria-pressed',String(flying));flightSwitch.textContent=flightWords+(flying?'On':'Off')}}
+ function showFlight(){flightSwitch?.setAttribute('aria-pressed',String(flying))}
  function toggleFlight(){flying=!flying;globalThis.playerSettings?.set(flightSetting,flying?'on':'off');showFlight()}
  if(flightSwitch)flightSwitch.onclick=toggleFlight
  showFlight()

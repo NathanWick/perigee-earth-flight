@@ -445,7 +445,7 @@ controls:{side:true,run:true,tilt:[-30,50],use:true}
 
 `side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
 
-**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games, on the Games dial or in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
+**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games on the Games dial, or Fly in games in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
 
 A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
 
