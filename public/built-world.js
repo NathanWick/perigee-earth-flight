@@ -48,11 +48,11 @@ globalThis.planetMaker=(()=>{
  // Ready-made worlds. A record names the world it starts from (`is`) and says
  // only what differs.
  const presets=[
-  ['redwoods','Redwood world','Giant forest from pole to pole',{seed:41,land:.6,mountains:.8,rain:1.5,trees:1.7,tree:'redwood',everywhere:true,size:.6}],
+  ['redwoods','Redwood world','Forest from pole to pole, in tall pines until the redwoods are ready',{seed:41,land:.6,mountains:.8,rain:1.5,trees:1.7,tree:'redwood',everywhere:true,size:.6}],
   ['second-earth','Second Earth','Like ours, with other continents',{seed:7}],
   ['islands','Ten thousand islands','Palms, beaches and open sea',{seed:12,land:.14,pieces:2.8,warmth:7,rain:1.3,tree:'palm',size:.7}],
   ['ice','Ice world','Snow down to the equator',{seed:5,land:.45,warmth:-32,mountains:1.4,rain:1.2,tree:'spruce'}],
-  ['dunes','Dune sea','Hot, dry and almost without water',{seed:23,land:.97,rain:.08,warmth:12,mountains:.45,trees:.3,tree:'cactus',size:.5}],
+  ['desert','Desert world','Hot, dry and almost without water',{seed:23,land:.97,rain:.08,warmth:12,mountains:.45,trees:.3,tree:'cactus',size:.5}],
   ['peaks','Giant peaks','Mountains twice as high, and lighter steps',{seed:31,land:.7,mountains:2,pieces:1.6,tree:'pine',gravity:.6}],
   ['pocket','Pocket planet','So small that you see it curve',{seed:19,size:.1,gravity:.35,land:.55,pieces:.7,trees:1.3}],
   ['autumn','Maple woods','Cool, wet and full of maples',{seed:28,land:.65,mountains:.5,rain:1.3,trees:1.6,tree:'maple',everywhere:true,warmth:-3,size:.8}]

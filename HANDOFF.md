@@ -101,6 +101,14 @@
 - Its middle is 250 km from the village (`midX`, `midY`, and `blankMiddle` in world-vault.js, which must agree), so nothing that expects the village is disturbed.
 - Test: `node source/test-blank.mjs`.
 
+## Planets made from settings
+
+- Start, Dev lab, World builder: `public/world-builder.js` makes a record, `public/built-world.js` turns it into maps, `source/planet-recipe.h` holds the settings for the engine. Format, addresses and how to add a setting: [docs/worlds.md](docs/worlds.md).
+- A built world is the Earth's engine with other maps: `blank::kind` is `Built` (6) and `groundId` stays 0. Whatever asks `blank::kind` must decide whether it means "no Earth places" (any kind) or "empty land" (`blank::bare()`).
+- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach a save, and `beforeTrip` in worlds.js saves a traveller where the flight began.
+- Nothing on a built world is kept. Keeping worlds needs a save entry and Nathan's yes.
+- Test: `node source/test-built-world.mjs`.
+
 ## The public list of games
 
 - `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
