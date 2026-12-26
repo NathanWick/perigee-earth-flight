@@ -2,6 +2,7 @@ import vinext from "vinext";
 import { defineConfig } from "vite";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
+import { clientBundle } from "./scripts/vite/client-bundle.mjs";
 import { sites } from "./scripts/vite/sites-vite-plugin";
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
@@ -37,6 +38,7 @@ export default defineConfig(async () => {
     },
     plugins: [
       vinext(),
+      clientBundle(),
       sites({ portable: !managedLinux }),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
