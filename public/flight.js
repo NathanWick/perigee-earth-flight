@@ -1316,7 +1316,9 @@ function trailSound(kind,pitch=1,range=null,blast=null){
   case 'rock': case 'digrock': case 'shatter': voice(214,104,.16,.20,0,true);voice(2020,725,.093,.134,.007,true);break
   case 'drip': voice(1840,930,.093,.038);voice(952,760,.29,.01,.094);voice(809,665,.4,.003,.22);break
   case 'sling': voice(280,92,.155,.088);voice(2600,488,.23,.13,0,true);break
-  case 'swing': voice(520,2400,.19,.075,.04,true);break
+  // The air is loudest where the head is fastest, just before the hit.
+  case 'swing': voice(420,1500,.11,.026,.06,true);voice(2100,640,.17,.085,.15,true);break
+  case 'cut': voice(700,2300,.09,.026,.03,true);voice(3100,980,.15,.080,.10,true);break
   case 'chop': case 'crack':
    voice(1640,530,.14,.44,0,true);voice(184,90,.21,.17);voice(432,319,.11,.078,.008)
    if(kind==='crack')for(let i=0;i<7;i++)voice(1200+i*130,290,.22,.25,.06+i*.105,true)

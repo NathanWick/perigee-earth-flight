@@ -737,35 +737,78 @@ API(woodNear) float* woodNear(float x,float y,float feet){
  return woodList;
 }
 int woodTool=0; // A plane or an adze in place of the axe.
-// How far a stroke has gone. The arm winds up, gathers speed all the way into
-// the hit, then either carries on through or bites and holds.
-struct Swing {
- float wind=0,drive=0;  // Raised, and at the mark.
- float follow=0,drop=0; // Blade past the mark, and the hand sinking after it.
- float stick=0,pull=0;  // Sunk into the wood, and worked loose along the haft.
- float away=0;          // Off the resting pose.
+// How far a stroke has gone. A blow runs outward from the body: the shoulders
+// turn first, the hand follows and slows before the mark, and the head of the
+// tool, laid back until then, whips past it. So each has a clock of its own, all
+// three are at the mark on the same instant, and none waits for the others.
+struct Reach {
+ float wind=0,drive=0,follow=0;  // Raised, at the mark, and past it.
+ float off()const{return sat(wind+drive+follow);}
 };
+struct Swing {
+ Reach body,hand,head;
+ float drop=0;           // The hand sinking after a blow that met nothing.
+ float stick=0,pull=0;   // Sunk into the wood, and worked loose along the haft.
+ float kick=0,quiver=0;  // Thrown back by something hard, and ringing.
+ float loop=0;           // To the inside on the way up (-), to the outside on the way down.
+ float dip=0;            // The body going down with the blow, from the hit on.
+ float away=0;           // Off the resting pose.
+ void add(const Swing &o,float k){
+  float *a=&body.wind;const float *b=&o.body.wind;
+  for(int i=0;i<16;i++)a[i]+=b[i]*k;
+  away=mx(away,o.away*k);
+ }
+};
+static_assert(sizeof(Swing)==17*sizeof(float));
 // The recovery outlasts the stroke itself, so nothing has to snap back.
-constexpr float strokeEnd=1.5f;
-Swing strokeAt(float t,float hit,float bite,float end){
+constexpr float strokeEnd=1.6f;
+// Close to an exponential, for v of 0 and up.
+float waning(float v){return 1/(1+v*(1+v*(.5f+v*(.1667f+v*.0417f))));}
+// Off at once, quick in the middle, a little past the resting pose and back.
+float settle(float v){return v<=0?1:waning(4.2f*v)*(cos1(4.8f*v)+.875f*sin1(4.8f*v));}
+// `bite` is how much the edge is stopped, `hard` how much of that throws it back.
+Swing strokeAt(float t,float hit,float bite,float end,float hard=0){
  Swing s;
  if(t<=0||t>=end)return s;
- const float top=hit*.49f;
  if(t<hit){
-  float q=sat((t-top)/(hit-top));
-  s.drive=q*q;s.wind=sm(0,top,t)*(1-s.drive);s.away=sm(0,hit,t);
+  const float q=t/hit;
+  // `from` is where the way down begins, `late` how much of its speed is left for the end.
+  auto part=[&](Reach &r,float up,float top,float from,float late){
+   const float x=sat((q-from)/(1-from));
+   r.drive=mix(x*x*(3-2*x),x*x*x,late);r.wind=sm(up,top,q)*(1-r.drive);
+  };
+  part(s.body,0,.42f,.18f,.1f);part(s.hand,0,.54f,.30f,.25f);part(s.head,.02f,.68f,.38f,.8f);
+  s.loop=sm(.52f,.80f,q)*sm(1,.80f,q)-sm(0,.24f,q)*sm(.52f,.24f,q);
+  s.away=sm(0,1,q);
   return s;
  }
- const float v=t-hit,through=1-bite;
- // Without anything in the way the edge leaves the mark at the speed it came.
- float passed=1-sq(1-sat(v/.19f)),free=1-sm(hit+.15f,end,t);
- float held=1-sm(hit+.17f,end,t),sunk=1-1/(1+46*v+900*v*v);
- s.drive=free*through+held*bite;
- s.follow=passed*free*through;s.drop=sm(0,.24f,v)*free*through;
- s.stick=sunk*held*bite;
- s.pull=sm(.10f,.30f,v)*sm(.72f,.30f,v)*bite;
- s.away=s.drive;
+ const float v=t-hit,through=1-bite,rate=(strokeEnd-hit)/(end-hit);
+ // The edge catches for a moment, then breaks out and goes on. Without anything
+ // in the way it leaves the mark at the speed it came.
+ auto past=[&](float span,float fast){const float x=sat((v-.10f*bite)/span);return x*(fast*(1-bite)*sq(1-x)+x*(3-2*x));};
+ auto part=[&](Reach &r,float span,float fast,float late){
+  const float w=(v-late)*rate-.19f+.03f*bite+.02f*hard*bite;
+  r.drive=settle(w*(.84f+.38f*bite))*sm(end,end-.3f,t);r.follow=past(span,fast)*mx(0,r.drive)*through;
+ };
+ part(s.body,.32f,.5f,.05f);part(s.hand,.30f,.5f,0);part(s.head,.22f,2,.055f);
+ s.dip=sm(0,.13f,v)*mx(0,s.body.drive);
+ const float held=mx(0,s.hand.drive)*bite;
+ s.drop=sm(0,.24f,v)*mx(0,s.hand.drive)*through;
+ s.stick=(1-1/(1+46*v+900*v*v))*held*(1-.6f*hard);
+ s.pull=sm(.10f,.24f,v)*sm(.55f,.24f,v)*bite*(1-hard);
+ const float x=mx(0,v-.02f)/.13f;
+ s.kick=x*2.7183f*waning(x)*sq(bite)*(.25f+.75f*hard)*sm(end,end-.3f,t);
+ s.quiver=sin1(v*75)*waning(v*15)*bite;
+ s.loop=-.8f*sm(.20f,.36f,v*rate)*sm(.66f,.36f,v*rate);
+ s.away=sat(s.hand.drive);
  return s;
+}
+// What a stop does to a tool held by one end: the head jumps back the way it
+// came and rings.
+void jolt(const Swing &s,V &g,V &axis,V &edge,V &cuff){
+ const V back=edge*(-.045f*s.kick);
+ g=g+back;cuff=cuff+back;
+ axis=norm(axis-edge*(.30f*s.kick-.030f*s.quiver));edge=norm(edge-axis*dot(edge,axis));
 }
 // A low stump or log can lie under the view. The blow still lands in sight.
 V inSight(V ray,V front,V up){return ray+up*mx(0,-.34f*dot(ray,front)-dot(ray,up));}
@@ -773,9 +816,10 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
  auto at=[&](float a,float b,float depth){
   return o+front*depth+right*(a*depth*mn(.96f,aspect>0?aspect:.96f))+up*(b*depth*(viewScale>0?viewScale:.6175f));
  };
-  float wind=s.wind,drive=s.drive,follow=s.follow;
-  g=at(.45f+.067f*wind-.29f*drive,-.74f+.23f*wind+.36f*drive-.37f*s.drop+bob,.5f+.17f*drive);
-  cuff=at(.73f+.05f*wind-.34f*drive,-1.34f+.36f*wind+.46f*drive-.32f*s.drop,.36f+.08f*drive);
+  const float raise=s.hand.wind,reach=s.hand.drive,past=s.hand.follow;
+  const float wind=s.head.wind,drive=s.head.drive,follow=s.head.follow;
+  g=at(.45f+.067f*raise-.29f*reach+.10f*s.loop,-.74f+.23f*raise+.36f*reach-.37f*s.drop+.04f*s.loop+bob,.5f+.17f*reach-.03f*s.loop);
+  cuff=at(.73f+.05f*raise-.34f*reach+.12f*s.loop,-1.34f+.36f*raise+.46f*reach-.32f*s.drop,.36f+.08f*reach);
   // The hands press on into the cut, then draw the head out along the haft.
   V press=front*(.018f*s.stick-.075f*s.pull)+up*(.030f*s.pull-.022f*s.stick);
   g=g+press;cuff=cuff+press;
@@ -790,24 +834,15 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
   if(!axe&&params[248]==2){
    if(params[250]==1){
     // Extend through the target, then retract along the same line.
-    float jab=drive*(1-.35f*follow);
+    float jab=reach*(1-.35f*past);
     g=mix(g,at(.078f,-.16f+bob,.85f),jab);
     cuff=mix(cuff,at(.25f,-.47f,.55f),jab);
     axis=norm(mix(axis,front-right*.084f+up*.108f,jab));
-   }else if(params[250]>=2){
-    // A shoulder-driven cut across the body. Match the common grip at
-    // rest and at contact. The blade carries past the left shoulder.
-    float load=params[250]-2;
-    float sweep=wind*load-.96f*follow;
-    g=g+right*(.18f*sweep)+up*(.19f*follow);
-    cuff=cuff+right*(.13f*sweep);
-    axis=norm(axis+right*(1.8f*sweep)+up*(.47f*follow-.48f*wind*load));
-    bit=mix(bit,up,.65f*drive);
    }
   }
   if(axe&&(params[182]?!woodTool:params[248]==7)){
    // At rest the head turns a little on its haft to meet it squarely in the view.
-   bit=bit-right*(.45f*(1-sat(wind+drive+follow)));
+   bit=bit-right*(.45f*(1-s.head.off()));
    // The blow slants down from the right shoulder, with the head in the plane
    // of the slanting haft: seen from the eye, both are one line.
    V ray={params[115],params[116],params[117]};
@@ -816,28 +851,61 @@ void swingPose(const Swing& s,bool axe,V o,V front,V right,V up,float bob,V &g,V
    const V flat=norm(cross(ray,axis)+(right*.96f+up*.28f)*.4f);bit=bit-flat*(dot(bit,flat)*drive);
   }
   edge=norm(bit-axis*dot(axis,bit));
-
+  jolt(s,g,axis,edge,cuff);
 }
-// The axe at a standing tree: the right hand alone, one sweep from above the right
-// shoulder through the mark to below the left hip. Same clock and same mark as
-// swingPose.
-void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
- auto at=[&](float a,float b,float depth){
-  return o+front*depth+right*(a*depth*mn(.96f,aspect>0?aspect:.96f))+up*(b*depth*(viewScale>0?viewScale:.6175f));
- };
- auto way=[&](float a,float b,float c){return norm(right*a+up*b+front*c);};
+// How much of each held pose is in a stroke that has got this far.
+struct Share {
+ float rest,wind,hit,past;
+ Share(const Reach &r){const float all=mx(1,r.wind+r.drive);wind=r.wind/all;hit=r.drive/all;rest=1-wind-hit;past=sat(r.follow);}
+};
+// One arm in one sweep, from wound up through the mark to past it. A row is the
+// grip, the way of the shaft, the way of its edge, then the elbow. Grip and
+// elbow are in the view: across, up and depth.
+struct Sweep{float wound[12],mark[12],past[12];};
+void sweepPose(const Swing& s,const Sweep &a,const Sweep &b,float mixed,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
+ const float narrow=mn(.96f,aspect>0?aspect:.96f),tall=viewScale>0?viewScale:.6175f;
+ auto at=[&](float a,float b,float depth){return o+front*depth+right*(a*depth*narrow)+up*(b*depth*tall);};
  struct Hold {V g,u,d,c;};
- Hold rest;swingPose(Swing{},true,o,front,right,up,bob,rest.g,rest.u,rest.d,rest.c);
- const Hold wind={at(.62f,-.16f,.54f),way(.30f,.90f,-.18f),way(-.62f,.10f,.78f),at(1.06f,-1.0f,.36f)};
- const Hold hit={at(.46f,-.44f,.66f),way(-.52f,.54f,.66f),way(-.62f,-.66f,.42f),at(.84f,-1.20f,.42f)};
- const Hold past={at(-.36f,-.92f,.60f),way(-.80f,.02f,.58f),way(-.40f,-.80f,-.30f),at(.30f,-1.52f,.40f)};
- const float total=mx(1,s.wind+s.drive),w=s.wind/total,k=s.drive/total,f=sat(s.follow),r=mx(0,1-w-k);
- auto blend=[&](V a,V b,V c,V d){return a*r+b*w+mix(c,d,f)*k;};
- g=blend(rest.g,wind.g,hit.g,past.g);cuff=blend(rest.c,wind.c,hit.c,past.c);
- axis=norm(blend(rest.u,wind.u,hit.u,past.u));
- edge=blend(rest.d,wind.d,hit.d,past.d);edge=norm(edge-axis*dot(edge,axis));
+ auto hold=[&](const float *p,const float *q){
+  float v[12];for(int i=0;i<12;i++)v[i]=mix(p[i],q[i],mixed);
+  auto way=[&](const float *w){return norm(right*w[0]+up*w[1]+front*w[2]);};
+  return Hold{at(v[0],v[1],v[2]),way(v+3),way(v+6),at(v[9],v[10],v[11])};
+ };
+ Hold rest;swingPose(Swing{},params[248]!=2,o,front,right,up,bob,rest.g,rest.u,rest.d,rest.c);
+ const Hold wound=hold(a.wound,b.wound),hit=hold(a.mark,b.mark),past=hold(a.past,b.past);
+ const Share arm(s.hand),tool(s.head);
+ auto blend=[](const Share &n,V a,V b,V c,V d){return a*n.rest+b*n.wind+mix(c,d,n.past)*n.hit;};
+ const V side=(right*(.09f*narrow)+up*(.03f*tall))*(.55f*s.loop);
+ g=blend(arm,rest.g,wound.g,hit.g,past.g)+side;cuff=blend(arm,rest.c,wound.c,hit.c,past.c)+side*1.2f;
+ axis=norm(blend(tool,rest.u,wound.u,hit.u,past.u));
+ edge=blend(tool,rest.d,wound.d,hit.d,past.d);edge=norm(edge-axis*dot(edge,axis));
  const V press=edge*(.024f*s.stick);
  g=g+press;cuff=cuff+press;
+ jolt(s,g,axis,edge,cuff);
+}
+// The axe at a standing tree: the right hand alone, from above the right
+// shoulder through the mark to below the left hip.
+const Sweep treeChop={
+ {.62f,-.16f,.54f, .30f,.90f,-.18f, -.62f,.10f,.78f, 1.06f,-1.f,.36f},
+ {.46f,-.44f,.66f, -.52f,.54f,.66f, -.62f,-.66f,.42f, .84f,-1.20f,.42f},
+ {-.36f,-.92f,.60f, -.80f,.02f,.58f, -.40f,-.80f,-.30f, .30f,-1.52f,.40f}};
+void chopPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
+ sweepPose(s,treeChop,treeChop,0,o,front,right,up,bob,g,axis,edge,cuff);
+}
+// The sword in one hand. A cut falls from the right shoulder to the left hip and
+// shows the whole blade on its way. Held back longer it opens out into a level
+// one. The second of two quick blows is a thrust, which swingPose has.
+const Sweep swordCut={
+ {.62f,-.16f,.50f, .42f,.84f,-.34f, -.5f,.1f,.86f, 1.06f,-1.f,.36f},
+ {.36f,-.42f,.62f, -.44f,.46f,.77f, -.62f,-.72f,.2f, .86f,-1.14f,.42f},
+ {-.34f,-.80f,.60f, -.80f,-.06f,.60f, -.36f,-.80f,-.42f, .34f,-1.46f,.40f}};
+const Sweep swordWide={
+ {.84f,-.40f,.46f, .84f,.44f,-.32f, -.3f,0,.95f, 1.16f,-1.16f,.36f},
+ {.40f,-.44f,.64f, -.34f,.30f,.89f, -.92f,-.2f,.3f, .92f,-1.12f,.42f},
+ {-.50f,-.46f,.56f, -.92f,.14f,.36f, -.30f,-.05f,-.95f, .30f,-1.36f,.42f}};
+void swordPose(const Swing& s,V o,V front,V right,V up,float bob,V &g,V &axis,V &edge,V &cuff){
+ if(params[250]==1)swingPose(s,false,o,front,right,up,bob,g,axis,edge,cuff);
+ else sweepPose(s,swordCut,swordWide,sat(params[250]-2),o,front,right,up,bob,g,axis,edge,cuff);
 }
 // The longsword: both hands on the grip, and two cuts in turn. One falls from
 // above the right shoulder to the left, the next (`low`) comes in flat.
@@ -858,15 +926,19 @@ void longPose(const Swing& s,float low,V o,V front,V right,V up,float bob,V &g,V
   return o+front*q[2]+right*(q[0]*q[2]*across)+up*(q[1]*q[2]*(viewScale>0?viewScale:.6175f));
  };
  auto way=[&](const float *q){return norm(right*q[0]+up*q[1]+front*q[2]);};
- const float narrow=mn(.96f,aspect>0?aspect:.96f),total=mx(1,s.wind+s.drive),w=s.wind/total,k=s.drive/total,f=sat(s.follow),r=mx(0,1-w-k);
+ const float narrow=mn(.96f,aspect>0?aspect:.96f);
  // How much of each row is in the pose.
- const float part[7]={r,w*(1-low),w*low,k*(1-f)*(1-low),k*(1-f)*low,k*f*(1-low),k*f*low};
+ struct Part{float of[7];Part(const Share &n,float low):of{n.rest,n.wind*(1-low),n.wind*low,n.hit*(1-n.past)*(1-low),n.hit*(1-n.past)*low,n.hit*n.past*(1-low),n.hit*n.past*low}{}};
+ const Part arm(s.hand,low),tool(s.head,low);
  g=axis=edge=cuff=left={};
  for(int i=0;i<7;i++){
   const float *q=longHolds[i];const V lift=up*(i?0:bob*.55f);
-  g=g+(at(q,narrow)+lift)*part[i];axis=axis+way(q+3)*part[i];edge=edge+way(q+6)*part[i];cuff=cuff+at(q+9,.96f)*part[i];left=left+at(q+12,.96f)*part[i];
+  g=g+(at(q,narrow)+lift)*arm.of[i];axis=axis+way(q+3)*tool.of[i];edge=edge+way(q+6)*tool.of[i];cuff=cuff+at(q+9,.96f)*arm.of[i];left=left+at(q+12,.96f)*arm.of[i];
  }
  axis=norm(axis);edge=norm(edge-axis*dot(edge,axis));
+ const V side=(right*(.05f*narrow)+up*.02f)*s.loop;
+ g=g+side;cuff=cuff+side;left=left+side;
+ jolt(s,g,axis,edge,cuff);
 }
 // Wood on the ground (`down`) takes a straight chop from above instead, also
 // with the right hand alone.
@@ -968,18 +1040,37 @@ struct Stroke {
   // the edge, a hare hardly does.
   // At a standing tree the axe catches, breaks the chip out and sweeps on.
   const float bite=id==15?1:id==100&&!woodTool?mix(.65f,1,down)*toolBite:id==100||id==7||id==2||id==102?toolBite:0;
-  now=active?strokeAt(t,hit,bite,strokeEnd):Swing{};
-  if(tail<strokeEnd){
-   Swing o=strokeAt(tail,hit,met,strokeEnd);
-   float k=active?sm(hit*.8f,0,t):1;
-   now.wind+=o.wind*k;now.drive+=o.drive*k;now.follow+=o.follow*k;now.drop+=o.drop*k;
-   now.stick+=o.stick*k;now.pull+=o.pull*k;now.away=mx(now.away,o.away*k);
-  }
+  // Wood holds an edge. Anything else throws a pickaxe or a sword back.
+  const float hard=id==100||id==15?0:1;
+  now=active?strokeAt(t,hit,bite,strokeEnd,hard):Swing{};
+  if(tail<strokeEnd)now.add(strokeAt(tail,hit,met,strokeEnd,hard),active?sm(hit*.8f,0,t):1);
   if(active&&t>=hit)met=bite;
   at=T;last=t;tool=id;
   return now;
  }
 } strokes;
+// How the shoulders carry the eye through a stroke: down, right and rolled to
+// the right, in radians. Nothing at the hit itself, so the view points true.
+float swayed[3];
+API(strokeSway) float* strokeSway(){
+ const bool live=ab(T-strokes.at)<.2f;
+ const float wind=live?strokes.now.body.wind:0,dip=live?strokes.now.dip:0,k=params[182]||params[248]==7||params[248]==2?longBlade&&params[248]==2?1.25f:1:0;
+ swayed[0]=k*(.016f*dip-.010f*wind);swayed[1]=k*(.007f*wind-.009f*dip);swayed[2]=k*(.012f*wind-.014f*dip);
+ return swayed;
+}
+// Where the player's blade shows in the picture, middle and point, across and
+// down from 0 to 1. The last number counts the pictures it was drawn in.
+float bladeSeen[5];
+API(bladeOnScreen) float* bladeOnScreen(){return bladeSeen;}
+void seeBlade(V middle,V point){
+ if(guestStance)return;
+ int i=0;
+ for(const V &p:(const V[]){middle,point}){
+  const V c=modelCam(p);const float z=mx(.05f,c.z);
+  bladeSeen[i++]=.5f+.5f*c.x/(aspect*z);bladeSeen[i++]=.5f-.5f*c.y/(viewScale*z);
+ }
+ bladeSeen[4]+=1;
+}
 struct Motion {
  float jump=0,release=pilot[39],load=pilot[33],brace=pilot[34],rise=pilot[35],stroke=pilot[37];
  float walk=sm(.17f,4,pilot[6])*pilot[23],run=sm(4,10,pilot[6])*walk;
@@ -990,7 +1081,7 @@ struct Motion {
  Motion(){
   if(!pilot[4]||pilot[17]||pilot[19]||pilot[16])return;
   bool axe=params[182],tool=axe||params[248]==2||params[248]==7||params[248]==8||params[248]==9;
-  if(tool){Swing s=strokes.read();wind=s.wind;drive=s.drive;follow=s.follow;}
+  if(tool){const Reach s=strokes.read().body;wind=s.wind;drive=s.drive;follow=s.follow;}
   freeHands=!pilot[22]&&(pilot[42]>.01f||(pilot[41]&&!params[248]&&!params[180]&&!axe&&!pilot[10])||release>0||swimming||pilot[48]>0||load>.46f||brace>.65f)&&!(wind+drive+follow)&&!params[118];
   // Blend into a tuck on ascent and extend the leading foot on approach.
   if(!swimming&&!release&&!pilot[10]&&!pilot[13]&&pilot[0]==1)
@@ -1799,7 +1890,8 @@ void handGeometry(){
  auto stroke=[&](V& g,V& axis,V& edge,V& cuff){
   if(params[182]&&!woodTool)axePose(swing,guestStance?guestDown:strokes.down,body,front,right,up,bob,g,axis,edge,cuff);
   else if(params[248]==2&&longBlade)longPose(swing,guestStance?guestLow:strokes.low,body,front,right,up,bob,g,axis,edge,cuff,leftCuff);
-  else swingPose(swing,params[248]!=2,body,front,right,up,bob,g,axis,edge,cuff);
+  else if(params[248]==2)swordPose(swing,body,front,right,up,bob,g,axis,edge,cuff);
+  else swingPose(swing,true,body,front,right,up,bob,g,axis,edge,cuff);
   if(pilot[4]){
    // Chamber the axe behind the right shoulder and turn the shoulders
    // through contact. Offsets vanish exactly at the gameplay hit.
@@ -1819,9 +1911,10 @@ void handGeometry(){
   const float t=Stroke::phase(),depth=dot(ray,front);
   if(t>0&&t<1&&(t<Stroke::mark()||!strokes.aimed)&&depth>.12f){
    ray=inSight(ray,front,up);
-   Swing mark;mark.drive=mark.away=1;
+   Swing mark;mark.hand.drive=mark.head.drive=mark.away=1;
    V hand,shaft,bit,arm,other;
    if(params[182]?woodTool:params[248]==7)swingPose(mark,true,{},front,right,up,bob,hand,shaft,bit,arm);
+   else if(params[248]==2&&!longBlade)swordPose(mark,{},front,right,up,bob,hand,shaft,bit,arm);
    else if(params[248]==2)longPose(mark,params[250]==1,{},front,right,up,bob,hand,shaft,bit,arm,other);
    else axePose(mark,strokes.fell,{},front,right,up,bob,hand,shaft,bit,arm);
    const V edge=hand+shaft*high+bit*out,off=ray*mn(1.f,dot(edge,front)/depth)-edge;
@@ -1831,7 +1924,7 @@ void handGeometry(){
    strokes.aimed=true;
   }
   if(strokes.aimed){
-   const V shift=(right*strokes.aim[0]+up*strokes.aim[1]+front*strokes.aim[2])*(swing.drive*(1-swing.drop));
+   const V shift=(right*strokes.aim[0]+up*strokes.aim[1]+front*strokes.aim[2])*(swing.hand.drive*(1-swing.drop));
    g=g+shift;cuff=cuff+shift;leftCuff=leftCuff+shift;
   }
  };
@@ -2330,18 +2423,19 @@ void handGeometry(){
   const V side=norm(cross(u,edge)),gold=blade?blade.trim():toolkit::brass;
   // At rest the flat of the blade shows, with the guard square to the grip as
   // the eye sees it. It turns to the edge for a blow.
-  auto turned=[&](float rest,float blow){const float roll=mix(rest,blow,sat(swing.wind+swing.drive+swing.follow));return edge*sin1(roll)+side*cos1(roll);};
+  auto turned=[&](float rest,float blow){const float roll=mix(rest,blow,swing.head.off());return edge*sin1(roll)+side*cos1(roll);};
   if(longBlade){
    if(!guestStance)land(front,.44f,.02f,g,cuff);
    const V steel=blade?mix(blade.shell(),toolkit::steel,.35f):toolkit::steel;
-   toolkit::draw(toolkit::Longsword,g,turned(.15f,1.35f),u,steel,gold);
+   toolkit::draw(toolkit::Longsword,g,turned(.15f,1.35f),u,steel,gold);seeBlade(g+u*.55f,g+u*1.12f);
    glove(g,cuff,1,u,.0215f);
    // The left hand stays by the pommel, unless it carries the torch.
    if(!params[180]&&!(pilot[4]&&pilot[41]))glove(g-u*.170f,leftCuff,-1,u,.0195f);
    modelTail={};return;
   }
+  if(!guestStance)land(front,.52f,.02f,g,cuff);
   const bool practice=!blade&&pilot[9]!=0;
-  const V lead=turned(.40f,1.5f);
+  const V lead=turned(.40f,1.5f);seeBlade(g+u*.38f,g+u*.80f);
   toolkit::draw(practice?toolkit::Practice:toolkit::Sword,g,lead,u,blade?mix(blade.shell(),toolkit::steel,.35f):practice?rgb(0xc08a4e):toolkit::steel,practice?rgb(0x8a5226):gold);
   if(blade){
    const V base=g+u*.147f;

@@ -131,14 +131,16 @@ const motionFx=(()=>{
   const quake=Math.max(ground,step)*(1-smooth(.2,9,q.walk?q.jump||0:q.h))
   const since=t-hitAt,kick=!steady&&since<.4?jolt*Math.min(1,since/.025)*Math.exp(-since/.06):0
   const air=globalThis.breeze?.sway(q,t)
-  if(!quake&&!kick&&!air)return p
+  // A swing is done with the whole body, so from the eyes the view goes along.
+  const swing=!steady&&!q.third&&q.walk&&typeof alpine!=='undefined'&&alpine.strokeSway?.()
+  if(!quake&&!kick&&!air&&!swing)return p
   const strength=quake*(steady?.09:1)
   // A guardian's step is a slow heave. An earthquake chatters.
   const slow=step>ground?.42:1
   const pulse=(x,y,z,phase)=>.52*Math.sin(x*slow*t+phase)+.31*Math.sin(y*slow*t)+.17*Math.cos(z*slow*t)
-  const pitch=strength*.035*pulse(18,32,61,.2)+.016*kick+(air?.pitch||0)
-  const yaw=strength*.02*pulse(25,43,62,1)
-  const roll=strength*.042*pulse(13,32,47,1)-.009*kick+(air?.roll||0)
+  const pitch=strength*.035*pulse(18,32,61,.2)+.016*kick+(air?.pitch||0)+(swing?.[0]||0)
+  const yaw=strength*.02*pulse(25,43,62,1)+(swing?.[1]||0)
+  const roll=strength*.042*pulse(13,32,47,1)-.009*kick+(air?.roll||0)+(swing?.[2]||0)
   // Rotate both sky bases, light, and the projected ship as one camera.
   const front=unit([yaw,-pitch,1]),right=unit(cross([-roll,1,0],front))
   const turn=[right,cross(front,right),front]
