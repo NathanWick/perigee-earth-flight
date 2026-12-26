@@ -36,7 +36,7 @@ globalThis.castCheck=(()=>{
  const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
  // What stands or drives in the world without being an animal, by its row in
  // kinds.js. A change says how each gives and gets damage.
- const fixtures=['vehicle','titan','bush','lampPost','bench','stall','bin','hydrant','trafficLight','car','planter','cabin','house']
+ const fixtures=['vehicle','titan','bush','lampPost','bench','stall','bin','hydrant','trafficLight','car','planter','cabin','house','signboard','mailbox','fence','rack','scarecrow','hive','trough','lantern','well','boulder','hedge']
  const layers=['nature','drives','abilities','lore','life','effects','feels','wants']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
