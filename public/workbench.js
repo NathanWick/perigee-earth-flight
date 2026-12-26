@@ -35,7 +35,7 @@ function describeEdit({op,at,mine},i){
  let label,kind='Built',r=.5,pos=[x+.5,y+.5]
  if(k===19){kind='Graded';label='Till'}
  else if(k===43){
-  pos=[x,y];kind='Dug';label='Trench'
+  pos=[x,y];kind='Dug';label=forge.drilled?.(op)?'Drill':'Trench'
   r=z>=1000000?forge.strokeSize(op)/2:2
  }else if(k>=44&&k<=49){
   pos=[x,y];r=Math.abs(Array.isArray(z)?z[0]:z)
