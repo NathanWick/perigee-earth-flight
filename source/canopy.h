@@ -11,7 +11,10 @@ int treeKind(float x,float y,float ht,U id,float soil){
  int planted=woodland::grounds::species(x,y,id);
  if(planted>=0)return planted;
  if(coastReady&&!planet::id&&atoll::near(x,y))return id%5?9:id%2?7:12;
- if(grove::redwood(ht)||grove::giant(ht)||sequoia::owns(id,x,y))return 0;
+ // A redwood world has its giants, and pines wherever something else asks.
+ if(sequoia::owns(id,x,y))return 0;
+ if(recipe::kind>=0)return recipe::kind==recipe::Redwoods?0:recipe::kind;
+ if(grove::redwood(ht)||grove::giant(ht))return 0;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
  // follow the local moisture, with willows favouring low banks.

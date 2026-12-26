@@ -67,7 +67,7 @@ const earthBoot=(()=>{
  // it started with. A room says it in its key, like its rivers. The page of
  // the shared world has no key in its address, so account.js names its room.
  const landOf=room=>!globalThis.groundId&&(room?'bcef'.includes(room[12]):globalThis.worldVault?.getItem?.('perigee.land')==='1')
- const land=landOf(((globalThis.voyage?.page||globalThis).location?.hash||'').match(/crew=([a-f0-9]{32})/i)?.[1]?.toLowerCase()||globalThis.account?.room)
+ const land=!!globalThis.builtWorld||landOf(((globalThis.voyage?.page||globalThis).location?.hash||'').match(/crew=([a-f0-9]{32})/i)?.[1]?.toLowerCase()||globalThis.account?.room)
  async function download(path,update){
   const controller=new AbortController()
   let deadline,bytes=0
@@ -160,11 +160,16 @@ const earthBoot=(()=>{
   show(33,'Compiling the surface engine','WebAssembly')
   const {module,instance}=await WebAssembly.instantiate(code,{})
   const m=instance.exports
-  m.worldStreams(+(globalThis.worldVault?.current?.streams===1))
+  m.worldStreams(+(!!globalThis.builtWorld||globalThis.worldVault?.current?.streams===1))
   state.wasm=m.memory.buffer.byteLength
   // Before the relief is built, and long before any edit is replayed.
   m.worldLand?.(+land)
   if(globalThis.blankLand)m.blankLand(globalThis.blankLand)
+  if(globalThis.builtWorld){ // source/planet-recipe.h
+   const v=builtWorld
+   m.blankLand(6);m.worldRecipe(6371000*v.size,planetMaker.lifted(v),v.warmth,planetMaker.treeOf(v),v.trees,+v.everywhere)
+   new Uint8Array(m.memory.buffer,m.worldFloor(),720*360).set(v.maps.floor)
+  }
   void trainData(m)
   try{await geometry(module,m);state.prep='Worker'}
   catch(e){

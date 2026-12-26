@@ -100,7 +100,7 @@ float cover(float x,float y){
  return sm(.26f,.82f,density)*sm(.24f,.62f,.76f*gap+.24f*fringe);
 }
 bool site(float x,float y){
- if(blank::kind||commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y)||ponds::bank(x,y)<.7f)return false;
+ if(blank::bare()||commons::which(x,y)>=0||raceway::lane(x,y)||highways::lane(x,y)||(ab(x)<46&&ab(y)<62)||(ab(x)<12&&y>0&&y<168)||keeps::treeless(x,y)||ponds::bank(x,y)<.7f)return false;
  if(district::ready){
   if(district::weight(x,y)>.16f)return false;
   auto line=district::at(x,y);

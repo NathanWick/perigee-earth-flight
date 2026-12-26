@@ -15,8 +15,11 @@ Site sites[width*width];
 // How thickly they stand here, 0 to 1. They grow in California alone, in the two
 // places where real ones do: a strip of foggy coast from Big Sur to the Oregon
 // line, and groves on the western slope of the Sierra Nevada.
-bool range(float x,float y,float reach=0){return x-reach<-560000&&x+reach>-1240000&&y+reach>230000&&y-reach<1010000;}
+// A planet built to be a redwood world has them everywhere.
+bool everywhere(){return blank::kind==blank::Built&&recipe::kind==recipe::Redwoods;}
+bool range(float x,float y,float reach=0){return everywhere()|| x-reach<-560000&&x+reach>-1240000&&y+reach>230000&&y-reach<1010000;}
 float country(float x,float y){
+ if(everywhere())return 1;
  if(!range(x,y))return 0;
  constexpr float step=.000008993216f;
  const float lat=33.31f+y*step,lon=-111.7462f+x*(step/.835711526f);
@@ -35,7 +38,7 @@ float country(float x,float y){
 }
 // Outside the part of the map that holds California there is nothing to ask.
 bool none(float x,float y){
- return planet::barren()||blank::kind||!range(x,y);
+ return planet::barren()||blank::kind&&!everywhere()||!range(x,y);
 }
 // The radius of the trunk at the soil, without its roots.
 float foot(float x,float y,float ht){return .0223f*ht*grove::girth(x,y,ht);}

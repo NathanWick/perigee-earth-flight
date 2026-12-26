@@ -157,7 +157,7 @@ int shrubKind(U id,float x,float y,float z,bool large){
 }
 // Share of the year that has passed, counted from midwinter on either side of
 // the equator.
-float turnOfYear(float y){return ages::phase(regions::day+(33.31f+y*.000008993216f<0?183.f:0.f)+11,ages::year);}
+float turnOfYear(float y){return ages::phase(regions::day+(33.31f+y*recipe::degrees<0?183.f:0.f)+11,ages::year);}
 // The colour of flowers or berries, or 0 outside their weeks.
 float jewels(int kind,U id,float y){
  constexpr U petals[]={0xf2c53c,0xe58fb4,0xf4eef0,0xb48ae0,0xf0a24a,0xdb5a70},fruits[]={0xc62a30,0x3a4a8c,0xc62a30,0x28233c};
@@ -290,7 +290,7 @@ API(standBrushStamp) U brushVersion(int layer){
 API(standStamp) U version();
 struct Pending{int layer,i,j,row;U key;} pending={-1,0,0,0,0};
 API(giantsWithin) int giantsWithin(float x,float y,float reach){
- return !planet::barren()&&!blank::kind&&sequoia::range(x,y,reach);
+ return !planet::barren()&&(!blank::kind||sequoia::everywhere())&&sequoia::range(x,y,reach);
 }
 // The number of trees, or -1 while rows are left.
 int collect(int layer,int i,int j,int rows){
