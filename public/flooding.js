@@ -39,7 +39,7 @@ globalThis.flooding=(()=>{
   }
  }
  // One step. `mass` is its own weight and its load, in tonnes of water.
- function step(w,dt,mass,g=9.81){
+ function step(w,dt,mass,g){
   flow(w,dt,g)
   const {n,area,tall,at,water}=w
   // It settles and tips until the water it pushes aside carries it, and the

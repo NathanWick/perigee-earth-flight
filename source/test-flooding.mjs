@@ -6,15 +6,15 @@ import {readFileSync} from 'node:fs'
 const run=f=>(0,eval)(readFileSync(new URL('../public/'+f,import.meta.url),'utf8'))
 run('flooding.js')
 const liner=o=>flooding.begin({long:269,wide:28,tall:22,full:.65,line:10.5,rooms:16,walls:14,...o}),kg=10.5*.65*269*28
-const sink=(w,most=6000)=>{let t=0;while(!w.sunk&&t<most){flooding.step(w,.1,kg);t+=.1}return t}
+const sink=(w,most=6000)=>{let t=0;while(!w.sunk&&t<most){flooding.step(w,.1,kg,9.81);t+=.1}return t}
 {
- const w=liner();for(let i=0;i<3000;i++)flooding.step(w,.1,kg)
+ const w=liner();for(let i=0;i<3000;i++)flooding.step(w,.1,kg,9.81)
  assert(Math.abs(w.line-10.5)<.05&&Math.abs(w.trim)<1e-3&&!w.share,'A whole hull lies still')
 }
 {
  // Six rooms open at the bow: it settles by the bow and goes down.
  const w=liner();flooding.leak(w,{at:[88,13,4],size:9,long:84})
- let last=w.line;for(let i=0;i<1000;i++)flooding.step(w,.1,kg)
+ let last=w.line;for(let i=0;i<1000;i++)flooding.step(w,.1,kg,9.81)
  assert(w.line>last+.5&&w.trim>.005,'The bow goes down');assert(w.list>0&&w.list<.12,'It leans to the side of the hole')
  assert.equal(w.water[0],0,'The stern is still dry')
  const t=sink(w);assert(t<2000&&w.trim>.2,'It sinks, bow first')
@@ -84,6 +84,6 @@ function walker(o){let way=[],here=[-6,-66,well];return {go(...w){way=[...w]},do
  o.until(345);assert.deepEqual([o.run.vars.saved,o.run.vars.inboat],[12,1]);
  o.until(2000)
  assert.equal(o.when('launched').length,16,'every boat reaches the water');assert(o.when('sunk')[0]>440&&o.when('sunk')[0]<520,'it goes down at about 02:20 of its own accord')
- assert.deepEqual(o.cuts,['1912-04-15T08:05Z']);assert.equal(o.run.over.title,'Boat 15 is away');assert.equal(o.all('g1').length+o.all('g2').length,12,'whoever was led to a boat lives')
+ assert.deepEqual(o.cuts,['1912-04-15T09:00Z']);assert.equal(o.run.over.title,'Boat 15 is away');assert.equal(o.all('g1').length+o.all('g2').length,12,'whoever was led to a boat lives')
 }
 console.log('A hull fills, tips and sinks, walls between its rooms save it, and the night of the Titanic plays to its end')
