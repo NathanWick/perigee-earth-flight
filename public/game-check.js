@@ -12,7 +12,7 @@ globalThis.gameCheck=(()=>{
  const blanks=['grass','sand','snow','rock','sea']
  // How a person keeps still: at a table, eating there, or down on the ground.
  const poses=['sit','eat','duck']
- const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown turned cold hot mild blast struck gaze first saw wet dry due event lifted moved afloat aground strike heard arrived'.split(' ')
+ const signals='touch stay edge hurt ended taken dropped delivered landed placed ready reached dealt refused fire shot beat animal travel vehicle fell trim mine shape undo place fit square door roof open till plant adopt photo god act chosen entered grown turned cold hot mild blast struck gaze first saw wet dry due event lifted moved afloat aground strike heard swept arrived'.split(' ')
  // Things that stand on the screen (game-display.js): their sorts, where they
  // sit, which input a control goes in by, and the shapes of a flat picture.
  const display={forms:['stick','slider','button','meter','board','picture'],docks:['top left','top','top right','left','middle','right','bottom left','bottom','bottom right'],
@@ -139,7 +139,7 @@ globalThis.gameCheck=(()=>{
   const room=plain(game.event)?60000:40000
   if(size>room)return ['game: larger than '+(room/1000)+',000 characters']
   const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
-  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
+  const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.measures,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
   const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
   // Every layout and target the narrator has, from the game and its modes.
   const plans=[game,...modes].map(o=>o?.narrator).filter(plain),setups=new Set(['start',...plans.flatMap(p=>plain(p.setup)?Object.keys(p.setup):[])])
@@ -276,7 +276,7 @@ globalThis.gameCheck=(()=>{
   const screen=shape({bare:flag,quiet:num(0,60),world:list(one(['map','tools','readouts']),3),card:flag,color:paint,paper:paint,ink:paint,bars:list(shape({name:text(20,true),value:num(-many,many,true),most:num(.01,many,true),color:paint},['name','value','most']),4)})
   // A seat rides along on a thing or stands at a place: metres right, ahead, up.
   const perch=(v,at)=>{if(!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},off=list(num(-60,60),3,3)
-  const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60),lens:num(15,90)},['from'])(v,at);if(plain(v)&&(v.from==='seat'&&!has(v,'on')||has(v,'on')&&!['seat','behind'].includes(v.from)))bad(at,'a seat says what it is on, and behind may');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
+  const view=(v,at)=>{shape({from:one(['above','behind','eyes','seat']),on:perch,at:off,distance:num(2,30),tilt:num(-80,60),lens:num(15,90),follows:flag},['from'])(v,at);if(plain(v)&&v.follows&&!has(v,'on'))bad(at,'follows needs a thing in on');if(plain(v)&&(v.from==='seat'&&!has(v,'on')||has(v,'on')&&!['seat','behind'].includes(v.from)))bad(at,'a seat says what it is on, and behind may');if(plain(v)&&v.from==='above'&&!(v.tilt<=-20))bad(at,'from above needs a tilt of -20 to -80, looking down')}
   const physics=shape({gravity:num(.05,4),pace:num(.2,3,true),jump:num(0,3,true),top:num(.5,40,true),drag:num(0,5),wind:list(num(-30,30),2,2),bounce:num(0,1),degrees:num(-150,500),world:one(['all','ground','none'])})
   // ---- The narrator: layouts, and how many there should always be.
   const creature=(v,at)=>{if(find(species,v)<0)bad(at,'no animal "'+v+'"')}
@@ -370,7 +370,7 @@ globalThis.gameCheck=(()=>{
    shape({...seen,screen:q?(o,here)=>screenRule((p,why)=>/ is only for /.test(why)||bad(p,why),{text:most=>text(most,true),iff,picture:n=>has(pictures,n)||icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(o,here,'board'):seen.screen},['name'])(v,at)
   }
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,many),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
-   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:num(0,1),whirls:shape({wide:num(.1,40),high:num(.1,80),pace:num(0,60)}),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:num(0,1),coasts:shape({rub:num(0,1),drag:num(0,.1),turn:num(0,5),grip:num(0,20),brake:num(0,20),push:num(0,10)}),whirls:shape({wide:num(.1,40),high:num(.1,80),pace:num(0,60)}),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
    ...vessel(bad),...hands,effects:powers,feels:()=>{},wants:()=>{},makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),turns:list(shape({above:num(-200,3000),below:num(-200,3000),into:kind,takes:num(0,5000)},['into']),4,1),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   // A line of points in time: [right, ahead, up, seconds], or a speed for all.
   const course=(v,at)=>{
@@ -394,7 +394,7 @@ globalThis.gameCheck=(()=>{
      if(plain(v)&&has(v,'at')===has(v,'ring'))bad(at,'needs either at or ring')
     },40),
     bounds:shape({radius:num(5,1000),low:num(0,200),high:num(1,400),edge:one(['turn','wrap'])},['radius','low','high']),
-    tally:map(tag,12),rules,round:num(0,many),blade:num(0,many),most:num(1,120)},['kinds'])
+    tally:map(tag,12),measures:map((v,at)=>{const known=(q,i)=>q==='player'||strikes.includes(q)||tag(q,i);Array.isArray(v)?list(known,2,2)(v,at):known(v,at)},6),rules,round:num(0,many),blade:num(0,many),most:num(1,120)},['kinds'])
   },['id','name','note','intro','vars','modes','results'])(game,'game')
 
   // ---- What only shows when the whole is read together.

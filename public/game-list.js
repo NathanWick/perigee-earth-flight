@@ -748,8 +748,59 @@ const gameList=(()=>{
    {title:'The wind lies down',text:'{score} points. Go round the yard first: hay and ducks make you strong enough for sheep'}]}
  })()
 
+ // Outrun the Mountain: a sled on the real slope, and the engine's own snow
+ // behind it. Nobody planned the way of either.
+ const mountain=(()=>{
+  const dark='#22262c',wood='#a8743f',red='#c8372d',coat='#2f6fb3',skin='#e8b48c'
+  const box=(at,size,color,more)=>({shape:'box',at,size,color,...more}),tube=(at,size,color,more)=>({shape:'tube',at,size,color,...more}),ball=(at,size,color,more)=>({shape:'ball',at,size,color,...more})
+  const sledM=[...[.32,-.32].flatMap(y=>[box([0,y,.05],[1.5,.05,.06],'#d9dde2',{metal:.6,shine:.8}),box([.82,y,.16],[.32,.05,.05],'#d9dde2',{turn:[0,45,0],metal:.6}),box([.3,y,.16],[.06,.05,.2],wood),box([-.4,y,.16],[.06,.05,.2],wood)]),
+   box([0,0,.28],[1.35,.72,.05],wood),box([-.25,0,.36],[.5,.42,.14],red),
+   box([-.28,0,.7],[.32,.46,.6],coat),ball([-.24,0,1.16],.3,skin),ball([-.27,0,1.25],[.33,.33,.25],red),ball([-.27,0,1.42],.11,'#ffffff'),
+   tube([-.24,0,.98],[.34,.34,.12],'#f4c542'),box([-.62,.1,1],[.5,.1,.06],'#f4c542',{turn:[0,-8,0]}),
+   ...[.15,-.15].flatMap(y=>[box([.12,y,.46],[.62,.17,.17],'#2a3140'),box([.5,y,.42],[.16,.15,.26],dark)]),...[.29,-.29].map(y=>box([.02,y,.72],[.55,.12,.12],coat,{turn:[0,-22,0]}))]
+  const gateM=[...[2.6,-2.6].flatMap(y=>[tube([0,y,1.3],[.09,.09,2.6],'#f2f2f2'),box([0,y*.72,2.1],[.03,.9,.6],red)])]
+  const goalM=[...[13,-13].map(y=>tube([0,y,5],[.6,.6,10],red)),box([0,0,9.2],[.3,26,2.4],'#f4f4f4'),...Array.from({length:12},(_,i)=>box([-.2,2.17*i-11.9,i%2?9.8:8.6],[.06,2.17,1.2],dark))]
+  // Where the slope leads, found by letting a sled run: metres right and ahead, and which way it goes there.
+  const gates=[[9,60,4],[20,139,-10],[-18,209,-28],[-88,274,-47],[-145,335,-43],[-227,420,-44],[-300,490,-46],[-345,562,-32],[-385,610,-40]]
+  return {id:'mountain',name:'Outrun the Mountain',note:'A sled, a mountain, and an avalanche right behind you',icon:'dash',solo:true,equip:-1,minutes:3,
+   intro:'The slope is breaking loose. Steer down, stay ahead of the snow, and reach the arch in the valley',
+   place:{at:[46.843943,9.628577],facing:178},world:{weather:false,animals:false,month:1,hour:10.4,festive:false},
+   view:{from:'behind',on:'sled',follows:true,distance:6.5,tilt:-14,at:[0,0,1.1]},
+   screen:{bare:true,card:false,quiet:9,color:'#8fd0ff',paper:'#0f1a26d8',ink:'#eef6ff'},
+   scene:{measures:{gap:['sled','avalanche'],speed:'sled',togo:['sled','goal']},
+    models:{sledM:{parts:sledM},gateM:{parts:gateM},goalM:{parts:goalM}},player:{holds:0},
+    kinds:{sled:{name:'You',look:'sledM',r:.5,rests:0,kg:90,weight:1,turn:4,coasts:{rub:.05,drag:.009,turn:1.7,grip:3.2,brake:5,push:3},mind:[{steer:'player'}]},
+     gate:{name:'Gate',look:'gateM',r:2.7,fixed:true,solid:false,worth:50},goal:{name:'Arch',look:'goalM',r:12,fixed:true,solid:false},
+     tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Score','{score}'],['Speed','{speed} m/s'],['To the arch','{togo} m']]}},
+     meter:{name:'Avalanche',screen:{form:'meter',dock:'top',size:[54,5],label:'Avalanche {gap} m behind',value:'$gap',most:120,color:'#8fd0ff',if:{gap:{below:200}}}}},
+    rules:[]},
+   narrator:{field:{radius:400,facing:178},controls:{side:true,forward:true,turn:true,tilt:true},setup:{start:[{kind:'sled',at:[0,0]},{kind:'tally'},{kind:'meter'},
+    ...gates.map(([right,ahead,turn])=>({kind:'gate',at:[right,ahead],turn})),{kind:'goal',at:[-430,658],turn:-43}]}},
+   vars:{score:0,gates:0,head:6,power:5,over:0,home:0,slides:1,near:0},
+   modes:[{id:'day',name:'First light',note:'A good head start'},{id:'late',name:'Late start',note:'The snow is right behind you',set:{head:5}}],
+   show:[['Score','{score}'],['Gates','{gates} of 9'],['To the arch','{togo} m']],medals:[1500,4000,7000],chain:{seconds:12,most:5},
+   guide:[{to:'goal',say:'Arch'}],
+   rules:[{on:'ready',wait:3600,say:'It is breaking loose! Go!',sound:'crash',do:[{strike:'avalanche',at:[0,-45],power:5,after:'$head'}]},
+    {on:'beat',every:{seconds:.5},if:{slides:1,togo:{max:330}},set:{slides:2},say:'Another one breaks loose above you',sound:'crash',do:[{strike:'avalanche',at:[-150,345],power:5}],more:true},
+    {on:'touch',when:{who:'sled',what:'gate'},add:{score:'otherWorth',gates:1},pop:'Gate! {gain}',sound:[659,988],do:[{remove:'what'}]},
+    {on:'beat',every:{seconds:.2},if:{togo:{max:22}},add:{score:1000},set:{home:1},sound:[523,659,784,1047]},
+    {on:'beat',every:{seconds:.5},if:{near:0,togo:{max:110}},set:{near:1},more:true},
+    {on:'beat',every:{seconds:.5},if:{near:1,togo:{min:150}},set:{home:2},more:true},
+    {on:'touch',when:{who:'sled',what:'goal'},add:{score:1000},set:{home:1},sound:[523,659,784,1047]},
+    {on:'swept',when:{who:'sled'},set:{over:1},tone:'bad',sound:'crash'},
+    {on:'landed',when:{who:'sled',value:'solid',speed:{min:4}},pop:'Ouch!',tone:'bad',sound:'crash'},
+    {on:'landed',when:{who:'sled',value:'ground',seconds:{min:.6}},add:{score:{seconds:60}},pop:'{seconds} s in the air',sound:'knock'},
+    {on:'beat',every:{seconds:1},if:{gap:{max:40}},add:{score:15},pop:'Close!',more:true}],
+   end:[{if:{over:1}},{if:{home:{min:1}}}],
+   results:[{if:{home:1,gates:{min:8}},title:'Faster than the mountain',tone:'good',text:'{score} points, {gates} gates. Nobody will believe you'},
+    {if:{home:1},title:'Down in one piece',tone:'good',text:'{score} points, {gates} of 9 gates. Gates in a row count up to five times, and so does snow at your heels'},
+    {if:{home:2},title:'Away, but past the arch',text:'{score} points, {gates} of 9 gates. Through the arch is worth 1000 more'},
+    {if:{over:1},title:'The mountain won',tone:'bad',text:'{score} points, {togo} metres from the arch. Point the sled straight down, and lean forward for speed'},
+    {title:'Lost up there',text:'{score} points. The valley is downhill: follow the gully'}]}
+ })()
+
  return [
-  hush,twister,withy,
+  hush,twister,mountain,withy,
   farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',

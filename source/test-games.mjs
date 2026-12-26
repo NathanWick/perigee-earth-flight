@@ -112,7 +112,7 @@ const kill=(o={})=>({outcome:'killed',by:'player',pet:false,sex:'male',stage:'ad
  const before=JSON.stringify(world.s)
  games.open()
  assert.deepEqual(env.dial.items.map(i=>i.name),['Built-in games','Flying in games · Off'])
- assert.deepEqual(env.dial.items[0].children.map(i=>i.name),['Hush','Little Twister','Mister Withy','Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
+ assert.deepEqual(env.dial.items[0].children.map(i=>i.name),['Hush','Little Twister','Outrun the Mountain','Mister Withy','Moonberry farm',"Hunter's lodge",'Tin war','Timed hunt','Rival camps','Rock storm','Glim march','Glim cannon','Wolf raid','Market day','Gate run','Distance dash'])
  env.dial.items[0].children.find(i=>i.name==='Timed hunt').children[0].choose()
  assert.equal(games.active.id,'hunt');assert.deepEqual(picked,[4],'the hunt hands over the rifle');assert(!nodes.gameCard.hidden)
  signals.report('animal',kill({points:10,mass:100}))
