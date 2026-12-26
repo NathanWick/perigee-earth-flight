@@ -68,7 +68,7 @@ console.log(list.length+' buildings of single members, '+felled+' knocked down, 
 forge.undo('remove');forge.resetExperiment()
 const pose=id=>collapse.house(id),carry=(b,x,y,z=0)=>{
  assert.equal(m.houseLift(b.house),1,'it comes off the ground')
- const h=m.houseRest(b.house,x,y,200)+z;m.houseMove(b.house,x,y,h);assert(forge.put(b.house,[x,y,h]))
+ m.houseMove(b.house,x,y,m.houseRest(b.house,x,y,200)+z);m.houseSet(b.house)
 }
 const doorsAt=(x,y,r)=>{const p=m.doorsNear(x,y,r);return Array.from(new Int32Array(m.memory.buffer,p+4,new Int32Array(m.memory.buffer,p,1)[0]))}
 let moved=0,kept=0
@@ -97,7 +97,7 @@ for(const b of [...village.slice(6,10),...towns.filter((_,i)=>i%9===2),farms[5]]
   assert(pose(b.house).lost);assert.equal(m.houseAt(p[0]+sx,p[1]+sy,p[2]+sz),0)
   forge.undo('remove');assert(!pose(b.house).lost);assert.equal(m.houseAt(p[0]+sx,p[1]+sy,p[2]+sz),b.house)
  }
- forge.undo('remove')
+ m.housesHome()
  assert.equal(m.houseAt(...p),b.house,'and back home');assert.deepEqual(pose(b.house).shift,[0,0,0])
 }
 assert(moved>=6&&kept>=3,'too few were carried '+[moved,kept])

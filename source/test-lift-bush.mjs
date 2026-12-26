@@ -8,7 +8,7 @@ const storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const saved=()=>JSON.parse(data.get('perigee.loose.v1')).items
 let here=[0,0],props,cargo
 function boot(){
- const room={}
+ const room={keepsMoves:true}
  Function('globalThis','s','fieldcraft','$','localStorage','trail','alpine','notify','species',`
  const lifeProfiles=[{sexes:{horn:'antler'}}],room='',panel='',paused=false,earthBoot={state:{}},family=()=>'Mammals',view=p=>p
  const cargo=globalThis.cargo={loft(o){return {o}}}

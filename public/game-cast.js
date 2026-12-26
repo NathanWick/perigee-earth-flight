@@ -924,7 +924,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   a.p=to
   const rest=world.floor(a.p[0],a.p[1],a.p[2])+a.r*(a.def.rests??1)
-  if(a.p[2]>=rest)return
+  if(a.p[2]>=rest||a.v[2]>0)return
   const speed=-a.v[2];a.p[2]=rest;a.v=[a.v[0]*.85,a.v[1]*.85,Math.max(0,.2*speed-.5)]
   if(a.def.breaks&&speed>1)tell('landed',fact(a,null,{speed}))
   if(!a.gone&&Math.hypot(...a.v)<.5){a.v=[0,0,0];a.w=[0,0,0];a.tossed=false}

@@ -503,6 +503,9 @@ globalThis.fieldItems=(()=>{
   for(const o of fallen||[])if(!o.patient&&!items.includes(o)&&spare(o)&&near(o))list.push(row(o,()=>{const made=adopt(o);return made&&free(made)},true))
   for(const site of fieldcraft.looseSites?.(line,far)||[]){
    if(!site.rock){
+    // Pages since build 474 know a loose bush. Offering them is for the next
+    // build, together with houses that stay (keepsMoves in forge.js).
+    if(!globalThis.keepsMoves)continue
     const h=1.05*site.size
     list.push({key:site.key,name:sorts[SHRUB].name,kg:things.mass('bush',{h}),ball:site.ball,foot:site.foot,hold:()=>{const o=pullUp(site);if(!o)return;save();return free(o)}})
     continue

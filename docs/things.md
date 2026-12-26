@@ -54,8 +54,11 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - Where something was put down is one edit, `[id, x, y, [thing, dx, dy, dz], 238]`: the square metre it was built on, 1 for a thing of a street or 0 for a building, and how far away it stands in millimetres (`forge.put`, `carryTo` in `source/adrift-view.h`). The last one counts, undo goes back one step, and the laser's undo takes them in turn with what it removed. Before the journal is laid again `movesHome` sends everything home that nobody holds. Pages since build 467 read this edit, later ones write it. Rooms have none of it.
 - Nothing grows on land under a building that was put down (`built` in `source/history.h`), and what stood there is back once it has left. `source/plots.h` finds what stands at a point.
 - Something wide says how high it must be on its way (`above` in its body), so it goes over the roofs between here and there.
-- Not yet: what players built out of many pieces, bushes, fish, animals in the zoo, characters of a running game and the city's dragon.
-- Now: people and animals (trail.js), Titans (giants.js), rooted trees, logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
+- A bush is pulled out whole (`pullUp` in field-items.js, `Pulled` in `source/stand.h`) and is a loose item from then on, with its kind, size and looks. A new kind of plant needs only a site in `brushNear`.
+- Animals of the zoo, the farms and the towns, and the city's dragon, live by the clock alone. `away` in companions.js holds those that somebody took out: they fall, lie a moment and walk back. Whatever is shown with `push(r, -3)` from an object of its own can be lifted without more code.
+- Whoever has legs in a running game is `tossed` (game-cast.js) while off the ground and doesn't think or walk until it lies still.
+- Not yet: what players built out of many pieces, crops, boats and the ship.
+- Now: people, animals and fish (trail.js), zoo and farm animals and the dragon (companions.js), bushes, Titans (giants.js), rooted trees, logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
 - Tests: `node source/test-lodestone.mjs`, `test-houses.mjs`, `test-city-loads.mjs`, `test-moved-stays.mjs`.
 
 ## What things are and what they are made of
