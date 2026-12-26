@@ -1314,6 +1314,7 @@ const buggy=(()=>{
   const hull=hullOf(q,b),low=b.toppled?hull:hullOf(q,b,.12),hits=[],quick=travel/dt>3
   const bar=barOf(q,b,hull)
   for(const t of near.list){
+   if(!t.fixed&&timber.ridden?.(t)===q)continue
    const p=t.pose
    if(bar){
     const c=contacts.member(bar,p,timber.timberBounds,travel+.05)
@@ -1445,7 +1446,7 @@ const buggy=(()=>{
    const hull=hullOf(q,q.rover,.12)
    if(!hull)continue
    list.push({rig:q,hull,x:hull.x,y:hull.y,z:q.rover.z,h:3,r:hull.reach,mass:specs[q.rover.kind].mass,moving:q.v>.05,
-    velocity:[q.east,q.north],
+    velocity:[q.east,q.north],get carrier(){return cart(q)},
     strike:(nx,ny,j,x,y,z)=>shove(q,nx,ny,j,x,y,z,.45)})
   }
   return list.concat(globalThis.routines?.bodies(u,v,r)||[])
@@ -1864,7 +1865,7 @@ const buggy=(()=>{
    const driven=b.heading
    let yaw
    // Timber resting on the roof wakes as the vehicle leaves with it.
-   if(q.v>.05&&!(b.jolt>0)){b.jolt=12;fieldcraft.unseat?.(hullOf(q))}
+   if(q.v>.05&&!(b.jolt>0)){b.jolt=12;fieldcraft.unseat?.(hullOf(q),q,cart(q))}
    b.jolt--
    b.heading=heading
    ;[dx,dy,yaw]=collide(q,b,dx,dy,dt)

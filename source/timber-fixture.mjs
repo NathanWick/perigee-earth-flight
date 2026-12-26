@@ -6,7 +6,7 @@ const wasm=started(m=>{m.prepare();m.bake()})
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
-const code=['physics','universe','alpine','forge','bodies','pieces','crumple','buggy','parkour','rafts','kinds','makings','tool-care','things','aiming','joinery','timber-physics','builder','village-doors','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const code=['physics','universe','alpine','forge','frames','bodies','pieces','crumple','buggy','parkour','rafts','kinds','makings','tool-care','things','aiming','joinery','timber-physics','builder','village-doors','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('stumpLog,goods,market','stumpLog,goods,trade,coins,market')
  .replace('return {prepareImpact:','return {dynamics,rafts,shop,beams,address,prepareImpact:')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')

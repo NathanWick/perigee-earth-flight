@@ -448,6 +448,31 @@ globalThis.fieldItems=(()=>{
   })
  }
  let ghost,pull=things.drag()
+ // What lies on a vehicle goes along by the rule in frames.js. Only its place
+ // is kept, as for anything that lies about, so it is found on the vehicle again.
+ const aboard=new WeakMap();let decks=[],last=0,noted=0,moved=false
+ function ride(o,dt){
+  let r=aboard.get(o)
+  if(!r){
+   if(o.anchor||!decks.length)return false
+   const on=frames.under(decks,[o.x,o.y,o.z]);if(!on||o.z-on.z>.1)return false
+   aboard.set(o,r={yaw:o.yaw,body:{p:[o.x,o.y,on.z],v:[...on.of.v],axes:frames.upright},was:[...on.of.v]})
+   frames.lie(r.body,on.of);supports.delete(o)
+  }else{
+   const {body}=r,{of}=body.rest
+   if(of.gone||!frames.lug(body,r.was,dt,gravityHere())){
+    frames.free(body);aboard.delete(o)
+    // Over the edge it flies on like anything that is thrown.
+    const fall=globalThis.cargo?.loft?.(o);if(fall)fall.push(body.v)
+    return !!fall
+   }
+   r.was=[...of.v]
+  }
+  const {p,axes}=r.body
+  if(Math.hypot(o.x-p[0],o.y-p[1],o.z-p[2])>.004)moved=true
+  Object.assign(o,{x:p[0],y:p[1],z:p[2],yaw:r.yaw+Math.atan2(axes[0][1],axes[0][0])})
+  return true
+ }
  function support(o,m){
   if(o.anchor){
    const p=fieldcraft.counterAnchor(o.anchor)
@@ -517,6 +542,7 @@ globalThis.fieldItems=(()=>{
  }
  // The ray stops at the first solid. A shallow angle still lets a player
  // set something at their feet instead of throwing it into the distance.
+ const within=(x,y,z)=>{const on=decks.length&&frames.under(decks,[x,y,z],4);return !!on&&z<on.z&&z>on.of.p[2]+on.of.body.box.keel}
  function destination(m,x,y,eye,dir){
   const [u,v,w]=dir
   const table=fieldcraft.counterRay(x,y,eye,dir)
@@ -524,13 +550,13 @@ globalThis.fieldItems=(()=>{
   for(let d=.15;d<3.55;d+=.11){
    const a=x+u*d,b=y+v*d,h=eye+w*d
    if(table&&d>=Math.hypot(table.x-x,table.y-y,table.z-eye)-.08)return table
-   if(m.torchSolid(a,b,h))break
+   if(m.torchSolid(a,b,h)||within(a,b,h))break
    if(d>Math.max(2.35,Math.min(3.4,.75*(held&&!held.kind?held.scale:0)+(held&&rock(held)?.16:held&&shrub(held)?.42:0)*(held?.scale||0)+.9))&&!table)break
    p={x:a,y:b,z:h}
   }
   if(!p)return
   const base=m.footing(p.x,p.y,p.z+.18)
-  p.z=fieldcraft.timberFloor(p.x,p.y,base,p.z+.12)
+  p.z=Math.max(fieldcraft.timberFloor(p.x,p.y,base,p.z+.12),decks.length&&frames.under(decks,[p.x,p.y,p.z],.12)?.z||-Infinity)
   const top=fieldcraft.counterSpot(p.x,p.y,p.z)
   if(top||!held||!animal(held))return top||p
   // Keep a large animal clear of the player, with its legs toward them.
@@ -598,7 +624,11 @@ globalThis.fieldItems=(()=>{
    const range=o=>o===held?-1:Math.hypot(o.x-x,o.y-y)
    nearby.sort((a,b)=>range(a)-range(b))
   }
-  for(const o of nearby)if(o!==held&&!o.cargo)support(o,m)
+  decks=typeof buggy==='undefined'?[]:buggy.carriers()
+  const dt=Math.max(0,Math.min(.5,s.time-last));last=s.time
+  for(const o of nearby)if(o===held||o.cargo)aboard.delete(o)
+   else if(!ride(o,dt))support(o,m)
+  if(moved&&!(Math.abs(s.time-noted)<2)){noted=s.time;moved=false;save()}
   if(picker){
    const {o}=picker
    if(!items.includes(o)||(!bench(o)&&![3,9].includes(o.kind))||range(o,x,y)>3.65||paused||panel)close()
