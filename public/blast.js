@@ -361,7 +361,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
  const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
  const common=`
   uniform vec2 lens;
-  uniform mat3 axes;
+  uniform mat3 axes,back; // to the view, turned over, and from it
   vec3 burn(float x){
    vec3 c=mix(vec3(.16,.012,.0),vec3(.95,.22,.02),smoothstep(0.,.34,x));
    c=mix(c,vec3(1.,.62,.19),smoothstep(.28,.62,x));
@@ -400,7 +400,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   in vec2 uv;uniform highp sampler2D depth;uniform vec2 pitch;out vec4 pixel;
   void main(){
    pixel=vec4(1.);
-   vec3 look=vec3((uv*2.-1.)*lens,1.),ray=axes*normalize(look);
+   vec3 look=vec3((uv*2.-1.)*lens,1.),ray=back*normalize(look);
    vec2 range=span(-base,ray),size=vec2(textureSize(depth,0));
    if(range.y<=range.x)return;
    // The lay pass reads farther around a pixel close to the cloud.
@@ -408,7 +408,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){
     vec2 at=clamp(uv+vec2(x,y)*wide*pitch,vec2(0.),vec2(.9999));
     vec3 there=vec3((at*2.-1.)*lens,1.);float away=length(there);
-    far=max(far,solid(axes*there/away,away,texelFetch(depth,ivec2(at*size),0).r));
+    far=max(far,solid(back*there/away,away,texelFetch(depth,ivec2(at*size),0).r));
    }
    pixel=vec4(clamp((far-range.x)/(range.y-range.x),0.,1.));
   }`],
@@ -475,7 +475,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   float billow(vec3 p){return textureLod(noise,p,0.).r;}
   float soft(vec3 p){return textureLod(noise,p,0.).g;}
   void main(){
-   vec3 ray=normalize(axes*vec3((uv*2.-1.)*lens,1.)),eye=-base;
+   vec3 ray=normalize(back*vec3((uv*2.-1.)*lens,1.)),eye=-base;
    one=two=three=four=vec4(0.);
    vec2 range=span(eye,ray);
    if(range.y<=range.x)discard;
@@ -686,7 +686,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   float billow(vec3 p){return textureLod(noise,p,0.).r;}
   float soft(vec3 p){return textureLod(noise,p,0.).g;}
   void main(){
-   vec3 ray=normalize(axes*vec3((uv*2.-1.)*lens,1.)),eye=-base;
+   vec3 ray=normalize(back*vec3((uv*2.-1.)*lens,1.)),eye=-base;
    one=two=three=four=vec4(0.);
    vec2 range=span(eye,ray);
    if(range.y<=range.x)discard;
@@ -804,10 +804,10 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   void main(){
    vec3 look=vec3((uv*2.-1.)*lens,1.);
    float away=length(look),near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
-   vec2 range=span(-base,axes*look/away);
+   vec2 range=span(-base,back*look/away);
    if(range.y<=range.x)discard;
    within=1.-smoothstep(1.,1.25,length(base.xy)/foot.w);
-   float reach=range.y-range.x,t=solid(axes*look/away,away,near)-range.x;
+   float reach=range.y-range.x,t=solid(back*look/away,away,near)-range.x;
    if(t<=0.)discard;
    if(t>=reach)pixel=total(3.);
    else{
@@ -885,7 +885,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   }
   void main(){
    vec3 look=vec3((uv*2.-1.)*lens,1.);float away=length(look);
-   vec3 ray=axes*look/away;
+   vec3 ray=back*look/away;
    float near=texelFetch(depth,ivec2(gl_FragCoord.xy),0).r;
    // Beyond 25 km the depth is too coarse to place anything.
    bool sky=near<2e-6;
@@ -1210,7 +1210,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   let set
   try{set=finish(lite=small||view.level===2,list)}
   catch(error){failed=true;console.warn('Blast volume',error);return false}
-  const {axes,lens,w,h,target,sun,ambient}=view
+  const {axes,back=axes,lens,w,h,target,sun,ambient}=view
   const all=list.map(q=>({q,at:q.at,...shape(q)}))
   gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.disable(gl.BLEND);gl.bindVertexArray(null)
   gl.disable(gl.SCISSOR_TEST)
@@ -1219,7 +1219,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   const cast=busy&&busy.shine[0]>.03?view.casters?.(busy.lamp.subarray(0,3)):null
   if(cast){gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.bindVertexArray(null)}
   if(!bare)snapshot(w,h,target,busy)
-  const use=({p,at})=>{gl.useProgram(p);gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens);return at}
+  const use=({p,at})=>{gl.useProgram(p);gl.uniformMatrix3fv(at.axes,false,axes);gl.uniformMatrix3fv(at.back,false,back);gl.uniform2fv(at.lens,lens);return at}
   const bind=(unit,kind,texture)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(kind,texture)}
   // The volume and the depth copy share a unit number for different kinds of
   // texture, which WebGL allows as long as one program does not use both.
