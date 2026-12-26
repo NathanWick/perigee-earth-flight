@@ -7,9 +7,13 @@ void bulb(V p,float r,int i){
  if(shadowPass)return;
  jewel(p,r,lamps[i%6]);
 }
+// How high the piece being drawn stands, when somebody lifted it. Else 0, and it
+// is on the ground, unless something was built there.
+float raised;
+bool footed(float x,float y,float over,float &z){z=raised?raised:elevation(x,y);return raised||z<=terrainZ(x,y)+over;}
 void parcel(float x,float y,float k,float angle,U paper,U tape){
- float z=elevation(x,y);
- if(z>terrainZ(x,y)+1||!inView({x,y,z},k*2))return;
+ float z;
+ if(!footed(x,y,1,z)||!inView({x,y,z},k*2))return;
  space({x,y,z},angle,k,root(sq(x-X)+sq(y-Y)));
  auto cube=[](V c,float a,float b,float h,V tint){
   V u=axisX*a,v=axisY*b,w=axisZ*h;
@@ -25,8 +29,8 @@ void parcel(float x,float y,float k,float angle,U paper,U tape){
  for(int s=-1;s<=1;s+=2)oval(pos(.126f*s,0,1),{.178f,.104f,.1f},rgb(tape),6);
 }
 void snowman(float x,float y,float yaw,float scale){
- float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
- if(d>125||z>terrainZ(x,y)+1||!inView({x,y,z+1},2.3f))return;
+ float d=root(sq(x-X)+sq(y-Y)),z;
+ if(d>125||!footed(x,y,1,z)||!inView({x,y,z+1},2.3f))return;
  space({x,y,z},yaw,scale*sm(125,82,d),d);
  V coal=rgb(0x1c2234),bark=rgb(0x60332a);
  oval(pos(0,0,.52f),{.61f,.61f,.61f},ice,10);
@@ -50,8 +54,8 @@ void snowman(float x,float y,float yaw,float scale){
  rod(pos(0,0,2.23f),pos(.01f,0,2.33f),.295f,.301f,velvet,14);
 }
 void cane(float x,float y,int s){
- float d=root(sq(x-X)+sq(y-Y)),z=elevation(x,y);
- if(z>terrainZ(x,y)+.6f||d>105||!inView({x,y,z+1},2.3f))return;
+ float d=root(sq(x-X)+sq(y-Y)),z;
+ if(!footed(x,y,.6f,z)||d>105||!inView({x,y,z+1},2.3f))return;
  space({x,y,z},0,sm(105,79,d),d);
  V p=origin;
  for(int j=1;j<=21;j++){
@@ -115,15 +119,23 @@ void roof(int x,int y,int half,int base,int high){
  }
 }
 // What hangs where is the game's business: public/holidays.js fills this list.
-struct Prop {float kind,x,y,v[4];};
+// The last number is the height of one that somebody lifted (public/holidays.js).
+struct Prop {float kind,x,y,v[4],z;};
 constexpr int propLimit=128;
 Prop props[propLimit];int propCount;
 API(festiveRoom) int festiveRoom(){return propLimit;}
 API(festiveProps) Prop* festiveProps(int n){propCount=mx(0,mn(propLimit,n));++revision;return props;}
-void square(){
+// Off the ground it is drawn every frame, and so it is wherever it lies after that.
+API(festiveLift) void festiveLift(int i,float x,float y,float z){
+ if(U(i)>=U(propCount))return;
+ if(!props[i].z){++revision;bedCache::brush(fl(x),fl(y),3);}
+ props[i].x=x;props[i].y=y;props[i].z=z;
+}
+void show(bool lifted){
  if(params[131]||h>155)return;
  for(int i=0;i<propCount;i++){
-  const Prop &p=props[i];const float *v=p.v;const int x=fl(p.x),y=fl(p.y);
+  const Prop &p=props[i];if(!!p.z!=lifted)continue;
+  raised=p.z;const float *v=p.v;const int x=fl(p.x),y=fl(p.y);
   if(ab(X-p.x)>188||ab(Y-p.y)>188)continue;
   switch(int(p.kind)){
    case 0:roof(x,y,int(v[0]),int(v[1]),int(v[2]));break;
@@ -134,7 +146,9 @@ void square(){
    case 5:snowman(p.x,p.y,v[0],v[1]);break;
   }
  }
+ raised=0;
 }
+void square(){show(false);}
 // A wrapped volume in world space. Snow stays fixed to the landscape as
 // the camera turns. Roof columns shield interiors and flakes use depth.
 void flurry(){

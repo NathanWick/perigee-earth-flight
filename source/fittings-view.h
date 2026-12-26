@@ -51,6 +51,7 @@ void leaf(const doors::Door &d,int k,float turn,float dist){
 }
 void draw(){
  adrift::draw(true);
+ winter::show(true);
  if(h>400)return;
  const bool home=doorCount&&((ab(X)<=560&&ab(Y)<=560)||adrift::size);
  // A small flame in each lantern. The tag keeps it bright after dark.

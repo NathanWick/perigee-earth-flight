@@ -31,12 +31,47 @@ globalThis.holidays=(()=>{
   return list
  }
  const list={christmas:christmas()}
+ // A present, a cane or a snowman can be lifted (things.js). It lies where it
+ // falls until the next visit.
+ const light={parcel:{name:'Present',kg:3,high:1,r:.5},cane:{name:'Candy cane',kg:9,high:2.4,r:.2},snowman:{name:'Snowman',kg:310,high:2.6,r:.6}}
+ let mesh,rows=[],lifted=new Map(),clock=0
+ const on=()=>mesh?.festiveLift&&typeof festive!=='undefined'&&festive&&!(typeof room!=='undefined'&&room)&&!(s.body||0)
+ const where=i=>{const [,x,y]=rows[i],o=lifted.get(i);return o?o.at:[x,y,mesh.elevation(x,y)]}
+ const size=i=>{const [kind,,,a,b]=rows[i];return kind==='parcel'?a:kind==='snowman'?b:1}
+ function loose(line,far){
+  const list=[]
+  if(on())rows.forEach(([kind],i)=>{
+   const k=light[kind];if(!k)return
+   const n=size(i),[x,y,z]=where(i),h=k.high*n,r=k.r*n
+   if(!things.beside(line,far,x,y,z+h/2,h/2+r)||!lifted.has(i)&&z>mesh.terrainLevel(x,y)+1)return
+   list.push({key:'holiday/'+i,name:k.name,kg:k.kg*n**3,x,y,z,h,r,foot:z,hold:()=>body(i,h)})
+  })
+  return list
+ }
+ function body(i,h){
+  const o=lifted.get(i)||{at:where(i),v:[0,0,0]}
+  lifted.set(i,o);o.up=true
+  return {kind:'holiday',alive:()=>lifted.get(i)===o,at:()=>[o.at[0],o.at[1],o.at[2]+h/2],velocity:()=>[...o.v],pull:()=>physicalBodies.gravity(),
+   push(d){o.up=true;o.v=o.v.map((v,k)=>v+d[k])}}
+ }
+ function tick(){
+  const dt=Math.max(0,Math.min(.1,s.time-clock));clock=s.time
+  if(dt&&mesh)for(const [i,o] of lifted){
+   if(!o.up)continue
+   o.v[2]-=physicalBodies.gravity()*dt
+   o.at=o.at.map((v,k)=>v+o.v[k]*dt)
+   const floor=mesh.footing(o.at[0],o.at[1],o.at[2]+.5)
+   if(o.at[2]<=floor&&o.v[2]<=0){o.at[2]=floor;o.v=[0,0,0];o.up=false}
+   mesh.festiveLift(i,o.at[0],o.at[1],o.at[2]||.001)
+  }
+ }
  // Hand one of them to the engine. Whether it shows is the player's switch.
  function attach(m,name='christmas'){
   if(!m.festiveProps)return
-  const rows=list[name]||[],room=m.festiveRoom()
-  if(rows.length>room)throw Error('Too many pieces for '+name)
-  new Float32Array(m.memory.buffer,m.festiveProps(rows.length),7*room).set(rows.flatMap(([kind,...v])=>[order.indexOf(kind),...v,0,0,0,0,0,0].slice(0,7)))
+  const most=m.festiveRoom()
+  rows=list[name]||[];mesh=m;lifted=new Map()
+  if(rows.length>most)throw Error('Too many pieces for '+name)
+  new Float32Array(m.memory.buffer,m.festiveProps(rows.length),8*most).set(rows.flatMap(([kind,...v])=>[order.indexOf(kind),...v,0,0,0,0,0,0].slice(0,7).concat(0)))
  }
- return {attach,list,order}
+ return {attach,loose,tick,list,order}
 })()

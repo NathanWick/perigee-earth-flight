@@ -528,6 +528,7 @@ globalThis.things=(()=>{
   // Whatever a game or a cast lets the player steer (afloat.js, decks.js).
   hosts:any=>globalThis.games?.hosts?.(any)||[],seats:o=>games.seats(o),reins:o=>games.reins(o),
   read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
+ define('holiday',{loose:(...line)=>globalThis.holidays?.loose(...line)||[]})
  define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
  return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clear,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

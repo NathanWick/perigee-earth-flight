@@ -4150,6 +4150,7 @@ const alpine=(()=>{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)
   if(typeof park!=='undefined')park.lights(x,y,config)
   globalThis.farmland?.tick?.()
+  globalThis.holidays?.tick()
   globalThis.townland?.tick?.()
   globalThis.villageDoors?.tick();globalThis.villageDoors?.lights(x,y,config)
   globalThis.fieldStation?.light?.(config)
