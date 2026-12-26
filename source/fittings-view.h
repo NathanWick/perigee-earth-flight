@@ -1,6 +1,7 @@
 // The moving and shining parts of the village fittings. Doors are drawn
 // with the loose timber every frame, so one can swing without rebuilding
 // any retained layer.
+namespace adrift {void draw(bool flying);}
 namespace framewood::fittings {
 // A pane is clear. Two slanted streaks of sky show that it is there.
 void glint(const Timber &q){
@@ -28,7 +29,7 @@ void slab(V c,V u,V v,V w,V col){
 // One leaf of any door, this far open.
 void leaf(const doors::Door &d,int k,float turn,float dist){
  V hinge,along;doors::place(d,k,turn,hinge,along);
- V face=cross(up,along)*-float(d.side(k));hinge.z+=.01f;
+ V face=cross(up,along)*-float(d.side(k));hinge=hinge+d.shift();hinge.z+=.01f;
  const float W=d.width()-.006f,H=d.tall-.03f;
  V col=rgb(d.paint);
  auto part=[&](float x,float y,float z,float w,float t,float h,V tone){
@@ -49,8 +50,9 @@ void leaf(const doors::Door &d,int k,float turn,float dist){
  for(int j=0;j<2;j++)part(.12f,0,j?H-.3f:.3f,.26f,.062f,.05f,rgb(iron));
 }
 void draw(){
+ adrift::draw(true);
  if(h>400)return;
- const bool home=doorCount&&ab(X)<=560&&ab(Y)<=560;
+ const bool home=doorCount&&((ab(X)<=560&&ab(Y)<=560)||adrift::size);
  // A small flame in each lantern. The tag keeps it bright after dark.
  if(home&&!shadowPass)for(int i=0;i<lanternCount;i++){
   V p=lanterns[i].p;float d=root(dot(eye-p,eye-p));
@@ -63,8 +65,10 @@ void draw(){
  const float far=shadowPass?64:gpu?480:150;
  for(int i=home?0:doors::village;i<doors::village+doors::grounds;i++){
   auto &d=doors::list[i];
-  if(ab(d.at.x-X)>far||ab(d.at.y-Y)>far||!d.there())continue;
-  V c=d.at+up*(d.tall*.5f);float dist=root(dot(eye-c,eye-c));
+  if(!d.leaf[0])continue;
+  const V at=d.at+d.shift();
+  if(ab(at.x-X)>far||ab(at.y-Y)>far||!d.there())continue;
+  V c=at+up*(d.tall*.5f);float dist=root(dot(eye-c,eye-c));
   if(!shadowPass&&(dist>far||!visible(c,2.4f+d.half)))continue;
   space({0,0,0},0,1,dist);
   for(int k=0;k<d.leaves;k++)leaf(d,k,d.swing,dist);

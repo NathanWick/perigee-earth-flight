@@ -1534,7 +1534,7 @@ const alpine=(()=>{
      }
     }
     outColor=vec4(col,opacity)*visibility;
-    // Drops and flakes, for upscale.js: see rain-chip.js.
+    // Drops, flakes and sparks, for upscale.js: see rain-chip.js.
     if(pass==0&&terrain==0&&abs(receiveSun*255.-63.)<.4&&outColor.a==1.)outColor.a=254./255.;
    }`)
   gl.linkProgram(program)
@@ -1933,15 +1933,18 @@ const alpine=(()=>{
    }
    if(typeof costScope!=='undefined'&&costScope.on)costScope.draw(gl,start,size,draw)
    else{
-    // Drops and flakes are solid. Mixed in, they would lose their mark for upscale.js.
-    const a=start+m.falling(0)-split,b=start+m.falling(1)-split
-    if(sight&&b>a&&a>=start&&b<=start+size){
+    // Drops, flakes and sparks are solid. Mixed in, they would lose their mark for upscale.js.
+    let at=start
+    for(let i=0,from;sight&&(from=m.fleeting(i))>=0;i+=2){
+     const a=start+from-split,b=start+m.fleeting(i+1)-split
+     if(a<at||b>start+size)continue
      sight.rain=true
-     if(a>start)draw(start,a-start)
+     if(a>at)draw(at,a-at)
      gl.blendFuncSeparate(gl.ONE,gl.ZERO,gl.ONE,gl.ZERO);draw(a,b-a)
      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
-     if(b<start+size)draw(b,start+size-b)
-    }else draw(start,size)
+     at=b
+    }
+    if(at<start+size)draw(at,start+size-at)
    }
   }
   function silhouette(x,y,w,h,scale,split){
@@ -3886,11 +3889,13 @@ const alpine=(()=>{
   intersection(p,x,y)
   const shift=p.ship?[origin[0]-x,origin[1]-y]:[0,0]
   const now=performance.now()
-  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on)){
+  if(renderer&&slowSurface(now,!document.hidden&&!!p.walk&&!p.mirror&&typeof started!=='undefined'&&started&&!paused&&!panel,earthBoot.state.surface==='auto'||!!globalThis.enhanced?.on||!!globalThis.upscale?.alone)){
    // The enhanced look goes first. Only a card that is slow without it is given up.
    if(globalThis.enhanced?.on){
     globalThis.rainTrial?.cancel();enhanced.drop(now);sampleAt=0
     notify('Enhanced look turned off · This computer is too slow for it')
+   }else if(globalThis.upscale?.alone){
+    upscale.drop(now);sampleAt=0
    }else if(globalThis.sward?.stats?.blades&&sward.mode!=='simple'){
     sward.set('simple');sampleAt=0
     notify('Simple grass chosen · This computer is too slow for full fields')
@@ -3926,9 +3931,16 @@ const alpine=(()=>{
   config[144]=earthBoot.state.level
   // High keeps every setting exactly as chosen.
   const graphics=earthBoot.state.graphics
-  const changed=globalThis.enhanced?.frame(now,p.walk&&!p.mirror&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced===1&&!graphics?.tier,!!renderer&&!mobile&&level!==2)
+  const look=globalThis.enhanced,finer=globalThis.upscale
+  const judge=p.walk&&!p.mirror&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing
+  const whole=paced===1&&!graphics?.tier,able=!!renderer&&!mobile&&level!==2,card=able&&!!globalThis.chipWork?.real
+  // One at a time, or neither would know which of them was too much. The
+  // smoother picture costs less, so it is tried before the enhanced look.
+  const first=!!finer?.doubtful||card&&!!finer?.waiting&&look?.chosen==='off'&&!look.doubtful
+  const changed=look?.frame(now,judge&&!first,whole,able)
+  finer?.frame(now,judge&&(first||!look?.doubtful),whole,card)
   if(changed)notify(changed==='on'?'Enhanced look on · Your computer can handle it · Settings, Graphics':'Enhanced look off · Your computer runs smoother without it')
-  graphics?.frame(now,!globalThis.enhanced?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
+  graphics?.frame(now,!look?.judging&&!finer?.judging&&level!==1&&p.walk&&!document.hidden&&typeof started!=='undefined'&&started&&!paused&&!globalThis.rainTrial?.testing,paced,paced<=.735)
   const reach=(name,normal)=>{
    const value=earthBoot.state[name]||normal
    return graphics&&level!==1?graphics.scale(name,value):value
@@ -4278,7 +4290,7 @@ const alpine=(()=>{
   for(const [u,v] of [[.4,0],[-.4,0],[0,.4],[0,-.4]])if(Math.abs(m.elevation(a+u,b+v)-z)>.42)return true
   return false
  }
- return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
+ return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},strokeSway:()=>m?.strokeSway&&new Float32Array(m.memory.buffer,m.strokeSway(),3),
   hydro:()=>m,flightGiants,distantGiants,
   // True while the hardware renderer draws blasts as volumes.
   blastEarth,get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),

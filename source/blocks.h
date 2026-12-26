@@ -54,16 +54,16 @@ namespace weather {void resetFoliage();}
 namespace nature::minds{void clearHabits();}
 API(resetWorld) void resetWorld(){
  nature::minds::clearHabits();
- weather::resetFoliage();damage::reset();metro::rebuild();heaps::clear();
+ weather::resetFoliage();damage::reset();metro::rebuild();heaps::clear();heaps::unsettle();
  drawn::clear();framewood::reset();runoff::reset();tracks::reset();sanctuary::last=0;joinery::reset();
  ++revision;strata::clear();sculpt::clear();memset(slots,0,sizeof slots);used=0;stored=false;
- memset(cuts,0,sizeof cuts);
+ memset(cuts,0,sizeof cuts);heaps::settle();
 }
 API(solidAt) int solidAt(int x,int y,int z){
  if(int wood=framewood::solid(x+.5f,y+.5f,z,1))return wood;
  auto c=lookup(x,y);return c?c->get(z):strata::solid(x,y,z+.5f)?7:0;
 }
-API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||heaps::near(x,y)||metro::inside(x,y)||quarter::near(x,y)||fleet::aboard(x,y)||station::yard::nearby(x,y);}
+API(frameAt) int frameAt(float x,float y){return framewood::nearby(x,y)||commons::local(x,y)||heaps::near(x,y)||adrift::near(x,y)||metro::inside(x,y)||quarter::near(x,y)||fleet::aboard(x,y)||station::yard::nearby(x,y);}
 API(modified) int modified(int x,int y){return lookup(x,y)!=nullptr||framewood::solid(x+.5f,y+.5f,-50,110);}
 float terrainTop(float x,float y){
  auto c=lookup(fl(x),fl(y));const float heap=slides::lift(x,y);
