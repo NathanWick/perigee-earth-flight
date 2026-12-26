@@ -249,13 +249,6 @@ body.relayMode #hud,body.relayMode #touch,body.relayMode #stick{display:none!imp
 #recipes button{margin:0;display:grid;padding:10px;text-align:left;height:auto;white-space:normal;font-size:13px}
 #recipes small{color:#f5c992}
 #recipes #result{color:#90f3d3}
-#optionsPage .rangeSetting{padding:12px 16px;margin:12px 0;border-radius:15px;border:1px solid #92d6e336;background:#102e3c9c}
-#optionsPage .rangeSetting label{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap;font:600 15px Space}
-#optionsPage .rangeSetting output{font:13px Mono;color:#a4f3ed}
-#optionsPage .rangeSetting input[type=range]{display:block;box-sizing:border-box;width:100%;cursor:pointer;accent-color:#81eadb;margin:6px 0;height:26px}
-#optionsPage .rangeSetting input:focus-visible{outline:2px solid #ffdc99;outline-offset:3px;border-radius:7px}
-#gameStatus{margin-top:9px}
-#optionsPage .rangeSetting small{display:block;line-height:1.35;color:#c1d5df}
 
 /* The binding tool sits after the ten numbered slots. */
 #bindDock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -741,12 +734,12 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 
 /* Use the current boolean for both the knob and the text, including when
    the control is reached through another menu. */
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]:not(#truckGrapple,#autoGraphics,#enhancedLook)::after,
+#menu :is(#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed]::after,
 #worldRoads::after{
  content:"";margin-inline-start:auto;flex:0 0 29px;height:17px;border-radius:12px;
  background:radial-gradient(circle at 8.5px 50%,#f6fbff 5.5px,transparent 6px),#536d80
 }
-#menu :is(#optionsPage,#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]:not(#truckGrapple,#autoGraphics,#enhancedLook)::after,
+#menu :is(#labPage .optionGrid,#worldTools .optionGrid) button[aria-pressed=true]::after,
 #worldRoads[aria-pressed=true]::after{
  background:radial-gradient(circle at 20.5px 50%,#0a3541 5.5px,transparent 6px),#85efd0
 }
@@ -765,8 +758,6 @@ body:has(#liveControls:not([hidden])):not(:has(#seedKit:not([hidden]))) #fieldCa
 /* Pad focus must survive switching from a pointer or reopening a list. */
 body.gamepad :is(dialog[open],#drawer) :is(button,input,select,summary,textarea,a[href],[tabindex]):focus{
  outline:3px solid #ffda89!important;outline-offset:2px;scroll-margin-block:10px}
-body.gamepad :is(dialog[open],#drawer) .rangeSetting:focus-within{
- background:#183b4b;box-shadow:inset 3px 0 #7eeee0;border-radius:9px}
 #menuPadHelp{display:none}
 body.gamepad #menuPadHelp{
  position:sticky;top:0;z-index:12;display:block;pointer-events:none;padding:9px 5px;margin:6px 0 12px;

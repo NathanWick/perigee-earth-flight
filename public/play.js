@@ -10,7 +10,6 @@ const playMenu=(()=>{
   const update=()=>{
    globalThis.paintedEggs=show
    hunt.setAttribute('aria-pressed',String(show))
-   $('eggState').textContent=show?'On':'Off'
    $('eggHunt').hidden=!show
    $('pickPet').textContent=show?'Select an animal or egg':'Select an animal'
   }
@@ -28,7 +27,7 @@ const playMenu=(()=>{
   function likeness(who){
    const m=alpine.hydro?.()
    if(!m?.gearPortrait||!m.wearLook)return null
-   const key=who.who+(who.look?'':$('villageFolk')?.textContent)
+   const key=who.who+(who.look?'':$('villageFolk')?.value)
    if(shots.has(key))return shots.get(key)
    const mine=globalThis.pilotLook
    characters.wear(0,who.who)
@@ -115,10 +114,7 @@ const playMenu=(()=>{
   const tint=$('targetTint')
   if(tint){
    const setting='nmc.targetTint',state=earthBoot.state
-   function display(){
-    tint.setAttribute('aria-pressed',String(state.highlight))
-    tint.textContent='Target outline · '+(state.highlight?'On':'Off')
-   }
+   const display=()=>tint.setAttribute('aria-pressed',String(state.highlight))
    state.highlight=true
    try{state.highlight=localStorage.getItem(setting)!=='0'}catch{}
    tint.onclick=()=>{
@@ -148,10 +144,7 @@ const playMenu=(()=>{
   }
   const auto=$('autoGraphics'),graphics=earthBoot.state.graphics
   if(auto&&graphics){
-   const display=()=>{
-    auto.setAttribute('aria-pressed',String(graphics.on))
-    auto.textContent='Automatic graphics · '+(graphics.on?'On':'Off')
-   }
+   const display=()=>auto.setAttribute('aria-pressed',String(graphics.on))
    auto.onclick=()=>{graphics.toggle();display()}
    display()
   }
@@ -162,7 +155,6 @@ const playMenu=(()=>{
    const show=()=>{
     alpine.hydro()?.cragLand?.(+on)
     lines.setAttribute('aria-pressed',String(on))
-    lines.textContent='Sharper mountains · '+(on?'On':'Off')
     lines.disabled=!rainTrial.card
     lines.title=rainTrial.card?'':'Needs the 3D graphics of this computer'
    }
@@ -171,15 +163,14 @@ const playMenu=(()=>{
   }
   const lawn=$('grassSetting')
   if(lawn&&globalThis.sward){
-   const names={full:'Full',light:'Light',simple:'Simple'},display=()=>lawn.textContent='Grass · '+names[sward.mode]
-   lawn.onclick=()=>sward.set(sward.modes[(sward.modes.indexOf(sward.mode)+1)%3])
+   const display=()=>{lawn.value=sward.mode}
+   lawn.onchange=()=>sward.set(lawn.value)
    sward.listen(display);display()
   }
   const look=$('enhancedLook')
   if(look&&globalThis.enhanced){
    const display=()=>{
     look.setAttribute('aria-pressed',String(enhanced.chosen!=='off'))
-    look.textContent='Enhanced look · '+(enhanced.chosen!=='off'?'On':'Off')
     look.disabled=$('lookCompare').disabled=!rainTrial.card
     look.title=rainTrial.card?'':'Needs the 3D graphics of this computer'
    }
@@ -188,12 +179,12 @@ const playMenu=(()=>{
    enhanced.listen(display);display()
   }
   if(globalThis.upscale&&$('upscaleMode')){
-   $('upscaleMode').onclick=()=>upscale.set(upscale.modes.findIndex(v=>v.id===upscale.mode)+1)
+   $('upscaleMode').onchange=e=>upscale.set(upscale.modes.findIndex(v=>v.id===e.target.value))
    $('upscaleCompare').onclick=()=>{openPanel('');rainTrial.start('upscale')}
    upscale.label()
   }
   distanceSetting('renderDistance','distanceRead','range',200,
-   pct=>pct+'% · '+(pct*.0224).toFixed(1)+' km trees')
+   pct=>(pct*.0224).toFixed(1)+' km')
   distanceSetting('detailDistance','detailRead','detailRange',100,pct=>pct+'%')
   distanceSetting('treeDetailDistance','treeDetailRead','treeRange',250,pct=>pct+'%')
   const height=$('detailHeight')
@@ -229,8 +220,11 @@ const playMenu=(()=>{
   if(from==='eventPage'&&globalThis.eventWatch?.direct){menu(false);return true}
   // With a wheel these pages open from it, so going back returns to play.
   if((from==='worldTools'||from==='gearPage'||parent[from]==='worldTools'||from==='fieldPage'&&!playMenu.rooted)&&wheelReady()){menu(false);return true}
-  page(parent[from]||'')
-  dialog.querySelector('[data-page="'+from+'"]')?.focus()
+  // The list of controls can be opened from the menu and from Settings.
+  const to=from==='controlsPage'&&playMenu.settled?'optionsPage':parent[from]||''
+  page(to)
+  $(to||'menuLinks').querySelector('[data-page="'+from+'"]')?.focus()
+  if(!to)$('quickOptions').querySelector('[data-page="'+from+'"]')?.focus()
   return true
  }
  function page(id,focusItem,list=false){
@@ -244,7 +238,7 @@ const playMenu=(()=>{
   if(id==='accountPage')globalThis.account?.show()
   if(id==='pilotPage')lookList()
   if(id==='kitsPage')globalThis.kitPanel?.show()
-  if(id==='optionsPage')globalThis.games?.settings()
+  if(id==='optionsPage'){globalThis.games?.settings();globalThis.settingsPage?.show()}
   if(id==='weatherPage')weather()
   if(id==='eventPage')globalThis.eventWatch?.show()
   if(!id||id==='worldTools')rules()
@@ -254,7 +248,8 @@ const playMenu=(()=>{
     const target=typeof focusItem==='function'?focusItem():focusItem
     if(globalThis.quickFind?.focus(target))return
    }
-   $(id||'quickOptions').querySelector('button:not([hidden])')?.focus()
+   const first=id==='optionsPage'&&globalThis.settingsPage?.tab||$(id||'quickOptions').querySelector('button:not([hidden])')
+   first?.focus()
    if(!list&&typeof itemDial!=='undefined')pickPage(id)
   }
  }
@@ -426,13 +421,13 @@ const playMenu=(()=>{
  art($('browseGiants').firstElementChild,11,true)
  for(const b of all('[data-page]'))b.onclick=()=>{
   if(!activePage)playMenu.rooted=true
+  if(b.dataset.page==='controlsPage')playMenu.settled=activePage==='optionsPage'
   b.dataset.page?page(b.dataset.page):back()
  }
  for(const b of all('[data-act],[data-key]'))b.onclick=()=>{
   if(b.id==='menuSound'){
    $('sound').click()
    b.setAttribute('aria-pressed',String(audio))
-   b.textContent=audio?'Sound on':'Sound off'
    return
   }
   menu(false)
@@ -466,7 +461,6 @@ const playMenu=(()=>{
   $('menuLand').textContent=$('autoText').textContent
   $('menuExit').textContent=$('exit').firstChild.nodeValue.trim()
   $('menuSound').setAttribute('aria-pressed',String(audio))
-  $('menuSound').textContent=audio?'Sound on':'Sound off'
   $('menuPlanet').textContent=titleOf(s.body).toUpperCase()
   $('title').textContent=s.walk?'Explore':s.trip?'In transit':'Flight'
   $('quickTip').textContent=typeof pad!=='undefined'&&pad.using?pad.legend('D-pad  Browse    ·    LB / RB  Cycle    ·    A  Select    ·    B  Back'):''

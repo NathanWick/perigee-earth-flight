@@ -50,7 +50,6 @@ globalThis.phoneScreen=(()=>{
   body.classList.toggle('clear-view',on)
   setting.hidden=!touch.matches
   setting.setAttribute('aria-pressed',String(wanted))
-  setting.textContent='Simple phone screen · '+(wanted?'On':'Off')
   if(on){hud.append(note);toolWheel.element.append(low);refresh()}
   else{toolWheel.close();dock.insertBefore(note,after);low.remove()}
  }

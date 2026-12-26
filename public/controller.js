@@ -23,10 +23,8 @@ const pad=(()=>{
  const runName=()=>run==='super'?'Super':run?run+'×':'Off'
  function sprintLabel(flying=false){
   const air=flySprint?flightBoost+'×':'Off',foot=runName()
-  $('sprintSpeed').textContent='Walk sprint · '+foot
-  $('sprintSpeed').setAttribute('aria-pressed',String(!!run))
-  $('airSprint').textContent='Flight sprint · '+air
-  $('airSprint').setAttribute('aria-pressed',String(flySprint))
+  $('sprintSpeed').value=String(run)
+  $('airSprint').value=String(flySprint?flightBoost:0)
   $('wheelPace').textContent='Movement'
   $('runPace').textContent='Walk sprint'
   $('wheelSprint').textContent=flying?'L3 · Flight sprint · '+air:'L3 · Walk sprint · '+foot
@@ -57,12 +55,12 @@ const pad=(()=>{
   sprintLabel(s.wings)
   notify(message)
  }
- $('sprintSpeed').onclick=nextRun
+ $('sprintSpeed').onchange=e=>setRun(e.target.value==='super'?'super':Number(e.target.value))
  function nextFlight(){
   const index=flySprint?flightSprints.indexOf(flightBoost)+1:0
   setSprint(flightSprints[index]??0)
  }
- $('airSprint').onclick=nextFlight
+ $('airSprint').onchange=e=>setSprint(Number(e.target.value))
  sprintLabel()
  let triangle=null,carryPress=null,buildTap=null
  // Cross/A also joins wood and sets loose items down. Wait through the
@@ -1407,9 +1405,9 @@ const pad=(()=>{
  function menuHint(current){
   const tip=$('menuPadHelp')
   if(!tip||!paused)return
-  const action=current.type==='range'||current.tagName==='SELECT'||current.type==='number'?'← → Adjust':
+  const action=current.role==='tab'?'← → Section':current.type==='range'||current.tagName==='SELECT'||current.type==='number'?'← → Adjust':
    ['text','search','textarea'].includes(current.type)?'A Type':'A Select'
-  const jump=current.closest?.('#optionsPage')?'LT / RT Section':'LB / RB Step'
+  const jump=current.closest?.('#optionsPage')?'LT / RT Next section':'LB / RB Step'
   const text=legend(action+'   ·   '+jump+'   ·   B Back')
   if(tip.textContent!==text)tip.textContent=text
  }
@@ -1438,7 +1436,8 @@ const pad=(()=>{
   // even though focus() is ignored. A trapped selection would prevent
   // both the D-pad and shoulders from reaching the next section.
   const choices=Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled):not([type=hidden]), select:not(:disabled), summary, [role=button][tabindex], a[href], textarea:not(:disabled)')).filter(e=>{
-   if(e.id==='menuBack'||e.closest?.('[inert],[hidden]')||e.checkVisibility?.()===false)return false
+   // Settings: only the open section's tab takes the focus, left and right turn to the others.
+   if(e.id==='menuBack'||e.role==='tab'&&e.ariaSelected==='false'||e.closest?.('[inert],[hidden]')||e.checkVisibility?.()===false)return false
    const parent=e.closest?.('details:not([open])')
    if(parent&&parent.querySelector('summary')!==e)return false
    return !!e.getClientRects().length
@@ -1448,7 +1447,7 @@ const pad=(()=>{
   let current=document.activeElement
   const focus=e=>{
    e.focus({preventScroll:true})
-   const label=e.closest?.('.rangeSetting')
+   const label=e.closest?.('.setRow')
    const anchor=label&&label.offsetHeight<dialog.clientHeight*.6?label:e
    anchor.scrollIntoView({block:'nearest',inline:'nearest'})
    menuHint(e)
@@ -1462,13 +1461,7 @@ const pad=(()=>{
   }
   menuHint(current)
   if((pressed[6]||pressed[7])&&current.closest?.('#optionsPage')){
-   const groups=choices.filter(e=>e.hasAttribute('data-setting-group'))
-   if(groups.length){
-    const idx=choices.indexOf(current)
-    const goal=pressed[7]?groups.find(e=>choices.indexOf(e)>idx)||groups[0]:
-     groups.slice().reverse().find(e=>choices.indexOf(e)<idx)||groups.at(-1)
-    focus(goal);return
-   }
+   focus(settingsPage.turn(pressed[7]?1:-1));return
   }
   // Linear fallback for irregular grids and controls surrounded by
   // larger tiles. Any enabled control is reachable in DOM order.
@@ -1484,9 +1477,12 @@ const pad=(()=>{
    repeatAt=now+(held===dir?142:365);held=dir
    const delta=dir==='left'||dir==='up'?-1:1
    if(dir==='up'||dir==='down'){
-    focus(adjacent(choices,current,dir,delta))
+    const next=adjacent(choices,current,dir,delta)
+    // Up from the first row of Settings leads to its own tab, wherever the row's control stands.
+    focus(dir==='up'&&current.closest?.('.setPanel')&&!next.closest?.('.setPanel')?settingsPage.tab:next)
     return
    }
+   if(current.role==='tab'){focus(settingsPage.turn(delta));return}
    if((current.type==='range'||current.type==='number')&&!current.readOnly){
     const step=current.id==='scaleStudio'?100:Number(current.step)||1
     current.value=Number(current.value)+step*delta

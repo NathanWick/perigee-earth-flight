@@ -1075,10 +1075,10 @@ const trail=(()=>{
  function showFolk(){
   m?.villageTrolls?.(+trolls);characters.redress()
   const b=$('villageFolk')
-  if(b)b.textContent='Village · '+(trolls?'Trolls':'People')
+  if(b)b.value=trolls?'trolls':'people'
  }
- if($('villageFolk'))$('villageFolk').onclick=()=>{
-  trolls=!trolls;showFolk()
+ if($('villageFolk'))$('villageFolk').onchange=()=>{
+  trolls=$('villageFolk').value!=='people';showFolk()
   try{localStorage.setItem(folkKey,trolls?'1':'0')}catch{}
  }
  let bound=false
