@@ -20,7 +20,7 @@ const forge=(()=>{
  // Something that was carried off and put down (238, public/collapse.js). Pages
  // since build 467 lay such an edit; writing it is for a later build, so that
  // nobody's open page meets one it can't read.
- const writesMoves=()=>!!globalThis.keepsMoves,movesKept=()=>writesMoves()||log.some(e=>e[4]===238)
+ const writesMoves=()=>!!globalThis.keepsMoves,movesKept=()=>writesMoves()||[log,rendered].some(l=>l.some(e=>e[4]===238))
  const isTimber=op=>op[4]===60||op[4]===61||op[4]===63||op[4]>=232&&op[4]<=234
  // What stood before dates were kept counts as new on the day of the update.
  const oldest=log.find(e=>e.length===5)

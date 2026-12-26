@@ -59,6 +59,10 @@ for(let i=0;i<count;i++)forge.undo('remove')
 assert.equal(edits().length,0);assert(!m.metroGone(tower.lot)&&!m.metroGone(home.lot));assert.equal(tree(spots[3][0],spots[3][1]),0)
 assert(houses.every(b=>Math.hypot(...collapse.house(b.house).shift)===0));assert(things.every(t=>m.thingLift(t.x,t.y)));m.housesHome()
 
+// A page that only reads them takes the last one back too.
+carry(houses[0].house,900,-700);globalThis.keepsMoves=false;forge.relay();assert(collapse.house(houses[0].house).shift[0]===900)
+forge.undo('remove');assert.equal(collapse.house(houses[0].house).shift[0],0);assert(!forge.put(houses[0].house,[1,1,1]))
+
 // Saves take the edit in its own shape only, and farms and ponds keep clear.
 const vault=readFileSync('public/world-vault.js','utf8'),valid=Function(vault.slice(vault.indexOf(' function validEdit'),vault.indexOf(' function unpack(str)'))+';return validEdit')()
 const ok=['a'.repeat(32),-3601,-3900,[0,3300000,3600000,-41000],238]
