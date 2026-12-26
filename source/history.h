@@ -35,7 +35,7 @@ struct Floor {float x0,y0,x1,y1;} floors[metro::loadCap+adrift::limit];
 bool built(float x,float y){
  static Plots<metro::loadCap+adrift::limit> plots;static U stamp;
  if(!metro::loadCount&&!adrift::size)return false;
- if(const U now=metro::loadSerial*104729u+adrift::serial+1;stamp!=now){
+ if(const U now=metro::loadPlaces.serial*104729u+adrift::places.serial+1;stamp!=now){
   stamp=now;plots.clear();int n=0;
   auto lay=[&](float x0,float y0,float x1,float y1,float z){
    // On a roof or a bridge it takes nothing from the ground.

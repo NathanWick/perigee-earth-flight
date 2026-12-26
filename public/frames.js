@@ -10,7 +10,7 @@
 // carrier leans. That place is the truth, and where it is in the world follows.
 //
 // A vehicle is one as well (`carriers` in buggy.js). The engine moves whole
-// buildings by the same rule in source/adrift.h.
+// buildings by the same rule in source/frames.h.
 globalThis.frames=(()=>{
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],pose=a=>a.shown||a,upright=[[1,0,0],[0,1,0],[0,0,1]]
  const world=(a,at)=>{const {p,axes:[f,r,u]}=pose(a);return p.map((n,i)=>n+f[i]*at[0]+r[i]*at[1]+u[i]*at[2])}

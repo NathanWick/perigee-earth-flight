@@ -209,6 +209,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "kinds.h"
 #include "matter.h"
 #include "plots.h"
+#include "frames.h"
 #include "framework.h"
 #include "motorcar.h"
 #include "metro.h"

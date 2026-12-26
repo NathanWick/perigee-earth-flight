@@ -131,7 +131,7 @@ Keep the words that exist. When one of these gets a direction that it lacks, it 
 | Is held or inside | `holder`, `held`, `holds`, `berths` | Goes along, and is let go when the holder ends |
 | Belongs to | `by`, `purse`, `home` | Credit, goods, where it returns to |
 | Is on the side of | `team`, `tags`, `group` | Who is a friend, who is prey |
-| Moves in the frame of | `rest` (`public/frames.js`): `{of, at, turn, level}`. Engine: `adrift.h`, `m.metroLoad` | Its place is worked out from another's |
+| Moves in the frame of | `rest` (`public/frames.js`): `{of, at, turn, level}`. Engine: `source/frames.h`, used by `adrift.h` and `metro.h` | Its place is worked out from another's |
 
 Never use one for another. A stolen crate changes `holder`, not `team`. A sailor on deck is in the ship's frame and doesn't belong to it.
 
@@ -139,7 +139,9 @@ Never use one for another. A stolen crate changes `holder`, not `team`. A sailor
 
 Cars and trucks carry by it too: `buggy.carriers()` describes each as a carrier with a place, axes and `top(forward, right)`, the height of its bed, bonnet or roof. Anything else outside a game that should carry does the same and joins `carriers` in `around` (games.js). Seats on vehicles, ships and Titans are places in the same frames.
 
-*Partly:* whole buildings that were carried off keep a shift of their own in the engine (`source/adrift.h`, `source/metro.h`). It is the same rule, written twice for speed: thousands of members ask for their floor and roof there. Loose things of the open world, such as logs and stones, don't ride on a vehicle yet, only things and characters of games do. None may be left behind (Nathan, 2026-12-26).
+Whole buildings that were carried off follow it in the engine: `source/frames.h` holds the lookup by place, the step into the body's own frame and the questions for a floor and a roof, once for houses made of members (`adrift.h`) and for buildings and things of the city (`metro.h`). They keep a shift without a turn, because the beam holds them upright. The frame is worked out once per building. Measured on 30 houses: 0.87 microseconds a question, before and after.
+
+*Not yet:* loose things of the open world, such as logs and stones, don't ride on a vehicle, only things and characters of games do. None may be left behind (Nathan, 2026-12-26).
 
 ## Exchanges
 
