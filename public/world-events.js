@@ -890,9 +890,9 @@ globalThis.worldEvents=(()=>{
    q.steam=boil(m,q)
    if(kind===2||q.water<.3&&!q.wild&&!q.fragment)globalThis.wildfire?.blast(x,y,r,power,{...hot,name:kind===2?'Firestorm':'Fire',cause:['','meteor impact','nuclear burst','volcano'][kind],heat:kind===2?1:.5})
   }
-  // A second wave in the same water joins the first (2). Elsewhere it takes over.
+  // A second wave in the same water joins the first. Elsewhere both run on.
   const surge=kind===5?m.startSurge(x,y,power,speed,q.reach||0,!q.life):0
-  for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q)&&surge!==2)p.gone=p.passed=true
+  if(kind!==5)for(const p of sites())if(p!==q&&!p.gone&&p.time>=0&&clash(p,q))p.gone=p.passed=true
   if(kind===5&&!surge)return false
   if(kind===5&&q.life)m.feedSurge?.(q.life)
   if(kind===6)s.eventStorm={power,u:x,v:y,wide:q.wide||1}

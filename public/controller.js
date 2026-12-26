@@ -899,6 +899,7 @@ const pad=(()=>{
   const modal=paused&&!document.activeElement?.closest?.('#menu')&&
     (document.activeElement?.closest?.(modalQuery)||document.querySelector?.(modalQuery))
   if(modal?.id==='fixDesk'&&pressed[2]&&globalThis.fixDesk.composing){fixDesk.listen();return}
+  if(modal?.id==='toonMaker'&&toonMaker.pad(pressed,look))return
   if(modal){navigate(now,pressed,btn,x,y,pitch,modal);return}
   const prompt=paused&&$('worldPrompt')
   if(prompt?.hidden===false&&$('worldFiles')?.hidden===false){
