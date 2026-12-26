@@ -68,6 +68,8 @@ test-city-trees.mjs | 1
 test-civic-damage.mjs | 1
 test-clear-descent.mjs | 1
 test-clearance.mjs | 17
+test-client-bundle.mjs | 4
+test-client-names.mjs | 12
 test-climate.mjs | 1
 test-collapse.mjs | 1
 test-collisions.mjs | 1
@@ -121,6 +123,7 @@ test-event-watch.mjs | 1
 test-expressions.mjs | 21
 test-far-effects.mjs | 1
 test-far-fires.mjs | 13
+test-far-parts.mjs | 5
 test-far-timber.mjs | 31
 test-farm-crops.mjs | 3
 test-farm.mjs | 1
@@ -303,6 +306,7 @@ test-ship-under.mjs | 13
 test-shockwave.mjs | 1
 test-shopping-trip.mjs | 1
 test-shovel-aim.mjs | 1
+test-sidestep.mjs | 5
 test-simulations.mjs | 10
 test-size-steps.mjs | 1
 test-sky-mend.mjs | 1
@@ -400,6 +404,7 @@ test-waterfowl.mjs | 64
 test-waterholes.mjs | 3
 test-watersave.mjs | 9 | water
 test-watersheds.mjs | 1 | water
+test-waves.mjs | 5
 test-waymarks.mjs | 1
 test-waypoints.mjs | 1
 test-wayside.mjs | 1

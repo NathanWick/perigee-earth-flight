@@ -25,6 +25,7 @@ One look at each pixel misses whatever is thinner than a pixel, so stems turned 
 - The past counts only as far as it resembles this frame around the same spot. Something that moves by itself (a branch, an animal) falls back to this frame at once.
 - What follows the lens (the walker, a car) is looked up at the same place on the screen, up to `near` metres ahead. Hands and tools always are.
 - A jump, another world or a sharp turn begins a new picture.
+- The tilted axes are not square to each other. A shader goes to the screen with `point*axes` and back into the world with `back*point` (`outward` in `alpine.js`). `axes*point` misses distant ground by centimetres, another way each frame. `test-upscale.mjs` checks the page files for it.
 - It still helps when a thin thing covers at least one drawn pixel. `plants.js` widens leaves seen on their edge for that, in every graphics mode. New thin shapes should do the same.
 
 Without a choice of the player's the game decides (`try-out.js`): Sharper goes on where there is a real graphics card and play stays smooth, and comes off again if that made it slow. It is off in software drawing, on phones and in Performance quality.
