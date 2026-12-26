@@ -4,8 +4,11 @@
 // happens on land and water works as elsewhere, because only the answers that
 // describe the untouched land are different. Set once, right after worldLand.
 namespace blank {
-enum Kind {Off,Grass,Sand,Snow,Rock,Sea};
+// Built is no empty land. It is a planet of its own with all that nature puts
+// on the Earth (planet-recipe.h), and only the Earth's own places are missing there.
+enum Kind {Off,Grass,Sand,Snow,Rock,Sea,Built};
 int kind=Off;
+bool bare(){return kind&&kind!=Built;}
 // The middle, in chart metres. Far from the village and near enough for a
 // float to hold centimetres. The same numbers stand in public/games.js.
 constexpr float midX=208000,midY=144000,level=40;

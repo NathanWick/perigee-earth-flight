@@ -3,6 +3,7 @@ const earthChart=(()=>{
  let image,world,facetMap,lines,heights,mat,mesh,enabled=false,packed=false
  const ox=-90112,oy=-40960,extent=131072
  async function load(download,stage=()=>{}){
+  if(globalThis.builtWorld)return builtLoad(download)
   const [buf,img,net,facets]=await Promise.all([download('drainage.bin?v=395'),download('district.png?v=45'),download('watershed.png?v=58'),download('slopes.webp').catch(()=>null)])
   stage('Unpacking river channels')
   const bytes=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -20,6 +21,16 @@ const earthChart=(()=>{
   for(let i=0;i<heights.length;i++)heights[i]=mat[i*4]
   world.close();world=w
   c.width=c.height=1
+  return bytes
+ }
+ // A built world brings its own heights and rain, and an empty index: its rivers
+ // are the ones that the engine lays into the land (source/watersheds.h).
+ async function builtLoad(download){
+  const facets=await download('slopes.webp').catch(()=>null)
+  if(facets)facetMap=await createImageBitmap(new Blob([facets],{type:'image/webp'}),{colorSpaceConversion:'none'}).catch(()=>null)
+  world=builtWorld.maps.world;mat=new Uint8Array(1024*1024*4);heights=new Uint8Array(1024*1024)
+  const bytes=new ArrayBuffer((4+3*262144)*4)
+  new Uint32Array(bytes).set([0,262144,0,14])
   return bytes
  }
  function attach(m,bytes){
@@ -541,7 +552,7 @@ float mountains(vec2 p,float base){
   float shoulder=mix(.39,.98,smoothstep(24.,360.,height-bank));
   return mix(bank,height,height>bank?smoothstep(0.,shoulder,u):landRecipe>.5?smoothstep(.01,.9,u):smoothstep(.68,1.,u));
  }
- `
+ `.replace('float mountains(vec2 p,float base){',v=>v+(globalThis.builtWorld?'return base;':'')) // The Earth's summits stay on the Earth.
  // Share one WASM snapshot across WebGL contexts and the canvas Atlas.
  // Never rewrite the immutable survey or allocate a second planet map.
  let snapshot

@@ -101,6 +101,14 @@
 - Its middle is 250 km from the village (`midX`, `midY`, and `blankMiddle` in world-vault.js, which must agree), so nothing that expects the village is disturbed.
 - Test: `node source/test-blank.mjs`.
 
+## Planets made from settings
+
+- Start, Dev lab, World builder: `public/world-builder.js` makes a record, `public/built-world.js` turns it into maps, `source/planet-recipe.h` holds the settings for the engine. Format, addresses and how to add a setting: [docs/worlds.md](docs/worlds.md).
+- A built world is the Earth's engine with other maps: `blank::kind` is `Built` (6) and `groundId` stays 0. Whatever asks `blank::kind` must decide whether it means "no Earth places" (any kind) or "empty land" (`blank::bare()`).
+- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach a save, and `beforeTrip` in worlds.js saves a traveller where the flight began.
+- Nothing on a built world is kept. Keeping worlds needs a save entry and Nathan's yes.
+- Test: `node source/test-built-world.mjs`.
+
 ## The public list of games
 
 - `/games` (`worker/games-page.js`, `source/games-page.html`, `public/home/games.*`) lists games and takes new ones. `/api/games` (`worker/public-games.js`, table in `drizzle/0007_public_games.sql`) checks, adds, changes, reports and removes them. Instructions for people and AI agents: `docs/games-api.md`, served as `/games/guide.md` with parts of `docs/games.md`. `/llms.txt` points there.
@@ -579,6 +587,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Sideways (build 470): feet can't pass each other, so `bootWidth` in universe.js sets them wider apart by as much as they swing, and the leading boot steps out while the other closes up to 0.2 m. `sidestep(q)` says how much of a sidestep it is, and `footCadence` and `bootReach` make those steps short and quick. `hipStep` turns the hips (`q.hips`, `pilot[76]`) toward the way on a diagonal and in any run above 3.6 to 6.5 m/s, and the other way when backing up. It also eases `q.going`, the way the feet swing, so a change of direction brings the feet in under the body first. `partBoots` in alpine.js keeps the legs apart while the hips turn round. Stairs still place boots tread by tread (`stairPose`).
 - Based on published studies of sideways gait, not on video: people sidestep up to about 3 m/s, with a flight phase from about 1 m/s, and the feet stay low.
 - Tests: `source/test-planted.mjs`, `source/test-sidestep.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
+
+## Build 474
+
+- The laser's Drill mode cuts for as long as it is held. `beamModes` in `public/trail.js` lists the modes in order. `trail.drilling` drives its hum, `drillTone` in `public/flight.js`.
+- `forge.drillStroke(target,seconds)` lays one step. Open ground sinks about 4.5 m/s in up to three nested rings of kind 43 (cut to a height). Those only ever go down, so each spot keeps just its last height. Rock is bored a metre at a time with 33 and 34. No new edit kinds: saves and rooms are as before.
+- Every edit of one press has an id with the same first 28 characters, starting with `drilled` (`d2111ed0`). `undo` takes the whole press back, also after a reload. `forge.drillEnd()` closes a press: call it wherever a beam stops.
+- `removeTarget` in `public/camp.js` paces the steps by how long the last one took to draw, from 45 ms up to Dig's 170 ms. The step grows with the time passed, so the speed stays the same.
+- `melts(mode,kind)` says what goes with the ground: trees for Dig; trees, bushes, rocks and ore for Drill. Builds and animals stop both. Drill never swaps to a hand tool up close.
+- Drill stops at a 5 m radius (`sizes('drill')`) and leaves the shared radius alone. Run `node source/test-drill.mjs`.
 
 ## Build 412 · Events that set off events
 

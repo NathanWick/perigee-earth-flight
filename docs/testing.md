@@ -4,6 +4,14 @@ The test specialist protects behaviour players can see. Start with the failing p
 
 Run from the project root with Node 24. Rebuild `public/earth3d.wasm` with Zig 0.13 and `sh source/forge.sh` when engine sources change. Use `npm test` for the routine checks. The Node fixtures use private WebAssembly memory and temporary save data. Browser playtests belong in a separate profile.
 
+## Running the tests
+
+- `npm test` runs every test, the water tests included, one on each core with the slowest first. `npm test -- titan ponds` runs those with one of these words in their name, which is the way to repeat what failed. `npm run test:water` runs the water tests. `--jobs=2` runs fewer at a time.
+- Run `npm run build` first: the tests of the server load `dist/`.
+- **The list is `scripts/tests.txt`, one test on a line. A new `source/test-*.mjs` needs a line there**, with about how many seconds it takes, or `by hand` if it is not part of the run. The run refuses to start while a test is in neither. `npm test -- --times` writes the measured seconds down.
+- A test that fails runs once more by itself at the end. One that passes then is named as such: it depends on chance or on the clock, and deserves a look.
+- `source/start-cache.mjs` keeps the engine's memory after its two-second start in the system's temporary folder, so that only the first test pays for it. `earth-fixture.mjs` and `timber-fixture.mjs` use it. The kept file belongs to one engine, one start and the files it reads. `source/test-start-cache.mjs` compares it with a fresh start byte for byte, and `PERIGEE_START=fresh` does without.
+
 ## Walking up steps
 
 In a disposable world, place a Roost ladder on flat ground. Approach from the low end between the two rails. Hold forward, stop on a rung, orbit the suit and resume. Repeat with a turned ladder after a reload. Walk up the gallery stairs at the zoo in first and third person, then try the edge of a low plank and a rock ledge. The leading sole should land on each successive tread. The planted boot should stay put while the other clears the lip. Walk downstairs facing the stairs, then facing away. Repeat both ways at a sprint. On a regular flight the running stride can clear an intervening tread. Stop midway and reverse. Both boots should settle on the current level. Stepping off a high edge should still start a fall. Manual aim should stay steady as the eye catches up.
@@ -321,6 +329,7 @@ The game models water locally in metre cells and carries changes farther downstr
 | `node source/test-wall-clearance.mjs` | Dig a six-metre shaft and switch from walking to flight on the first 52 cm tread. Backfill under a low ceiling. Restore overlapping shoulders, walk out and fly away. Verify that only a fully cleared ledge starts a fall. |
 | `node source/test-cave-motion.mjs` | Walk into twelve generated cave mouths and boost into the rock. The player must stay on the same underground level and have room overhead. |
 | `node source/test-weather-reach.mjs` | Rain, hail and snow fall and land from near the eye out to 90 metres, equally far in every direction. Slow computers draw fewer. |
+| `node source/test-drill.mjs` | Hold the laser's Drill mode on open ground and on a cliff. The cut is smooth, the same at any frame rate, and one undo restores it. |
 | `node source/test-world-files.mjs` | World files can round-trip without changing unrelated saves. |
 
 For a browser pass, walk the shoreline and fly away while the reservoir rises. Return to check the escape route, then open the barrier and follow the recovering channel. Fell a tree, circle the stump during the fall, walk away until the forest changes detail and come back. Compare the cut, selection target and log position before and after reloading the test world.

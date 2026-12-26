@@ -1,16 +1,16 @@
 // Filtered copy of the flight weather channels. Evaluate on sky vertices,
 // never on every ground pixel. All positions use geographic metres.
 namespace cloudfield {
- constexpr float radius=6371000, period=TAU*radius;
+ float period(){return TAU*recipe::radius;}
  B data[512*256+384*256+256*256*3];
  bool ready=false;
  float east,north,sec;
  API(weatherField) B* address(){return data;}
  API(weatherReady) void enableWeatherField(){ready=true;}
  void origin(){
-  east=X/.835711526f-111.7462f*(period/360)-16*params[23];
-  north=Y+33.3100f*(period/360)-5*params[23];
-  sec=1/mx(.12f,cos1(Y/radius+33.3100f*(TAU/360)));
+  east=X/.835711526f-111.7462f*(period()/360)-16*params[23];
+  north=Y+33.3100f*(period()/360)-5*params[23];
+  sec=1/mx(.12f,cos1(Y/recipe::radius+33.3100f*(TAU/360)));
  }
  float macro(int offset,int width,float u,float v){
   float x=u*width-.5f,y=mn(254.999f,mx(0,v*256-.5f));
@@ -28,7 +28,7 @@ namespace cloudfield {
   return mix(mix(read(i,j),read(i+1,j),x-i),mix(read(i,j+1),read(i+1,j+1),x-i),y-j)*(1.f/255);
  }
  float frontAt(float e,float n,V *detail=nullptr){
-  float x=e/period,y=n/period,u=x+.5f,v=.5f-2*y;u-=fl(u);
+  float x=e/period(),y=n/period(),u=x+.5f,v=.5f-2*y;u-=fl(u);
   float a=(u-148.f/360)*4,b=(v-.1f)*3;
   float w=sm(0,3,mn(90*mn(a,1-a),60*mn(b,1-b)));
   float mass=w<1?macro(0,512,u,v):0;
@@ -43,8 +43,8 @@ namespace cloudfield {
  // this shell can be reached by the surface camera. Keep oblique rays.
  float through(V d,float &density,float &light){
   if(!ready||cloud<-.95f||d.z<-.041f)return 0;
-  float b=(radius+h)*d.z;
-  auto hit=[&](float z){return b*b+(z-h)*(2*radius+z+h);};
+  float b=(recipe::radius+h)*d.z;
+  auto hit=[&](float z){return b*b+(z-h)*(2*recipe::radius+z+h);};
   float inner=hit(1800),outer=hit(5700);
   if(outer<=0)return 0;
   float lo=h<1800?root(inner)-b:0,hi=h>=1800&&b<0&&inner>=0?-b-root(inner):root(outer)-b;
@@ -64,7 +64,7 @@ namespace cloudfield {
   float optical=mn(2.1f,(hi-lo)*.000182f)*6/count;
   for(int i=0;i<count&&trans>.015f;i++){
    float t=lo+(hi-lo)*((i+.5f)/count);
-   float z=sat((h+t*(d.z+.5f*t*(1-d.z*d.z)/(radius+h))-1800)/3900);
+   float z=sat((h+t*(d.z+.5f*t*(1-d.z*d.z)/(recipe::radius+h))-1800)/3900);
    float a=(east+dx*t)/96000,c=(north+dy*t)/96000;
    float x=a+du+.029f*(z-.5f),y=c+dv-.011f*(z-.5f);
    V f=vapor(x,y),p=vapor((.819f*a-.574f*c)*1.08f+.45f*du,(.574f*a+.819f*c)*.96f+.45f*dv);

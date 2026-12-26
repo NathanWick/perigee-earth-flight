@@ -3,7 +3,7 @@
 // Aerosol is counted separately in kg. No particle history is retained.
 globalThis.atmosphere=(()=>{
  const {layers}=globalThis,{gas,water:h2o,change}=globalThis.matter
- const key='perigee.atmosphere.v1',R=6371000,rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
+ const key='perigee.atmosphere.v1',R=6371000*(globalThis.builtWorld?.size||1),rad=Math.PI/180,home=33.31*rad,west=-111.7462*rad
  const east=R*Math.cos(home),turn=2*Math.PI*east,left=(-Math.PI-west)*east,pole=Math.PI/2
  const sat=v=>Math.max(0,Math.min(1,v)),wrap=x=>x-turn*Math.floor((x-left)/turn)
  const smooth=(a,b,x)=>{const t=sat((x-a)/(b-a));return t*t*(3-2*t)}
