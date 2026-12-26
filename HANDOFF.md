@@ -580,6 +580,15 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Based on published studies of sideways gait, not on video: people sidestep up to about 3 m/s, with a flight phase from about 1 m/s, and the feet stay low.
 - Tests: `source/test-planted.mjs`, `source/test-sidestep.mjs`, `source/test-weight.mjs`, `source/test-step-up.mjs`.
 
+## Build 474
+
+- The laser's Drill mode cuts for as long as it is held. `beamModes` in `public/trail.js` lists the modes in order. `trail.drilling` drives its hum, `drillTone` in `public/flight.js`.
+- `forge.drillStroke(target,seconds)` lays one step. Open ground sinks about 4.5 m/s in up to three nested rings of kind 43 (cut to a height). Those only ever go down, so each spot keeps just its last height. Rock is bored a metre at a time with 33 and 34. No new edit kinds: saves and rooms are as before.
+- Every edit of one press has an id with the same first 28 characters, starting with `drilled` (`d2111ed0`). `undo` takes the whole press back, also after a reload. `forge.drillEnd()` closes a press: call it wherever a beam stops.
+- `removeTarget` in `public/camp.js` paces the steps by how long the last one took to draw, from 45 ms up to Dig's 170 ms. The step grows with the time passed, so the speed stays the same.
+- `melts(mode,kind)` says what goes with the ground: trees for Dig; trees, bushes, rocks and ore for Drill. Builds and animals stop both. Drill never swaps to a hand tool up close.
+- Drill stops at 5 m wide (`sizes('drill')`) and leaves the shared radius alone. Run `node source/test-drill.mjs`.
+
 ## Build 412 · Events that set off events
 
 - One engine for rules: `gameRun` and `createCast` now also play records of the open world (`public/directors.js`, data in `public/director-list.js`). `games.host(cast)` lets `games.js` draw, aim at and move the things they bring; `casts()` there is the list of who is on stage. They are off stage while a game runs.

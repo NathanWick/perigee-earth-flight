@@ -1,0 +1,521 @@
+# Every test, one on a line, in the order of the alphabet: its file in source/,
+# about how many seconds it takes, and "water" if `npm run test:water` runs it.
+# A new test gets a line here. The seconds only decide which one starts first.
+
+ecology.mjs --check | 1
+kinds.mjs --check | 1
+matter.mjs --check | 1
+natures.mjs --check | 1
+rest-shapes.mjs --check | 4
+test-abyss.mjs | 1
+test-aerial-dam.mjs | 4
+test-ages.mjs | 5
+test-aim-dock.mjs | 1
+test-aiming.mjs | 1
+test-anatomy.mjs | 19
+test-animal-map.mjs | 3
+test-animal-stability.mjs | 4
+test-animals-away.mjs | 35
+test-any-tool.mjs | 1
+test-atmosphere.mjs | 1 | water
+test-auto-graphics.mjs | 1
+test-beam-ground.mjs | 2
+test-binding.mjs | 1
+test-birds.mjs | 70
+test-births.mjs | 74
+test-blank.mjs | 1
+test-blast.mjs | 2
+test-boats.mjs | 2
+test-bodies.mjs | 3
+test-body-chip.mjs | 69
+test-boil.mjs | 1
+test-boulders.mjs | 1
+test-breeze.mjs | 1
+test-brush-visibility.mjs | 5
+test-brush.mjs | 1
+test-build-aim.mjs | 1
+test-build-reach.mjs | 1
+test-build-up.mjs | 1
+test-builds.mjs | 1
+test-built-ages.mjs | 1
+test-burning.mjs | 1
+test-button-labels.mjs | 1
+test-cabin.mjs | 2
+test-calm-animals.mjs | 50
+test-camp.mjs | 7
+test-cargo.mjs | 1
+test-cast-tables.mjs | 1
+test-casts.mjs | 1
+test-catalog.mjs | 1
+test-cave-boots.mjs | 11
+test-cave-crater.mjs | 13
+test-cave-depths.mjs | 4
+test-cave-entrance.mjs | 16
+test-cave-lens.mjs | 26
+test-cave-motion.mjs | 5
+test-cave-picking.mjs | 2
+test-cave-shelter.mjs | 1
+test-cave-stream.mjs | 2 | water
+test-changed-animals.mjs | 1
+test-characters.mjs | 7
+test-charisma.mjs | 78
+test-chip-work.mjs | 1
+test-chopping.mjs | 1
+test-cinema.mjs | 2
+test-city-flight.mjs | 2
+test-city-loads.mjs | 1
+test-city-trees.mjs | 1
+test-civic-damage.mjs | 1
+test-clear-descent.mjs | 1
+test-clearance.mjs | 17
+test-client-bundle.mjs | 4
+test-client-names.mjs | 12
+test-climate.mjs | 1
+test-collapse.mjs | 1
+test-collisions.mjs | 1
+test-colony.mjs | 5
+test-commons.mjs | 3
+test-confluences.mjs | 15 | water
+test-contact.mjs | 3
+test-course.mjs | 1
+test-crag-land.mjs | 6
+test-crashes.mjs | 4
+test-crater-scope.mjs | 1 | water
+test-craters.mjs | 3
+test-creature-speeds.mjs | 4
+test-crew-motion.mjs | 1
+test-crew-recovery.mjs | 1
+test-crops.mjs | 1
+test-crossroads.mjs | 1
+test-crouch.mjs | 1
+test-crown-images.mjs | 2
+test-dam-cache.mjs | 5
+test-damage.mjs | 1
+test-dated-weather.mjs | 2
+test-dead-trees.mjs | 2
+test-deeds.mjs | 1
+test-deposits.mjs | 1
+test-detail.mjs | 3
+test-dig-drain.mjs | 1 | water
+test-dig-fill.mjs | 40
+test-dig-volume.mjs | 1
+test-directors.mjs | 1
+test-divine.mjs | 1 | water
+test-doors.mjs | 1
+test-downstream.mjs | 9 | water
+test-dragon.mjs | 3
+test-drill.mjs | 5
+test-driven-posts.mjs | 1
+test-drop-pod.mjs | 1
+test-dry-bed.mjs | 37 | water
+test-dug-network.mjs | 6 | water
+test-dusk.mjs | 3
+test-edit-overlay.mjs | 2
+test-effect-studio.mjs | 1
+test-effects.mjs | 1
+test-elbow-room.mjs | 1
+test-engine-pacing.mjs | 6
+test-enhanced.mjs | 1
+test-erase-range.mjs | 1
+test-escape.mjs | 8
+test-event-atlas.mjs | 1
+test-event-detail.mjs | 1
+test-event-times.mjs | 1 | water
+test-event-watch.mjs | 1
+test-expressions.mjs | 21
+test-far-effects.mjs | 1
+test-far-fires.mjs | 13
+test-far-parts.mjs | 5
+test-far-timber.mjs | 31
+test-farm-crops.mjs | 3
+test-farm.mjs | 1
+test-farmland.mjs | 1
+test-feedback.mjs | 1
+test-felled-ground.mjs | 10
+test-felling.mjs | 1
+test-field-guide.mjs | 1
+test-field-items.mjs | 5
+test-figures.mjs | 31
+test-film.mjs | 1
+test-fishing.mjs | 5
+test-fixes.mjs | 1
+test-flight-pitch.mjs | 1
+test-flock.mjs | 2
+test-flood-dates.mjs | 19
+test-flood-pace.mjs | 19 | water
+test-flood-soil.mjs | 10 | water
+test-flood.mjs | 3 | water
+test-flows.mjs | 1
+test-foot-pace.mjs | 1
+test-footprints.mjs | 1
+test-footwork.mjs | 1
+test-forces.mjs | 1
+test-forest-continuity.mjs | 4
+test-fps-counter.mjs | 1
+test-frame-work.mjs | 2
+test-furniture.mjs | 4
+test-game-cast.mjs | 1
+test-game-display.mjs | 1
+test-game-sections.mjs | 10
+test-game-update.mjs | 1
+test-games.mjs | 1
+test-garden-shrubs.mjs | 1
+test-gas.mjs | 1
+test-gear.mjs | 4
+test-gems.mjs | 1
+test-giants.mjs | 23
+test-glide.mjs | 1
+test-globe.mjs | 2
+test-god-mode.mjs | 4 | water
+test-gravity.mjs | 1
+test-grazing.mjs | 70
+test-greens.mjs | 2
+test-grip.mjs | 2
+test-ground-detail.mjs | 7
+test-ground-motion.mjs | 7
+test-ground-tile.mjs | 2
+test-haboob.mjs | 1
+test-herd-approach.mjs | 17
+test-hiding.mjs | 6
+test-highways.mjs | 1
+test-hill-view.mjs | 8
+test-hills.mjs | 14
+test-holidays.mjs | 1
+test-houses.mjs | 1
+test-hud-room.mjs | 1
+test-hurricane.mjs | 1
+test-hydraulics.mjs | 1 | water
+test-impact-snow.mjs | 3
+test-impact-wave.mjs | 5 | water
+test-island.mjs | 1
+test-journal-text.mjs | 1
+test-journeys.mjs | 22
+test-karst.mjs | 6 | water
+test-keyframes.mjs | 2
+test-kin-and-food.mjs | 45
+test-kinds.mjs | 1
+test-lake-outlets.mjs | 2 | water
+test-lake-travel.mjs | 1
+test-landform.mjs | 12
+test-landing-eye.mjs | 1
+test-landing.mjs | 4
+test-laser-water.mjs | 1 | water
+test-layers.mjs | 1
+test-legs.mjs | 13
+test-lessons.mjs | 1
+test-let-go.mjs | 2
+test-leveler.mjs | 1
+test-life-cycle.mjs | 1
+test-lift-rock.mjs | 1
+test-lift-tree.mjs | 3
+test-lights.mjs | 3
+test-limbs.mjs | 5
+test-lives.mjs | 1
+test-living-clock.mjs | 1
+test-local-changes.mjs | 55
+test-lodestone.mjs | 1
+test-lone-ore.mjs | 1
+test-long-shot.mjs | 3
+test-lore.mjs | 1
+test-low-gravity.mjs | 1
+test-made-games.mjs | 1
+test-makings.mjs | 1
+test-many-dams.mjs | 77 | water
+test-map-visibility.mjs | 4
+test-marine-life.mjs | 1
+test-market-goods.mjs | 3
+test-market-place.mjs | 2
+test-matter.mjs | 1
+test-metro.mjs | 50
+test-miter-fit.mjs | 3
+test-modifiers.mjs | 1
+test-moon-trip.mjs | 1
+test-moon.mjs | 4
+test-motives.mjs | 53
+test-motorcar.mjs | 1
+test-mountain-cache.mjs | 2
+test-mountainside.mjs | 1
+test-mounts.mjs | 1
+test-moved-stays.mjs | 1
+test-music.mjs | 1
+test-natures.mjs | 20
+test-navigation.mjs | 3
+test-near-animals.mjs | 118 | water
+test-needs.mjs | 2
+test-notice.mjs | 7
+test-ocean-breach.mjs | 1 | water
+test-ocean.mjs | 1
+test-older-rooms.mjs | 2
+test-one-offs.mjs | 1
+test-orbit-cache.mjs | 1
+test-other-world-drive.mjs | 1
+test-pad.mjs | 1
+test-parkour.mjs | 1
+test-parts.mjs | 1
+test-pen.mjs | 1
+test-people.mjs | 5
+test-pets.mjs | 9
+test-phone-water.mjs | 1
+test-pickaxe.mjs | 4
+test-planet-landing.mjs | 1
+test-planetsurface.mjs | 12
+test-plant-state.mjs | 1
+test-planted.mjs | 1
+test-plays.mjs | 1
+test-plumbing-art.mjs | 2 | water
+test-plumbing.mjs | 1 | water
+test-pocket.mjs | 3
+test-pond-visits.mjs | 33
+test-ponds.mjs | 6
+test-pressure.mjs | 2 | water
+test-public-games.mjs | 1
+test-public-trees.mjs | 1
+test-puffs.mjs | 1
+test-pursuit.mjs | 2
+test-quest-film.mjs | 1
+test-rack.mjs | 1
+test-rain-chip.mjs | 6
+test-rangers.mjs | 9
+test-recipe-pin.mjs | 1
+test-remains.mjs | 30
+test-render-range.mjs | 6
+test-reroute.mjs | 35 | water
+test-ridge-fauna.mjs | 3
+test-riding.mjs | 15
+test-river-continuity.mjs | 2 | water
+test-river-recovery.mjs | 3 | water
+test-rocks-and-hearing.mjs | 6
+test-rolling-copy.mjs | 1
+test-roof-light.mjs | 4
+test-routines.mjs | 6
+test-safe-forage.mjs | 4
+test-sanctuary.mjs | 9
+test-sandbox.mjs | 1
+test-saw.mjs | 2
+test-scout.mjs | 8
+test-search-keyboard.mjs | 1
+test-settings.mjs | 1
+test-settlement.mjs | 21
+test-sexes.mjs | 6
+test-shader-order.mjs | 1
+test-shadow-casters.mjs | 1
+test-shared-page.mjs | 1
+test-shelter-shape.mjs | 8
+test-ship-cabin.mjs | 1
+test-ship-interior.mjs | 1
+test-ship-trips.mjs | 2
+test-ship-under.mjs | 13
+test-shockwave.mjs | 1
+test-shopping-trip.mjs | 1
+test-shovel-aim.mjs | 1
+test-sidestep.mjs | 5
+test-simulations.mjs | 10
+test-size-steps.mjs | 1
+test-sky-mend.mjs | 1
+test-sky.mjs | 1
+test-skydive.mjs | 1
+test-slam.mjs | 1
+test-slides.mjs | 3
+test-smooth.mjs | 5
+test-soil-moisture.mjs | 2
+test-solid-lines.mjs | 1
+test-solid-scenery.mjs | 1
+test-solids.mjs | 3
+test-sounds.mjs | 1
+test-speedometer.mjs | 1
+test-sprint-surfaces.mjs | 1
+test-stair-grip.mjs | 1
+test-stair-motion.mjs | 2
+test-stalker.mjs | 1
+test-stand.mjs | 5
+test-start-cache.mjs | 8
+test-step-up.mjs | 16
+test-still-herds.mjs | 30
+test-still-pools.mjs | 2 | water
+test-storm-mixture.mjs | 1
+test-street-age.mjs | 1
+test-street-cars.mjs | 1
+test-street-things.mjs | 1
+test-stumps.mjs | 5
+test-submarine.mjs | 1
+test-succession.mjs | 3
+test-suit-space.mjs | 1
+test-suit.mjs | 1
+test-surface-horizon.mjs | 3
+test-surface-reserve.mjs | 5 | water
+test-survival.mjs | 1
+test-sward.mjs | 10
+test-swim-bank.mjs | 1
+test-tamarack.mjs | 1
+test-targets.mjs | 1
+test-temperament.mjs | 16
+test-terrain-ahead.mjs | 49
+test-terrain-limits.mjs | 6
+test-texture-pack.mjs | 1
+test-things.mjs | 1
+test-throws.mjs | 1
+test-timber-impacts.mjs | 1
+test-timber.mjs | 12
+test-timing.mjs | 1
+test-titan-air.mjs | 1
+test-titan-climb.mjs | 9
+test-titan-fights.mjs | 12
+test-titan-reins.mjs | 5
+test-titan-skin.mjs | 8
+test-titan-space.mjs | 3
+test-titan-steady.mjs | 3
+test-titan-wings.mjs | 9
+test-titan-worm.mjs | 7
+test-tool-care.mjs | 1
+test-tools.mjs | 38
+test-touchdown.mjs | 1
+test-town.mjs | 1
+test-townland.mjs | 1
+test-tracks.mjs | 1
+test-tree-clearance.mjs | 2
+test-tree-pose.mjs | 3
+test-trench-wall.mjs | 1
+test-trench.mjs | 1 | water
+test-tributaries.mjs | 3
+test-trodden.mjs | 3
+test-truck.mjs | 1
+test-try-out.mjs | 1
+test-tunnel-beam.mjs | 9
+test-twister.mjs | 1
+test-two-dams.mjs | 55 | water
+test-upscale.mjs | 1
+test-urges.mjs | 25
+test-vehicle-models.mjs | 5
+test-village-doors.mjs | 2
+test-visibility.mjs | 1
+test-voice-notes.mjs | 1
+test-walk-camera.mjs | 3
+test-walk-forest.mjs | 6
+test-walk-home.mjs | 13
+test-wall-clearance.mjs | 1
+test-water-chip.mjs | 3
+test-water-clock.mjs | 1 | water
+test-water-gauge.mjs | 2 | water
+test-water-mesh.mjs | 2 | water
+test-water-outline.mjs | 1 | water
+test-water-pass.mjs | 18 | water
+test-water-reach.mjs | 4 | water
+test-water-scenarios.mjs | 8 | water
+test-water.mjs | 4
+test-waterfowl.mjs | 64
+test-waterholes.mjs | 3
+test-watersave.mjs | 9 | water
+test-watersheds.mjs | 1 | water
+test-waves.mjs | 5
+test-waymarks.mjs | 1
+test-waypoints.mjs | 1
+test-wayside.mjs | 1
+test-weather-audio.mjs | 1
+test-weather-reach.mjs | 3
+test-weight.mjs | 1
+test-wild-calls.mjs | 8
+test-wild-lives.mjs | 63
+test-wild-view.mjs | 4
+test-wildfire.mjs | 3
+test-wildlife-impacts.mjs | 1
+test-wood-look.mjs | 1
+test-world-events.mjs | 10 | water
+test-world-files.mjs | 1
+test-zookeeper.mjs | 3
+
+# These are not part of the run. A -play test needs a running game, and the
+# others are run by hand.
+
+test-account-play.mjs | by hand
+test-animals-under-roof.mjs | by hand
+test-autonomy.mjs | by hand
+test-boot.mjs | by hand
+test-buffet.mjs | by hand
+test-builder-motion.mjs | by hand
+test-building-view.mjs | by hand
+test-builds-play.mjs | by hand
+test-builds-server.mjs | by hand
+test-button-labels-play.mjs | by hand
+test-canopy.mjs | by hand
+test-castles.mjs | by hand
+test-clearing.mjs | by hand
+test-clouds.mjs | by hand
+test-coast.mjs | by hand
+test-cockpit.mjs | by hand
+test-coop-play.mjs | by hand
+test-coverage.mjs | by hand
+test-crew.mjs | by hand
+test-decisions.mjs | by hand
+test-deer.mjs | by hand
+test-descent.mjs | by hand
+test-dev-materials.mjs | by hand
+test-dig.mjs | by hand
+test-distance.mjs | by hand
+test-district.mjs | by hand
+test-drive.mjs | by hand
+test-earth-studio.mjs | by hand
+test-effect-studio-play.mjs | by hand
+test-entry.mjs | by hand
+test-environment.mjs | by hand
+test-erase-play.mjs | by hand
+test-esc-play.mjs | by hand
+test-event-viewer-play.mjs | by hand
+test-factory.mjs | by hand
+test-fallen-trees.mjs | by hand
+test-fallen.mjs | by hand
+test-fauna.mjs | by hand
+test-feedback-play.mjs | by hand
+test-fishing-play.mjs | by hand
+test-foot-pace-play.mjs | by hand
+test-gallery.mjs | by hand
+test-game-display-play.mjs | by hand
+test-game-flight-play.mjs | by hand
+test-god-drag-play.mjs | by hand
+test-homepage.mjs | by hand
+test-house.mjs | by hand
+test-impact.mjs | by hand
+test-impound.mjs | by hand
+test-landforms.mjs | by hand
+test-level-water.mjs | by hand
+test-mobile.mjs | by hand
+test-motion.mjs | by hand
+test-mount.mjs | by hand
+test-mountains.mjs | by hand
+test-nature.mjs | by hand
+test-one-guide-play.mjs | by hand
+test-overlap-play.mjs | by hand
+test-panel-dials-play.mjs | by hand
+test-phone-play.mjs | by hand
+test-pick-game-play.mjs | by hand
+test-players.mjs | by hand
+test-pocket-play.mjs | by hand
+test-pool-release.mjs | by hand
+test-reactions.mjs | by hand
+test-recipe-pin-play.mjs | by hand
+test-refinement.mjs | by hand
+test-rivers.mjs | by hand
+test-routing.mjs | by hand
+test-runoff.mjs | by hand
+test-safety.mjs | by hand
+test-search-keyboard-play.mjs | by hand
+test-shapes.mjs | by hand
+test-shared-camp.mjs | by hand
+test-site-pad-play.mjs | by hand
+test-slopes.mjs | by hand
+test-snowmelt.mjs | by hand
+test-strafe-play.mjs | by hand
+test-stride.mjs | by hand
+test-surge.mjs | by hand
+test-terrain.mjs | by hand
+test-texture-pack-play.mjs | by hand
+test-timber-contact.mjs | by hand
+test-timber-motion.mjs | by hand
+test-tool-wheel-play.mjs | by hand
+test-travel-dial-play.mjs | by hand
+test-valley.mjs | by hand
+test-village.mjs | by hand
+test-voice-notes-play.mjs | by hand
+test-wild-social.mjs | by hand
+test-wild.mjs | by hand
+test-wilderness.mjs | by hand
+test-woodland.mjs | by hand

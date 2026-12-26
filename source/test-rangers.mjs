@@ -77,7 +77,7 @@ trail.select(14)
 assert(trail.phone);assert.equal(trail.kit()[0],0)
 assert.equal(JSON.parse(localStorage.getItem('perigee.rangers.1')).hand,0)
 assert(trail.press('pad'));assert.equal(trail.selected,0)
-for(const expected of ['Clear','Dig','Trench','Fill','Level','Dev','Cavern','Clear']){
+for(const expected of ['Clear','Dig','Drill','Trench','Fill','Level','Dev','Cavern','Clear']){
  trail.key('Digit9')
  assert.equal(trail.spadeMode||trail.beamMode,expected)
  assert.equal(trail.kit()[0],9)
