@@ -48,6 +48,15 @@ const world={sea:()=>[0,0,0,0,0],floor:()=>0,depth:()=>0,gravity:()=>9.81,player
  assert(walked,'it walks home')
  const even=uneven(cast,()=>decks.local(a,cow.p),40);assert(even<.02,'and glides along the deck: '+even)
 }
+{
+ // A pen on the ship with a cow in it. Both are where the deck is, between steps too.
+ const cast=createCast({kinds:{ark:{...ship,holds:4,berths:[[0,0,0,0]]},pen:{name:'Pen',look:'pen',model:carve({parts:[{shape:'box',size:[3,3,.2],color:'#aa7744'}]}),size:1,r:1.5,aboard:true,holds:2,berths:[[.5,.4,.1,0]]},cow:{name:'Cow',look:'crate',beast:1,size:1,r:.6,hover:.7,kg:400,carried:true}}},
+  {...world,sea:()=>[14,14,0,0,0],depth:()=>14},()=>{},3,{setup:{start:[{kind:'ark',at:[0,0]},{kind:'pen',aboard:'ark'},{kind:'cow',aboard:'pen'}]}})
+ cast.begin({signals:[]});for(let i=0;i<300;i++)cast.step()
+ const a=cast.actors.find(o=>o.kind==='ark'),cow=cast.actors.find(o=>o.kind==='cow'),first=(cast.advance(0),decks.local(a,cow.p));assert.equal(cow.holder.kind,'pen')
+ let off=0;for(let i=0;i<90;i++){a.v=[6,2,0];a.body.spin=.05;cast.advance(.004+.02*random());off=Math.max(off,Math.hypot(...decks.local(a,cow.p).map((q,j)=>q-first[j])))}
+ assert(off<1e-5,'a cow in a pen on board stays where it stands: '+off)
+}
 // ---- The engine --------------------------------------------------------------
 const c=new Float32Array(m.memory.buffer,m.config(),256),pieces=(0,eval)(file('pieces')+';pieces')
 const x=3589362,y=-7794872,z=m.elevation(x,y);let t=30,herd=0

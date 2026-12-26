@@ -1117,6 +1117,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   return {p:far<10?mixed(from,a.p):a.p,axes}
  }
+ // All that stands on a ship, also in a pen or a cabin that is itself on board.
+ function settled(a,part){for(const o of a.held){berth(o,a,part);o.shown=null;if(o.def.aboard)settled(o,part)}}
  function advance(dt){
   lag=Math.min(.25,lag+dt)
   while(lag>=STEP){lag-=STEP;step()}
@@ -1125,7 +1127,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const part=lag/STEP
   for(const a of actors)if(!a.gone&&!a.holder){
    a.shown=a.body?afloat.ahead(a,lag):glide(a,part)
-   if(a.body&&a.def.aboard)for(const o of a.held)berth(o,a,part)
+   if(a.body&&a.def.aboard)settled(a,part)
   }
   for(const a of actors)if(!a.gone&&a.holder)a.shown=a.holder.guest||a.holder.def.aboard||a.def.screen?null:{p:inHand(a,(a.holder.shown||a.holder).p),axes:a.axes}
  }
