@@ -33,10 +33,10 @@ async function play(name,viewport,touch){
  assert.equal(await page.evaluate(()=>games.why('cannon')||games.start('cannon')),true);await wait(1500)
  let slider=await middle('slider'),fire=await middle('button'),a=await state();const right={x:slider.x+slider.w*.4,y:slider.y,id:1}
  if(touch){await send('touchStart',[{...slider,id:1}]);await send('touchMove',[right]);await send('touchStart',[right,{x:fire.x,y:fire.y,id:2}])}
- else{assert(await page.evaluate(()=>games.pointer));await page.mouse.move(slider.x,slider.y);await page.mouse.down();await page.mouse.move(right.x,right.y,{steps:3});await page.keyboard.down('KeyE')}
+ else{assert(await page.evaluate(()=>games.pointer));await page.mouse.move(slider.x,slider.y);await page.mouse.down();await page.mouse.move(right.x,right.y,{steps:3});await page.keyboard.down('KeyY')}
  await wait(1100);let b=await state();assert(b.x>a.x+6,name+': the slider moves the cannon '+b.x);await shot('cannon')
  assert.deepEqual(b.me,a.me,'the player stays');assert(await page.evaluate(()=>games.cast.stats.made)>40,'holding the button keeps firing')
- if(touch)await send('touchEnd',[]);else{await page.mouse.up();await page.keyboard.up('KeyE');await page.keyboard.down('KeyA');await wait(700);await page.keyboard.up('KeyA');a=b;b=await state();assert(b.x<a.x-5,'keys move the same slider');assert(b.free)}
+ if(touch)await send('touchEnd',[]);else{await page.mouse.up();await page.keyboard.up('KeyY');await page.keyboard.down('KeyA');await wait(700);await page.keyboard.up('KeyA');a=b;b=await state();assert(b.x<a.x-5,'keys move the same slider');assert(b.free)}
  await wait(300);a=await state();await wait(300);assert.equal((await state()).x,a.x,'let go, it stands still')
  await page.evaluate(()=>games.stop());assert.equal(await page.locator('.gameThing').count(),0)
  // One of each, and nothing lies on anything else.

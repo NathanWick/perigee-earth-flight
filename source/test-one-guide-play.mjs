@@ -21,7 +21,7 @@ const buttons=()=>run("[...document.querySelectorAll('.fg-act')].map(b=>b.datase
 
 if(part!=='view'){
  // Every key that used to open a different animal menu opens the same one.
- for(const key of ['KeyQ','F1','Backquote']){
+ for(const key of ['F1','Backquote']){
   await press(key);assert(await open(),key+' opens the field guide')
   assert.equal(await run("document.querySelector('.fg-nav [aria-pressed=true]').textContent"),'Animals')
   await press(key);assert(!await open(),key+' closes it again')

@@ -86,7 +86,7 @@ globalThis.gameScreen=(()=>{
   if(n)choose(n[1]-1)
   else if(['ArrowDown','KeyS'].includes(code))mark(at+1)
   else if(['ArrowUp','KeyW'].includes(code))mark(at-1)
-  else if(['Enter','Space','KeyE','NumpadEnter'].includes(code))choose()
+  else if(['Enter','Space','KeyY','NumpadEnter'].includes(code))choose()
   return !/^(F\d+|Tab)$/.test(code)
  }
  function clear(){

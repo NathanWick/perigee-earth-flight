@@ -685,11 +685,17 @@ const games=globalThis.games=(()=>{
  }
  // The things that can be done right here, as buttons. The nearest thing in
  // front that fits is meant, and up to four are offered.
- const keys=['KeyE','KeyR','KeyF','KeyG'],buttons=()=>allows('jump')?[2,3,1,12]:[0,2,3,1]
+ // E steps sideways, so the first button is Y. A game whose own words name E was
+ // made before that, and there E stays the button it says it is.
+ const saysE=new WeakMap(),oldWords=game=>{
+  if(!saysE.has(game))saysE.set(game,/(^|\W)E(?!\w)/.test(JSON.stringify(game).replace(/\\n/g,' ')))
+  return saysE.get(game)
+ }
+ const keyList=()=>[run&&oldWords(run.game)?'KeyE':'KeyY','KeyR','KeyF','KeyG'],buttons=()=>allows('jump')?[2,3,1,12]:[0,2,3,1]
  function offer(){
   offers=[]
   if(!run||run.over||run.asking||!penned())return screen()?.offer([])
-  if(run.mode?.camera)return screen()?.offer(run.mode.camera.seats?[{name:'Change view',key:typeof pad!=='undefined'&&pad.using?pad.legend('X'):'E'}]:[],reseat)
+  if(run.mode?.camera)return screen()?.offer(run.mode.camera.seats?[{name:'Change view',key:typeof pad!=='undefined'&&pad.using?pad.legend('X'):keyName(0)}]:[],reseat)
   const look=facingNow()
   // The buttons that stand on the screen come first, so their keys never change
   // with what is near.
@@ -706,7 +712,7 @@ const games=globalThis.games=(()=>{
   const ours=offers.map((q,i)=>i).filter(i=>!offers[i].thing)
   screen()?.offer(ours.map(i=>({name:offers[i].name,key:keyName(i)})),k=>perform(ours[k]))
  }
- const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'},keyName=i=>typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keys[i].slice(3)
+ const letters={0:'A',1:'B',2:'X',3:'Y',12:'↑'},keyName=i=>typeof pad!=='undefined'&&pad.using?pad.legend(letters[buttons()[i]]):keyList()[i].slice(3)
  // Which button lets go of the helm. Where a game has buttons of its own that
  // is not always the usual one.
  function offKey(){
@@ -740,10 +746,10 @@ const games=globalThis.games=(()=>{
   const h=held()
   if(!h)return false
   if(run.asking)return code!=='Escape'&&!!screen()?.key(code)
-  if(run.mode?.camera&&!globalThis.vantage?.opening&&(code==='KeyE'||code==='KeyV')){if(!again)reseat();return true}
+  if(run.mode?.camera&&!globalThis.vantage?.opening&&(code===keyList()[0]||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
   if(!penned()||!run.acts.length&&!controls().some(pressable)&&!offers.length)return false
-  const i=keys.indexOf(code)
+  const i=keyList().indexOf(code)
   // Held down, a button that may repeat does.
   if(offers[i]?.thing){if(!again){perform(i);down(offers[i]?.thing,()=>keyed.has(code));keyed.add(code)}return true}
   return i>=0&&i<Math.max(1,offers.length)&&(again||perform(i),true)
@@ -828,7 +834,7 @@ const games=globalThis.games=(()=>{
  }
  const barred='Not during this game'
  // Keys that still work when a game holds the controls. The rest wait.
- const kept=/^(Key[WASDXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
+ const kept=/^(Key[WASDQEXCMV]|Arrow\w+|Shift(Left|Right)|Space|Escape|Tab|Enter|F\d+|Equal|Minus)$/
  const mutes=code=>penned()&&!kept.test(code)&&!(allows('tools')&&/^Digit/.test(code))&&!(code==='Digit0'&&mayFly()&&allows('jump'))
  const bars=action=>action==='wings'&&!s.riding&&!mayFly()?'Off in games':penned()&&!(action==='wings'&&allows('jump'))&&!['games','fix','sound','fps','view','options'].includes(action)?barred:''
  // The little that a game's actors need to know of the real world.

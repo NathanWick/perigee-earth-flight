@@ -426,7 +426,7 @@ globalThis.fieldGuide=(()=>{
  }
  function key(e){
   const k=e.code
-  if(k==='Escape'||(k==='F1'||k==='KeyQ'||k==='Backquote')&&e.target!==search){if(!e.repeat)close()}
+  if(k==='Escape'||(k==='F1'||k==='Backquote')&&e.target!==search){if(!e.repeat)close()}
   else if(e.target===search&&!['ArrowDown','Enter'].includes(k)){e.stopPropagation();return}
   else if(k==='Enter'&&e.target===search){search.blur();select(index)}
   else if(k.startsWith('Arrow')){search.blur();move(k)}

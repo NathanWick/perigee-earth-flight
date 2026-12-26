@@ -69,7 +69,7 @@ globalThis.shipCabin=(()=>{
   s.orbitYaw=s.orbitPitch=s.riseTo=0
   if(!s.landed&&!s.coast){s.hold=true;s.free=false;s.launchHold=false}
   x=0;y=interior()?1.15:-1.38;stride=bob=facing=pace=boom=0;center()
-  notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · E Pilot')
+  notify(pad.using?pad.legend('Sticks move & look · ← View · Y Pilot'):'WASD walk · Drag to look · V View · Y Pilot')
  }
  function status(){
   return s.landed?'PARKED':s.scenic?'FLYING ITSELF':s.flare?'LANDING BURN':s.coast?'ORBIT':s.free?'COAST':adrift&&highDrift(s)>1?'DRIFTING':sped>s.v*1.05&&s.v>.03?'SLOW GLIDE':s.v>.03?'VELOCITY HOLD':'HOVER'
@@ -88,12 +88,12 @@ globalThis.shipCabin=(()=>{
  function key(k,shift){
   if(k==='KeyI'&&shift){toggle();return true}
   if(!active())return false
-  if(k==='KeyE')toggle()
+  if(k==='KeyY')toggle()
   else if(k==='KeyV')switchView()
   else if(k==='Digit0')hover()
   else if(k==='KeyK')coast()
-  else if(/^(Key[WASDXC]|Arrow.*|Shift.*|Space)$/.test(k))keys[k]=true
-  else if(['KeyL','KeyG','KeyY','KeyR','KeyQ','Digit8','Home','KeyT'].includes(k))notify('E · Return to helm first')
+  else if(/^(Key[WASDQEXC]|Arrow.*|Shift.*|Space)$/.test(k))keys[k]=true
+  else if(['KeyL','KeyG','KeyR','Backquote','Digit8','Home','KeyT'].includes(k)||k==='KeyH'&&shift)notify('Y · Return to helm first')
   else return false
   return true
  }

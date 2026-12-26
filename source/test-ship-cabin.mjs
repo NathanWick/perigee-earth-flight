@@ -15,7 +15,7 @@ for(let i=0;i<30;i++)fly(s,.1,api.step({...idle,forward:1},.1))
 assert(s.landed)
 const p=api.camera(1.6)
 assert.equal(p.cabin.eye[1],4.12)
-api.key('KeyE')
+api.key('KeyY')
 assert(!api.active&&firstPerson)
 for(const body of [0,1]){
  s=home();board(s);s.body=body;s.landed=false

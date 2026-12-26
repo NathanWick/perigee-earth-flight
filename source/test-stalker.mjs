@@ -88,7 +88,7 @@ for(const mode of ['dusk','night']){
   // Not looking at him: while he is seen, he stays where he is.
   // The test jumps from page to page, and must not pass through him.
   if(of('withy'))games.cast.act([{bring:'withy',at:'here',ring:[24,28],away:'player'}],{at:of(k).p});go(of(k));for(let n=0;n<5;n++){const w=of('withy');if(w)s.yaw=Math.atan2(at[0]-w.p[0],at[1]-w.p[1]);beat()}
-  assert(games.key('KeyE',false));beat();assert.equal(v().score,i+1,k);assert(of(k+'Bare'))
+  assert(games.key('KeyY',false));beat();assert.equal(v().score,i+1,k);assert(of(k+'Bare'))
   if([2,4,6].includes(i)){assert(v().hunt>0,'a chase after page '+(i+1));run();assert.equal(games.active.section,'search',mode+': who runs away gets away');assert.equal(v().hunt,0)}
  }
  assert.equal(games.active.section,'flee');const gate=of('open');assert(gate&&!of('shut'))
@@ -98,9 +98,9 @@ for(const mode of ['dusk','night']){
 }
 // Who stops and lets him come is caught, and so is who stares.
 assert(games.start('withy','night'));beat(5)
-for(const k of spots.slice(0,3)){go(of(k));beat(5);games.key('KeyE',false);beat()}
+for(const k of spots.slice(0,3)){go(of(k));beat(5);games.key('KeyY',false);beat()}
 for(let i=0;i<90&&!games.active.over;i++)beat();assert.equal(games.active.over.title,'He has you');assert(rang.includes('shriek'));back();games.stop();at[0]=at[1]=0
-assert(games.start('withy','dusk'));beat(5);go(of('stump'));beat(5);games.key('KeyE',false);beat()
+assert(games.start('withy','dusk'));beat(5);go(of('stump'));beat(5);games.key('KeyY',false);beat()
 beat(110);assert(rang.includes('snap'),'a twig snaps when he has moved')
 for(let i=0;i<150&&!games.active.over;i++){if(v().dread<100){games.cast.act([{bring:'withy',at:'player',ring:[8,9]}],{});const w=of('withy');s.yaw=Math.atan2(w.p[0]-at[0],w.p[1]-at[1]);s.tilt=0}beat()}
 assert.equal(games.active.over.title,'He has you');assert(Math.max(...fear)===1);back();games.stop()

@@ -133,7 +133,7 @@ globalThis.panelDial=(()=>{
    civic.mapped?inner('animals',{name:'Zoo animals',art:wheelArt('animals'),note:'137 pens at Wildhaven'},()=>animalsRing()):
     {name:'Zoo animals',art:wheelArt('animals'),note:'Loading the zoo',disabled:true},
    ...onGround()?[{name:'Take me to',art:wheelArt('takeMe'),note:'Ride there and look around',choose:()=>tripGuide.open()}]:!s.walk&&!shipTrips.refusal()?[{name:'Fly me to',art:wheelArt('takeMe'),note:'The ship flies itself while you look around',choose:()=>tripGuide.open()}]:[],
-   ...s.walk?[]:[{name:'Go home',art:wheelArt('base'),note:busy()||'Fly back to Pinecrest',disabled:!!busy(),choose:()=>handlers.KeyY()},
+   ...s.walk?[]:[{name:'Go home',art:wheelArt('base'),note:busy()||'Fly back to Pinecrest',disabled:!!busy(),choose:()=>handlers.FlyHome()},
     {name:'Chase sunset',art:wheelArt('sunset'),note:busy()||'Fly along with the evening',disabled:!!busy(),choose:()=>handlers.F4()}]
   ]
   const start=order.indexOf(section)

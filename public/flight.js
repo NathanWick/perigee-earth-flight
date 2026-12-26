@@ -907,7 +907,7 @@ function displays(){
    $('route').textContent=label+'  ·  ↓ '+speed+'  ·  0 Hold'
   }
  }
- if(s.course)$('route').textContent=pad.using?'COURSE LOCK · R3 Release':'COURSE LOCK · Q Release'
+ if(s.course)$('route').textContent=pad.using?'COURSE LOCK · R3 Release':'COURSE LOCK · ` Release'
  else if(s.freeLook&&!s.landed&&!s.auto&&!s.homing&&!s.launch&&!s.coast)$('route').textContent='FREE LOOK · Middle-click to center'
  if(s.duskCruise)$('route').textContent='WEST · SOLAR CRUISE   F4'
  if(s.scenic)$('route').textContent='FLYING ITSELF'
@@ -966,14 +966,14 @@ function toggleCourse(){
   return notify('Fly manually above 30 m to hold a course')
  manual()
  s.course=true;s.aimed=true;s.hold=false;s.riseTo=0
- notify(pad.using?'Course locked · Right stick looks · R3 releases':'Course locked · Left-drag to look · Q releases')
+ notify(pad.using?'Course locked · Right stick looks · R3 releases':'Course locked · Left-drag to look · ` releases')
 }
 function flightKey(key){
  // Shift modifies the next command. Alone it must not disengage an orbit.
  if(globalThis.shipCabin?.active||key==='ShiftLeft'||key==='ShiftRight')return
  if(s.trip||s.walk||s.homing)return
  if(s.landed){
-  if(!['Space','KeyW','KeyA','KeyS','KeyD'].includes(key))return
+  if(!['Space','KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE'].includes(key))return
   if(liftOff(s)===false)return
   displays()
  }
@@ -1171,7 +1171,7 @@ function tick(t,early=false){
   }
   // A suit ends its trip high above the ground. That is no touchdown.
   if(!was&&s.landed&&!travel){
-   keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · E to dismount');s.docked=false;displays();updateAudio()
+   keys={};drag=null;joyX=joyY=0;notify(s.docked?'Pinecrest · Landed and repaired':pad.using?'Touchdown · '+pad.legend('Y')+' to dismount':'Touchdown · Y to dismount');s.docked=false;displays();updateAudio()
    trailSound('touchdown',.91+.19*smooth(0,15,s.contactSpeed||0))
   }
   alpine.footprints?.(s,fullStep)
@@ -2117,8 +2117,9 @@ window.onkeydown=e=>{
  if(started&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!paused&&!panel&&fieldcraft.adjust?.(e.code,e.shiftKey)){e.preventDefault();return}
  if(e.metaKey||e.altKey||e.repeat||!started||$('ranger')?.open)return
  const k=e.code
- if(!paused&&!panel&&k==='KeyE'&&globalThis.fieldItems?.take?.()){e.preventDefault();return}
- if(!paused&&!panel&&k==='KeyE'&&$('zooGate')?.hidden===false&&$('zooGate').dataset?.civic==='1'){
+ if(!paused&&!panel&&!s.walk&&!e.ctrlKey&&e.shiftKey&&k==='KeyH'){e.preventDefault();handlers.FlyHome();return}
+ if(!paused&&!panel&&k==='KeyY'&&globalThis.fieldItems?.take?.()){e.preventDefault();return}
+ if(!paused&&!panel&&k==='KeyY'&&$('zooGate')?.hidden===false&&$('zooGate').dataset?.civic==='1'){
   e.preventDefault();$('zooGate').click();return
  }
  if(!paused&&!panel&&k==='KeyL'&&s.walk&&trail.beamMode==='Trench'){if(!e.repeat)forge.trench.choose();e.preventDefault();return}
@@ -2148,7 +2149,7 @@ window.onkeydown=e=>{
   lensZoom(k==='Backslash'?0:k==='Minus'||k==='NumpadSubtract'?1:-1)
   e.preventDefault();return
  }
- if(k==='KeyQ'&&!paused&&!panel&&!s.walk&&!s.landed){e.preventDefault();toggleCourse();return}
+ if(k==='Backquote'&&!paused&&!panel&&!s.walk&&!s.landed){e.preventDefault();toggleCourse();return}
  if(k==='Escape'&&companions.armed){companions.arm(false);keys.KeyL=false;return}
  if(s.homing&&!s.trip&&k==='Escape'&&!panel&&!paused){flightDeck.cancel(s);displays();return}
  // C goes down in the air and in water. Ctrl + C is then the tool's own C,
@@ -2160,14 +2161,14 @@ window.onkeydown=e=>{
  }
  if(e.ctrlKey)return
  if(!paused&&!panel&&s.walk&&(s.wings||s.swim||e.shiftKey&&canPlunge(s))&&k==='KeyX'&&!(typeof trail!=='undefined'&&trail.removing)){keys.KeyX=true;e.preventDefault();return}
- if(!paused&&!panel&&s.skydive&&['Space','KeyE','Digit0'].includes(k)){e.preventDefault();leap();return}
+ if(!paused&&!panel&&s.skydive&&['Space','KeyY','Digit0'].includes(k)){e.preventDefault();leap();return}
  if(!paused&&!panel&&s.rover?.tractor&&k==='KeyF'){e.preventDefault();if(!e.repeat)buggy.plow();return}
- if(!paused&&!panel&&s.rover&&k==='KeyE'){e.preventDefault();if(!e.repeat)buggy.toggle();return}
+ if(!paused&&!panel&&s.rover&&k==='KeyY'){e.preventDefault();if(!e.repeat)buggy.toggle();return}
  if(!paused&&!panel&&s.walk&&s.body===(globalThis.groundId||0)&&k==='KeyR'&&e.shiftKey){companions.ride();e.preventDefault();return}
- if(!paused&&!panel&&s.walk&&k==='KeyE'&&!e.repeat&&buggy.board()){e.preventDefault();return}
- if(!paused&&!panel&&s.walk&&!s.rover&&!s.riding&&k==='KeyE'&&!e.repeat&&companions.quickRide?.()){e.preventDefault();return}
- if(!paused&&!panel&&s.riding&&['KeyE','KeyV','KeyQ'].includes(k)){
-  if(!e.repeat){if(k==='KeyQ')companions.frontView();else handlers[k]()}
+ if(!paused&&!panel&&s.walk&&k==='KeyY'&&!e.repeat&&buggy.board()){e.preventDefault();return}
+ if(!paused&&!panel&&s.walk&&!s.rover&&!s.riding&&k==='KeyY'&&!e.repeat&&companions.quickRide?.()){e.preventDefault();return}
+ if(!paused&&!panel&&s.riding&&['KeyY','KeyV','Backquote'].includes(k)){
+  if(!e.repeat){if(k==='Backquote')companions.frontView();else handlers[k]()}
   e.preventDefault();return
  }
  if(!paused&&!panel&&!e.shiftKey&&globalThis.mounts?.active&&mounts.key(k)){e.preventDefault();return}
@@ -2181,7 +2182,7 @@ window.onkeydown=e=>{
  if(!paused&&!panel&&s.walk&&(s.body||0)===(globalThis.groundId||0)&&!s.trip&&e.shiftKey&&k==='KeyB'){trail.select(10);e.preventDefault();return}
  if(!paused&&!panel&&typeof trail!=='undefined'&&trail.key(k)){e.preventDefault();return}
  if(!paused&&!panel&&fieldcraft.key(k)){e.preventDefault();return}
- if(!paused&&!panel&&!e.shiftKey&&k==='KeyE'&&globalThis.mounts?.key(k)){e.preventDefault();return}
+ if(!paused&&!panel&&!e.shiftKey&&k==='KeyY'&&globalThis.mounts?.key(k)){e.preventDefault();return}
  if(!paused&&panel&&k==='Escape'){openPanel('');return}
  if(panel&&(k==='Enter'||k==='Space')&&$('drawer').contains(document.activeElement))return
  if(k==='Escape'&&!paused){e.preventDefault();openSettings();return}
@@ -2189,9 +2190,9 @@ window.onkeydown=e=>{
   e.preventDefault();closeMenuPage();return
  }
  if(paused)return
- if(panel&&['KeyE','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD','Space','KeyX'].includes(k))openPanel('')
+ if(panel&&['KeyY','KeyE','KeyQ','KeyL','KeyR','KeyT','KeyW','KeyA','KeyS','KeyD','Space','KeyX'].includes(k))openPanel('')
  if(handlers[k]){handlers[k]();e.preventDefault();return}
- if(['KeyW','KeyS','KeyA','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space','KeyX'].includes(k)){
+ if(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyE','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','ShiftRight','Space','KeyX'].includes(k)){
   if(s.trip||panel||s.homing)return
   e.preventDefault();shiftPress(k,e.timeStamp);keys[k]=true;keys[k+"Start"]=e.timeStamp
   if(s.walk){if(k==='Space')leap();return}
@@ -2201,11 +2202,11 @@ window.onkeydown=e=>{
 window.onkeyup=e=>{
  if(e.code==='ArrowRight'&&landingSpeed.release())return
  const k=e.code,start=keys[k+'Start']
- if(keys[k]&&start>=lastTime&&s.walk&&!paused&&!panel&&!footTap&&/^(Key[WASD]|Arrow.*)$/.test(k)){
+ if(keys[k]&&start>=lastTime&&s.walk&&!paused&&!panel&&!footTap&&/^(Key[WASDQE]|Arrow.*)$/.test(k)){
   // A complete tap between display frames still earns a simulation step.
   footTap={actor:s,keys,ctrl:walkInput(),duration:Math.max(DT,Math.min(.12,(e.timeStamp-start)*.001))}
  }
- if(keys[k]&&start>=lastTime&&!s.walk&&!paused&&!panel&&!flightTap&&/^(Key[WASDXC]|Space|Arrow.*)$/.test(k)){
+ if(keys[k]&&start>=lastTime&&!s.walk&&!paused&&!panel&&!flightTap&&/^(Key[WASDQEXC]|Space|Arrow.*)$/.test(k)){
   flightTap={keys,ctrl:navInput(),duration:Math.max(.025,Math.min(.18,(e.timeStamp-start)*.001))}
  }
  keys[k]=false

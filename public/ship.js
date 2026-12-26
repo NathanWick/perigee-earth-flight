@@ -221,7 +221,7 @@ const flightDeck=(()=>{
 })()
 function dockAtHome(){
  if(s.trip||s.homing)return
- if(s.walk){notify('Board your ship first · E');return}
+ if(s.walk){notify('Board your ship first · Y');return}
  if((s.body!==0||s.h>900)&&waitForMaps(dockAtHome))return
  openPanel('');firstPerson=false;flightDeck.returnHome(s);displays()
 }
@@ -236,6 +236,6 @@ function bindShip(){
  for(const k of ['level','heavy','invulnerable'])$(k).onclick=()=>{
   flightDeck.configure(k,!flightDeck.settings[k]);flightDeck.refresh()
  }
- Object.assign(handlers,{KeyI:$('shipPanel').onclick,Home:dockAtHome,KeyY:dockAtHome,KeyZ:()=>{if(!s.walk&&!s.trip&&s.body===0)forge.undo(true)}})
+ Object.assign(handlers,{KeyI:$('shipPanel').onclick,Home:dockAtHome,FlyHome:dockAtHome,KeyZ:()=>{if(!s.walk&&!s.trip&&s.body===0)forge.undo(true)}})
 }
 bindShip()
