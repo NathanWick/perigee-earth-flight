@@ -47,6 +47,12 @@ globalThis.treeline=(()=>{
   {name:'Flowering shrub',form:'shrub',trunk:none,bark:Bark.smooth,leaf:Leaf.blossom,wide:.63,stems:14,splay:.12,card:.22,forks:5,shoots:3,wood:.013},
  ]
  const BUSH=16
+ // Giant redwoods, 48 to 86 m tall, come after a gap: the shaders take their
+ // looks from a page of 16 kinds, and this is the first one on the third page.
+ // The trunk counts double here, and stand::describe halves the girth, so that
+ // the pictures for the distance show it as thick as it is.
+ const REDWOOD=32,GIANTS=7
+ kinds[REDWOOD]={name:'Giant redwood',form:'conifer',giant:1,trunk:[0,.93,.0446,.0124],bark:Bark.strands,leaf:Leaf.cedar,wide:.125,from:.06,power:.8,droop:.14,whorls:40,ring:7,card:.058}
 
  // Grow one tree of height 1. Limbs are chains of points with a radius, leaves
  // are cards that carry a whole spray.
@@ -62,6 +68,43 @@ globalThis.treeline=(()=>{
    // Nothing grows into the soil.
    if(q.form==='shrub'&&at[2]+dir[2]*long*1.3<.03)dir=unit([dir[0],dir[1],Math.max(0,.03-at[2])/long+.06*r()])
    leaves.push({at,dir,up:unit(up),long,wide,flex,rank,turn:r(),...more})
+  }
+  if(q.giant&&!young){
+   // A bare column for almost half its height, then a narrow, ragged crown of
+   // short heavy boughs in tufts, blunt at the top where storms broke it.
+   const from=.36+.05*variant,wide=q.wide*[1,.86,1.12][variant],foot=[.012,.07,.03][variant]
+   centre=[0,0,mix(from,1,.5)];size=[wide,wide,(1-from)*.56]
+   const bough=(z,a,long,sag,rank)=>{
+    const out=[Math.cos(a),Math.sin(a),0],side=[-out[1],out[0],0],pts=[],rad=[],n=4,start=girth(z)*.8
+    for(let j=0;j<=n;j++){const u=j/n;pts.push([out[0]*(start+long*u),out[1]*(start+long*u),z+long*(.42*u*u-sag*u)]);rad.push(mix(.0030+.022*long,.0006,Math.sqrt(u)))}
+    limb(pts,rad,.7,rank,1)
+    const at=u=>{const f=u*n,j=Math.min(n-1,Math.floor(f));return pts[j].map((v,c)=>mix(v,pts[j+1][c],f-j))}
+    const pair=Math.max(3,Math.round(long/(q.card*.23)))
+    for(let j=0;j<pair;j++){
+     const u=mix(.22,.92,(j+.5)/pair),p=at(u),len=q.card*mix(1.1,.75,u)*within(.8,1.2)
+     for(const s of [-1,1]){
+      const reach=len*mix(.55,.15,u)*r(),o=add(p,side,s*reach)
+      spray(add(o,[0,0,1],.012*(r()-.4)),add(add(out,side,s*mix(1.3,.7,u)),[0,0,1],-.18+.5*(r()-.5)),add([0,0,1],side,s*.4+.9*(r()-.5)),len,len*.85,.4+.45*u,rank)
+     }
+     // Tufts stand up from the bough and hang below it.
+     if(r()<.75)spray(p,add(out,[0,0,1],within(-1.1,.9)),add(out,[0,0,1],.5),len*.8,len*.75,.5,rank)
+    }
+    spray(at(.8),add(out,[0,0,1],.12),[.3*(r()-.5),.3*(r()-.5),1],q.card*1.1,q.card*.8,.9,rank)
+   }
+   const boughs=74
+   let turn=r()*TAU
+   for(let i=0;i<boughs;i++){
+    const t=(i+.8*r())/boughs,z=mix(from,.955,Math.pow(t,.94)),lump=.72+.5*Math.pow(Math.abs(Math.sin(i*1.7+variant*2.1)),2)*r()
+    turn+=GOLD+.5*(r()-.5)
+    // Widest a third of the way up its crown, then a round shoulder.
+    const reach=wide*(.52+.48*ease(0,.22,t))*Math.sqrt(Math.max(.05,1-Math.pow(t,3.2)))*lump
+    bough(z,turn,Math.max(.028,reach),mix(.46,-.10,t),r())
+   }
+   for(let k=0;k<9;k++){const a=k*GOLD,out=[Math.cos(a),Math.sin(a),0];spray([out[0]*.006,out[1]*.006,.925+.006*k],add(out,[0,0,1],.9+.2*k),add(out,[0,0,1],-.4),q.card*.95,q.card*.7,.8,0)}
+   // A few boughs hold on far below the crown, and bark sprouts in places.
+   for(let k=0;k<5;k++)bough(mix(.20,from,(k+r())/5),r()*TAU,.03+.022*r(),.42,.55+.4*r())
+   for(let k=0;k<12;k++){const a=r()*TAU,z=mix(.10,from,r()),out=[Math.cos(a),Math.sin(a),0],e=girth(z)*.93;spray([out[0]*e,out[1]*e,z],add(out,[0,0,1],.3*(r()-.3)),[0,0,1],q.card*.55,q.card*.5,.5,.6+.4*r())}
+   return shuffled({foot,folds:[8,9,7][variant]})
   }
   if(q.form==='conifer'){
    const whorls=young?Math.round(q.whorls*.6):q.whorls,from=young?.04:q.from+.03*variant,wide=q.wide*(young?1.15:1)
@@ -211,9 +254,12 @@ globalThis.treeline=(()=>{
     }
    }
   }
+  return shuffled()
   // Shuffle, so that any first part of the list is an even sample.
+  function shuffled(more={}){
   for(let i=leaves.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[leaves[i],leaves[j]]=[leaves[j],leaves[i]]}
-  return {q,kind,young,limbs,leaves,centre,size,trunk:q.trunk}
+  return {q,kind,young,limbs,leaves,centre,size,trunk:q.trunk,...more}
+  }
  }
 
  // Interleaved vertices: position, normal with shade, texture place, sway,
@@ -255,18 +301,28 @@ globalThis.treeline=(()=>{
     const first=out.vertices
     for(let i=0;i<=sides;i++){
      const a=i*TAU/sides,n=add(s.map(v=>v*Math.cos(a)),t,Math.sin(a)),e=radii[j]*(typeof mat==='object'?mat.flare(a,j):1)
-     out.vertex(add(points[j],n,e),n,shades[j],i*wrap/sides,run*scale,mix(flexA,flexB,j/(points.length-1)),.37,rank,typeof mat==='object'?mat.id:mat,points[j],keep)
+     out.vertex(add(points[j],n,e),n,mat.shade?shades[j]*mat.shade(a,j):shades[j],i*wrap/sides,run*scale,mix(flexA,flexB,j/(points.length-1)),.37,rank,typeof mat==='object'?mat.id:mat,points[j],keep)
     }
     if(j)for(let i=0;i<sides;i++){out.tri(before+i,before+i+1,first+i);out.tri(first+i,before+i+1,first+i+1)}
     before=first
    }
   }
   // The trunk is the engine's cone, with roots that spread into the soil.
-  const heights=level===2?[-.08,.004,.045,.10,.36,1]:[-.08,-.015,.004,.02,.045,.10,.2,.36,.55,.78,1],sides=[14,9,9][level]
+  const giant=q.giant&&!tree.young
+  const heights=giant?[[-.08,-.01,0,.004,.010,.018,.028,.04,.054,.07,.1,.16,.26,.4,.6,.8,1],[-.08,0,.01,.025,.045,.07,.12,.25,.5,1],[-.08,.004,.045,.10,.36,1]][level]:level===2?[-.08,.004,.045,.10,.36,1]:[-.08,-.015,.004,.02,.045,.10,.2,.36,.55,.78,1],sides=(giant?[48,24,12]:[14,9,9])[level]
   const line=heights.map(t=>{const z=t<=.1?t:mix(.1,top,(t-.1)/.9),k=(z+.08)/(top+.08);return [[lean*k,0,z],mix(r0,r1,k),z]})
   const flare={id:q.bark|TRUNK,flare:(a,j)=>{const z=line[j][2],k=sat(1-z/.05);return q.form==='palm'||q.form==='cactus'?1:1+k*k*(.22+.42*Math.pow(.5+.5*Math.cos(5*a),2))}}
+  if(giant){
+   // Broad folds run far up the trunk and spread into the soil as roots. A fire
+   // long ago burnt a hollow into one side of the foot, as high as a house in
+   // some and hardly there in others.
+   const folds=tree.folds,lobe=a=>Math.pow(.5+.5*Math.cos(folds*a+.9*Math.sin(2*a+1)),2)
+   const hollow=(a,z)=>{const top=tree.foot,near=Math.abs(Math.atan2(Math.sin(a-1.3),Math.cos(a-1.3))),t=sat(1-z/top);return z>=top?0:ease(.52*Math.sqrt(t)+.06,.34*Math.sqrt(t),near)*ease(0,.25,t)}
+   flare.flare=(a,j)=>{const z=line[j][2],k=sat(1-z/.055),up=sat(1-z/.45);return (1+k*k*(.13+.40*lobe(a))+up*.07*(lobe(a)-.4)+.02*Math.sin(3*a+z*40))*(1-.42*hollow(a,z))}
+   flare.shade=(a,j)=>{const z=line[j][2];return mix(1,.12,hollow(a,z))*mix(1,.72+.4*lobe(a),sat(1-z/.5))}
+  }
   if(q.form==='cactus'){line.push([[0,0,top+.012],.013,top+.012],[[0,0,top+.017],.001,top+.017])}
-  if(r0)tube(line.map(v=>v[0]),line.map(v=>v[1]),sides,0,0,0,flare,line.map(v=>mix(.62,1,ease(-.02,.06,v[2]))*mix(1,.62,ease(.9,.2,inside(v[0])))),q.form==='cactus'?3:3,q.form==='cactus'?9:11)
+  if(r0)tube(line.map(v=>v[0]),line.map(v=>v[1]),sides,0,0,0,flare,line.map(v=>mix(.62,1,ease(-.02,.06,v[2]))*mix(1,.62,ease(.9,.2,inside(v[0])))),giant?9:3,q.form==='cactus'?9:giant?15.5:11)
   // Below the soil the trunk ends in torn wood and the stubs of its roots. They
   // show once something has knocked the tree over.
   if(r0&&q.form!=='cactus'){
@@ -580,7 +636,7 @@ globalThis.treeline=(()=>{
   vec3 stem(){return vec3((corner+siteA.xy)*vec2(eastRatio,1.),siteA.z-cameraZ);}
   // Pictures exist in four states: in leaf, half shed, bare twigs, dead wood.
   bool bare(float id){return abs(id-12.5)<.9;}
-  bool bushy(){return siteC.w>15.5;}
+  bool bushy(){return siteC.w>15.5&&siteC.w<31.5;}
   int state(float leaves){return leaves<0.?3:leaves<.25?2:leaves<.75?1:0;}
   float worn(float leaves){return leaves<0.?leaves:leaves<.25?0.:leaves<.75?.5:1.;}
   // A tree that something pressed down lies with its top the way it is turned.
@@ -834,7 +890,7 @@ globalThis.treeline=(()=>{
      // Splintered wood in the middle, earth and bark around it.
      float r=length(uv_),ragged=sin(atan(uv_.y,uv_.x)*9.+3.*sin(uv_.x*7.))*.07;
      col=mix(mix(vec3(.60,.42,.25),vec3(.74,.55,.34),.5+.5*sin(r*34.+uv_.x*5.)),vec3(.20,.145,.10)*(.85+.3*sin(uv_.x*23.)*sin(uv_.y*19.)),smoothstep(.52,.66,r+ragged));
-    }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.));
+    }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.))*mix(.22,1.,smoothstep(.04,.26,open_)); // charcoal in a burnt hollow
     if(keep<=0.)discard;
     if(rimInk.a>0.){pixel=rimInk;return;}
     float cover=snow_*(leafy?.82:.9)*smoothstep(leafy?.10:.45,leafy?.85:.85,n.z+.5*(tone_-.5)+.35*(dot(col,vec3(.4))-.12));
@@ -1022,9 +1078,9 @@ globalThis.treeline=(()=>{
   }
 
   // ------------------------------------------------ models and their pictures
-  const models=Array(128).fill(null),extents=new Float32Array(512),layers=new Float32Array(512).fill(-1)
-  // The shaders know 16 kinds at a time: the trees, or the bushes.
-  const pages=[0,1].map(k=>[layers.subarray(k*256,k*256+256),extents.subarray(k*256,k*256+256)])
+  const models=Array(192).fill(null),extents=new Float32Array(768),layers=new Float32Array(768).fill(-1)
+  // The shaders know 16 kinds at a time: the trees, the bushes, or the giants.
+  const pages=[0,1,2].map(k=>[layers.subarray(k*256,k*256+256),extents.subarray(k*256,k*256+256)])
   const stats={trees:0,hidden:0,near:0,triangles:0,draws:0,squares:0,models:0,waiting:0,detail:1,gather:0}
   const siteSize=64,sites=()=>new Float32Array(m.memory.buffer,m.standSites(),16*4096)
   const lone=gl.createBuffer(),stream=gl.createBuffer()
@@ -1138,7 +1194,7 @@ globalThis.treeline=(()=>{
    gl.vertexAttribPointer(2,2,gl.SHORT,false,STRIDE,16);gl.vertexAttribIPointer(3,4,gl.UNSIGNED_BYTE,STRIDE,20)
    gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,4,gl.SHORT,true,STRIDE,24)
    gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,4,gl.BYTE,true,STRIDE,32)
-   let high=0,broad=.02;const soil=kind<BUSH?0:.07 // leaves of a bush brush the ground
+   let high=0,broad=.02;const soil=kind<BUSH||kind===REDWOOD?0:.07 // leaves of a bush brush the ground
    for(let i=0;i<out.vertices;i++){const o=i*STRIDE/4;high=Math.max(high,f[o+2]);broad=Math.max(broad,Math.hypot(f[o],f[o+1]))}
    const model={q:kinds[kind],array,mesh:parts,size:[broad*1.02,(high+.012+soil)/2],middle:(high-.006-soil)/2,bytes:data.length+out.indices*4}
    models[id]=model;extents.set([model.size[0],model.size[1],model.middle,0],id*4)
@@ -1153,9 +1209,9 @@ globalThis.treeline=(()=>{
 
   // -------------------------------------------------- squares of the forest
   // Layers 0 to 2 are the forest, 3 the city's trees, 4 the undergrowth, 5 the
-  // bushes along the streets and 6 the garden beds.
-  const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240,1250],brushSide=m.standSquare(4),brushDepth=245,ceiling=230
-  const brushy=q=>q.layer>3,beds=[...new Float32Array(m.memory.buffer,m.standBeds(),4)]
+  // bushes along the streets, 6 the garden beds and 7 the giant redwoods.
+  const spans=[0,1,2].map(k=>m.standSquare(k)),depth=[640,1550,2240,1250,,,,5200],giantSide=m.giantsWithin?m.standSquare(GIANTS):0,brushSide=m.standSquare(4),brushDepth=245,ceiling=230
+  const brushy=q=>q.layer>3&&q.layer<GIANTS,pageOf=q=>q.layer===GIANTS?2:+brushy(q),beds=[...new Float32Array(m.memory.buffer,m.standBeds(),4)]
   const squares=new Map(),wanted=[]
   let lastStamp=null,home=null
   // Four squares share one buffer and one call.
@@ -1227,7 +1283,7 @@ globalThis.treeline=(()=>{
   let begun=null // a square with rows left
   function tend(x,y,far,urgent,height=0){
    const began=performance.now(),stamps=[m.standStamp(),m.standBrushStamp(4),m.standBrushStamp(5),m.standBrushStamp(6)],now=stamps.join(),scale=far
-   const stampOf=q=>stamps[Math.max(0,q.layer-3)],reachOf=k=>k>3?brushReach:depth[k]*scale
+   const stampOf=q=>stamps[brushy(q)?q.layer-3:0],reachOf=k=>k>3&&k<GIANTS?brushReach:depth[k]*scale
    const dt=(began-pace.t)/1000,vx=(x-pace.x)/dt,vy=(y-pace.y)/dt
    if(dt>0&&dt<.25&&Math.hypot(vx,vy)<4000){pace.east+=(vx-pace.east)*Math.min(1,5*dt);pace.north+=(vy-pace.north)*Math.min(1,5*dt)}else pace.east=pace.north=0
    Object.assign(pace,{x,y,t:began})
@@ -1251,6 +1307,11 @@ globalThis.treeline=(()=>{
       if(outside(west,south,side,x,y,reach)&&(!lead||outside(west,south,side,ax,ay,reach)))continue
       want(layer,i,j,west,south,side,side)
      }
+    }
+    if(giantSide&&m.giantsWithin(x,y,depth[GIANTS]*scale)){
+     const side=giantSide,reach=depth[GIANTS]*scale+side*.3
+     for(let j=Math.floor((y-reach)/side);j<=Math.floor((y+reach)/side);j++)for(let i=Math.floor((x-reach)/side);i<=Math.floor((x+reach)/side);i++)
+      if(!outside(i*side,j*side,side,x,y,reach))want(GIANTS,i,j,i*side,j*side,side,side)
     }
     if(globalThis.metro?.columns){
      const [px,py]=metro.pitch,nx=metro.columns,ny=metro.rows,reach=1250*scale
@@ -1304,10 +1365,10 @@ globalThis.treeline=(()=>{
   const wear=(use,page)=>{gl.uniform4fv(use.at('layers[0]'),pages[page][0]);gl.uniform4fv(use.at('extents[0]'),pages[page][1])}
   let detail=1,view=null
   const thresholds=[760,240,small?150:112]
-  function gather(x,y,limit,test,bushes=1){
+  function gather(x,y,limit,test,bushes=1,giants=1.45){
    // Lists of trees near enough for a model, by model and level.
    const lists=new Map(),close=[]
-   for(const q of squares.values())if(q.count&&(q.near=nearest(q,x,y))<=(brushy(q)?limit*bushes:limit))close.push(q)
+   for(const q of squares.values())if(q.count&&(q.near=nearest(q,x,y))<=(brushy(q)?limit*bushes:q.layer===GIANTS?limit*giants:limit))close.push(q)
    close.sort((a,b)=>a.near-b.near)
    for(const q of close){
     const d=q.data
@@ -1444,7 +1505,7 @@ globalThis.treeline=(()=>{
    for(const q of row){
     const mid=(q.low+q.high)/2
     if(!seen(q.west+q.wide/2-x,q.south+q.deep/2-y,mid-z,Math.hypot(q.wide/2+12,q.deep/2+12,(q.high-q.low)/2)))continue
-    if(shown!==+brushy(q)){shown=+brushy(q);wear(card,shown);gl.uniform1f(card.at('scale'),shown?Math.min(1.6,u.reach)*(small?.6:1):u.reach)}
+    if(shown!==pageOf(q)){shown=pageOf(q);wear(card,shown);gl.uniform1f(card.at('scale'),shown===1?Math.min(1.6,u.reach)*(small?.6:1):u.reach)}
     gl.uniform2f(card.at('corner'),q.west-x,q.south-y)
     // Leave out what stands behind land. Short gaps are cheaper to draw.
     // One that has only just been filled fades in.
@@ -1493,7 +1554,7 @@ globalThis.treeline=(()=>{
   let poseKey=''
   // The closest map takes real models, the wider ones pictures that face the sun.
   function cast(level,v,east){
-   const push=Math.hypot(...v.slope),reach=v.wide*.71+(level<1?30:60)*(1+push)
+   const push=Math.hypot(...v.slope),reach=v.wide*.71+(level<1?30:60)*(1+push),tall=90*Math.min(3,push)
    const begin=use=>{
     const {program,at}=use;gl.useProgram(program);fronts(use,v.x,v.y,east)
     gl.uniform2f(at('corner'),0,0);gl.uniform1f(at('eastRatio'),east);gl.uniform1f(at('cameraZ'),v.z);gl.uniform4f(at('wind'),0,0,0,0)
@@ -1504,11 +1565,11 @@ globalThis.treeline=(()=>{
     gl.activeTexture(gl.TEXTURE0+CARDS);gl.bindTexture(gl.TEXTURE_2D_ARRAY,album);gl.uniform1i(at('cards'),CARDS)
     gl.uniform1f(at('reach_'),reach*1.1);let shown=-1
     gl.uniform3f(at('toward'),v.slope[0]/n,v.slope[1]/n,1/n)
-    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||brushy(q)&&level>1||nearest(q,v.x,v.y)>reach)continue;if(shown!==+brushy(q))wear(farCaster,shown=+brushy(q));gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);if(q.first)places(q.buffer,q.first=0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
+    for(const q of blocks.values()){if(q.dirty)settle(q);if(!q.count||brushy(q)&&level>1||nearest(q,v.x,v.y)>reach+(q.layer===GIANTS?tall:0))continue;if(shown!==pageOf(q)){wear(farCaster,shown=pageOf(q));gl.uniform1f(at('reach_'),(reach+(shown===2?tall:0))*1.1)}gl.uniform2f(at('corner'),q.west-v.x,q.south-v.y);gl.bindVertexArray(q.array);if(q.first)places(q.buffer,q.first=0);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,q.count)}
    }
    if(level<2){
     begin(caster);gl.uniform1i(caster.at('posed'),0);gl.uniform1i(caster.at('leaves'),LEAVES)
-    if(!level)submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:4),v.x,v.y,caster,'all')
+    if(!level)submit(gather(v.x,v.y,reach,(dx,dy,d,o)=>Math.max(Math.abs(dx),Math.abs(dy))>v.wide*.5+d[o+3]*(.5+push)?-1:4,1,1+tall/reach),v.x,v.y,caster,'all')
     crowns(v.x,v.y,caster,(dx,dy,z,h)=>Math.hypot(dx,dy)>reach+h?-1:2)
    }
    gl.bindVertexArray(null)

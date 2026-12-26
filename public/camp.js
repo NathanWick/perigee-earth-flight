@@ -1468,7 +1468,7 @@ const fieldcraft=(()=>{
   }
   return [...seen.values()].map(o=>{
    const {tree:t,bone:b}=o,k=t.h*.9/Math.max(.3,b[5]-b[2]),low=t.h/2
-   return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
+   return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h,t.x,t.y)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
     mid:[t.x,t.y,o.foot+low,low],low,hold:()=>uproot(t)}
   })
  }
@@ -1488,7 +1488,7 @@ const fieldcraft=(()=>{
    if(fallen.has(key))continue
    let t=wild.get(key)
    if(!t||t.h!==h){
-    t={wild:true,key,x:a,y:b,rootX:a,rootY:b,h,cut:ROOT,lo,hi,angle:Math.atan2(dy,dx),bark:m.logBark(a,b,h,lo,hi),r:trunkRadius(h),stage:0}
+    t={wild:true,key,x:a,y:b,rootX:a,rootY:b,h,cut:ROOT,lo,hi,angle:Math.atan2(dy,dx),bark:m.logBark(a,b,h,lo,hi),r:trunkRadius(h,a,b),stage:0}
     wild.set(key,t)
    }
    const len=h-ROOT,run=len/Math.hypot(1,slope),low=z+.7*t.r
@@ -1510,7 +1510,13 @@ const fieldcraft=(()=>{
   dirty=true
   return log
  }
- const trunkRadius=h=>h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
+ // Giant redwoods are 22 to 99 m tall in whole metres, every other tree is
+ // shorter. The 11 bits that the journal has for a height in centimetres can't
+ // hold that, but no tree is under a metre: there they count the metres.
+ const giant=h=>h>21
+ const heightCode=h=>giant(h)?Math.min(99,Math.round(h)):Math.min(2047,Math.round(100*h))
+ const heightOf=code=>code>21&&code<100?code:code/100
+ const trunkRadius=(h,x,y)=>m.giantRadius?.(x,y,h)||(h===20.46?.62:Math.min(.31,Math.max(.08,h*.019)))
  let pulling=false
  function uproot(t){
   const [x,y]=alpine.local(s)
@@ -1600,7 +1606,7 @@ const fieldcraft=(()=>{
   const cm=Math.floor(t.x*100),north=Math.floor(t.y*100)
   const mark=Math.max(18,Math.min(400,Math.round(contact*100)))
   const bearing=Math.round(t.angle*1024/tau)&1023
-  const data=((t.hi*65536+t.lo)*2048+Math.min(2047,Math.round(100*t.h)))*1024+bearing
+  const data=((t.hi*65536+t.lo)*2048+heightCode(t.h))*1024+bearing
   if(!forge.campEdit(cm*512+mark,north,data,61,token))return false
   landing.set(t.key,time+fallTime(t.h))
   t.n=0
@@ -1659,13 +1665,13 @@ const fieldcraft=(()=>{
   dirty=true
   if(op===61){
    const a=Math.floor(x/512),cut=(x-a*512)/100,angle=(z%1024)*tau/1024
-   const h=(Math.floor(z/1024)%2048)/100,id=Math.floor(z/2097152),lo=id&65535,hi=id>>>16
+   const h=heightOf(Math.floor(z/1024)%2048),id=Math.floor(z/2097152),lo=id&65535,hi=id>>>16
    x=a/100;y/=100
    const key=point(x,y)
    if(h<1||cut>=h||fallen.has(key))return
    m.fell(Math.floor(x),Math.floor(y));m.setCut(x,y,cut);scars.delete(key)
    if(action?.key===key&&action.mode===1)action=null
-   const bark=m.logBark(x,y,h,lo,hi),r=h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
+   const bark=m.logBark(x,y,h,lo,hi),r=trunkRadius(h,x,y)
    // The root identifies the tree and seeds its shape. x and y are where
    // the trunk lies now, which changes when somebody carries it.
    fallen.set(key,{key,x,y,rootX:x,rootY:y,h,cut,lo,hi,angle,bark,r,stage:0,cm:Math.round((h-cut)*100),ids:address(token),born:buildDay})
@@ -5811,7 +5817,7 @@ const fieldcraft=(()=>{
   for(const t of fallen.values()){
    const air=aloft.get(t.key)
    if(air){air.pose[8]=t.stage;dirty=true;draw(air.pose);continue}
-   if(t.stage>=4||lifted(t)||guestHolds(t)||t===haul?.t||Math.abs(t.x-x)>woodRange||Math.abs(t.y-y)>woodRange)continue
+   if(t.stage>=4||lifted(t)||guestHolds(t)||t===haul?.t||Math.abs(t.x-x)>woodRange*(giant(t.h)?5:1)||Math.abs(t.y-y)>woodRange*(giant(t.h)?5:1))continue
    const end=landing.get(t.key)
    if(end!=null&&s.time<end)continue
    const p=trunkPose(t)
@@ -5856,7 +5862,7 @@ const fieldcraft=(()=>{
   }
   // The same for trees that lie where something knocked them over. They are
   // drawn with the forest.
-  if((use||passive)&&!b&&!marked)for(const t of strewn(x,y,axeReach+22))reachTree(t,t.pose,-1)
+  if((use||passive)&&!b&&!marked)for(const t of strewn(x,y,axeReach+(m.giantsWithin?.(x,y,0)?88:22)))reachTree(t,t.pose,-1)
   if((use||picking||passive)&&!b&&m.stockNearby&&n<stemLimit){
    const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72-(s.crouch||0),+(removing()||lighting())),384)
    for(let j=1;j<=list[0];j++){
@@ -6214,13 +6220,14 @@ const fieldcraft=(()=>{
   const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor),769),list=[]
   for(let k=0;k<v[0];k++){
    const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
-   const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
+   // To the middle of a trunk, or as far from the bark of a thick one.
+   const d=Math.hypot(a-Math.fround(x),b-Math.fround(y))-(ar>1?ar-.4:0),key=point(a,b)
    if(stump){
     // Until it is drawn once, only its square metre is known.
     if(d<=axeReach)list.push({x:a,y:b,z,h,r:ar||.6,key,foot:z,range:d,facing:d>.9?.63:-1,open:true,
      tree:{x:a,y:b,key,stump:true,radius:ar,h:1,need,hits,d}})
    }else list.push({bone:[a+ax,b+ay,z+.1,a+bx,b+by,z+top,ar,br],key,foot:z,range:d,facing:-1,extra:+(d>axeReach),open:true,
-    tree:{key,x:a,y:b,h,lo,hi,d}})
+    tree:{key,x:a,y:b,h,lo,hi,d,thick:ar>1?ar-.4:0}})
   }
   return list
  }
@@ -6335,7 +6342,7 @@ const fieldcraft=(()=>{
  // A trunk that is cut through goes over, whatever cut it.
  function fell(t,contact,dir,angle=clearWay(t,dir,m.terrainLevel(t.x,t.y))){
   releaseAxe()
-  const long=whole()||Math.round(t.h*100)===2046
+  const long=whole()||giant(t.h)||Math.round(t.h*100)===2046
   if(!(long?fellWhole({...t,angle},contact,undefined,s.time):forge.campEdit(t.x,t.y,contact*100,50)))return
   continueFall()
   action={...t,start:s.time,mode:2,angle,n:long?0:logsIn(t.h)}
@@ -6358,7 +6365,7 @@ const fieldcraft=(()=>{
    const o=woodNear(x,y).find(o=>o.key===t.key&&!!o.tree.stump===!!t.stump)
    return o&&(o.aim=aiming.judge(aiming.line(c[21],m),o,true))?o:null
   }
-  if(Math.hypot(target.x-x,target.y-y)>axeReach+.25||!eligible()){
+  if(Math.hypot(target.x-x,target.y-y)-(target.thick||0)>axeReach+.25||!eligible()){
    return miss('Swing missed · Move within '+axeReach+' m')
   }
   if(target.saw)return sawStroke(target)
@@ -6412,7 +6419,7 @@ const fieldcraft=(()=>{
   if(fall||online){
    const best=clearWay(tree,dir,c[21])
    if(online){
-    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||Math.round(tree.h*100)===2046?[0,1]:[])])
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||giant(tree.h)||Math.round(tree.h*100)===2046?[0,1]:[])])
     return
    }
    fell(tree,contact,dir,best)
@@ -8047,7 +8054,8 @@ const fieldcraft=(()=>{
    else if(tree?.wood&&focus?.stage<3)hint='RT  Strip branches · '+focus.stage+'/3 · Y  Pick up'
    hint=pad.legend(hint.replaceAll('△','Y'))
   }
-  if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
+  if(tree&&!tree.wood&&giant(tree.h))hint='Giant redwood · '+tree.h+' m · '+hint
+  else if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
   if(tree?.crossings>1&&axeOut())hint='Cut all '+tree.crossings+' · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
   if(tree?.cm&&tree.single&&axeOut())hint='Cut one · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
   if(sawActive()){

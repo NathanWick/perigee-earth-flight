@@ -6,7 +6,9 @@ void grain(int start,int kind);void wrap(int start,U bark,int column,int sides,f
 float turn(U id){return rand1(id+10)*TAU;}
 // Shape numbers shared with public/trees.js. A trunk is one straight cone.
 struct Trunk {float lean,top,low,high;};
-Trunk trunk(int kind){
+// A giant is thick for most of its height and ends in a blunt, weathered top.
+Trunk trunk(int kind,float ht=0){
+ if(ht>21)return {0,.93f,.0223f,.0062f};
  if(!kind||kind==8||kind==15)return {0,1,.0223f,.0012f};
  if(kind==1)return {0,.52f,.031f,.021f};
  if(kind==2||kind==7||kind==9)return {.16f,.93f,.024f,.014f};
@@ -18,8 +20,11 @@ constexpr int sides=20,rings=48;
 // A deterministic girth on the original forest coordinates. Keep the
 // home grove and nest saplings compatible with old builds.
 bool redwood(float ht){return ab(ht-20.46f)<.005f;}
+// The giants of source/sequoia.h, 48 to 86 m tall once they are grown.
+bool giant(float ht){return ht>21;}
 float girth(float x,float y,float ht){
  if(redwood(ht))return 1.78f;
+ if(giant(ht))return mix(1.3f,1.72f+.62f*rand1(seed(fl(x),fl(y))+03571),sm(21,45,ht));
  if(ht<4||x*x+y*y<10000)return 1;
  float t=rand1(seed(fl(x),fl(y))+03571);
  return .94f+.69f*t*t;
@@ -161,7 +166,7 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
  }
  if(stump){
   auto &root=cell(fl(x),fl(y));
-  root.cx=x;root.cy=y;root.radius=r0;
+  root.cx=x;root.cy=y;root.radius=r0;broadest=mx(broadest,r0);
  }
  bool chipped=stump&&cell(fl(x),fl(y)).chipped;
  float kerf=mn(top.z-z-.001f,atHeight(x,y)*(chipped?.51f:1.f));
@@ -184,7 +189,8 @@ void trunk(V base,V top,float r0,float r1,V bark,int n,float z,float d,bool stum
   V normal={cos1(yaw),sin1(yaw),0};
   auto &s=columns[i&1],&prev=columns[(i+1)&1];
   V *p=verts[i&1],*q=verts[(i+1)&1];
-  profile(s,cut,j,lo,hi,mn(.36f,.083f+.88f*r0));
+  // The V in a giant is as tall as it is thick.
+  profile(s,cut,j,lo,hi,r0>1?.42f*r0:mn(.36f,.083f+.88f*r0));
   float flare=0;
   if(foot){
    s.split(0);s.split(.42f*collar);s.split(collar);

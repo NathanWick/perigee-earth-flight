@@ -38,7 +38,8 @@ API(treeSpan) int treeSpan(float x,float y,float yaw){
 template<class Visit> void treesAbout(float x,float y,float feet,Visit visit){
  auto check=[&](Fir p,U id){
   float u=p.x-x,v=p.y-y;
-  if(u*u+v*v>5.f*5.f||gone(p.x,p.y))return;
+  // A giant is as near as its bark.
+  if(u*u+v*v>sq(5+(giant(p.h)?sequoia::foot(p.x,p.y,p.h):0))||gone(p.x,p.y))return;
   float z=terrainZ(p.x,p.y);
   if(ab(feet-z)>2.4f)return;
   auto biome=habitat(p.x,p.y);
@@ -143,19 +144,22 @@ float stopAngle(V rootPoint,V axis,float radius,float span,float crown=0){
  stop=mx(.39f,mn(2.51f,stop));
  return stop;
 }
+// How thick the trunk of a felled tree lies there, halfway along.
+float logRadius(float x,float y,float ht){return redwood(ht)?.62f:giant(ht)?.72f*sequoia::foot(x,y,ht):ht*.022f;}
+API(giantRadius) float giantRadius(float x,float y,float ht){return giant(ht)?logRadius(x,y,ht):0;}
 API(fallStop) float fallStop(float x,float y,float ht,float cut,float angle){
- return stopAngle({x,y,terrainZ(x,y)+cut},{cos1(angle),sin1(angle),0},ht*.022f,mx(.2f,ht-cut),.11f*ht);
+ return stopAngle({x,y,terrainZ(x,y)+cut},{cos1(angle),sin1(angle),0},giant(ht)?logRadius(x,y,ht):ht*.022f,mx(.2f,ht-cut),.11f*ht);
 }
 void treeAction(float *guest=nullptr){
- if(!params[188]||h>50)return;
+ if(!params[188]||h>(giant(params[185])?900:50))return;
  float kerf=atHeight(params[183],params[184]);if(params[185]<=kerf)return;
  float x=params[183],y=params[184],ht=params[185],z=shadowPass?terrainZ(x,y):groundAt(x,y),t=params[187];
- if(sq(x-X)+sq(y-Y)>100*100)return;
+ if(sq(x-X)+sq(y-Y)>sq(giant(ht)?1600:100))return;
  U id=U(params[186])+(U(params[169])<<16);
  bool falling=params[188]==2;
  V axis={cos1(params[189]),sin1(params[189]),0},side={axis.y,-axis.x,0};
  V rootPoint={x,y,z+kerf};
- float radius=redwood(ht)?.62f:ht*.022f,impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
+ float radius=logRadius(x,y,ht),impact=fallSeconds(ht),span=mx(.2f,ht-kerf);
  float stop=falling?stopAngle(rootPoint,axis,radius,span,params[190]?0:.11f*ht):0;
  if(!falling||t<impact){
   float q=sat(t/impact);
@@ -725,9 +729,10 @@ API(woodNear) float* woodNear(float x,float y,float feet){
   v[0]=0;v[1]=p.x;v[2]=p.y;v[3]=z;v[4]=p.h;v[5]=id&65535;v[6]=id>>16;
   v[7]=a.x;v[8]=a.y;v[9]=a.r;v[10]=b.x;v[11]=b.y;v[12]=b.r;v[13]=top;v[14]=v[15]=0;
  });
- if(total)for(int a=fl(x)-4;a<=fl(x)+4;a++)for(int b=fl(y)-4;b<=fl(y)+4;b++){
+ const int wide=4+int(broadest);
+ if(total)for(int a=fl(x)-wide;a<=fl(x)+wide;a++)for(int b=fl(y)-wide;b<=fl(y)+wide;b++){
   auto &p=cell(a,b);
-  if(!p.used||p.removed||n>=woodRows)continue;
+  if(!p.used||p.removed||n>=woodRows||mx(ab(a-fl(x)),ab(b-fl(y)))>4+int(p.radius))continue;
   const float z=terrainZ(a+.5f,b+.5f);
   if(ab(z-feet)>1.85f)continue;
   float* v=woodList+1+16*n++;
@@ -967,7 +972,7 @@ float aim[5];
 API(trunkAim) float* trunkAim(float x,float y,float eye,float yaw,float pitch,float tx,float ty,float ht,int lo,int hi,float lift){
  aim[0]=-1;
  const float dx=tx-x,dy=ty-y,sy=sin1(yaw),cy=cos1(yaw);
- if(dx*dx+dy*dy>sq(axeReach)||ab(pitch)>1.49f)return aim;
+ if(dx*dx+dy*dy>sq(axeReach+(giant(ht)?1.3f*sequoia::foot(tx,ty,ht):0))||ab(pitch)>1.49f)return aim;
  const U id=U(lo)+(U(hi)<<16);
  const float floor=terrainZ(tx,ty),slope=sin1(pitch)/cos1(pitch),top=ht<4?1.f:mn(3.6f,ht-.3f);
  const int kind=treeKind(tx,ty,ht,id,floor);

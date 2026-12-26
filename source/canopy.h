@@ -11,7 +11,7 @@ int treeKind(float x,float y,float ht,U id,float soil){
  int planted=woodland::grounds::species(x,y,id);
  if(planted>=0)return planted;
  if(coastReady&&!planet::id&&atoll::near(x,y))return id%5?9:id%2?7:12;
- if(grove::redwood(ht))return 0;
+ if(grove::redwood(ht)||grove::giant(ht)||sequoia::owns(id,x,y))return 0;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
  // follow the local moisture, with willows favouring low banks.
@@ -46,7 +46,7 @@ int treeKind(float x,float y,float ht,U id,float soil){
 // cone that stand::draw and public/trees.js show, with its lean and root flare.
 struct Girdle {float x,y,r;};
 Girdle trunkAt(float tx,float ty,float ht,U id,int kind,float h){
- const auto t=stand::trunk(kind);
+ const auto t=stand::trunk(kind,ht);
  const float f=sat((h+.08f*ht)/((t.top+.08f)*ht)),a=stand::turn(id),lean=t.lean*ht*f;
  const float wood=ht*grove::girth(tx,ty,ht),foot=wood*t.low,collar=foot*1.48f;
  return {cos1(a)*lean,sin1(a)*lean,mix(foot,wood*t.high,f)*(1+.3f*sq(sat(1-h/collar)))};
@@ -57,7 +57,7 @@ U treeBark(int kind){
 }
 API(logBark) int logBark(float x,float y,float ht,int lo,int hi){
  U id=U(lo)+(U(hi)<<16);
- if(grove::redwood(ht))return 0x863f2a;
+ if(grove::redwood(ht)||grove::giant(ht))return 0x863f2a;
  return treeBark(ht<4?-1:treeKind(x,y,ht,id,terrainZ(x,y)));
 }
 float crownWidth(int kind){
