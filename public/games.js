@@ -9,7 +9,7 @@
 // `act` carries out what a rule does to actors, `count` says how many are left.
 // A game may have sections, such as a farm and a market. One is open at a time.
 // Its rules, screen, controls and buttons come first and count only then.
-const gameRun=(game,mode,{act,count,owns,now}={})=>{
+const gameRun=(game,mode,{act,count,owns,now,loud}={})=>{
  const scene=game.scene||{},vars={...game.vars,...mode?.set},tally=Object.entries(scene.tally||{}),mine=Object.entries(scene.mine||{})
  // What things do to each other, then what it is worth. Each sheet answers
  // on its own, so the goal can change while the world stays the same.
@@ -38,8 +38,10 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
   return !(v<value(test.min))&&!(v>value(test.max))&&!(v<=value(test.above))&&!(v>=value(test.below))
  }
  const all=(tests,row)=>Object.entries(tests||{}).every(([k,test])=>fits(test,row[k]))
- // An amount is a number, a name to look up, or so much for each unit.
- const amount=(a,fact)=>typeof a==='object'?Math.round(Object.entries(a).reduce((sum,[k,each])=>sum+each*(fact[k]||0),0)):
+ // An amount is a number, a name to look up, so much for each unit, or
+ // [low, high]: anything between, whole if both ends are.
+ const any=([a,b])=>Number.isInteger(a)&&Number.isInteger(b)?a+Math.floor(Math.random()*(b-a+1)):a+Math.random()*(b-a)
+ const amount=(a,fact)=>Array.isArray(a)?any(a):typeof a==='object'?Math.round(Object.entries(a).reduce((sum,[k,each])=>sum+each*(fact[k]||0),0)):
   typeof a==='string'&&a[0]!=='$'?fact[a]||0:value(a)
  const clock=()=>{const t=Math.ceil(Math.max(0,left));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
  const words=n=>typeof n==='number'?String(Math.round(n)).replace('-','−'):n??''
@@ -51,7 +53,7 @@ const gameRun=(game,mode,{act,count,owns,now}={})=>{
   over={title:fill(row.title),text:fill(row.text||''),tone:row.tone||'',medal:metals[earned()-1]||''}
  }
  function settle(){if(!over&&(left<=0||[...here().end||[],...game.end||[],...mode?.end||[]].some(e=>all(e.if,vars))))finish()}
- const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good)}
+ const recount=()=>{if(count)for(const [k,tag] of tally)vars[k]=count(tag);if(owns)for(const [k,good] of mine)vars[k]=owns(good);if(loud){const p=scene.player||{};if(p.loud)vars[p.loud]=Math.round(loud().loud);if(p.audible)vars[p.audible]=Math.min(100,Math.round(100*loud().audible))}}
  // Rules are tried in order. The first that fits answers, unless it lets
  // the ones below it look too. A meeting has two sides. Either may fit.
  function hear(name,fact){
@@ -297,10 +299,11 @@ const games=globalThis.games=(()=>{
   settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
-  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
+  run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,loud:()=>cast.noise,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
   for(const [kind,change] of Object.entries(game.wild||{}))globalThis.wildRules?.set(kind,change)
   if(game.charisma!=null)globalThis.wildRules?.charisma(game.charisma)
+  globalThis.worldContent?.lendMythical?.(Object.values(scene?.kinds||{}).some(d=>/^(dragon|unicorn)$/i.test(d.look)))
   // An empty land has no animals and no weather of its own, unless the game says so.
   if(game.world?.animals===false||landOf(game)&&!game.world.animals)globalThis.wildRules?.set('*',{count:0})
   if((game.world?.weather===false||landOf(game)&&!game.world.weather)&&typeof skyRules!=='undefined'&&!skyRules.calm){skyRules.set(s,'calm',true,true);cleared=true}
@@ -433,7 +436,7 @@ const games=globalThis.games=(()=>{
  let flying=globalThis.playerSettings?.get(flightSetting)==='on'
  const mayFly=()=>flying||!(globalThis.simWorld||run&&!run.over)||!!run?.game.fly
  const flightWords='Flying in games · '
- function showFlight(){if(flightSwitch){flightSwitch.setAttribute('aria-pressed',String(flying));flightSwitch.textContent=flightWords+(flying?'On':'Off')}}
+ function showFlight(){flightSwitch?.setAttribute('aria-pressed',String(flying))}
  function toggleFlight(){flying=!flying;globalThis.playerSettings?.set(flightSetting,flying?'on':'off');showFlight()}
  if(flightSwitch)flightSwitch.onclick=toggleFlight
  showFlight()
@@ -701,6 +704,8 @@ const games=globalThis.games=(()=>{
  function apply(){
   const own=run.here,given=[run.game,run.mode,own].map(q=>q?.physics).filter(Boolean)
   laws=given.length?Object.assign({},...given):null
+  // What a load, a level or tired legs change is one of the game's numbers.
+  if(laws){const r=run;for(const [k,v] of Object.entries(laws))if(typeof v==='string'&&v[0]==='$')Object.defineProperty(laws,k,{get:()=>r.value(v)})}
   if(laws&&globalThis.physicalBodies){pulled??=physicalBodies.pull;physicalBodies.pull=pulled*(laws.gravity??1)}
   if(hold){
    hold.controls=own.controls||hold.base
@@ -985,7 +990,8 @@ const games=globalThis.games=(()=>{
    const [x,y]=alpine.local(s),near=1/(1+Math.hypot(a.p[0]-x,a.p[1]-y)/12);if(near<.12)return
    voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
   },
-  player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw}}
+  player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw,air:s.jump||0,fall:-(s.jv||0),low:(s.crouch||0)>.3}},
+  rain(){const [x,y]=alpine.local(s);return globalThis.atmosphere?.rain?.(x,y)||0}
  }
  // Things that rules of the open world brought (directors.js). They rest,
  // unseen, while a game runs, so a game always has its field to itself.
@@ -994,7 +1000,7 @@ const games=globalThis.games=(()=>{
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
  // Lightning and rays, from one middle to the other, turned as they run.
  const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
-  const from=b.a.gone?b.from:b.a.p,to=b.o.gone?b.to:b.o.p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
+  const from=b.a.gone?b.from:(b.a.shown||b.a).p,to=b.o.gone?b.to:(b.o.shown||b.o).p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
   const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
   return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((c.clock-b.born)*14)]}
  }))
@@ -1039,8 +1045,8 @@ const games=globalThis.games=(()=>{
    const soft=1-Math.exp(-3*dt);a.graze=(a.graze||0)+((a.want==='graze'?1:0)-(a.graze||0))*soft;a.doze=(a.doze||0)+((a.want==='rest'&&a.pace<.05?1:0)-(a.doze||0))*soft
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
    // On a ship it leans with the deck (Slope in companions.h), and staggers.
-   const deck=v=>Math.round(64*Math.asin(near(v,[-.48,.48])))+32,tip=a.holder?.def.aboard?64*deck(a.axes[0][2])+deck(a.axes[1][2]):0
-   push({lean:tip&&tip!==2080?-3-tip:0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),
+   const {p,axes}=a.shown||a,deck=v=>Math.round(2048*Math.asin(near(v,[-.47,.47])))+1024
+   push({lean:a.holder?.def.aboard?-3-2048*deck(axes[0][2])-deck(axes[1][2]):0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),
     phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
@@ -1052,9 +1058,9 @@ const games=globalThis.games=(()=>{
   const list=[],dt=Math.max(0,Math.min(.1,s.time-strideAt));strideAt=s.time
   for(const c of casts())for(const a of c.actors){
    if(a.def.person===undefined||a.gone||a.holder?.def.inside)continue
-   const v=Math.hypot(a.v[0],a.v[1]),tall=a.def.size;a.pace=(a.pace||0)+(Math.min(1,v/2.45/tall)-(a.pace||0))*(1-Math.exp(-16*dt));a.steps=((a.steps||0)+dt*v*4.25/tall)%(2*Math.PI)
+   const {p,axes}=a.shown||a,v=Math.hypot(a.v[0],a.v[1]),tall=a.def.size;a.pace=(a.pace||0)+(Math.min(1,v/2.45/tall)-(a.pace||0))*(1-Math.exp(-16*dt));a.steps=((a.steps||0)+dt*v*4.25/tall)%(2*Math.PI)
    a.flat=Math.max(0,Math.min(1.54,(a.flat||0)+(a.aloft?6:-2)*dt))
-   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:a.p[0],y:a.p[1],z:a.p[2]-a.def.hover,a:Math.atan2(a.axes[0][1],a.axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.def.pose&&a.pace<.05?gameCheck.poses.indexOf(a.def.pose)+2:a.pace})
+   if(Math.hypot(a.p[0]-x,a.p[1]-y)<300)list.push({look:a.def.person,x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),phase:a.steps,gait:a.flat>.01?-a.flat:a.def.pose&&a.pace<.05?gameCheck.poses.indexOf(a.def.pose)+2:a.pace})
   }
   return list
  }
@@ -1065,7 +1071,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:a.p,axes:a.axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -1156,7 +1162,7 @@ const games=globalThis.games=(()=>{
   deafen();clearInterval(timer);timer=0;
   if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false||landOf(run.game)))globalThis.wildRules?.reset()
   if(alters){alters=false;castBook.alter(null)}
-  roused=false;unset()
+  roused=false;unset();globalThis.worldContent?.lendMythical?.(false)
   fallen=[];floats=[];leads=[];hit=blow=null;if(hold)letGo();cast?.leave()
   if(run)globalThis.happenings?.clear(run.game.name)
   if(typeof characters!=='undefined')characters.giveBack?.()

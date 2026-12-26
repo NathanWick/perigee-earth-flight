@@ -19,7 +19,7 @@ Keep the tile pyramid for high views. A single Earth-wide photograph at 1 m per 
 | Change map cloud visibility | LB + right stick click | V |
 | Run from above after setting an event target | X | X |
 | Watch from the selected lookout | A | Enter |
-| Jump between Settings groups | LT / RT | Page Up / Page Down |
+| Move between Settings sections | LT / RT | Page Up / Page Down |
 | Step through a list | LB / RB | Shift + Tab / Tab |
 | Walk cabin | Ship wheel → Walk cabin | Shift + I |
 | Cabin phone | X | Shift + P |

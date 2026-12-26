@@ -1,0 +1,50 @@
+/* Settings: tabs across the top, then rows that all look and work alike.
+   What it does on the left, its state on the right. See settings-page.js. */
+#menu:has(#optionsPage:not([hidden])){--edge:16px;width:min(700px,95vw);height:min(780px,91dvh);box-sizing:border-box;padding:var(--edge) 22px;scroll-padding-top:80px}
+#menu:has(#optionsPage:not([hidden])) .menuTop{display:none}
+#menu #optionsPage .sectionTitle{margin:0 0 8px;padding:0;border:0}
+#menu #optionsPage .sectionTitle strong{color:#fff;font:600 22px Space,system-ui}
+#settingTabs{position:sticky;top:calc(-1*var(--edge));z-index:11;display:grid;grid-template-columns:repeat(6,auto);gap:4px;margin:0 -6px 12px;padding:6px;background:#0f2636;border-radius:14px}
+body.gamepad #menu:has(#optionsPage:not([hidden])){scroll-padding-top:130px}
+body.gamepad #menu:has(#optionsPage:not([hidden])) #menuPadHelp{top:calc(-1*var(--edge));margin:0 0 8px}
+body.gamepad #settingTabs{top:22px}
+#menu #settingTabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:6px 4px;border:1px solid transparent;border-radius:11px;background:none;color:#bcd3e0;font:600 14px/1.1 Space,system-ui}
+#menu #settingTabs button::before{width:19px;height:19px}
+#menu #settingTabs button:hover{background:#1b4256;color:#fff}
+#menu #settingTabs [aria-selected=true]{background:#86efd3;color:#082b32;--picColor:#082b32}
+#menu #optionsPage h3{margin:20px 4px 8px;color:#9ee7ff;font:600 14px Space,system-ui}
+#menu #optionsPage .setNote{margin:-2px 4px 10px;color:#bfd8e6;font:14px/1.35 Inter,system-ui}
+#menu #optionsPage .setRow{
+ display:flex;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-height:58px;height:auto;margin:0 0 8px;padding:10px 14px;
+ border:1px solid #92d6e32e;border-radius:13px;background:#102e3c9c;color:#f0f8fc;font:600 15px/1.25 Space,system-ui;text-align:left;white-space:normal;cursor:pointer}
+#menu #optionsPage div.setRow{cursor:default}
+#menu #optionsPage .setRow:hover{background:#17404f}
+#menu #optionsPage .setRow>span{flex:1;min-width:0}
+#menu #optionsPage .setRow strong{display:block;font:inherit}
+#menu #optionsPage .setRow small{display:block;margin-top:3px;color:#bfd8e6;font:14px/1.35 Inter,system-ui}
+#menu #optionsPage .setRow small:empty{display:none}
+#menu #optionsPage .setRow :is(output,kbd){flex:none;margin:0;color:#a4f3ed;font:14px Mono,monospace}
+#menu #optionsPage .setRow:disabled{opacity:.55;cursor:default}
+#menu #optionsPage .setRow:disabled small::after{content:" It needs 3D graphics, which this computer isn’t using."}
+#menu #optionsPage .go::after{content:"›";flex:none;color:#9ee7ff;font:22px/1 Space,system-ui}
+/* Switches: the word and the knob always agree. */
+#menu #optionsPage .setRow[aria-pressed]::before,#menu #optionsPage .setRow:has(input[type=checkbox])::before{content:"Off";order:2;flex:none;color:#ccddeb;font:600 14px Space,system-ui}
+#menu #optionsPage .setRow[aria-pressed=true]::before,#menu #optionsPage .setRow:has(input:checked)::before{content:"On";color:#8dffe0}
+#menu #optionsPage .setRow[aria-pressed]::after,#menu #optionsPage .setRow [type=checkbox]{
+ content:"";order:3;flex:none;appearance:none;box-sizing:border-box;width:42px;height:24px;margin:0;border:0;border-radius:12px;cursor:pointer;
+ background:radial-gradient(circle at 12px 50%,#f6fbff 8px,transparent 8.6px),#536d80}
+#menu #optionsPage .setRow[aria-pressed=true]::after,#menu #optionsPage .setRow input:checked{background:radial-gradient(circle at 30px 50%,#0a3541 8px,transparent 8.6px),#85efd0}
+#menu #optionsPage .setRow select{flex:none;max-width:48%;min-height:40px;padding:7px 10px;border:1px solid #4da8a3;border-radius:10px;background:#10343f;color:#fff;font:600 15px Space,system-ui;cursor:pointer}
+#menu #optionsPage .slide{flex-wrap:wrap}
+#menu #optionsPage .slide input{flex:1 0 100%;height:26px;margin:0;accent-color:#81eadb;cursor:pointer}
+#menu #optionsPage div.setRow button{flex:none;width:46px;min-height:40px;border:1px solid #4da8a3;border-radius:10px;background:#10343f;color:#fff;font:600 20px Space,system-ui}
+#pictureMore>summary{margin:4px 0 10px;padding:14px;border:1px solid #92d6e32e;border-radius:13px;color:#9ee7ff;font:600 15px Space,system-ui;cursor:pointer}
+#menu #optionsPage :is(.setRow,summary,select,input):focus-visible{outline:2px solid #ffdc99;outline-offset:2px}
+#menu #optionsPage .setRow:has(input:focus-visible){background:#183b4b;box-shadow:inset 3px 0 #7eeee0}
+@media(max-width:560px){
+ #menu:has(#optionsPage:not([hidden])){--edge:12px;padding:var(--edge) 14px;scroll-padding-top:125px}
+ #settingTabs{grid-template-columns:repeat(3,1fr);margin-inline:0}
+ #menu #settingTabs button{flex-direction:row;gap:6px;min-height:44px}
+ #menu #settingTabs button::before{width:16px;height:16px}
+}
+@media(pointer:coarse){#menu #optionsPage .setRow kbd{display:none}}

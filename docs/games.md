@@ -42,7 +42,7 @@ A game is one object. In this repository it is an entry in `gameList`, and it ap
 A rule waits `on` one signal. Rules are tried from the top and the first that fits answers. `more:true` lets the rules below look as well.
 
 - `when` tests the reported fact, `if` tests the game's own numbers. A test is a value, a list of allowed values, or limits: `{min,max}` include the limit, `{above,below}` do not.
-- `add`, `set` and `max` change numbers. An amount is a number, the name of a field in the fact (`'points'`), or so much per unit (`{points:10,mass:.2}`).
+- `add`, `set` and `max` change numbers. An amount is a number, the name of a field in the fact (`'points'`), so much per unit (`{points:10,mass:.2}`), or `[low, high]` for anything between.
 - `every:{metres:100}` collects a field and applies the rule once for each full 100. The rest carries over.
 - `say` is shown on the card. `{name}` is a field or a number of the game, `{gain}` is the change in score and `{left}` the time left.
 - `'$name'` reads one of the game's numbers wherever a number is expected.
@@ -144,6 +144,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `grown` | A kind with `grows` turned into the next |
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
+| `heard` | `who`, a kind with `hears`, makes out a noise of `what`. See "Being heard" |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
@@ -161,7 +162,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
 
@@ -368,7 +369,32 @@ rules:[
 - **`arc:[80,100]`** beside a `ring` keeps a row to a part of the ring, in degrees to the right of ahead. Eight rows with an arc of their own are eight places all around, and never two together.
 - **`field.face:'woods'`** looks for dense, walkable forest within 900 m and starts the game there.
 
-The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate`, `paper`, `shatter` (breaking glass), `crash` (falling timber), `propeller` (distant high-altitude engines), `siren`, `tram` (rails and streetcar bell), `cicada`, `simmer` (boiling pot), `clink` (bowl and cup), `tick` (wall clock), `fire` (crackling flames), `ring` (stunned ear-ringing) and `steps` (footsteps passing by). A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate`, `paper`, `shatter` (breaking glass), `crash` (falling timber), `propeller` (distant high-altitude engines), `siren`, `tram` (rails and streetcar bell), `cicada`, `simmer` (boiling pot), `clink` (bowl and cup), `tick` (wall clock), `fire` (crackling flames), `ring` (stunned ear-ringing), `steps` (footsteps passing by), `snore` and `roar` (something very large). A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+
+## Being heard
+
+Noise works like sight, for any game, and is optional. The built-in `hush`, a blind dragon on its gold, uses all of it.
+
+```js
+physics:{top:'$top'},
+scene:{player:{loud:'noise',audible:'near'},kinds:{
+ dragon:{name:'Dragon',look:'Dragon',size:6,hears:'$ear',mind:[{go:'noise',speed:6,if:'heard'},{go:'rest'}]},
+ bones:{name:'Old bones',look:'bonesM',fixed:true,solid:false}}},
+rules:[
+ {on:'heard',when:{who:'dragon',outcome:['began','holds']},add:{alarm:{value:22}}},
+ {on:'touch',when:{who:'player',what:'bones'},wait:.8,sound:'snap',do:[{noise:'what',loud:15}]}]
+```
+
+- **Everybody who moves is heard**, the player and the game's own things, by one rule: faster, heavier and loaded is louder. How loud is said in metres, as far as an ordinary ear makes it out: 2 for a slow walk, 6 at 3 m/s, 13 at 5 m/s, 40 at a sprint. Crouching takes away more than half, rain up to half, and coming down from a jump thumps. Who stands still makes none.
+- **`hears`** on a kind is how good its ears are. 1 is ordinary, 3 hears three times as far, 0 is deaf. `'$ear'` makes it one of the game's numbers, so a sleeper's ears can change. Four times a second it listens, and `heard` tells what it made out: `outcome` is `began`, `holds` or `ended`, `value` how clearly, from 0 at the edge of its hearing to 1 right beside it, `metres` how far away it was, and `here` is where the noise came from.
+- **`{noise:'what',loud:15}`** in a rule makes a noise at `who`, `what`, `here`, `player` or a named place: a branch that cracks, a stone that lands.
+- **`{go:'noise'}`** in a `mind` goes to where it last heard something, which need not be where the player is. **`if:'heard'`** and **`if:'unheard'`** choose a wish by whether it hears anything now, and **`{go:'rest'}`** lies down.
+- **`scene.player.loud`** and **`audible`** each name one of the game's numbers. The first is how loud the player is now, in metres. The second is how close the loudest step is to being heard, and 100 means somebody hears it. Show it as a bar.
+- An amount in `set` or `add` can be a range: `set:{quiet:[3,6]}` takes a whole number from 3 to 6, so nobody learns the rhythm by heart. `pace`, `jump` and `top` in `physics` can be one of the game's numbers, so a load slows the player down.
+
+A `Dragon` or a `Unicorn` can be the `look` of a kind in any game, whether or not the player has turned on the mystical animals.
+
+## What made them work
 
 What made Mister Withy work, for the next one of its kind:
 
@@ -445,7 +471,7 @@ controls:{side:true,run:true,tilt:[-30,50],use:true}
 
 `side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
 
-**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games, on the Games dial or in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
+**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games on the Games dial, or Fly in games in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
 
 A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
 

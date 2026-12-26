@@ -62,7 +62,10 @@
  }
  registry.applyWildlife=m=>{
   for(const args of changed)if(m.contentAnimal?.(...args)===0)throw Error('Invalid wildlife profile')
-  const update=()=>m.mythicalEnabled?.(+registry.speciesEnabled(139))
+  // A game that has a dragon of its own shows it, also while the pack is off.
+  let lent=false
+  const update=()=>m.mythicalEnabled?.(+(lent||registry.speciesEnabled(139)))
+  registry.lendMythical=on=>{if(lent!==!!on){lent=!!on;update()}}
   update();globalThis.addEventListener?.('contentchange',update)
  }
  registry.seedCatalog=list=>{

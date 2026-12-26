@@ -561,8 +561,109 @@ const gameList=(()=>{
    {if:{won:{min:1}},title:'You got away',tone:'good',text:'All 8 pages, and the gate is shut again. He is on the other side. Probably'},
    {title:'He has you',tone:'bad',text:'Mister Withy keeps the {score} pages you found. Don’t look at him for so long, and run when he runs'}]}
 
+ // Hush. A blind dragon sleeps on its gold and hears everything. While it
+ // snores its ears are dull ($dull), in the silence between they are keen.
+ const gold='#e9b53a',deep='#b57f22',pale='#d9d2bd',stoneC='#8b8276'
+ const cartM=[box([2.3,1.3,.14],[0,0,.78],wood),...both(k=>[box([2.3,.09,.5],[0,.65*k,1.05],old),tube([1.15,1.15,.13],[-.35,.8*k,.57],dark,{turn:[0,0,90]}),box([1.7,.09,.09],[1.9,.42*k,.72],wood,{turn:[0,-9]})]),box([.09,1.3,.5],[-1.1,0,1.05],old),
+  rod([-1.05,.55,1],[-1.05,.55,2.5],.05,dark),ball([.3,.3,.38],[-1.05,.55,2.62],'#ffb04a',{glow:true}),box([.8,.8,.3],[-.5,-.1,.98],'#7a4a35')]
+ const purse=[ball([.42,.42,.4],[0,0,0],'#8a5a35'),tube([.16,.16,.14],[0,0,.24],'#6d4428',{top:1.5}),ball([.2,.2,.1],[.02,0,.31],gold,{metal:.8,shine:.6})]
+ const goblet=[tube([.3,.3,.05],[0,0,-.27],gold,{metal:.9,shine:.7}),tube([.07,.07,.26],[0,0,-.14],gold,{metal:.9,shine:.7}),tube([.2,.2,.3],[0,0,.12],gold,{top:1.7,metal:.9,shine:.7}),ball(.09,[.17,0,.14],'#b3202c',{shine:.8})]
+ const chest=[box([.62,.95,.42],[0,0,-.1],'#6b4326'),tube([.62,.62,.95],[0,0,.11],'#7a4d2c',{turn:[0,0,90]}),...[-.36,0,.36].map(y=>box([.66,.08,.5],[0,y,-.06],gold,{metal:.8,shine:.5})),box([.08,.2,.2],[.33,0,.08],gold,{metal:.9,shine:.7})]
+ const crown=[tube([.56,.56,.2],[0,0,0],gold,{top:1.12,metal:.9,shine:.8}),...spread8(i=>[tube([.13,.13,.26],[.27*Math.cos(i*Math.PI/3),.27*Math.sin(i*Math.PI/3),.2],gold,{top:0,metal:.9,shine:.8})]),...spread8(i=>[ball(.09,[.3*Math.cos(i*Math.PI/3),.3*Math.sin(i*Math.PI/3),.02],i%2?'#2c7fd0':'#c4212f',{glow:true})])]
+ function spread8(f){return [0,1,2,3,4,5].flatMap(f)}
+ const mound=[[0,0,7.4,.8],[2.4,1.4,3.4,.95],[-2.6,-1.2,3.8,1],[.6,-2.8,3,.75],[-1.4,2.7,2.8,.7]].map(([x,y,w,h],i)=>ball([w,w*.9,h],[x,y,0],i%2?deep:gold,{metal:.75,shine:.55}))
+  .concat([[3.6,-1.6],[-3.9,1.2],[1.3,3.7],[-.8,-4],[4.1,1.2],[-3.2,-3]].map(([x,y],i)=>tube([.7,.7,.1],[x,y,.12],i%2?gold:deep,{metal:.8,shine:.6,turn:[0,i*13-30,i*9]})))
+ const bonesM=[rod([-.5,-.2,.09],[.45,.15,.12],.06,pale),rod([-.2,.4,.07],[.3,-.45,.1],.05,pale),ball([.34,.26,.27],[.42,.38,.14],pale),...[-.25,0,.25].map(x=>rod([x-.35,.12,.05],[x-.3,.5,.3],.035,pale)),...both(k=>[ball(.07,[.57,.38+.07*k,.17],'#1a1713')])]
+ const coinsM=[[0,0],[.3,.22],[-.32,.15],[.1,-.36],[-.2,-.3],[.42,-.12],[-.05,.4]].map(([x,y],i)=>tube([.3,.3,.05],[x,y,.04],i%2?gold:deep,{metal:.85,shine:.7,turn:[0,i*7-15]}))
+ const column=(h,lean)=>[box([1.5,1.5,.4],[0,0,.15],stoneC),tube([1.05,1.05,h],[0,0,h/2+.3],'#9c9385',{top:.92,turn:[0,lean]}),...h>3?[box([1.35,1.35,.35],[-Math.sin(lean*Math.PI/180)*h/2,0,h+.4],stoneC,{turn:[0,lean]})]:[tube([1,1,1.7],[1.6,.9,.45],'#9c9385',{turn:[35,90]})]]
+ const loot={carried:true,rests:1,passes:['player','dragon','loot']}
+ const dragon={name:'Dragon',look:'Dragon',size:6,r:3.2,kg:9000,turn:3,hears:'$ear',tags:['dragon'],passes:['loot','stone','bones']}
+ const shout=(title,text,color)=>({form:'board',dock:'bottom',shift:[0,13],size:[62,12],title,text,color,paper:'#0c0d12d0',ink:'#f4ead2',round:18})
+ const lost=[{all:'dragon',to:{kind:'homing'}},{voice:'roar',at:'dragon'},{setup:'back'},{dim:.85,over:0},{dim:0,over:1.6,after:.1}]
+ const hush={id:'hush',name:'Hush',note:'A blind dragon sleeps on its gold. It hears everything',icon:'hush',solo:true,equip:-1,minutes:4,
+  intro:'Carry gold to your cart before the sun is up. Walk while the dragon snores. Freeze when it goes silent',
+  place:{at:[29.975246,35.088706],facing:62},
+  world:{weather:false,animals:false,month:6,hour:'$hour',festive:false},
+  view:{from:'behind',distance:5.5,tilt:-9},physics:{top:'$top'},nerves:{value:'$alarm',most:220},
+  screen:{bare:true,card:false,quiet:9,color:'#e9b53a',paper:'#14100be0',ink:'#f7e9c8',bars:[{name:'Your noise',value:'$near',most:100,color:'#7fd0ff'},{name:'Dragon waking',value:'$alarm',most:100,color:'#ff6a3c'}]},
+  scene:{
+   models:{cartM:{parts:cartM},purseM:{parts:purse},gobletM:{parts:goblet},chestM:{parts:chest},crownM:{parts:crown},moundM:{parts:mound},bonesM:{parts:bonesM},coinsM:{parts:coinsM},tallM:{parts:column(4.6,3)},stubM:{parts:column(2.2,0)},
+    fireM:{parts:[{shape:'ring',at:[0,0,.12],size:[7,7,1],thick:.12,color:'#ff7a2a',glow:true},{shape:'ring',at:[0,0,.1],size:[3.4,3.4,1],thick:.07,color:'#ffd07a',glow:true}]}},
+   player:{holds:3,loud:'din',audible:'near'},
+   kinds:{
+    sleeper:{...dragon,smokes:.5,mind:[{go:'rest'}]},listener:{...dragon,mind:[{go:'rest'}]},
+    rising:{...dragon,mark:'It wakes',markUp:6,markColor:'#ff6a3c',grows:{into:'hunter',after:1.8}},
+    hunter:{...dragon,mark:'It listens',markUp:6,markColor:'#ff6a3c',mind:[{go:'noise',speed:'$chase',if:'heard',stop:.4},{go:'noise',speed:3.2,stop:7}]},
+    homing:{...dragon,mind:[{go:'home',speed:7,stop:.3}]},
+    mound:{name:'Gold hoard',look:'moundM',r:3.2,fixed:true,solid:false,ghost:true},
+    nest:{name:'Nest',look:'coinsM',r:1.5,fixed:true,solid:false},
+    cart:{name:'Your cart',look:'cartM',r:1.7,fixed:true,mark:'Your cart',markFrom:14,markUp:3,markColor:'#ffda84'},
+    purse:{...loot,name:'Purse',look:'purseM',tags:['loot','small'],r:.24,kg:3,worth:10},
+    goblet:{...loot,name:'Goblet',look:'gobletM',tags:['loot','small'],r:.3,kg:5,worth:20},
+    chest:{...loot,name:'Chest',look:'chestM',tags:['loot','large'],r:.36,kg:22,worth:60},
+    crown:{...loot,name:'Crown',look:'crownM',tags:['loot','small'],r:.16,size:1.15,kg:6,worth:100},
+    bones:{name:'Old bones',tags:['crunch'],look:'bonesM',r:.6,fixed:true,solid:false},coins:{name:'Loose coins',tags:['crunch'],look:'coinsM',r:.6,fixed:true,solid:false},
+    tall:{name:'Pillar',look:'tallM',r:.75,fixed:true},stub:{name:'Broken pillar',look:'stubM',r:.8,fixed:true},
+    stone:{name:'Stone',look:'rock',r:.12,kg:.5,life:8,breaks:true,weight:1,passes:['player','loot','crunch']},
+    fire:{name:'Fire',look:'fireM',r:.3,fixed:true,ghost:true,life:1.25},
+    tally:{name:'Score board',screen:{form:'board',dock:'top right',size:[36,13],rows:[['Gold','{score}'],['Until dawn','{left}'],['Lives','{lives}']]}},
+    snoring:{name:'Snoring',screen:{...shout('It snores','Walk now, and crouch close to it','#8fe3a4'),if:{awake:0,quiet:0}}},
+    silent:{name:'Silence',screen:{...shout('SILENCE','Don’t move','#ff8a6a'),if:{awake:0,quiet:1}}},
+    awake:{name:'Awake',screen:{...shout('IT IS AWAKE','It is blind. Stand still, or throw a stone far away','#ff5a3a'),if:{awake:1}}},
+    going:{name:'Going home',screen:{...shout('It goes back to sleep','Quick, while it walks','#ffd27a'),if:{awake:2}}}},
+   rules:[]},
+  narrator:{field:{radius:85,face:'flat'},controls:{side:true,forward:true,turn:true,tilt:true,run:true},
+   setup:{back:[{kind:'player',at:[0,0]}],
+    start:[{kind:'cart',name:'cart',at:[-4.2,1.5],turn:20},{kind:'mound',name:'hoard',at:[0,44]},{kind:'nest',at:[0,44]},{kind:'sleeper',at:[0,44],turn:75,home:'hoard'},
+     {kind:'crown',near:'hoard',ring:[5.2,6.4],count:2},{kind:'chest',near:'hoard',ring:[7.5,13],count:4},{kind:'goblet',near:'hoard',ring:[9,16],count:5},{kind:'purse',near:'hoard',ring:[15,25],count:6},
+     {kind:'coins',near:'hoard',ring:[6,13],count:9},{kind:'bones',near:'hoard',ring:[10,28],count:14},{kind:'tall',near:'hoard',ring:[13,24],count:5},{kind:'stub',near:'hoard',ring:[11,27],count:5},
+     {kind:'tally'},{kind:'snoring'},{kind:'silent'},{kind:'awake'},{kind:'going'}]}},
+  vars:{score:0,alarm:0,din:0,near:0,ear:1.2,dull:1.2,keen:9,quiet:0,turn:9,awake:0,calm:0,chase:6.4,lives:3,bag:0,top:6,stones:4,hour:5.6,gold:17},
+  modes:[
+   {id:'heavy',name:'Heavy sleeper',note:'An arrow leads to the gold',set:{guide:1}},
+   {id:'light',name:'Light sleeper',note:'Sharper ears, shorter snores, no arrow',set:{guide:0,dull:1.8,keen:13,ear:1.8,chase:7.2,stones:3}}],
+  show:[['Gold','{score}'],['Lives','{lives}'],['Stones','{stones}'],['Until dawn','{left}']],
+  medals:[120,280,450],
+  guide:[{to:'cart',if:{bag:{min:1}},say:'Cart',close:3},{to:'loot',if:{guide:1,bag:0,awake:0},say:'Gold',close:2}],
+  acts:[{id:'take',name:'Take it',near:'loot',within:1.9,if:{bag:{max:2}},wait:.5},{id:'throw',name:'Throw a stone ({stones})',if:{stones:{min:1}},wait:1}],
+  rules:[
+   {on:'act',when:{value:'take'},do:[{take:'what'}]},
+   {on:'act',when:{value:'throw'},add:{stones:-1},do:[{spawn:'stone',at:'here',aim:'ray',speed:17,up:.7,keep:['credit']}]},
+   {on:'landed',when:{who:'stone'},do:[{noise:'who',loud:32},{voice:'clink',at:'who'},{voice:'knock',at:'who'},{remove:'who'}]},
+   {on:'taken',when:{who:player,what:'large'},add:{bag:1,top:-1.6},sound:'clink',say:'{other}. It is heavy, and it rattles'},
+   {on:'taken',when:{who:player},add:{bag:1,top:-.4},sound:'clink',say:'{other}, worth {otherWorth}'},
+   {on:['touch','stay'],when:{who:player,what:'cart',carrying:{min:1}},do:[{deliver:'who'}],set:{bag:0,top:6,stones:4}},
+   {on:'delivered',add:{score:'worth',gold:-1},pop:'+{worth}',sound:[523,659,784]},
+   {on:'touch',when:{who:player,what:'bones'},wait:.8,sound:'snap',pop:'crack',do:[{noise:'what',loud:15}]},
+   {on:'touch',when:{who:player,what:'coins'},wait:.8,sound:'clink',pop:'clink',do:[{noise:'what',loud:11}]},
+   // Asleep: every noise it makes out wakes it a little more.
+   {on:'heard',when:{outcome:['began','holds'],who:['sleeper','listener']},if:{awake:0},add:{alarm:{value:22,seconds:12}},more:true},
+   {on:'heard',when:{who:'sleeper'},if:{awake:0,alarm:{min:40}},set:{quiet:1,turn:5,ear:'$keen'},sound:'growl',do:[{all:'sleeper',to:{kind:'listener'}}]},
+   {on:'heard',when:{who:'listener'},if:{awake:0,alarm:{min:100}},set:{awake:1,quiet:0,alarm:100,calm:9,ear:2.6},do:[{voice:'roar',at:'who'},{all:'dragon',to:{kind:'rising'}}]},
+   // Awake: it goes to what it hears, and breathes fire on it.
+   {on:'heard',when:{who:'hunter',outcome:['began','holds'],value:{min:.12}},set:{calm:8},more:true},
+   {on:'heard',when:{who:'hunter',outcome:['began','holds'],value:{min:.3}},wait:2.6,do:[{spawn:'fire',at:'here'},{voice:'growl',at:'who'}]},
+   {on:'ended',when:{who:'fire'},do:[{blast:'who',size:4.4,harm:5,spares:'loot'}]},
+   {on:['touch','hurt'],when:{who:['hunter',player],what:[player,'hunter']},if:{awake:1},wait:4,tone:'bad',add:{lives:-1},set:{awake:2,bag:0,top:6,alarm:60},say:'It got you. The gold you carried lies where you fell',do:[{drop:'what'},{drop:'who'},...lost]},
+   {on:'hurt',when:{who:player},wait:4,tone:'bad',add:{lives:-1},set:{awake:2,bag:0,top:6,alarm:60},say:'Burnt. The gold you carried lies where you fell',do:[{drop:'who'},...lost]},
+   {on:['touch','stay'],when:{who:'homing',what:'nest'},if:{awake:2},set:{awake:0,quiet:0,alarm:20,turn:7,ear:'$dull'},do:[{all:'dragon',to:{kind:'sleeper'}},{voice:'snore',at:'dragon'}]},
+   {on:'beat',every:{seconds:1},add:{turn:-1,hour:.0026},more:true},
+   {on:'beat',every:{seconds:1},if:{awake:1},add:{calm:-1},more:true},
+   {on:'beat',every:{seconds:1},if:{awake:{min:0,max:0},alarm:{min:4}},add:{alarm:-4},more:true},
+   {on:'beat',wait:.5,if:{awake:1,calm:{max:0}},set:{awake:2,alarm:50},do:[{all:'dragon',to:{kind:'homing'}}]},
+   {on:'beat',wait:.5,if:{awake:0,quiet:0,turn:{max:0}},set:{quiet:1,turn:[3,6],ear:'$keen'},do:[{all:'sleeper',to:{kind:'listener'}}]},
+   {on:'beat',wait:.5,if:{awake:0,quiet:1,turn:{max:0}},set:{quiet:0,turn:[6,12],ear:'$dull'},do:[{all:'listener',to:{kind:'sleeper'}},{voice:'snore',at:'dragon'}]},
+   {on:'beat',every:{seconds:4.2},if:{awake:0,quiet:0},do:[{voice:'snore',at:'dragon'}]}],
+  end:[{if:{lives:{max:0}}},{if:{gold:{max:0}}}],
+  results:[
+   {if:{lives:{max:0}},title:'The dragon keeps you',tone:'bad',text:'{score} in gold reached the cart. Freeze when it goes silent. When it is awake, throw a stone and walk the other way'},
+   {if:{gold:{max:0}},title:'Not one coin left',tone:'good',text:'It wakes in an empty nest, and you are far away. {score} in gold'},
+   {if:{score:{min:280}},title:'A thief for the songs',tone:'good',text:'{score} in gold before sunrise, and it never saw you'},
+   {if:{score:{min:1}},title:'Sunrise',tone:'good',text:'{score} in gold. A crown is worth 100, but it lies right by the dragon’s belly. Lure it away with a stone?'},
+   {title:'Sunrise',text:'The cart is empty. Take the purses on the outside first, while it snores'}]}
+
  return [
-  withy,
+  hush,withy,
   farming,lodging,siege,
   {id:'hunt',name:'Timed hunt',note:'Find a big buck before time runs out',icon:'hunt',equip:4,charisma:0,
    intro:'Follow the arrow to the deer. Females and young cost points',

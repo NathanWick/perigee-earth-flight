@@ -37,7 +37,7 @@
 <link rel="stylesheet" href="./phone-screen.css?v=404">
 <link rel="stylesheet" href="./tool-wheel.css?v=417">
 <link rel="stylesheet" href="./clear-hands.css?v=417">
-<link rel="stylesheet" href="./pilot-hud.css?v=377"><link rel="stylesheet" href="./effect-studio.css?v=460"><link rel="stylesheet" href="./world-builder.css">
+<link rel="stylesheet" href="./pilot-hud.css?v=377"><link rel="stylesheet" href="./settings-page.css"><link rel="stylesheet" href="./effect-studio.css?v=460"><link rel="stylesheet" href="./world-builder.css">
 </head>
 <body class="parked walking">
 <script src="./voyage.js?v=408"></script>
@@ -638,6 +638,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="479">
+   <h3>A steady deck under way</h3>
+   <p>On a boat that sails, everything on board now holds still with it. Lines no longer flash along the ark's pens, and the animals lean smoothly with the deck. In every game, whatever flies, rolls or walks now glides evenly at any frame rate.</p>
+   <h3>Settings you can find your way in</h3>
+   <p>Settings now has six sections: Game, Picture, Sound, Screen, Controls and Vehicles. Every setting has a plain name, a line that says what it does, and its state on the right. Where there are several choices, you see them all in a list. With a controller, the triggers change the section.</p>
+   <p>Picture quality is one choice: Automatic, Smoother or Prettier. The single settings are still there under Fine-tune the picture. Everything you had chosen stays as it was, and shows as My own mix.</p>
+   <h3>Hush: steal a dragon's gold</h3>
+   <p>A new game under Games. A blind dragon sleeps on its gold in the ruins of a desert, and it hears everything. Walk while it snores and freeze when it goes silent. Purses lie on the outside, the crowns right by its belly, and heavy gold rattles.</p>
+   <p>If it wakes, stand still: it goes where it heard something. Throw a stone to send it the wrong way, or to lure it off its gold. Bring as much as you can to your cart before the sun is up.</p>
+   <p>If you make games: things can now hear, by how fast, heavy and careful somebody moves. The guide at nomanscraft.com/games explains it under Being heard.</p>
+  </article>
   <article data-release="478">
    <h3>The gravity beam picks up everything</h3>
    <p>Fish, zoo and farm animals, crops, rafts, your own log houses, the parked ship, the people and animals of a game and even the city's dragon can now be lifted and hurled. Animals walk home afterwards, the ship lands by itself, and a house comes down in one piece. A building hurled at a tall tower drops its rubble to the street.</p>
@@ -3547,119 +3558,86 @@
  <button data-page="worldFiles">Saved worlds · Choose a base</button>
 </div>
 <div id="optionsPage" class="menuPage" hidden>
- <div class="sectionTitle"><button data-page="">‹ Back</button>Paused<button id="resumeGame" title="Resume (P)">Resume</button></div>
- <div class="rangeSetting" id="gameSettings">
-  <div class="optionGrid">
-   <button id="pickGame" data-setting-group="Games" data-icon="star" aria-describedby="gameStatus">Games &amp; simulations</button>
-   <button id="restartGame" data-icon="clock" aria-describedby="gameStatus" hidden>Start over</button>
-  </div>
-  <small id="gameStatus" role="status"></small>
+ <div class="sectionTitle"><button data-page="">‹ Back</button><strong>Settings</strong><button id="resumeGame" title="Resume (P)">Resume</button></div>
+ <div id="settingTabs" role="tablist" aria-label="Settings">
+  <button role="tab" id="setGameTab" data-icon="star" aria-controls="setGame" aria-selected="true">Game</button>
+  <button role="tab" id="setPictureTab" data-icon="peaks" aria-controls="setPicture" aria-selected="false" tabindex="-1">Picture</button>
+  <button role="tab" id="setSoundTab" data-icon="sound" aria-controls="setSound" aria-selected="false" tabindex="-1">Sound</button>
+  <button role="tab" id="setScreenTab" data-icon="eye" aria-controls="setScreen" aria-selected="false" tabindex="-1">Screen</button>
+  <button role="tab" id="setControlsTab" data-icon="pad" aria-controls="setControls" aria-selected="false" tabindex="-1">Controls</button>
+  <button role="tab" id="setVehiclesTab" data-icon="ship" aria-controls="setVehicles" aria-selected="false" tabindex="-1">Vehicles</button>
  </div>
- <div class="rangeSetting">
-  <button id="refreshGame" data-icon="settings" aria-describedby="refreshStatus">Refresh game</button>
-  <small id="refreshStatus" role="status"></small>
+ <div class="setPanel" id="setGame" role="tabpanel" aria-labelledby="setGameTab">
+ <button class="setRow go" id="pickGame"><span><strong>Games &amp; simulations</strong><small id="gameStatus" role="status"></small></span></button>
+ <button class="setRow" id="restartGame" aria-describedby="gameStatus" hidden>Start over</button>
+ <button class="setRow go" data-page="pilotPage"><span><strong>Your character</strong><small>Choose how you look.</small></span><output id="pilotName">Pioneer</output></button>
+ <label class="setRow"><span><strong>Who lives in the village</strong><small>The people of the village where you begin.</small></span><select id="villageFolk"><option value="trolls">Trolls</option><option value="people">People</option></select></label>
+ <label class="setRow slide"><span><strong>How far pets let you go</strong><small>When you’re farther away than this, your pets follow you.</small></span><output id="petZocRead" for="petZoc"></output><input id="petZoc" type="range" min="10" max="100" step="5" value="40"></label>
+ <button class="setRow" id="gameFlight" aria-pressed="false"><span><strong>Fly in games</strong><small>Use the flying suit in games and simulations too.</small></span></button>
+ <button class="setRow" id="questFilms" aria-pressed="true"><span><strong>Quest films</strong><small>A short film shows where a quest leads when you accept it.</small></span></button>
+ <button class="setRow" id="eggSetting" aria-pressed="false"><span><strong>Painted egg hunt</strong><small>Hides painted eggs around the world for you to find.</small></span></button>
+ <button class="setRow go" data-page="kitsPage"><span><strong>Mods &amp; resource kits</strong><small>Add things that you or others made.</small></span></button>
+ <h3>This game</h3>
+ <button class="setRow" id="refreshGame" aria-describedby="refreshStatus">Refresh game</button>
+ <p class="setNote" id="refreshStatus" role="status"></p>
+ <button class="setRow" id="restart"><span><strong>Go back to the start</strong><small>Takes you and your ship to where you began on Earth. What you built stays.</small></span></button>
  </div>
- <label class="pickerSetting">Show timber balance and supports <input type="checkbox" id="loadGuide" data-keep="loadGuide"></label>
- <label class="pickerSetting">God mode layout <select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
- <label class="pickerSetting">Show hands in God mode <input type="checkbox" checked id="divineHands"></label>
- <div class="optionGrid">
- <button data-icon="settings" data-page="kitsPage" data-setting-group="Preferences">Mods &amp; resource kits</button>
- <button data-icon="crew" data-page="pilotPage">Character <span id="pilotName">Pioneer</span></button>
- <button id="eggSetting" data-icon="animals" aria-pressed="false">Painted egg hunt <span id="eggState">Off</span></button>
- <button id="targetTint" data-icon="eye" aria-pressed="true">Target outline · On</button>
- <button id="controlGuide" data-icon="settings" aria-pressed="true">Control guide · On</button>
- <button id="clearHands" data-icon="eye" aria-pressed="true">Clear view with empty hands · On</button>
- <button id="clearView" data-icon="eye" aria-pressed="true" hidden>Simple phone screen · On</button>
- <button id="questFilms" data-icon="eye" aria-pressed="true">Quest cinematics · On</button>
- <button id="villageFolk" data-icon="crew">Village · Trolls</button>
+ <div class="setPanel" id="setPicture" role="tabpanel" aria-labelledby="setPictureTab" hidden>
+ <label class="setRow"><span><strong>Picture quality</strong><small id="pictureTip" role="status"></small></span><select id="pictureChoice"><option value="auto">Automatic</option><option value="smooth">Smoother</option><option value="pretty">Prettier</option><option value="own">My own mix</option></select></label>
+ <label class="setRow"><span><strong>Less screen shake</strong><small>Calms the shaking of the ship and of earthquakes.</small></span><input type="checkbox" id="steady"></label>
+ <details id="pictureMore"><summary>Fine-tune the picture</summary>
+ <button class="setRow" id="enhancedLook" aria-pressed="false"><span><strong>Enhanced look</strong><small>Richer light, haze, glow and real clouds. Needs a good graphics card.</small></span></button>
+ <label class="setRow"><span><strong>Grass</strong><small>Light has half the blades. Simple is the quickest.</small></span><select id="grassSetting"><option value="full">Full</option><option value="light">Light</option><option value="simple">Simple</option></select></label>
+ <label class="setRow"><span><strong>Smart upscaling</strong><small id="upscaleTip"></small></span><select id="upscaleMode"><option value="off">Off</option><option value="fast">Faster</option><option value="sharp">Sharper</option></select></label>
+ <button class="setRow" id="cragLines" aria-pressed="true"><span><strong>Sharper mountains</strong><small>Gives mountains far away a rocky outline.</small></span></button>
+ <button class="setRow" id="autoGraphics" aria-pressed="true"><span><strong>Keep the game smooth</strong><small>Draws far things a little nearer when your computer falls behind.</small></span></button>
+ <h3>How far you see</h3>
+ <p class="setNote">Farther looks better and runs slower.</p>
+ <label class="setRow slide"><span><strong>View distance</strong><small>How far trees and places can be seen.</small></span><output id="distanceRead" for="renderDistance"></output><input id="renderDistance" type="range" min="70" max="260" step="10" value="200"></label>
+ <label class="setRow slide"><span><strong>Detail far away</strong><small>How far places and animals keep their fine detail.</small></span><output id="detailRead" for="detailDistance"></output><input id="detailDistance" type="range" min="70" max="180" step="10" value="100"></label>
+ <label class="setRow slide"><span><strong>Tree detail far away</strong><small>How far trees keep their branches and round trunks.</small></span><output id="treeDetailRead" for="treeDetailDistance"></output><input id="treeDetailDistance" type="range" min="70" max="350" step="10" value="250"></label>
+ <label class="setRow slide"><span><strong>Detail from high up</strong><small>How high you can fly before buildings and trees turn flat.</small></span><output id="detailHeightRead" for="detailHeight"></output><input id="detailHeight" type="range" min="500" max="4500" step="250" value="2000"></label>
+ <h3>Test your computer</h3>
+ <button class="setRow" id="lookCompare"><span><strong>Compare the enhanced look</strong><small>Plays with and without it and shows the speed of both.</small></span><kbd>21 s</kbd></button>
+ <button class="setRow" id="upscaleCompare"><span><strong>Compare smart upscaling</strong><small>Plays with all three choices and shows the speed of each.</small></span><kbd>25 s</kbd></button>
+ </details>
  </div>
- <div class="rangeSetting">
-  <button id="truckGrapple" data-icon="spring" aria-pressed="false" aria-describedby="truckRide">Grapple suspension · Off</button>
-  <small id="truckRide">Independent · Tires lift, compress and ride the bank.</small>
+ <div class="setPanel" id="setSound" role="tabpanel" aria-labelledby="setSoundTab" hidden>
+ <button class="setRow" data-act="sound" id="menuSound" aria-pressed="false"><span><strong>Sound</strong><small>Everything you hear, music included.</small></span></button>
+ <label class="setRow slide"><span><strong>Music volume</strong><small>Slide all the way left for no music.</small></span><output id="musicRead" for="musicVolume"></output><input id="musicVolume" type="range" min="0" max="100" step="5" value="60"></label>
  </div>
- <div class="rangeSetting">
-  <button id="vehicleGravity" data-icon="planet" aria-describedby="vehicleGravityTip">Vehicle gravity · Earth</button>
-  <small id="vehicleGravityTip">Drive as if on Mars or the Moon, until you change it back.</small>
+ <div class="setPanel" id="setScreen" role="tabpanel" aria-labelledby="setScreenTab" hidden>
+ <button class="setRow go" data-act="full"><span><strong>Full screen</strong><small>Fills your screen with the game. The same button goes back.</small></span><kbd>F</kbd></button>
+ <div class="setRow"><span><strong>Zoom</strong><small>Look closer or wider.</small></span><button data-act="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button><button data-act="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button></div>
+ <button class="setRow" id="controlGuide" aria-pressed="true"><span><strong>Show which buttons to press</strong><small>A small card with the controls for what you’re doing.</small></span></button>
+ <button class="setRow" id="targetTint" aria-pressed="true"><span><strong>Outline what I point at</strong><small>Shows which thing a tool will touch.</small></span></button>
+ <button class="setRow" id="clearHands" aria-pressed="true"><span><strong>Hide everything when my hands are empty</strong><small>Put your tool away and only the tool bar stays.</small></span></button>
+ <button class="setRow" id="clearView" aria-pressed="true" hidden><span><strong>Simple phone screen</strong><small>Fewer buttons and no text over the view.</small></span></button>
+ <label class="setRow"><span><strong>Show what holds a building up</strong><small>Colors the supports and the balance of wood while you build.</small></span><input type="checkbox" id="loadGuide" data-keep="loadGuide"></label>
  </div>
- <div class="rangeSetting">
-  <label data-icon="paw" for="petZoc">Pet ZOC · Follow distance <output id="petZocRead" for="petZoc">40 m</output></label>
-  <input id="petZoc" data-setting-group="Companions" type="range" min="10" max="100" step="5" value="40" aria-describedby="petZocTip">
-  <small id="petZocTip">How far you can go before pets follow. Slide right for more room to roam.</small>
+ <div class="setPanel" id="setControls" role="tabpanel" aria-labelledby="setControlsTab" hidden>
+ <button class="setRow go" data-page="controlsPage"><span><strong>All buttons &amp; keys</strong><small>What every button does.</small></span></button>
+ <h3>Speed</h3>
+ <label class="setRow"><span><strong>Sprint on foot</strong><small>How fast you run while you sprint.</small></span><select id="sprintSpeed"><option value="0">Off</option><option value="2">2× faster</option><option value="super">Super</option></select></label>
+ <label class="setRow"><span><strong>Sprint in the air</strong><small>How fast the suit flies while you sprint.</small></span><select id="airSprint"><option value="0">Off</option><option value="2">2× faster</option><option value="3">3× faster</option><option value="4">4× faster</option><option value="8">8× faster</option><option value="16">16× faster</option></select></label>
+ <h3>Aiming</h3>
+ <label class="setRow slide"><span><strong>Rifle aim speed</strong><small>How fast the view turns while you hold the rifle.</small></span><output id="rifleAimRead" for="rifleAim"></output><input id="rifleAim" type="range" min="50" max="250" step="10" value="100"></label>
+ <h3>God mode</h3>
+ <label class="setRow"><span><strong>How powers are shown</strong><small>The menu you pick a power from.</small></span><select id="powerLayout"><option>Wheel</option><option>Grid</option><option>Hotbar</option><option>Deck</option><option>Quick list</option><option>Star Trek</option></select></label>
+ <label class="setRow"><span><strong>Show my hands</strong><small>Your giant hands move with each power.</small></span><input type="checkbox" id="divineHands" checked></label>
  </div>
- <div class="rangeSetting">
-  <button id="enhancedLook" data-setting-group="Graphics" data-icon="peaks" aria-pressed="false" aria-describedby="enhancedTip">Enhanced look · Off</button>
-  <button id="lookCompare" data-setting-group="Graphics" data-icon="gauge">Compare speed of both looks<kbd>21 s</kbd></button>
-  <small id="enhancedTip">Richer light, haze, glow, real clouds and surface light. It asks more of the graphics chip, so it starts off.</small>
+ <div class="setPanel" id="setVehicles" role="tabpanel" aria-labelledby="setVehiclesTab" hidden>
+ <button class="setRow go" id="padShip"><span><strong>Ship setup</strong><small>Parts, colors and equipment of your ship.</small></span><kbd>I</kbd></button>
+ <h3>Ship lights</h3>
+ <button class="setRow" id="beamToggle" aria-pressed="false"><span><strong>Headlight</strong><small>The long beam at the front.</small></span></button>
+ <label class="setRow slide"><span><strong>Headlight brightness</strong><small>All the way left is off.</small></span><output id="fluxRead" for="beamFlux"></output><input id="beamFlux" type="range" min="0" max="200" step="5" value="0"></label>
+ <label class="setRow slide"><span><strong>Headlight width</strong><small>A narrow beam reaches farther.</small></span><output id="angleRead" for="beamAngle"></output><input id="beamAngle" type="range" min="3" max="40" step="1" value="12"></label>
+ <label class="setRow slide"><span><strong>Headlight direction</strong><small>Up or down from the ship’s nose.</small></span><output id="tiltRead" for="beamTilt"></output><input id="beamTilt" type="range" min="-45" max="90" step="1" value="8"></label>
+ <button class="setRow" id="landToggle" aria-pressed="false"><span><strong>Landing lights</strong><small>Light up the ground below when you come down in the dark.</small></span></button>
+ <h3>Cars</h3>
+ <label class="setRow"><span><strong>Gravity for vehicles</strong><small>Drive as if you were on Mars or the Moon.</small></span><select id="vehicleGravity"><option value="Earth">Earth</option><option value="Mars">Mars</option><option value="Moon">Moon</option></select></label>
+ <button class="setRow" id="truckGrapple" aria-pressed="false"><span><strong>Wheels that hug the ground</strong><small>Wheels reach down to the road, as in the first Cybertruck.</small></span></button>
  </div>
- <div class="rangeSetting">
-  <button id="grassSetting" data-setting-group="Graphics" data-icon="leaf" aria-describedby="grassTip">Grass · Full</button>
-  <small id="grassTip">Full fields, half as many blades, or the simple grass from before. A busy graphics chip gets fewer blades by itself.</small>
- </div>
- <div class="rangeSetting">
-  <button id="cragLines" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="cragTip">Sharper mountains · On</button>
-  <small id="cragTip">Mountains farther away get a rocky outline. Only the picture changes: the ground you walk and build on stays as it is.</small>
- </div>
- <div class="rangeSetting">
-  <button id="autoGraphics" data-setting-group="Graphics" data-icon="peaks" aria-pressed="true" aria-describedby="autoGraphicsTip">Automatic graphics · On</button>
-  <small id="autoGraphicsTip">If this computer falls behind, trees and distant places are drawn a little nearer until play is smooth. The distances below are the most it will draw.</small>
- </div>
- <div class="rangeSetting">
-  <button id="upscaleMode" data-icon="peaks" aria-pressed="false" aria-describedby="upscaleTip">Smart upscaling · Off</button>
-  <button id="upscaleCompare" data-icon="gauge" aria-describedby="upscaleTip">Compare upscaling<kbd>25 s</kbd></button>
-  <small id="upscaleTip">The browser stretches the picture.</small>
- </div>
- <div class="rangeSetting">
-  <label data-icon="peaks" for="renderDistance">Render distance <output id="distanceRead" for="renderDistance"></output></label>
-  <input id="renderDistance" data-setting-group="Graphics" type="range" min="70" max="260" step="10" value="200" aria-describedby="distanceTip">
-  <small id="distanceTip">See farther. Longer views can slow the game.</small>
- </div>
- <div class="rangeSetting">
-  <label data-icon="peaks" for="detailDistance">High-detail distance <output id="detailRead" for="detailDistance"></output></label>
-  <input id="detailDistance" type="range" min="70" max="180" step="10" value="100" aria-describedby="detailTip">
-  <small id="detailTip">Keep distant places and animals detailed.</small>
- </div>
- <div class="rangeSetting">
-  <label data-icon="peaks" for="treeDetailDistance">Tree detail distance <output id="treeDetailRead" for="treeDetailDistance"></output></label>
-  <input id="treeDetailDistance" type="range" min="70" max="350" step="10" value="250" aria-describedby="treeDetailTip">
-  <small id="treeDetailTip">Keep distant branches and trunks detailed. Higher settings may lower FPS.</small>
- </div>
- <div class="rangeSetting">
-  <label data-icon="peaks" for="detailHeight">Full detail height <output id="detailHeightRead" for="detailHeight"></output></label>
-  <input id="detailHeight" type="range" min="500" max="4500" step="250" value="2000" aria-describedby="detailHeightTip">
-  <small id="detailHeightTip">How high you can fly or zoom out before buildings and trees flatten into the ground picture. Higher settings may lower FPS.</small>
- </div>
- <div class="rangeSetting" id="shipLightSettings">
-  <div class="optionGrid"><button id="beamToggle" data-setting-group="Lighting">Headlight</button><button id="landToggle">Landing lights</button></div>
-  <label for="beamFlux">Light output <output id="fluxRead" for="beamFlux"></output></label>
-  <input id="beamFlux" type="range" min="0" max="200" step="5" value="0">
-  <label for="beamAngle">Beam width <output id="angleRead" for="beamAngle"></output></label>
-  <input id="beamAngle" type="range" min="3" max="40" step="1" value="12">
-  <label for="beamTilt">Aim <output id="tiltRead" for="beamTilt"></output></label>
-  <input id="beamTilt" type="range" min="-45" max="90" step="1" value="8">
-  <small>Relative to the ship’s nose. Light output is a game estimate.</small>
- </div>
- <div class="optionGrid">
- <button id="sprintSpeed" data-setting-group="Movement" aria-pressed="false" title="Cycle running speed through 2×, Super and Off">Walk sprint · Off</button>
- <div class="rangeSetting">
-  <label for="rifleAim">Rifle aim speed <output id="rifleAimRead" for="rifleAim"></output></label>
-  <input id="rifleAim" type="range" min="50" max="250" step="10" value="100" aria-describedby="rifleAimTip">
-  <small id="rifleAimTip">How fast the view turns with the rifle out and through its sight.</small>
- </div>
- <button id="airSprint" aria-pressed="false" title="Cycle personal flight speed through 2×, 3×, 4×, 8×, 16× and Off">Flight sprint · Off</button>
- <button id="gameFlight" aria-pressed="false" title="Whether the suit can fly in games and simulations">Flying in games · Off</button>
- <button data-icon="sound" data-act="sound" id="menuSound" data-setting-group="Sound">Sound</button>
- <div class="rangeSetting" style="grid-column:1/-1">
-  <label data-icon="sound" for="musicVolume">Music volume <output id="musicRead" for="musicVolume"></output></label>
-  <input id="musicVolume" type="range" min="0" max="100" step="5" value="60" aria-describedby="musicTip">
-  <small id="musicTip">Music follows the moment and often leaves you alone. Slide left to turn it off.</small>
- </div>
- <button data-icon="full" data-act="full">Fullscreen<kbd>F</kbd></button>
- <button data-icon="minus" data-act="zoomOut">Zoom out<kbd>−</kbd></button>
- <button data-icon="plus" data-act="zoomIn">Zoom in<kbd>+</kbd></button>
- <button data-icon="ship" id="padShip">Ship settings<kbd>I</kbd></button>
- <button data-icon="home" id="restart">Return to Earth</button>
- </div>
- <label id="steadyLabel" data-icon="shake"><input type="checkbox" id="steady" data-setting-group="Comfort"> Reduce ship and earthquake shake</label>
 </div>
 <div id="controlsPage" class="menuPage" hidden>
 <div class="sectionTitle"><button data-page="">‹ Back</button>Controls</div>
@@ -3859,6 +3837,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./phone-water.js?v=185"></script>
 <script src="./phone.js?v=417"></script><script src="./event-viewer.js?v=417"></script><script src="./pocket.js?v=363"></script>
 <script src="./game-update.js?v=282"></script>
+<script src="./settings-page.js"></script>
 <script src="./button-labels.js?v=369"></script>
 <script src="./visit-source.js?v=424"></script><script src="./deeds.js?v=424"></script><script src="./play-time.js?v=424"></script>
 <script src="./fix-desk.js?v=455"></script>
