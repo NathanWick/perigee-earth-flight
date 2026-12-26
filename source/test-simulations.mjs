@@ -108,7 +108,7 @@ const august={...JSON.parse(own.aug61945),id:'aug61945'}
 {
  const wrong=change=>{const g=copy(august);change(g);return gameCheck.check(g,species).join('\n')}
  assert.match(wrong(g=>{delete g.scene.town}),/needs a town/);assert.match(wrong(g=>{g.scene.kinds.old.pose='stand'}),/pose/)
- assert.match(wrong(g=>{g.scene.town.rivers.push(...Array(30).fill([[-9,9,9],[9,9,9]]))}),/town/);assert.match(wrong(g=>{delete g.event}),/event/)
+ assert.match(wrong(g=>{g.scene.town.rivers.push(...Array(30).fill([[-9,9,9],[9,9,9]]))}),/town/);assert.match(wrong(g=>{delete g.event;g.scene.models.wreck.parts.length=1;g.scene.models.counter.parts.length=1}),/event/)
  assert.match(wrong(g=>{g.modes[0].rules.flatMap(r=>r.do||[]).find(d=>d.tint).tint='white'}),/#83f6c4/)
  const sit=(as,help)=>{
   shockwave.clear();let lit=0
@@ -121,11 +121,13 @@ const august={...JSON.parse(own.aug61945),id:'aug61945'}
  }
  const t=sit('walk'),startPasser=[...t.one('passer').p]
  t.until(20);assert(Math.hypot(t.one('passer').p[0]-startPasser[0],t.one('passer').p[1]-startPasser[1])>5,'street passers-by walk past the shop')
- assert(t.one('student')&&t.voiced.includes('cicada')&&t.voiced.includes('tram'),'morning street life and sounds play')
- t.run.hear('act',t.cast.about(t.one('bowl'),{value:'eat'}));t.run.hear('act',t.cast.about(t.one('tea'),{value:'sip'}));t.run.hear('act',t.cast.about(t.one('table'),{value:'talk'}));assert(t.run.asking?.face==='cook','talk opens with Sato');t.run.answer(0)
- assert.deepEqual([t.run.vars.ate,t.run.vars.tea,t.run.vars.girl],[1,1,1],'morning actions work in the shop')
- t.until(62);assert.equal(t.lit(),0);assert.equal(t.cast.actors.filter(a=>a.kind==='pane'&&!a.gone).length,7);assert(t.one('old').def.pose==='eat')
- t.until(68);assert(Math.abs(t.lit()-64)<=1,'the light comes when the story says so');assert(t.one('olddown')&&!t.one('old'),'they get down');assert(t.one('singed')&&!t.one('noren'),'heat singes the doorway before the wave');assert(t.one('pane'),'the glass still stands in the silence')
+ assert(t.one('student')&&t.one('old').def.pose==='eat'&&t.voiced.includes('cicada')&&t.voiced.includes('tram'),'morning street life, eating pose and sounds play')
+ t.run.hear('act',t.cast.about(t.one('bowl'),{value:'eat'}));t.run.hear('act',t.cast.about(t.one('tea'),{value:'sip'}));t.run.hear('act',t.cast.about(t.one('cook'),{value:'talk'}))
+ assert(!t.run.asking,'talking happens in-world without a modal menu');assert.deepEqual([t.run.vars.ate,t.run.vars.tea],[1,1],'morning actions work in the shop')
+ t.until(48);assert(t.one('bomber')&&t.one('oldup')&&t.one('clerkup')&&t.one('cookup'),'plane appears and people walk out to the street')
+ t.until(52);assert(t.one('chute')&&t.run.vars.warned===1,'falling object spotted and shelter warning sounds')
+ t.until(62);assert.equal(t.lit(),0);assert.equal(t.cast.actors.filter(a=>a.kind==='pane'&&!a.gone).length,7)
+ t.until(68);assert(Math.abs(t.lit()-64)<=1,'the light comes when the story says so');assert(t.one('olddown')&&!t.one('oldup'),'those still outside drop');assert(t.one('singed')&&!t.one('noren'),'heat singes the doorway before the wave');assert(t.one('pane'),'the glass still stands in the silence')
  t.until(73);assert(!t.one('pane')&&!t.one('front')&&!t.one('roof')&&t.one('shard')&&t.one('beam'),'the wave takes the front of the shop');assert(t.voiced.includes('shatter')&&t.voiced.includes('crash'),'breaking glass and timber are heard')
  // The front can go in the same step as its glass, so nothing that breaks may be where a sound comes from.
  assert(august.rules.flatMap(r=>r.do||[]).filter(o=>['shatter','crash'].includes(o.voice)).every(o=>['shell','what','who'].includes(o.at)),'what breaks is heard from the shop, which still stands')
@@ -141,7 +143,22 @@ const august={...JSON.parse(own.aug61945),id:'aug61945'}
   if(run.vars.up===3&&!run.vars.river){const q=cast.whereIs('quay');if(q)player.p=[...q]}
  })
  r.until(240);assert.deepEqual([r.run.vars.up,r.run.vars.river],[3,1],'reaching the Enko River together');assert.match(r.run.over.text,/reached the Enko River together/)
- const w=sit('watch');w.until(240);assert.match(w.run.over.text,/140,000/)
+ // Racing to the air-raid shelter during the 14-second warning saves the player and anyone called along.
+ let called=new Set(),entered=false
+ const sh=sit('walk',({run,cast,player})=>{
+  if(run.vars.t>=51&&run.vars.t<62){
+   const o=cast.actors.find(a=>!a.gone&&a.def.tags?.includes('out')&&!called.has(a.id))
+   if(o){called.add(o.id);player.p=[...o.p];run.hear('act',cast.about(o,{value:'call'}));cast.settle();return}
+   if(!entered){const s=cast.actors.find(a=>a.kind==='shelter');if(s){entered=true;player.p=[...s.p];run.hear('act',cast.about(s,{value:'enter'}));cast.settle()}}
+  }
+  if(run.vars.t>=84&&!run.vars.river){const q=cast.whereIs('quay');if(q)player.p=[...q]}
+ })
+ sh.until(68);assert.equal(sh.run.vars.inShelter,1,'player reached the air-raid shelter');assert.equal(sh.run.part,'below')
+ sh.until(240);assert(sh.run.vars.sheltered>=1,'called survivors made it into the shelter');assert.equal(sh.run.vars.river,1);assert.match(sh.run.over.text,/air-raid shelter in time, and walked out to the Enko River/)
+ const w=sit('watch');w.until(60);assert(w.one('chute')&&!w.run.vars.warned&&!w.run.vars.sheltered,'who only watches sees it as it was: no alarm, nobody runs')
+ w.until(240);assert.match(w.run.over.text,/140,000/)
+ // Only a real event may take more room than a shared game.
+ const big=copy(august);big.name='x'.repeat(61000);assert.match(gameCheck.check(big,species).join(),/60,000/);delete big.event;big.name='x'.repeat(41000);assert.match(gameCheck.check(big,species).join(),/40,000/)
 }
 
 // ---- The tables and the API -----------------------------------------------
