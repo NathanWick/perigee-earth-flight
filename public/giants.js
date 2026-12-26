@@ -686,7 +686,7 @@ const giants=(()=>{
   for(const o of near){
    const w=o.hp&&shockwave.crossed(o.x,o.y,600*o.k)
    if(!w||w.wind<25)continue
-   for(let part=1;part<o.condition.length;part++)things.harm(planOf(o),o.condition,part,things.hit('blast',(w.wind/110)**2),toughness)
+   for(let part=1;part<o.condition.length;part++)things.harm(planOf(o),o.condition,part,things.hit('blast',(w.wind/110)**2),toughness,'titan')
    o.last=t;hobble(o,t)
   }
  }
@@ -1041,7 +1041,7 @@ const giants=(()=>{
   const part=gem?1:a[7]||0
   if(part>0){
    // A crown hit shakes the whole head. Ship guns count for two rifles.
-   const hit=things.harm(planOf(o),o.condition,part,gem?things.hit('rifle',7.7/hp):things.hit(ship?'shipGun':'rifle'),toughness)
+   const hit=things.harm(planOf(o),o.condition,part,gem?things.hit('rifle',7.7/hp):things.hit(ship?'shipGun':'rifle'),toughness,'titan')
    o.last=t;hobble(o,t)
    if(!o.mover&&hit.broke&&arms.includes(part)&&event.age<4)shed(o,part)
    if(hit.broke&&event.mine&&event.age<4&&!gem)notify(o.name+' · '+hit.name+' ruined'+(o.mover?'':part===1?' · It has lost sight of you':part===2?' · It comes off':part>3?' · It can barely walk':''))

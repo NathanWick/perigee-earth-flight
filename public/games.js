@@ -288,7 +288,7 @@ const games=globalThis.games=(()=>{
   // What changes the land happens in a world of its own, never in a save.
   if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
-  if(book?.changes?.length){castBook.alter(book);alters=true}
+  if(book?.changes?.length||book?.fixes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event,game.scene?.town)
   const from=game.place&&{lat:s.lat,lon:s.lon,yaw:s.yaw,tilt:s.tilt}

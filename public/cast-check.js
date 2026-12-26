@@ -12,7 +12,7 @@ globalThis.castCheck=(()=>{
  // What a package may bring. It is laid over whoever has it, so it says nothing
  // about their shape, their size or what they are called.
  const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects','feels','wants']
- const forms={package:{fields:packed,shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life','effects'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const forms={package:{fields:packed,shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','thing','group','hunts','kg','hp','nature','drives','life','effects'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -34,6 +34,9 @@ globalThis.castCheck=(()=>{
  const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4,packages:6,skills:12}
  // What a change to a built-in animal leaves alone: homes, saves and drawings go by it.
  const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
+ // What stands or drives in the world without being an animal, by its row in
+ // kinds.js. A change says how each gives and gets damage.
+ const fixtures=['vehicle','titan','bush','lampPost','bench','stall','bin','hydrant','trafficLight','car','planter','cabin','house']
  const layers=['nature','drives','abilities','lore','life','effects','feels','wants']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
@@ -224,6 +227,12 @@ globalThis.castCheck=(()=>{
    if(t.life!==undefined)checkLife(t.life,at+'.life',bad)
    if(t.kind==='change'){
     if(t.is!==undefined)bad(at+'.is','a change stands alone')
+    if((t.wild===undefined)===(t.thing===undefined))bad(at,'needs wild, the name of a built-in animal, or thing')
+    if(t.thing!==undefined){
+     if(!fixtures.includes(t.thing))bad(at+'.thing','must be one of '+fixtures.join(', '))
+     for(const k of Object.keys(t))if(!['id','name','about','kind','type','categories','thing','effects'].includes(k))bad(at+'.'+k,'a change to a thing takes only effects')
+     if(!plain(t.effects)||Object.keys(t.effects).some(k=>k!=='damage'))bad(at+'.effects','must be {"damage":{…}} for a thing')
+    }
     for(const k of steady)if(plain(t.life)&&t.life[k]!==undefined)bad(at+'.life.'+k,'cannot change while the game runs')
     if([t.nature,t.drives,t.life].some(q=>plain(q)&&Object.values(q).includes(false)&&q!==t.life))bad(at,'a change replaces, it takes nothing away')
    }
@@ -248,7 +257,7 @@ globalThis.castCheck=(()=>{
    if(all.body&&all.kind!=='creature')bad(at,'only a creature has a body')
    // Only a finished thing needs a shape. A type may leave it to those below.
    if(all.body&&(t.body||!things.has(t.is)))castBody.check(all.body,at+'.body',problems)
-   else if(!all.body&&!all.model&&!all.wild&&!t.abstract&&t.kind!=='package')bad(at,'needs a body or a model, or abstract:true if it is only a type')
+   else if(!all.body&&!all.model&&!all.wild&&!t.thing&&!t.abstract&&t.kind!=='package')bad(at,'needs a body or a model, or abstract:true if it is only a type')
    if(t.model!==undefined){
     if(!plain(t.model)||Object.keys(t.model).some(k=>k!=='parts')||!Array.isArray(t.model.parts)||!t.model.parts.length||t.model.parts.length>24)bad(at+'.model','must be {parts:[...]} with 1 to 24 parts')
     else{
@@ -308,5 +317,5 @@ globalThis.castCheck=(()=>{
  }
  // A record with what its own types give it, but without the types everything is built on.
  const own=(cast,id)=>{const things=index(cast),o=things.get(id);return o?joined(levels(things,[...above(things,o).chain].filter(t=>things.get(t.id)===t).reverse().concat(o)),o):null}
- return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,packed,lore,steady}
+ return {check,life,own,missing,complete,rows,whole:(cast,id)=>{const all=index(cast);return all.has(id)?whole(all,all.get(id)):null},groups,traits,drives,roots,limits,kinds,packed,lore,steady,fixtures}
 })()

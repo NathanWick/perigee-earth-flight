@@ -1088,6 +1088,9 @@ const buggy=(()=>{
  // A blow that is over in an instant, from another vehicle.
  function bruise(q,b,spec,nx,ny,hit,speed){
   if(typeof crumple==='undefined'||b.toppled||speed<crumple.firm)return
+  // The part of the blow that a vehicle gets (`effects`). None leaves no dent.
+  speed=crumple.firm+(speed-crumple.firm)*things.passes('damage',null,'vehicle')
+  if(speed===crumple.firm)return
   const push=inBody(b,nx,ny),face=crumple.faceOf(...push),dead=b.wreck?.dead
   crumple.fold(b,face,touch(q,b,hit,face),[...push,0],.9*(speed-crumple.firm)/crumple.stiff(spec),.95)
   b.before=[q.east,q.north,b.vz]

@@ -24,12 +24,12 @@ globalThis.castBook=(()=>{
   const problems=castCheck.check(cast)
   if(problems.length){console.warn('A cast was refused',problems);throw Error('These characters don’t fit this version of the world')}
   const old=known.get(id);if(old)for(const [i,q] of slots.entries())if(q?.of===old)slots[i]=null
-  known.delete(id);const book={id,name:cast.name,about:cast.about||'',changes:cast.things.filter(t=>t.kind==='change'),...castCheck.complete(cast)}
+  known.delete(id);const book={id,name:cast.name,about:cast.about||'',changes:cast.things.filter(t=>t.kind==='change'&&t.wild),fixes:cast.things.filter(t=>t.kind==='change'&&t.thing),...castCheck.complete(cast)}
   known.set(id,book);while(known.size>6)known.delete(known.keys().next().value)
   return book
  }
  // An empty one, when the real one is gone.
- const blank=id=>{const book={id,name:id,about:'',things:new Map(),changes:[],learn:()=>null};known.set(id,book);return book}
+ const blank=id=>{const book={id,name:id,about:'',things:new Map(),changes:[],fixes:[],learn:()=>null};known.set(id,book);return book}
  // One request, however many ask at once. A draft is always read again.
  function load(id){
   if(known.has(id)&&id!=='draft')return Promise.resolve(known.get(id))
@@ -60,7 +60,9 @@ globalThis.castBook=(()=>{
   wildRules.refresh();return true
  }
  async function alter(book){
-  const mine=++turn,changes=book?.changes||[]
+  const mine=++turn,changes=book?.changes||[],fixes=typeof room!=='undefined'&&room?[]:book?.fixes||[]
+  things.alter(fixes)
+  if(fixes.length)notify(book.name+' changes how some things take damage')
   if(!changes.length&&!altered)return false
   try{
    const own=await records()
@@ -119,7 +121,7 @@ globalThis.castBook=(()=>{
  async function meet(id){
   const book=await load(id)
   // One that only changes built-in animals has nobody to meet.
-  if(!book.things.size&&book.changes.length)return alter(book)
+  if(!book.things.size&&(book.changes.length||book.fixes.length))return alter(book)
   games.bring([meeting(book)],'cast');return games.start('meet')
  }
  // A link that names a cast waits until the player stands on open ground.
@@ -128,7 +130,7 @@ globalThis.castBook=(()=>{
   const ends=performance.now()+600000,t=setInterval(()=>{
    if(performance.now()>ends||games.active)return clearInterval(t)
    if(!started||paused||panel||document.hidden||globalThis.voyage?.waiting)return
-   const book=known.get(id);if(!book.things.size&&book.changes.length){clearInterval(t);alter(book);return}
+   const book=known.get(id);if(!book.things.size&&(book.changes.length||book.fixes.length)){clearInterval(t);alter(book);return}
    games.bring([meeting(book)],'cast');if(!games.why('meet')){clearInterval(t);meet(id)}
   },400)
  }).catch(e=>notify(e?.name==='TimeoutError'||e instanceof TypeError?'These characters can’t be reached right now':e.message,'warning'))

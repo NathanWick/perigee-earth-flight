@@ -84,4 +84,12 @@ function stage(scene={}){
  const wrong=g=>gameCheck.check(g,[]).filter(p=>/effect/.test(p));assert.deepEqual(wrong(base),[])
  const g=structuredClone(base);g.scene.rules[0].do[0].to.effects.damage.gets=-2;g.scene.kinds.a.effects.damage={gives:101};assert.equal(wrong(g).length,2)
 }
+// Things that stand or drive in the world are changed by a record of their own.
+{
+ const say=o=>castCheck.check({name:'City things',about:'x',things:[{id:'lamp',name:'Lamp',about:'x',kind:'change',...o}]}),damage={damage:{gets:0}}
+ for(const thing of castCheck.fixtures)assert.deepEqual(say({thing,effects:damage}),[],thing)
+ for(const [o,why] of [[{thing:'spaceship',effects:damage},/one of/],[{thing:'car',hp:9,effects:damage},/only effects/],[{thing:'car',effects:{gravity:{gets:0}}},/damage/],[{thing:'car',wild:'Lion',effects:damage},/wild/],[{effects:damage},/wild/]])assert(say(o).some(p=>why.test(p)),why+' '+say(o))
+ Function(file('kinds'))()
+ assert.deepEqual([...castCheck.fixtures].sort(),['vehicle','titan',...Object.values(globalThis.kinds.list).filter(k=>k.street||k.building).map(k=>k.id)].sort(),'the names in cast-check.js are those of kinds.js')
+}
 console.log('Giving and getting damage are separate, and nothing else about an object changes')

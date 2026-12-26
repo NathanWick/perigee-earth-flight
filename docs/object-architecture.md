@@ -94,7 +94,7 @@ What was changed belongs to the individual and ends with it. `kind` turns it int
 
 ## Effects: giving and getting
 
-*Live* for `gravity`, and for `damage`: in games and directors, for the player of a game and for blows and bites of the built-in animals. Vehicles, Titans and street things follow in step 5. *Planned* as rows of the same table for the others.
+*Live* for `gravity`, and for `damage`: in games and directors, for the player of a game and for blows and bites of the built-in animals. For vehicles, Titans, buildings and street things the page works it out in `things.hit`, `things.wear` and `things.harm`, from `effects` in the row of `kinds.js` or a record of kind `change`. *Planned* as rows of the same table for the others.
 
 ```json
 {"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
