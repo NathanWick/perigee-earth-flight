@@ -1000,7 +1000,14 @@ globalThis.atmosphere=(()=>{
  // times holds how long each kind has been up and when its last one clears.
  // Rivers that are still taking in runoff. The wave itself goes on downstream.
  function running(){return book.list('wave').filter(o=>a.time>=o.at&&a.time-o.at<waveLasts(o)).map(o=>({x:o.x,y:o.y,r:o.r,start:o.at,left:o.at+waveLasts(o)-a.time}))}
- return {veil,get active(){return a.clouds.length},
+ // The whole sky as it is, to come back to later in the same world
+ // (effect-studio.js). Its clock goes back too.
+ const keep=()=>{load();return JSON.stringify({a,book})}
+ function restore(kept){
+  const v=JSON.parse(kept);a=v.a;book=layers.book(v.book);natal.clear();leaving.clear();ashNext=0;dirty=true
+  const m=here();if(m)publish(m)
+ }
+ return {veil,keep,restore,get active(){return a.clouds.length},
   get timing(){
    const list=a.clouds.filter(c=>c.kind!=='ocean'&&c.kind!=='front'&&c.start<=a.time)
    return list.length?{gone:Math.max(...list.map(c=>a.time-c.start)),left:Math.max(...list.map(c=>c.life-a.time+c.start))}:null

@@ -918,6 +918,7 @@ const pad=(()=>{
    return
   }
   ui='';held=''
+  if(globalThis.effectStudio?.active)return effectStudio.pad(pressed,btn,x,y,look,pitch)
   if(s.walk&&!s.rover&&btn[7]&&globalThis.cargo){
    // Keep the usual place/workbench trigger for building and held field items.
    if(pressed[7]&&(cargo.carrying||btn[11])&&cargo.canThrow){cargo.throw();return}

@@ -306,7 +306,7 @@ const playMenu=(()=>{
    itemDial.show({title:'Earthworks',items,exit,list,listName:'All controls'})
   }else if(id==='labPage'){
    globalThis.showTrials?.()
-   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map')]
+   const items=[action($('openEdits'),'World edits','layers'),action($('studioLaunch'),'Earth Studio','map'),{...action($('effectStudioLaunch'),'Effects Studio','flame'),note:'Frame by frame'}]
    const wildlife=new Set(['people','sound','fear','risk','falls','range','tag'])
    const flags=Array.from($('labCards').children,b=>({
     wildlife:wildlife.has(b.dataset.trial),
