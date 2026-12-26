@@ -791,9 +791,10 @@ globalThis.treeline=(()=>{
    float tuft(vec2 uv){vec2 q=floor(uv*9.+.35*sin(uv.yx*31.));return fract(sin(dot(q,vec2(12.99,78.23)))*437.58)*.998+.001;}
    // One leaf in each cell of a spray, for the last ones that hang on.
    float lastLeaf(vec2 uv){
-    vec2 q=uv*11.+.35*sin(uv.yx*31.),own=floor(q),d=fract(q)-.5;float a=6.283*fract(sin(dot(own,vec2(39.35,11.14)))*437.58);
+    vec2 q=uv*11.+.35*sin(uv.yx*31.),own=floor(q);vec3 luck=fract(sin(dot(own,vec2(39.35,11.14))+vec3(0.,1.7,4.1))*437.58);
+    vec2 d=fract(q)-.5-.34*(luck.yz-.5);float a=6.283*luck.x,large=.55+.55*luck.y;
     d=vec2(cos(a)*d.x+sin(a)*d.y,cos(a)*d.y-sin(a)*d.x);
-    return length(d*vec2(1.,1.5+d.x));
+    return length(d*vec2(1.,1.5+d.x))/large+(luck.z<.3?.4:0.);
    }
    void main(){
     bool leafy=(mat_&128u)!=0u;float id=float(mat_&31u),w=leafy?fract(tuft(uv_)+tone_*7.3):.5;
