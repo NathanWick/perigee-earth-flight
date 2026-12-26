@@ -65,7 +65,7 @@ globalThis.collapse=(()=>{
  }
  const tower=lot=>{const c=city(),b=c.describe(lot);return {name:c.title(c.where(lot,b.x,b.y,c.grade+.2)),material:wall,crash:'rumble'}}
  // A shed goes in a few blows, a tower like the lighthouse in some twenty.
- const thickOf=b=>5*Math.round(clamp(3+b.height*.55+b.w*b.d*.02,5,24))
+ const thickOf=b=>b.kind.thick||5*Math.round(clamp(3+b.height*.55+b.w*b.d*.02,5,24))
  const title=hit=>hit.house?house(hit.house)?.kind.name||'Building':!hit.thing?'Building':hit.thing.state<0?kindOf(hit.thing).name:'Broken '+kindOf(hit.thing).name.toLowerCase()
  // Follow a ray to the first wall, floor or roof of a standing building.
  function aim(from,dir,reach){
@@ -78,10 +78,14 @@ globalThis.collapse=(()=>{
  function side(from,dir,reach){
   const m=city()?.mesh
   if(!m?.houseNear||!allowed()||!m.houseNear(from[0]+dir[0]*reach/2,from[1]+dir[1]*reach/2,reach/2+.2))return
+  // A lamp or a fence before the wall.
+  const p=m.fittingRay?.(...from,...dir,reach),[one,far]=p?new Float32Array(m.memory.buffer,p,2):[0,reach]
+  reach=far
   for(let d=.1;d<=reach;d+=d<6?.1:.2){
    const x=from[0]+dir[0]*d,y=from[1]+dir[1]*d,z=from[2]+dir[2]*d,id=m.houseAt(x,y,z)
-   if(id){const at=d+(m.stockCell(Math.floor(x),Math.floor(y),Math.floor(z))?.12:0);return at<=reach?{house:id,point:[x,y,z],d:at}:undefined}
+   if(id){const at=d+(m.stockCell(Math.floor(x),Math.floor(y),Math.floor(z))?.12:0);if(at<=reach)return {house:id,point:[x,y,z],d:at};break}
   }
+  if(one)return {house:one,point:from.map((v,i)=>v+dir[i]*far),d:far}
  }
  function front(from,dir,reach){
   const c=city(),m=c?.mesh
@@ -138,6 +142,7 @@ globalThis.collapse=(()=>{
   if(m.houseNear&&m.houseRoom()>0)for(let i=0;i=m.houseNear(x,y,half,i);){
    const b=house(i)
    if(b.lot!=null)continue // stone, or a lamp that nothing keeps burning
+   if(b.kind.thick)continue // a world keeps room for 256 falls, a fence line would fill it
    list.push({key:'house'+i,house:i,name:b.kind.name,material:b.kind.material,home:true,time:28+3*Math.min(8,b.height),
     x:clamp(x,b.x-b.w/2,b.x+b.w/2),y:clamp(y,b.y-b.d/2,b.y+b.d/2),z:b.z,h:b.height})
   }
@@ -364,7 +369,7 @@ globalThis.collapse=(()=>{
   if(!m?.houseLift||!allowed())return []
   const from=[line.x,line.y,line.z],dir=[line.u,line.v,line.w],hit=side(from,dir,far),list=[]
   const row=(b,at,key,raise_)=>{
-   const kg=b.kg||b.w*b.d*b.height*(pack[b.kind.material]||90)
+   const kg=b.kg||b.kind.heft||b.w*b.d*b.height*(pack[b.kind.material]||90)
    list.push({key,name:b.kind.name,kg,ball:[...at,.2],limit:far,open:true,mid:[b.x,b.y,b.low+b.height/2,Math.hypot(b.w,b.d,b.height)/2],low:b.height/2,
     why:inside(b)?'Step outside first':'',hold:raise_})
   }

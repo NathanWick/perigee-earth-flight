@@ -18,9 +18,14 @@ int under(float x,float y,bool standing){
  int best=0;float least=1e9f;
  for(int i=1;i<framewood::assemblyLimit;i++){
   auto &q=lots[i];
-  if(!q.kind||q.razed||x<q.west||x>q.east||y<q.south||y>q.north||(standing&&q.fallen()))continue;
-  const float area=(q.east-q.west)*(q.north-q.south);
-  if(area<least){least=area;best=i;}
+  // Something slim, a lamp or a bench, takes up the square metre its middle is in.
+  const float x0=(q.west+q.east)*.5f,y0=(q.south+q.north)*.5f;
+  if(!q.kind||q.razed||ab(x-x0)>mx(.501f,(q.east-q.west)*.5f)||ab(y-y0)>mx(.501f,(q.north-q.south)*.5f)||(standing&&q.fallen()))continue;
+  const float area=mx(1,q.east-q.west)*mx(1,q.north-q.south);
+  // The middle of a house is the house's, as journals from before there were
+  // single things have it, even with a rock under its eaves.
+  const float score=q.kind<=kinds::House&&ab(x-x0)<=.501f&&ab(y-y0)<=.501f?area*1e-4f:area;
+  if(score<least){least=score;best=i;}
  }
  return best;
 }

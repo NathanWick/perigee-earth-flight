@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {m,cityFixture} from './city-fixture.mjs'
 m.seedPark()
 const lib=cityFixture(true),{s,at,forge,collapse,local}=lib
-const all=()=>Array.from({length:512},(_,i)=>collapse.house(i)).filter(Boolean),list=all()
+const all=()=>Array.from({length:1024},(_,i)=>collapse.house(i)).filter(b=>b&&!b.kind.thick),list=all()
 const edits=()=>forge.history().filter(e=>e.op[4]===236)
 const near=(b,x,y,r)=>Math.hypot(b.x-x,b.y-y)<r
 assert(list.length>60,'buildings that can fall: '+list.length)

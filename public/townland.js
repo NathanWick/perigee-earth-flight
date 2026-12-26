@@ -38,7 +38,14 @@ globalThis.townland=(()=>{
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid town section '+[a,b,w,t,style])
   }
   // Whatever is put up as one group also comes down as one, see collapse.js.
-  function group(work,kind='house'){built.push(m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0));work();m.groundsEndGroup?.()}
+  // What is put up on the way belongs to it: a bench inside a house is the house's.
+  let within=false
+  function group(work,kind='house'){
+   if(within)return work()
+   within=true;built.push(m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0))
+   try{work()}finally{m.groundsEndGroup?.();within=false}
+  }
+  const single=(kind,make)=>(...a)=>group(()=>make(...a),kind)
   // x runs along the front, y into the building. Turn 1 faces south, 3 north.
   function frame(u,v,turn=0,base=ground(u,v)){
    const [x0,y0]=at(u,v),c=[0,1,0,-1][turn],s=[-1,0,1,0][turn]
@@ -143,26 +150,26 @@ globalThis.townland=(()=>{
    for(let k=0;k<3;k++){box(0,d/2-.32,z+.5+k*.6,w*.6,.4,.06,white,b);for(let i=0;i<6;i++)pole((i-2.5)*w*.095,d/2-.34,z+.53+k*.6,.26+.1*(i*k%3),.12,goods[(i+k)%goods.length],b)}
    for(const s of both){pole(s*w*.3,-.3,z,.74,.07,ink,b);pole(s*w*.3,-.3,z+.72,.06,.6,white,b);for(const q of both)pole(s*w*.3,-.3+q*.95,z,.46,.24,color,b)}
   }
-  function picket(a,b,c,d,color=white,step=.62,h=.85){
+  const picket=single('fence',(a,b,c,d,color=white,step=.62,h=.85)=>{
    // Fences follow the ground between two points on the pad.
    const len=Math.hypot(c-a,d-b),n=Math.round(len/step),dir=[(d-b)/len,(c-a)/len,0]
    const p=(t,z)=>{const u=a+(c-a)*t,v=b+(d-b)*t;return [...at(u,v),ground(u,v)+z]}
    for(let i=0;i<=n;i++)member(p(i/n,-.1),p(i/n,h+(i%4?0:.12)),i%4?.055:.075,.03,dir,color,near)
    for(const z of [.28,.62])member(p(0,z),p(1,z),.05,.03,[-dir[1],dir[0],0],color,near)
-  }
-  const hedge=(u,v,a,b,h=1,color=0x4f8f3a)=>{const f=frame(u,v,1);f.box(0,0,h/2,b,a,h,color,rail);for(let i=0;i<Math.max(a,b)/1.4;i++){const t=(i+.5)*1.4-Math.max(a,b)/2;f.ball(b>a?t:0,b>a?0:t,h,1.5,1.4,.6,color)}}
-  function lamp(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={}){const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.globe(arm,0,h+.15,.56,light)}
-  function bench(u,v,turn,color){const {box}=frame(u,v,turn);box(0,0,.46,1.7,.46,.08,color,rail);box(0,.22,.8,1.7,.07,.42,color,rail);for(const s of both)box(s*.7,.02,.22,.09,.42,.44,ink,rail)}
-  function mailbox(u,v,turn,color){const f=frame(u,v,turn);f.box(0,0,.5,.09,.09,1,0x8a6a48,rail);f.box(0,0,1.12,.26,.46,.26,color,rail);f.box(.16,-.05,1.22,.03,.05,.22,0xe0402f,furniture)}
-  function hydrant(u,v,color=0xd8392c){const f=frame(u,v,1);f.pole(0,0,0,.6,.15,color,rail);f.dome(0,0,.58,.2,.17,color);f.beam([-.26,0,.4],[.26,0,.4],.075,color,rail)}
-  function rock(u,v,k,color){const f=frame(u,v,1);f.ball(0,0,.2*k,1.9*k,1.5*k,1.5*k,color);f.ball(.6*k,.3*k,.1*k,1.1*k,1.2*k,.9*k,color)}
+  })
+  const hedge=single('hedge',(u,v,a,b,h=1,color=0x4f8f3a)=>{const f=frame(u,v,1);f.box(0,0,h/2,b,a,h,color,rail);for(let i=0;i<Math.max(a,b)/1.4;i++){const t=(i+.5)*1.4-Math.max(a,b)/2;f.ball(b>a?t:0,b>a?0:t,h,1.5,1.4,.6,color)}})
+  const lamp=single('lampPost',(u,v,{pole=ink,light=0xffe9a0,h=3.6,arm=0}={})=>{const f=frame(u,v,1);f.pole(0,0,-.1,h,.08,pole,rail);f.pole(0,0,0,.35,.17,pole,rail);if(arm)f.beam([0,0,h],[arm,0,h+.15],.06,pole,rail);f.globe(arm,0,h+.15,.56,light)})
+  const bench=single('bench',(u,v,turn,color)=>{const {box}=frame(u,v,turn);box(0,0,.46,1.7,.46,.08,color,rail);box(0,.22,.8,1.7,.07,.42,color,rail);for(const s of both)box(s*.7,.02,.22,.09,.42,.44,ink,rail)})
+  const mailbox=single('mailbox',(u,v,turn,color)=>{const f=frame(u,v,turn);f.box(0,0,.5,.09,.09,1,0x8a6a48,rail);f.box(0,0,1.12,.26,.46,.26,color,rail);f.box(.16,-.05,1.22,.03,.05,.22,0xe0402f,furniture)})
+  const hydrant=single('hydrant',(u,v,color=0xd8392c)=>{const f=frame(u,v,1);f.pole(0,0,0,.6,.15,color,rail);f.dome(0,0,.58,.2,.17,color);f.beam([-.26,0,.4],[.26,0,.4],.075,color,rail)})
+  const rock=single('boulder',(u,v,k,color)=>{const f=frame(u,v,1);f.ball(0,0,.2*k,1.9*k,1.5*k,1.5*k,color);f.ball(.6*k,.3*k,.1*k,1.1*k,1.2*k,.9*k,color)})
   // A signboard on two posts, with raised letters on the street side.
-  function sign(u,v,turn,word,{size=.8,board,letters=white,post=0x7a5a3a,z=1.6,back=0}){
+  const sign=single('signboard',(u,v,turn,word,{size=.8,board,letters=white,post=0x7a5a3a,z=1.6,back=0})=>{
    const f=frame(u,v,turn),w=word.length*size*.66+size*.7
    for(const s of both)f.box(s*(w/2-.25),.12,z/2+size,.22,.22,z+2*size,post,rail)
    f.box(0,0,z+size/2,w,.16,size*1.7,board,rail);f.box(0,.02,z+size/2,w+.24,.12,size*1.7+.24,letters,rail)
    f.text(word,0,-.12,z,size,letters,rail);if(back)f.text(word,0,-.12,z,size,letters,rail)
-  }
+  })
   // A road with a kerb walk on both sides and a dashed middle.
   function road(u,v,w,d,{color=asphalt,side=walk,line=0xf2d65c,step=5,clear=0}={}){
    const along=w>d

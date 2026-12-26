@@ -13,7 +13,7 @@ const actor={rain:0}
 const run=(step=.25,limit=900)=>{let t=0;for(;wildfire.active&&t<limit;t+=step)wildfire.step(actor,step);return t}
 const jump=()=>{while(wildfire.active)wildfire.step(actor,3600,true)}
 const edits=(...k)=>forge.history().map(e=>e.op).filter(op=>k.includes(op[4]))
-const houses=()=>Array.from({length:512},(_,i)=>collapse.house(i)).filter(Boolean)
+const houses=()=>Array.from({length:1024},(_,i)=>collapse.house(i)).filter(b=>b&&!b.kind.thick)
 const clear=()=>{while(forge.history().length){const n=forge.history().length;forge.undo('remove');if(forge.history().length===n)forge.undo();if(forge.history().length===n)break}}
 
 const all=houses(),wood=all.filter(b=>kinds.materials[b.kind.material].burns),stone=all.filter(b=>!wood.includes(b))

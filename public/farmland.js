@@ -318,6 +318,7 @@ globalThis.farmland=(()=>{
    if(!m.groundsMember(site,...a,...b,w,t,...side,color,style))throw Error('Invalid farm section '+[a,b])
   }
   const group=kind=>{const id=m.groundsGroup?.(globalThis.kinds?.list[kind]?.building||0);built.push(id);return id},end=()=>m.groundsEndGroup?.()
+  const single=(kind,make)=>(...a)=>{group(kind);make(...a);end()}
   // A frame puts x along the front, y into the building, on one level.
   // An unturned building has its back to the east.
   function frame(u,v,turn=0,base=ground(u,v)){
@@ -492,9 +493,12 @@ globalThis.farmland=(()=>{
   }
   // Two rails between turned posts, following the lie of the land.
   function fence(u,v,a,b,{height=1.18,gap,color=oak,step=3.8}={}){
+   // Four lengths of it hang together, and whoever takes them away leaves the rest.
    const len=Math.hypot(a-u,b-v),n=Math.max(1,Math.round(len/step)),dir=[(b-v)/len,(a-u)/len,0]
+   for(let k=0;k<n;k+=4){group('fence');stretch(k,Math.min(n,k+4));end()}
+   function stretch(from,to){
    let prev
-   for(let i=0;i<=n;i++){
+   for(let i=from;i<=to;i++){
     const t=i/n,p=u+(a-u)*t,q=v+(b-v)*t,[x,y]=at(p,q),z=ground(p,q)
     const tilt=.05*(random(p*31+q*17|0)-.5)
     member([x,y,z-.35],[x+tilt,y+tilt,z+height+.12+.1*random(p*7+q*3|0)],.088,0,[0,0,0],log,rail)
@@ -509,15 +513,16 @@ globalThis.farmland=(()=>{
     }
     prev={x,y,z,t}
    }
+   }
   }
-  function trough(u,v,w,color){
+  const trough=single('trough',(u,v,w,color)=>{
    const f=frame(u,v,0)
    for(const s of signs)f.box(0,s*.3,.38,w,.08,.4,oak,near)
    f.box(0,0,.24,w,.6,.09,oak,near);f.box(0,0,.5,w-.2,.5,.05,color,trim)
    for(const s of signs){f.box(s*(w/2-.04),0,.36,.09,.68,.44,log,near);f.box(s*(w/2-.4),0,.12,.14,.7,.24,log,near)}
-  }
+  })
   function pen(p){
-   group();const {u,v,w,d}=p,o={}
+   const {u,v,w,d}=p,o={}
    for(const [side,a] of Object.entries({lane:[u-w,v+d,u+w,v+d],back:[u-w,v-d,u+w,v-d],near:[u-w,v-d,u-w,v+d],far:[u+w,v-d,u+w,v+d]}))
     fence(...a,side===p.gate?{gap:.5}:o)
    // Feed and fresh water alternate along the front of each column.
@@ -527,36 +532,36 @@ globalThis.farmland=(()=>{
     trough(x,v-d+1.5,Math.min(2.8,lane*.62),i%2?0x4d8c96:0xc9ab55)
    }
    // A lean-to in the far corner keeps the rain off.
-   const f=frame(u-w+3.4,v+d-2.6,0)
+   group('cabin');const f=frame(u-w+3.4,v+d-2.6,0)
    for(const a of signs)for(const b of signs)f.pole(a*2.5,b*1.7,-.2,b>0?2.7:2.2,.1,log)
    f.pitch(0,-2.4,2.1,2.4,2.86,6.1,.26,thatch[p.n%3])
    f.box(0,1.75,1,5,.09,1.7,0x7a5836);f.box(1.2,.9,.22,2.4,1.1,.4,straw,furniture)
    end()
   }
   // Sheaves dry on a long pole after the harvest.
-  function rack(u,v,len,turn=0){
+  const rack=single('rack',(u,v,len,turn=0)=>{
    const f=frame(u,v,turn)
    for(const s of signs)for(const q of signs)f.beam([s*len/2,q*.62,-.1],[s*len/2,-q*.12,2.05],.065,log)
    f.beam([-len/2-.4,0,1.86],[len/2+.4,0,1.86],.07,oak)
    for(let i=0;i<Math.floor(len/.42);i++)for(const s of signs)
     f.pitch(-len/2+.3+i*.42,s*.3,.98+.1*(i%3),s*.03,1.94,.36,.15,i%2?straw:0xc6a24e,furniture)
-  }
-  function scarecrow(u,v,salt){
+  })
+  const scarecrow=single('scarecrow',(u,v,salt)=>{
    const f=frame(u,v,salt%4)
    f.beam([0,0,-.2],[0,0,1.95],.05,log);f.beam([-.85,0,1.42],[.85,0,1.42],.045,log)
    f.box(0,0,1.18,.56,.26,.72,salt%2?0x50688a:0x8a4a3b);for(const s of signs)f.box(s*.5,0,1.41,.52,.17,.2,salt%2?0x50688a:0x8a4a3b)
    f.box(0,0,1.75,.27,.25,.3,0xd8c193);f.pole(0,0,1.88,.06,.42,straw);f.pole(0,0,1.92,.2,.2,0xb9984a)
    for(const s of signs)for(let i=0;i<3;i++)f.beam([s*.74,0,1.42],[s*(.95+.05*i),(i-1)*.09,1.34],.015,straw,furniture)
-  }
-  function hive(u,v,i){
+  })
+  const hive=single('hive',(u,v,i)=>{
    const f=frame(u,v,0)
    f.box(0,0,.22,.68,.68,.12,oak);for(const s of signs)f.box(s*.24,0,.08,.09,.6,.3,log)
    f.pole(0,0,.28,.5,.32,0xc39c55);f.pole(0,0,.74,.14,.27,0xb58d49);f.box(0,-.33,.36,.17,.05,.07,ink,furniture)
    f.box(0,0,.94,.85,.85,.1,i%2?thatch[0]:moss)
-  }
-  const rock=(u,v,k,i=1)=>{const [x,y]=at(u,v),z=ground(u,v);member([x,y,z-.4*k],[x,y,z+.62*k],.72*k,.58*k,[Math.cos(i),Math.sin(i),0],i%3?0x7b7d6f:0x6d7063,foliage);member([x,y,z+.3*k],[x,y,z+.72*k],.52*k,.42*k,[Math.cos(i),Math.sin(i),0],i%2?moss:0x7d8f4a,foliage)}
+  })
+  const rock=single('boulder',(u,v,k,i=1)=>{const [x,y]=at(u,v),z=ground(u,v);member([x,y,z-.4*k],[x,y,z+.62*k],.72*k,.58*k,[Math.cos(i),Math.sin(i),0],i%3?0x7b7d6f:0x6d7063,foliage);member([x,y,z+.3*k],[x,y,z+.72*k],.52*k,.42*k,[Math.cos(i),Math.sin(i),0],i%2?moss:0x7d8f4a,foliage)})
   const tree=(u,v,h,type)=>{const [x,y]=at(u,v);if(!m.groundsTree(x,y,h,type))throw Error('Invalid farm tree '+[u,v])}
-  const lantern=(u,v)=>{const f=frame(u,v);f.pole(0,0,-.2,1.75,.09,log,rail);f.box(0,0,1.72,.32,.32,.4,0xffd98a,rail);f.box(0,0,1.97,.6,.6,.1,0x6b5834,rail);f.box(0,0,1.5,.4,.4,.06,log,rail)}
+  const lantern=single('lantern',(u,v)=>{const f=frame(u,v);f.pole(0,0,-.2,1.75,.09,log,rail);f.box(0,0,1.72,.32,.32,.4,0xffd98a,rail);f.box(0,0,1.97,.6,.6,.1,0x6b5834,rail);f.box(0,0,1.5,.4,.4,.06,log,rail)})
 
   // Gate, with a thatched cap and a braided rope across the lintel.
   {
@@ -575,27 +580,26 @@ globalThis.farmland=(()=>{
   for(const p of pens)pen(p)
   // Outer boundary. Pointed logs face the forest on the hill, so nothing
   // wild wanders in among the herds. Open rails border the village side.
-  group()
   for(let i=0;i<=126;i++){
+   if(i%6===0){if(i)end();group('fence')}
    const v=-126+i*2,u=250.6+.25*random(i*9),[x,y]=at(u,v),z=ground(250,v),h=2.35+.5*random(i*5+1)
    member([x,y,z-.5],[x+.1*(random(i)-.5),y,z+h],.2,0,[0,0,0],i%4?log:0x6a5334,structure)
    member([x,y,z+h-.04],[x,y,z+h+.42],.105,0,[0,0,0],pale,structure)
    if(i<126){const zz=ground(250,v+2);for(const g of [.7,1.75])member([x,y+.16,z+g],[x+2,y+.16,zz+g],.07,0,[0,0,0],oak,near)
     member([x+1,y,(z+zz)/2-.4],[x+1,y,(z+zz)/2+2.05+.3*random(i*3)],.17,0,[0,0,0],i%3?log:0x735a38,structure)}
   }
-  end();group()
+  end()
   for(const v of [-126.4,126.4])fence(1,v,249,v,{step:4,height:1.3})
   fence(1,-126.4,1,-5.2,{step:4});fence(1,5.2,1,126.4,{step:4})
-  end()
   // Hens' yard, kitchen garden and roadside details.
-  group()
   fence(8,9.5,8,34);fence(8,34,33,34)
   for(const [u,v,i] of [[42,96,1],[60,82,2],[58,20,3],[132,60,4]])scarecrow(u,v,i)
   for(const [u,v,l] of [[126,7.2,5],[142,7.2,6],[168,7.2,5],[190,7.2,6],[222,7.2,6]])rack(u,v,l)
   for(let i=0;i<8;i++)hive(222+(i%4)*2.4,-12-Math.floor(i/4)*3,i)
   for(const [u,v] of [[7,4.2],[34,4.2],[82.5,4.2],[104,4.2],[148,4.2],[196,4.2],[230,4.2],[16,-5],[60,-5],[128,-5],[170,-5]])lantern(u,v)
   // Well beside the first farmhouse.
-  {const f=frame(30,12);for(let i=0;i<10;i++){const a=i*Math.PI/5;f.box(Math.cos(a)*.85,Math.sin(a)*.85,.35,.5,.5,.8,i%3?stone:moss)}f.pole(0,0,.02,.3,.7,0x2f5b66,trim);for(const s of signs)f.pole(s*1.05,0,0,2.3,.09,log);f.beam([-1.1,0,1.9],[1.1,0,1.9],.09,oak);for(const s of signs)f.pitch(0,s*.95,2.05,0,2.65,2.7,.16,thatch[1]);f.pole(.2,0,1.05,.3,.15,oak,furniture)}
+  {group('well');const f=frame(30,12);for(let i=0;i<10;i++){const a=i*Math.PI/5;f.box(Math.cos(a)*.85,Math.sin(a)*.85,.35,.5,.5,.8,i%3?stone:moss)}f.pole(0,0,.02,.3,.7,0x2f5b66,trim);for(const s of signs)f.pole(s*1.05,0,0,2.3,.09,log);f.beam([-1.1,0,1.9],[1.1,0,1.9],.09,oak);for(const s of signs)f.pitch(0,s*.95,2.05,0,2.65,2.7,.16,thatch[1]);f.pole(.2,0,1.05,.3,.15,oak,furniture);end()}
+  group()
   for(let i=0;i<9;i++){const f=frame(217+(i%3)*1.1,-7-Math.floor(i/3)*.9);f.pole(0,0,0,.42,.34,0x8f6c40,furniture);f.box(0,0,.45,.44,.44,.14,i%2?0xc63f2e:0xd98a35,furniture)}
   end()
   // Stone steps climb the terraces along the central bank.
