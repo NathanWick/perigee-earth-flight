@@ -32,6 +32,20 @@ globalThis.afloat=(()=>{
   }
   return {back:lo[0]*k,front:hi[0]*k,left:lo[1]*k,right:hi[1]*k,keel:lo[2]*k,top:hi[2]*k}
  }
+ // The outline of a part with the shape `hull`: how wide at u, from -1 at its
+ // stern to 1 at its bow, and how much higher the deck is there. source/pieces.h
+ // draws the same one. `slices` are the boxes that people stand on.
+ const sat=n=>near(n,0,1),shape={
+  wide(u){const b=sat((u-.38)/.62),s=sat((-u-.62)/.38);return (1-b*b*(1.5-.5*b))*(1-.62*s*s)+.004},
+  rise:(u,sheer)=>sheer*(sat((u-.1)/.9)**2+.3*sat((-u-.2)/.8)**2),
+  slices(p,n=20){
+   const [a,b,h]=p.half,[fore,aft,lift]=p.ends||[1,-1,0],cuts=[...new Set([...Array(n+1)].map((_,i)=>2*i/n-1).concat(lift?[fore,aft]:[]))].sort((u,v)=>u-v),list=[]
+   for(let i=1;i<cuts.length;i++){
+    const u=(cuts[i]+cuts[i-1])/2,l=(cuts[i]-cuts[i-1])/2*a,up=shape.rise(u,p.end)+(lift&&(u>fore||u<aft)?lift:0),at=[u*a,0,up/2]
+    if(l>.01)list.push({at:p.at.map((n,j)=>n+p.f[j]*at[0]+p.u[j]*at[2]),half:[l,b*shape.wide(u),h+up/2],f:p.f,r:p.r,u:p.u})
+   }
+   return list
+  }}
  // A hull is slimmer than its box: `full` is how much of the box keeps water
  // out, up to `tall` metres above its lowest point.
  const FULL=.6
@@ -73,7 +87,7 @@ globalThis.afloat=(()=>{
  function look(a,world){
   const b=a.body,sits=b.draft=a.def.floats===undefined?undefined:Math.max(.01,draft(a.def,a.load)),climb=Math.max(.5,.25*(b.box.top-b.box.keel)),keel=a.p[2]+b.box.keel
   const n=b.points.length,seen=b.seen
-  let mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0,level=0,deep=0,room=1e9
+  let wets=0,mean=0,pf=0,pr=0,ff=0,rr=0,held=0,wet=0,u=0,v=0,turn=0,level=0,deep=0,room=1e9
   b.walls.length=0
   for(let i=0;i<n;i++){
    const [f,r]=b.points[i],[x,y]=place(b,a.p,b.mid[0]+f,b.mid[1]+r),q=world.sea(x,y,Math.max(a.p[2],keel+.2)),at=seen[i]||=[0,0,0]
@@ -85,7 +99,7 @@ globalThis.afloat=(()=>{
    at[0]=bed;at[1]=Math.max(bed,depth&&sits!==undefined?q[0]-sits:-1e9)
    mean+=at[1];pf+=f*at[1];pr+=r*at[1];ff+=f*f;rr+=r*r
    held+=1-(sits===undefined?0:under)
-   if(depth){level+=q[0];deep+=depth;room=Math.min(room,at[1]-bed);wet+=under;u+=q[2]*under;v+=q[3]*under
+   if(depth){wets++;level+=q[0];deep+=depth;room=Math.min(room,at[1]-bed);wet+=under;u+=q[2]*under;v+=q[3]*under
     const c=Math.cos(b.yaw),s=Math.sin(b.yaw);turn+=under*(f*(q[3]*c-q[2]*s)+r*(q[2]*c+q[3]*s))}
   }
   b.mean=mean/n;b.toPitch=ff?near(Math.atan(pf/ff),-.45,.45):0;b.toRoll=rr?near(Math.atan(pr/rr),-.35,.35):0
@@ -94,6 +108,8 @@ globalThis.afloat=(()=>{
   b.mean+=up;b.held=held/n;b.wet=wet/n;b.under=sits===Infinity&&!!deep
   b.stream=wet?[u/wet,v/wet]:[0,0];b.swirl=wet&&!b.small?turn/wet/(ff+rr)*n:0
   sea(b,a,world,n,level/n,deep/n,wet?room:0)
+  // Water inside it says how it wants to lie (flooding.js).
+  if(a.flood&&wet){const w=a.flood;b.mean=Math.max(level/wets-w.line,Math.min(...seen.map(q=>q[0])));b.toPitch=-w.trim;b.toRoll=-w.list;b.under=false}
   // The way out of a bank is down its slope.
   b.walls=b.walls.map(([f,r,x,y])=>{
    const d=.8,z=a.p[2],h=(x,y)=>world.sea(x,y,z)[4],e=h(x+d,y)-h(x-d,y),g=h(x,y+d)-h(x,y-d),l=Math.hypot(e,g)
@@ -180,11 +196,19 @@ globalThis.afloat=(()=>{
   const q=wet*(1.2/Math.max(1,Math.sqrt(b.L)))*dt;b.spin+=(b.swirl-b.spin)*q/(1+q)
   return [b.stream[0]+f*c+r*s,b.stream[1]+f*s-r*c]
  }
+ // A hole in it: `at` forward, right and up from its middle, `size` in square
+ // metres, and `long` if it is a gash along several of its rooms.
+ function leak(a,hole){
+  const b=a.body,h=hull(a.def);if(!b||!globalThis.flooding||a.def.floats===undefined)return false
+  const w=a.flood||=flooding.begin({long:2*b.L,wide:2*b.W,tall:h.tall,full:h.parts[0].size/(4*b.L*b.W*h.tall),line:Math.min(.95*h.tall,draft(a.def,a.load)),rooms:a.def.floats.rooms,walls:a.def.floats.walls})
+  flooding.leak(w,{...hole,at:[hole.at[0]-b.mid[0],hole.at[1]-b.mid[1],hole.at[2]-b.box.keel]});return true
+ }
  // One step. `helm` is what a rider or its own mind wants: forward and side
  // from -1 to 1, or `way`, a course to turn to.
  function step(a,dt,world,helm){
   const b=a.body||=begin(a.def,a.axes),g=world.gravity(),{def}=a,floats=def.floats!==undefined,steer=def.steer||{},rest=!helm&&b.held>.9&&!b.wet&&!b.moving
   b.age+=dt
+  if(a.flood&&b.wet)flooding.step(a.flood,dt,(a.kg+(a.load||0))/RHO,g)
   if((b.look-=dt)<=0){b.look=rest?.4:b.small?.07:LOOK;look(a,world)}
   if(b.fresh){
    b.pitch=b.toPitch;b.roll=b.toRoll;b.fresh=false
@@ -264,7 +288,8 @@ globalThis.afloat=(()=>{
    b.sway=swing(b.roll,b.sway,b.toRoll+near(f*lie[1],-1.5*most,1.5*most)-near(heel,-.15,.15)+(b.lean||0),2.2*Math.sqrt(Math.max(.2,b.W)),.17)
    if(b.held>.95&&Math.abs(b.nod)+Math.abs(b.sway)<.002)b.nod=b.sway=0
    b.pitch+=b.nod*dt;b.roll+=b.sway*dt
-   if(Math.abs(b.pitch)>.5){b.pitch=near(b.pitch,-.5,.5);b.nod=0}
+   const far=a.flood?.7:.5
+   if(Math.abs(b.pitch)>far){b.pitch=near(b.pitch,-far,far);b.nod=0}
    if(Math.abs(b.roll)>.6){b.roll=near(b.roll,-.6,.6);b.sway=0}
   }
   b.moving=Math.hypot(u,v)>.02||Math.abs(b.spin)>.002||Math.abs(a.v[2])>.05||Math.abs(b.nod)+Math.abs(b.sway)>.004
@@ -284,5 +309,5 @@ globalThis.afloat=(()=>{
   const b=a.body,yaw=b.yaw+b.spin*dt
   return {p:[a.p[0]+a.v[0]*dt,a.p[1]+a.v[1]*dt,a.p[2]+a.v[2]*dt],axes:dt?frame(yaw,b.pitch+b.nod*dt,b.roll+b.sway*dt):a.axes,yaw}
  }
- return {has,box,weight,draft,begin,step,outline,ahead,near:(a,x,y,r)=>Math.hypot(a.p[0]-x,a.p[1]-y)<=r+Math.hypot(a.body?.L||0,a.body?.W||0)}
+ return {has,leak,shape,box,weight,draft,begin,step,outline,ahead,near:(a,x,y,r)=>Math.hypot(a.p[0]-x,a.p[1]-y)<=r+Math.hypot(a.body?.L||0,a.body?.W||0)}
 })()

@@ -4147,7 +4147,7 @@ const alpine=(()=>{
    if(p.zooCam)park.lights(x,y,config)
    if((p.film||p.company&&p.h<260)&&typeof trail!=='undefined')trail.stand(x,y)
    if(p.zooCam||p.godSurvey||p.mapPose)companions.prepare(p,config,[])
-   if(p.vantage)globalThis.pieces?.draw(m,x,y)
+   if(p.vantage){globalThis.pieces?.draw(m,x,y);if(typeof fieldcraft!=='undefined')fieldcraft.lampsFor?.(x,y)}
    if(p.godSurvey&&!p.body&&typeof giants!=='undefined')giants.frame(p,x,y)
   }else{
   if(typeof fieldcraft!=='undefined')fieldcraft.frame(p,x,y)

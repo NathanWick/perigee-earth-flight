@@ -12,11 +12,14 @@ globalThis.decks=(()=>{
  // The solids of a model as boxes. Rings are ornaments, and so is what spins.
  function boxes(def){
   if(cut.has(def))return cut.get(def)
-  const k=def.size??1,list=(def.model?.parts||[]).filter(p=>p.id!==19&&!p.spin).map(p=>{const round=p.id===17?.8:p.id===18?.9:1;return {at:p.at.map(n=>n*k),ax:[p.f,p.r,p.u],half:p.half.map((n,i)=>n*k*(p.id===18&&i===2?1:round))}})
+  const k=def.size??1,list=(def.model?.parts||[]).filter(p=>p.id!==19&&p.id!==22&&!p.spin).flatMap(p=>p.id===21?afloat.shape.slices(p):[p]).map(p=>{const round=p.id===17?.8:p.id===18?.9:1;return {at:p.at.map(n=>n*k),ax:[p.f,p.r,p.u],half:p.half.map((n,i)=>n*k*(p.id===18&&i===2?1:round))}})
+  // How far each reaches along the thing's own axes: most are nowhere near.
+  for(const b of list)b.span=[0,1,2].map(j=>b.ax.reduce((s,a,i)=>s+Math.abs(a[j])*b.half[i],0))
   cut.set(def,list);return list
  }
  // Where an upright line through x, y enters and leaves a box.
  function upright(b,x,y){
+  if(Math.abs(x-b.at[0])>b.span[0]||Math.abs(y-b.at[1])>b.span[1])return null
   let lo=-1e9,hi=1e9
   for(let i=0;i<3;i++){
    const a=b.ax[i],c=(x-b.at[0])*a[0]+(y-b.at[1])*a[1],h=b.half[i]
@@ -52,7 +55,7 @@ globalThis.decks=(()=>{
  // stand upright while the walls lean: `lean` is how far, forward and right,
  // each metre of their height is from the feet.
  function clear(def,x,y,z,r=WIDE,tall=TALL,lean=[0,0]){
-  const list=boxes(def)
+  const near=r+1+tall*Math.max(Math.abs(lean[0]),Math.abs(lean[1])),list=boxes(def).filter(b=>Math.abs(x-b.at[0])<b.span[0]+near&&Math.abs(y-b.at[1])<b.span[1]+near&&z-b.at[2]<b.span[2]+r&&b.at[2]-z<b.span[2]+tall+r)
   for(let n=0;n<3;n++){
    let moved=false
    for(const b of list)for(const h of [STEP+r+.02,(STEP+tall)/2+.1,tall-r]){const v=out(b,[x+h*lean[0],y+h*lean[1],z+h],r);if(v){x+=v[0];y+=v[1];moved=true}}

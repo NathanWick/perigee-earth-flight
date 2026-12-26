@@ -32,12 +32,79 @@ void beam(V origin,const float *q){
   from=to;
  }
 }
+// The outline of a ship's hull (`shape` in public/afloat.js has the same
+// one): how wide it is at a place along it, -1 at the stern to 1 at the bow, and
+// how high its deck lies there above the deck amidships.
+float hullWide(float u){const float bow=sat((u-.38f)/.62f),stern=sat((-u-.62f)/.38f);return (1-bow*bow*(1.5f-.5f*bow))*(1-.62f*stern*stern)+.004f;}
+float hullRise(float u,float sheer){return sheer*(sq(sat((u-.1f)/.9f))+.3f*sq(sat((-u-.2f)/.8f)));}
+// A hull: one outline swept from the keel to the deck. `more` is how far the bow
+// rises. The last two are the colour under the line, and packed whole numbers:
+// how high that line is (percent), how long the raised ends are fore and aft
+// (percent) and how high (quarters of a metre).
+void hull(V origin,V f,V r,V u,const float *q){
+ const float a=q[13],b=q[14],h=q[15],sheer=q[16];const U code=U(q[18]);
+ const float line=-h+2*h*float(code&127)*.01f,fore=1-2*float(code>>7&63)*.01f,aft=-1+2*float(code>>13&63)*.01f,lift=float(code>>19)*.25f;
+ const Finish skin={rgb(U(q[11])),.12f},under={rgb(U(q[17])),.08f},wood={V{126,112,88},.05f};
+ const int most=coach::near||coach::fine?26:14;
+ float at[34];bool up[34];int n=0;
+ for(int i=0;i<=most;i++){
+  const float e=2.f*i/most-1,x=e*(1.3f-.3f*e*e),last=n?at[n-1]:-2;
+  // A step in the deck is a wall: the same place twice, low and high.
+  if(lift>0)for(int j=0;j<2;j++)if(const float cut=j?fore:aft;last<cut&&x>=cut){at[n]=cut;up[n++]=cut==aft;at[n]=cut;up[n++]=cut==fore;}
+  at[n]=x;up[n++]=lift>0&&(x<aft||x>fore);
+ }
+ V old[2][4];
+ for(int i=0;i<n;i++){
+  const float x=at[i],w=b*hullWide(x),top=h+hullRise(x,sheer)+(up[i]?lift:0),flare=mix(.98f,.62f,sm(.35f,1,ab(x))),rake=x>.8f?(x-.8f)*a*.12f:0;
+  V now[2][4];
+  for(int j=0;j<2;j++){
+   const float k=j?1:-1;
+   now[j][0]=origin+f*(x*a)+r*(k*w)+u*top;
+   now[j][1]=origin+f*(x*a-rake*.5f)+r*(k*w*mix(1,flare,.7f))+u*line;
+   now[j][2]=origin+f*(x*a-rake)+r*(k*w*flare*.86f)+u*(-h*.86f);
+   now[j][3]=origin+f*(x*a*.96f-rake)+u*(-h);
+   if(!i)continue;
+   coach::plate(old[j][0],now[j][0],now[j][1],old[j][1],r*k,skin);
+   coach::plate(old[j][1],now[j][1],now[j][2],old[j][2],r*k,under);
+   coach::plate(old[j][2],now[j][2],now[j][3],old[j][3],r*k-u,under);
+  }
+  if(i){
+   const V along=now[0][0]-old[0][0];
+   const bool wall=x==at[i-1];
+   coach::plate(old[0][0],now[0][0],now[1][0],old[1][0],wall?f*(dot(along,u)>0?-1.f:1.f):u,wall?skin:wood);
+  }else for(int k=0;k<3;k++)coach::plate(now[0][k],now[1][k],now[1][k+1],now[0][k+1],f*(-1),k?under:skin);
+  for(int j=0;j<2;j++)for(int k=0;k<4;k++)old[j][k]=now[j][k];
+ }
+}
+// Rows of lit windows along both sides of a box, or of a hull: how far apart,
+// how many rows and how high each. A few are dark: nobody is in.
+void windows(V origin,V f,V r,V u,const float *q){
+ const float a=q[13],b=q[14],h=q[15],gap=mx(.3f,q[16]),tall=q[18];const int rows=int(q[17]);const bool bent=q[12]>.5f;
+ const Finish lit={rgb(U(q[11])),0,0,true};
+ // Far away several are one, as wide as all of them.
+ const float far=root(dot(origin-coach::lens,origin-coach::lens));
+ const int step=far<450?1:far<900?2:4,n=int(2*a/gap);
+ for(int row=0;row<rows;row++){
+  const float z=-h+2*h*(row+.5f)/rows;
+  for(int i=0;i<n;i+=step){
+   if(rand1(i*7+row*131+int(a*3))>.8f)continue;
+   const float x=-a+gap*(i+.5f*step),half=.5f*mn(gap*.62f,tall*.8f)*step;
+   for(int k=-1;k<=1;k+=2){
+    const float w0=(bent?b*hullWide((x-half)/a)*mix(1,mix(.98f,.62f,sm(.35f,1,ab(x/a))),.4f):b)+.05f,w1=(bent?b*hullWide((x+half)/a)*mix(1,mix(.98f,.62f,sm(.35f,1,ab(x/a))),.4f):b)+.05f;
+    const V s=origin+f*(x-half)+r*(k*w0)+u*z,t=origin+f*(x+half)+r*(k*w1)+u*z,d=u*(tall*.5f);
+    coach::plate(s-d,t-d,t+d,s+d,r*k,lit);
+   }
+  }
+ }
+}
 void part(V origin,const float *q){
  const V f={q[4],q[5],q[6]},r={q[7],q[8],q[9]},u=cross(r,f);
  const float a=q[13],b=q[14],h=q[15],more=q[16];
  const Finish skin={rgb(U(q[11])),q[17],q[18],q[12]>0};
  const coach::Lifted flush(q[21]);
  coach::begin(origin,false);coach::open=true;
+ if(q[0]==21)return hull(origin,f,r,u,q);
+ if(q[0]==22)return windows(origin,f,r,u,q);
  if(q[0]==16)coach::brick(origin,f*a,r*b,u*h,skin);
  else if(q[0]==17)coach::orb({origin,f,r,u},origin,{a,b,h},skin,a+b+h>3?16:12);
  else if(q[0]==18)coach::tube(origin-u*h,origin+u*h,a,mx(.002f,a*more),skin,a>1?18:12);
@@ -163,7 +230,7 @@ void piece(V origin,const float *q){
 }
 // The solid parts of what a game put here stand in the light like the houses.
 // A number for all that are near tells when their shadows have to move.
-bool shades(const float *q){return q[0]>=modelPart&&q[0]!=20&&sq(q[1]-X)+sq(q[2]-Y)<sq(57);}
+bool shades(const float *q){return q[0]>=modelPart&&q[0]!=20&&q[0]!=22&&sq(q[1]-X)+sq(q[2]-Y)<sq(57);}
 U shadeKey(){
  U key=0;
  for(int i=0;i<int(pieceRow[0])&&i<pieceMost;i++){

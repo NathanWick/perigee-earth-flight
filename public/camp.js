@@ -6472,7 +6472,7 @@ const fieldcraft=(()=>{
    const [a,b,z]=fire.pos,d=(a-x)**2+(b-y)**2+(z-c[21])**2
    if(d<10000)list.push({x:a,y:b,z,d,burn:fire})
   }
-  for(const f of globalThis.wildfire?.lights()||[])
+  for(const f of [...globalThis.wildfire?.lights()||[],...globalThis.games?.lights?.(x,y)||[]])
    list.push({x:f.x,y:f.y,z:f.z,d:(f.x-x)**2+(f.y-y)**2+(f.z-c[21])**2,burn:f})
   list.sort((a,b)=>a.d-b.d)
   const mounts=new Float32Array(m.memory.buffer,m.torchBuffer(),193)
@@ -6489,7 +6489,7 @@ const fieldcraft=(()=>{
    const f=list[i],t=s.time+f.x,into=i<4?c:extra,at=i<4?193+4*i:4*(i-4)
    if(f.burn){
     // A wildfire draws its own flames. It only lends its light here.
-    if(f.burn.light){c.set([f.x,f.y,f.z+1,-f.burn.light*(1+.07*Math.sin(9*t)+.05*Math.sin(15.1*t))],193+4*i);continue}
+    if(f.burn.light){into.set([f.x,f.y,f.z+1,-f.burn.light*(f.burn.still?1:1+.07*Math.sin(9*t)+.05*Math.sin(15.1*t))],at);continue}
     // Values above 3 identify a free flame, not a torch stand.
     into.set([f.x,f.y,f.z,3+f.burn.size],at)
     continue
@@ -8356,7 +8356,9 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},looseWood,looseSites,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ // A camera without a body sees by the same lamps (vantage.js).
+ const lampsFor=(x,y)=>{if(!m)return;const was=near;locate(x,y);near=was}
+ return {prepareImpact:()=>dynamics?.flush(true),lampsFor,earn(k,n=1){gain(k,n);save()},looseWood,looseSites,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint

@@ -99,7 +99,7 @@ scene:{
 
 **Elbow room.** People and animals of a game never stand inside each other, also with `solid:false`, which only says that they don't bump into things. Several that are laid out on one spot, or that all follow the player, take places side by side. Use `passes:['tag']` or `ghost:true` for those who should overlap. Two that are `fixed` stay exactly where you put them.
 
-**Models.** A game brings its own look as data: `scene.models` holds up to 40 models of up to 24 solid parts, and a kind names one in `look`.
+**Models.** A game brings its own look as data: `scene.models` holds up to 40 models of up to 80 solid parts, and a kind names one in `look`.
 
 ```js
 models:{
@@ -110,14 +110,16 @@ models:{
 kinds:{mill:{name:'Windmill',look:'windmill',r:1,fixed:true}}
 ```
 
-- `shape` is `box`, `ball`, `tube` or `ring`. `size` is the whole length, width and height in metres, or one number for all three. A tube stands upright: its first number is how wide it is, its third how tall, and `top` how wide the upper end is compared to the lower one (0 is a cone). A ring lies flat, its first number is how wide it is and `thick` the radius of its rim.
+- `shape` is `box`, `ball`, `tube`, `ring` or `hull`. `size` is the whole length, width and height in metres, or one number for all three. A tube stands upright: its first number is how wide it is, its third how tall, and `top` how wide the upper end is compared to the lower one (0 is a cone). A ring lies flat, its first number is how wide it is and `thick` the radius of its rim.
 - `at` is `[forward, right, up]` from the middle of the thing. `turn` is `[to the right, nose up, roll right]` in degrees. `spin` turns the part about its own up axis, in degrees a second, after `turn`.
+- `hull` is the body of a ship, pointed at the bow and round at the stern, with a deck on top that you can stand on. `under` is its colour below `line`, a share of its height from 0 to 1. `sheer` is how many metres bow and stern stand higher than the middle, and `ends` are `[metres of bow, metres of stern, metres of slanting sides]`.
+- `lights:{color:'#ffdc96',gap:2.4,rows:2,tall:1}` on a `box` or a `hull` gives its long sides rows of lit windows, `gap` metres apart, however long it is. They glow in the dark, and are not a part of their own.
 - `color` is written `#e8dcc3`. `shine` and `metal` go from 0 to 1. `glow:true` lights it by itself.
 - `size` on the kind is a scale, 1 if left out. `r` is what others bump into. It is worked out from the model if left out.
 - The forward side goes first when the thing moves with `faces` or a `mind`. The middle of a `fixed` thing is on the ground, so build it upwards from 0. Anything else rests with its middle `r` above the ground, or `hover` metres above it.
-- The 512 nearest parts are drawn, so a crowd should have simple models. A name can't be one of the looks above or an animal.
+- A part may be up to 200 m from the middle and 400 m long. The 512 nearest parts are drawn, so a crowd should have simple models. A name can't be one of the looks above or an animal.
 
-**Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`, `seen`, `unseen`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little.
+**Minds.** `mind` is a list of wishes. The first that has a goal wins: `{seek:'food'}`, `{flee:'player'}`, `{go:'home',if:'full'}` (or `carrying`, `room`, `seen`, `unseen`). `stop` is how close it comes, `within` limits how far it sees, `speed` how fast it goes, and `pull` only bends its path a little. `{seek:'player',steps:true,stop:2}` follows in somebody's footsteps, up the stair and round the corner, where a straight way would end at a wall.
 
 **Steering.** `{steer:'slider'}` goes where a stick or a slider of the screen points, at the thing's own `speed`, and never out of the field. With `to:'place'` the slider is a map of the field: its left end is the left edge. See "Things that stand on the screen".
 
@@ -189,6 +191,9 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `release` | A button of the screen came up: `value`, `seconds` it was held |
 | `swept` | Snow or mud that runs, deep and fast enough, has taken `who`: `speed`, `depth` |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
+| `launched` | `who`, a boat on ropes, was let down until the water carried it |
+| `flooding` | Water stands in the hull of `who`: `value` is how much of it is full in percent, told every 5, and `lean` how far it leans in degrees |
+| `sunk` | `who` went down |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
 | `moved` | A stick or a slider was moved, at most ten times a second. `value` is how far, from -1 to 1, with `across` and `up` |
@@ -205,7 +210,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{grow:'who',to}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{leak:'ship',at,size,long}`, `{lower:'boat',by,speed}` and `{board:'ship',at,facing}` ("Boats, and whatever else floats"), `{change:'who',to:{kind,team,hp,mind,effects,learn,forget,lit}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{grow:'who',to}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. `{change:'who',to:{learn:'medicine'}}` gives one of them an ability or a whole package of the cast. How to write a cast: [casts.md](casts.md).
 
@@ -254,6 +259,10 @@ narrator:{setup:{start:[
 - When the deck leans far, about ten degrees, or the boat hits something, whatever is loose slides: animals, people of the game and things with `carried:true`. They stop at walls, fences and each other and never fall overboard. An animal that slid lies down, and walks back to its place when it is calm. Cargo stays where it slid. Everything else that is held, such as a cage or a cabin made as a kind of its own, is part of the boat: it leans with it and never slides. So build a pen as a kind with a `model` and no `carried`, and its fences hold the animals. The player slides too, a little later than the animals.
 - An animal of the game with `floats` swims to where it wants to go and drifts with the stream. One without stays on the bottom.
 - `afloat` and `aground` tell when something with a draft leaves the ground and comes to rest on it again. `wet` and `dry` tell about the water itself.
+- **A hole.** `{leak:'ship',at:[88,13,-6],size:9.5,long:84}` opens the hull at a place on it, `size` in square metres, over a `long` stretch of it. Water comes in as fast as the depth outside presses it (`public/flooding.js`), the ship settles, tips to that end and side, and goes down when it can't carry itself any more. `floats:{full:.65,tall:22,rooms:16,walls:14}` divides the hull into rooms one behind the other, with walls so many metres high: water runs over them into the next one. So a ship with one open room floats on and one with six doesn't, and nobody has to say so. Give it a true `kg`. `flooding` and `sunk` tell the rules.
+- **Boats on ropes.** Something held on a deck goes over the side with `{lower:'boat7',by:20,speed:.6}`: metres down, metres a second. Where the water takes its weight it comes off the ropes and is `launched`. Before that it goes along with everything the ship does.
+- **On board.** `aboard:{on:'ship',at:[-66,-6,8],facing:200}` on a mode begins on a deck, `at` being forward, right and up on it, and `{board:'ship',at:[…]}` in a rule puts the player there later. A row `{kind:'sailor',on:'ship',at:[12,31,17]}` puts somebody on a deck who may walk about, and here `at` is right, ahead and up. A row with `aboard` gives them a fixed place instead. `{take:'who',for:'boat7'}` takes somebody with `carried:true` into a thing by its tag.
+- **Lamps.** `lamps:[[forward,right,up,power],…]` on a kind, up to 40, `power` .1 to 6, light what is around them at night, wherever the thing goes. The nearest few are used. `{all:'ship',to:{lit:.35}}` dims them with the windows, 0 puts them out.
 - To wash something away, start a flood or a tsunami upstream of it, by a rule. Look for a gorge with a river: between steep walls the water stays high. To carry a ship a long way, give the tsunami a `life` of some minutes and a `reach` from where it starts to well past the goal: `{strike:'tsunami',at:'upstream',power:5,life:240,reach:700}`.
 
 ## Things that keep to a line, and their sound
@@ -271,7 +280,7 @@ scene:{courses:{
 - **`{along:'landing'}`** as the first row of a `mind` takes it, and `after` waits that many seconds first. Nothing stops it on the way, but `touch` is still told. At the end `arrived` is told, with the name of the course as `value`, and the rows below it apply. `change` or `all` with a new `mind` sends it on another, or on the same one again.
 - Whoever sets out beside the first point stays that far beside the line, so several on one course are a formation. What is made of several kinds, such as a ship and what stands on it, moves as one the same way. Height counts too: put the parts of one thing at the same place, or give them the third number of `at`.
 - **`flies:'wings'`** leans into its turns and points along its way, up and down as well. **`flies:'thrust'`** stays level and leans the way it has to push, like a helicopter or a lander, and blows up dust, or spray over water, when it comes close to the ground. Where there is no air the dust flies off flat and fast. Without `flies` a thing stays upright and looks where it goes.
-- **`hums`** is a sound that goes on as long as the thing is there and moves along with it: `propeller`, `rotor`, `jet`, `rocket`, `motor` or `steam`, `loud` 0.1 to 5 times. It is fainter and duller far away, comes from its side, and its pitch falls as it goes by. Whoever sits in the thing hears it from inside. Without air nobody else hears it. A `rocket` is quiet once its course is over.
+- **`hums`** is a sound that goes on as long as the thing is there and moves along with it: `propeller`, `rotor`, `jet`, `rocket`, `motor`, `steam` or `band` (a few strings that play a slow waltz), `loud` 0.1 to 5 times. It is fainter and duller far away, comes from its side, and its pitch falls as it goes by. Whoever sits in the thing hears it from inside. Without air nobody else hears it. A `rocket` is quiet once its course is over.
 
 A new sound of this sort goes into `made` in `public/hums.js` and into `hums` in `public/game-check.js`, for every game at once.
 
@@ -640,7 +649,7 @@ A director is a record that plays in the open world while no game runs. It has t
 
 ## A simulation: something that really happened
 
-A simulation is a game with an `event`. It takes the player to where and when that happened, in a world of its own that is never saved, and plays out by the rules of the record. The player has a part in it or only watches. Every simulation is a file in `public/simulations`, at most 60,000 characters (a shared game: 40,000), named by its id of eight letters or digits, and has a line in `events` in `worker/index.ts`. The server writes it into the tables of `drizzle/0010_simulations.sql` when the file changes, and `/simulations` lists it. Its page needs a picture, `public/simulations/ID.webp`. Nobody outside can add one: `/api/games` refuses a game with an `event`. `public/simulations/tristate.json` is a storm with a family in its way, `nevada53.json` a bomb with a countdown, seen from three places.
+A simulation is a game with an `event`. It takes the player to where and when that happened, in a world of its own that is never saved, and plays out by the rules of the record. The player has a part in it or only watches. Every simulation is a file in `public/simulations`, at most 60,000 characters (a shared game: 40,000), named by its id of eight letters or digits, and has a line in `events` in `worker/index.ts`. The server writes it into the tables of `drizzle/0010_simulations.sql` when the file changes, and `/simulations` lists it. Its page needs a picture, `public/simulations/ID.webp`. Nobody outside can add one: `/api/games` refuses a game with an `event`. `public/simulations/tristate.json` is a storm with a family in its way, `nevada53.json` a bomb with a countdown, seen from three places, `titanic1.json` a ship that sinks with people on its decks.
 
 ```js
 solo:true,
@@ -662,6 +671,7 @@ modes:[{id:'walk',name:'Be there',note:'…'},
 - **`{cut:'1953-03-17T14:30Z',title:'An hour later',text:'…',at:[-7,-2]}`** goes on later: the picture turns dark, the sun stands where it stood then, the strike and its cloud are gone, and the title shows. It is a moment after the event's `date`, at most a week. `at` puts the player there, looking ahead; a camera stays where it is. Things of the scene stay as they are, so move on what should have changed.
 - **`grip`** on a kind is the wind in metres a second that tears it loose. Then `lifted` is told, and it lands where the wind drops it. Without `grip` it is 45 for something `fixed` and 22 for the rest. The player is told as `lifted` too, from `grip` on `scene.player` on, or 22.
 - **`smokes`**, 0 to 1, on a kind lets it smoke, like singed paint or a ruin.
+- An event may have 80 rules, 32 setups, 100 rows in one of them and `most:240` things at once, where another game has 40, 8, 40 and 120.
 - A mode may have a `cinema` of its own in place of the game's, and a row may stand up to 4 km away, for what is only seen from afar.
 - **`inside:true`** on something that `holds` hides who is in it and keeps the wind off them. `drop` with a tag lets all of them out.
 - **`scene.clear`**, `[[right,ahead,metres],…]`, up to 24 round places without trees, bushes, loose rocks and ore, for as long as the game runs. The ground itself stays. **`world:{crystals:false}`** takes the glowing crystals off the rocks of other worlds. Both work in every game.
