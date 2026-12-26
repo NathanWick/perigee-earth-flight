@@ -31,9 +31,12 @@ globalThis.upscale=(()=>{
   {id:'fast',name:'Faster',share:.5,floor:.82,sharp:.87,crisp:.72,note:'Half the pixels, rebuilt from the last frames and sharpened.'},
   {id:'sharp',name:'Sharper',share:1,floor:0,sharp:.8,crisp:.62,note:'The usual pixels, rebuilt from the last frames and sharpened.'}
  ]
- let mode=0,trial=null,ready=false
+ // mode is the player's choice, null while the computer decides (try-out.js):
+ // then the picture is Sharper wherever play stays smooth with it.
+ let mode=null,trial=null,ready=false
  // What this computer can draw stays with it, not with a world file.
- try{mode=Math.max(0,modes.findIndex(v=>v.id===localStorage.getItem(KEY)))}catch{}
+ try{const i=modes.findIndex(v=>v.id===localStorage.getItem(KEY));if(i>=0)mode=i}catch{}
+ const auto=globalThis.tryOut?.('perigee.upscaleAuto',()=>label()),picked=()=>mode??(auto?.on?2:0)
  const VERTEX='#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}'
  const HEAD='#version 300 es\nprecision highp float;precision highp sampler2D;uniform sampler2D photo;out vec4 pixel;\n'
  // Smooth the stairs along edges first, or the next pass would rebuild them
@@ -343,13 +346,13 @@ globalThis.upscale=(()=>{
   }
   return {begin,finish,nudge,get failed(){return failed}}
  }
- const now=()=>trial??mode
+ const now=()=>trial??picked()
  function label(){
   const b=globalThis.document?.getElementById('upscaleMode');if(!b)return
-  b.textContent='Smart upscaling · '+modes[mode].name
-  b.setAttribute('aria-pressed',String(mode>0))
+  b.textContent='Smart upscaling · '+modes[picked()].name
+  b.setAttribute('aria-pressed',String(picked()>0))
   const test=document.getElementById('upscaleCompare');if(test)test.disabled=!ready
-  document.getElementById('upscaleTip').textContent=modes[mode].note+(ready?'':' Needs the 3D graphics of this computer.')
+  document.getElementById('upscaleTip').textContent=modes[picked()].note+(mode===null&&auto?.on?' On by itself, because this computer keeps up.':'')+(ready?'':' Needs the 3D graphics of this computer.')
  }
  function set(i){
   mode=(i+modes.length)%modes.length
@@ -363,5 +366,10 @@ globalThis.upscale=(()=>{
   get active(){return ready&&now()>0},
   get share(){return ready?modes[now()].share:1},
   get floor(){return ready?modes[now()].floor:0},
-  get mode(){return modes[mode].id}}
+  get mode(){return modes[picked()].id},
+  // Every frame, as in try-out.js. Nothing happens once the player has chosen.
+  frame:(...a)=>mode===null?auto?.frame(...a):undefined,
+  drop(now){auto?.drop(now)},
+  get alone(){return mode===null&&!!auto?.on},get judging(){return mode===null&&!!auto?.judging},
+  get doubtful(){return mode===null&&!!auto?.doubtful},get waiting(){return mode===null&&!!auto?.waiting}}
 })()
