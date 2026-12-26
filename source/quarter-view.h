@@ -178,7 +178,8 @@ API(quarterOpen) int quarterOpen(double x,double y){
  zeroX=x;zeroY=y;reach=mn(4000,mx(80,a[0]));blend=mn(3000,mx(40,a[1]));level=mn(400,mx(1,a[2]));
  turnC=cos1(a[3]);turnS=sin1(a[3]);wide=mn(200,mx(40,a[4]));deep=mn(120,mx(24,a[5]));lane=mn(20,mx(2,a[6]));salt=U(int(a[7]))*0x9e3779b1u;
  nRivers=mn(most,int(a[8]));nRoads=mn(most,int(a[9]));nClear=mn(most,int(a[10]));
- a+=11;
+ sound=mn(60,mx(1,a[11]));salty=a[12]>0;
+ homes=a[13];lawn=int(a[14]);a+=15;
  for(int i=0;i<nRivers;i++,a+=6)rivers[i]={a[0],a[1],a[2],a[3],a[4],a[5]};
  for(int i=0;i<nRoads;i++,a+=6)roads[i]={a[0],a[1],a[2],a[3],a[4],a[5]};
  for(int i=0;i<nClear;i++,a+=3)clearings[i]={a[0],a[1],a[2]};

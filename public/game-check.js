@@ -67,7 +67,7 @@ globalThis.gameCheck=(()=>{
  // kinds and the things of a cast say it in the same words (afloat.js, decks.js).
  const vessel=bad=>{
   const {num,flag,list,shape}=values(bad),spot=list(num(-250,250),3,3)
-  const own=shape({full:num(.02,1),tall:num(.05,60),rooms:num(1,24),walls:num(.05,60)}),floats=(v,at)=>v===true||(typeof v==='number'?num(.02,12)(v,at):plain(v)?own(v,at):bad(at,'must be true, or {full, tall, rooms, walls}'))
+  const own=shape({full:num(.02,1),tall:num(.05,60),rooms:num(1,24),walls:num(.05,60),halves:flag}),floats=(v,at)=>v===true||(typeof v==='number'?num(.02,12)(v,at):plain(v)?own(v,at):bad(at,'must be true, or {full, tall, rooms, walls}'))
   return {heat:shape({power:num(-1e3,1e5)},['power']),lamps:list((v,at)=>{list(num(-250,250),4,4)(v,at);if(Array.isArray(v)&&!(v[3]>=.1&&v[3]<=6))bad(at,'the fourth number is how bright it is, .1 to 6')},40,1),degrees:num(-200,3000),mild:list(num(-100,200),2,2),floats,keel:shape({deep:num(.05,20)},['deep']),sail:shape({area:num(.1,5000)},['area']),motor:shape({power:num(.01,1e5)},['power']),aboard:flag,steer:shape({speed:num(.5,40),turn:num(2,180),at:spot}),berths:list(list(num(-360,360),4,2),60,1),holds:num(0,60),berth:num(1,60)}
  }
  const vesselFits=(d,solid,bad,at)=>{
@@ -240,7 +240,7 @@ globalThis.gameCheck=(()=>{
   look:{look:(v,at)=>{if(!['who','what'].includes(v)&&!tags.has(v)&&!spots.has(v))bad(at,'nothing is called "'+v+'"')},up:num(-20,20)},
   voice:{voice:one(sounds),at:(v,at)=>{if(!tags.has(v))place(v,at)},ring,after:num(0,600,true)},
    board:{board:(v,at)=>{if(!Object.entries(kinds).some(([k,d])=>d?.aboard&&(k===v||d.tags?.includes?.(v))))bad(at,'no kind "'+v+'" with aboard')},at:off3,facing:num(0,360)},cut:{cut:text(20),at:list(num(-4000,4000),2,2),title:text(60,true),text:text(200,true),after:num(0,600,true)},
-   blast:{blast:place,size:num(1,40,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
+   blast:{blast:place,size:num(1,150,true),harm:num(0,many,true),push:num(0,60,true),spares:tag,after:num(0,600,true)}}
   // What only some of the forces know.
   const only={pace:['tornado'],wide:['tornado'],follows:['tornado'],toward:['tornado','hurricane','haboob'],heading:['tornado','hurricane','haboob'],fall:['meteor','nuclear burst'],life:['tornado','hurricane','tsunami','flood','rain','thunderstorm'],push:['meteor','nuclear burst','volcano'],reach:['tsunami']}
   const force=(v,at)=>{
@@ -361,7 +361,7 @@ globalThis.gameCheck=(()=>{
   const own={acts,screen,view,physics,nerves}
   // A town for the scene, in metres east and north of where it happened.
   const way=list(list(num(-9000,9000),3,3),40,2),town=(v,at)=>{
-   shape({reach:num(80,4000),blend:num(40,3000),level:num(1,400),middle:list(num(-6000,6000),2,2),turn:num(-180,180),block:list(num(24,200),2,2),lane:num(2,20),seed:num(1,65000),grip:num(5,100),rivers:list(way,12),roads:list(way,24),clear:list(list(num(-9000,9000),3,3),40)},['reach'])(v,at)
+   shape({reach:num(80,4000),blend:num(40,3000),level:num(1,400),middle:list(num(-6000,6000),2,2),turn:num(-180,180),block:list(num(24,200),2,2),lane:num(2,20),deep:num(1,60),sea:flag,houses:num(0,1),ground:paint,seed:num(1,65000),grip:num(5,100),rivers:list(way,12),roads:list(way,24),clear:list(list(num(-9000,9000),3,3),40)},['reach'])(v,at)
    if(!plain(v))return
    if(!plain(game.event))bad(at,'a town needs a simulation: say with event what really happened')
    for(const k of ['rivers','roads'])if(Array.isArray(v[k])&&v[k].reduce((n,w)=>n+(Array.isArray(w)?w.length-1:0),0)>96)bad(at+'.'+k,'has more than 96 stretches')
@@ -379,7 +379,7 @@ globalThis.gameCheck=(()=>{
    shape({...seen,screen:q?(o,here)=>screenRule((p,why)=>/ is only for /.test(why)||bad(p,why),{text:most=>text(most,true),iff,picture:n=>has(pictures,n)||icons.includes(n)||strikes.includes(n),names:()=>()=>{}})(o,here,'board'):seen.screen},['name'])(v,at)
   }
   const def=shape({name:text(30),tags:list(name,8),look:beast,size:num(.05,12),r:num(.05,20),kg:num(.01,5e8),hp:num(.1,many),damage:num(0,many),worth:num(-many,many),
-   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:num(0,1),coasts:shape({rub:num(0,1),drag:num(0,.1),turn:num(0,5),grip:num(0,20),brake:num(0,20),push:num(0,10)}),hangs:shape({reach:num(2,200,true),reel:num(0,30),short:num(1,100),push:num(0,30),drag:num(0,.1),color:paint,marks:tag,steady:num(0,5)}),whirls:shape({wide:num(.1,40),high:num(.1,80),pace:num(0,60)}),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
+   speed:num(0,60),turn:num(0,60),bounce:num(0,1),spin:span(0,20),life:span(.05,3600),weight:num(-2,5),hover:num(0,60),rests:num(0,2),plant:shape({of:crop,grown:num(0,1),size:num(.2,3),rows:list(num(1,4),2,2),gap:num(.1,2),up:num(-1,2),droop:num(0,.9)},['of']),faces:one(['near','ahead']),fixed:flag,lasts:flag,solid:flag,pose:one(poses),ghost:flag,breaks:flag,bound:flag,flies:one(['wings','thrust']),hums:one(hums),loud:num(.1,5),carried:flag,inside:flag,smokes:(v,at)=>typeof v==='number'?num(0,1)(v,at):shape({thick:num(.05,1),high:num(2,900),wide:num(.3,60),oil:flag,fire:flag,at:list(num(-200,200),3,3)})(v,at),coasts:shape({rub:num(0,1),drag:num(0,.1),turn:num(0,5),grip:num(0,20),brake:num(0,20),push:num(0,10)}),hangs:shape({reach:num(2,200,true),reel:num(0,30),short:num(1,100),push:num(0,30),drag:num(0,.1),color:paint,marks:tag,steady:num(0,5)}),whirls:shape({wide:num(.1,40),high:num(.1,80),pace:num(0,60)}),hears:num(0,20,true),grip:num(0,200),sight:num(1,400),
    ...vessel(bad),...hands,effects:powers,feels:()=>{},wants:()=>{},makes:stock(shape({every:num(.5,600),count:num(1,many)},['every'])),shows:list(good,3,1),grows:shape({into:kind,after:num(.2,3600,true)},['into','after']),turns:list(shape({above:num(-200,3000),below:num(-200,3000),into:kind,takes:num(0,5000)},['into']),4,1),team,by:team,passes:list(tag,12),paint:num(0,0xffffff),mark:text(30),markFrom:num(0,1000),markUp:num(0,30),markColor:(v,at)=>{if(!/^#[0-9a-f]{6}$/i.test(v))bad(at,'must look like #83f6c4')},mind},['name','look'])
   // A line of points in time: [right, ahead, up, seconds], or a speed for all.
   const course=(v,at)=>{

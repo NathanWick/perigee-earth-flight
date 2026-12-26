@@ -157,7 +157,7 @@ bool resolve(Node &a,U &flowStamp,float x,float y,bool fresh,bool fine,bool regi
  // A pond lies still and has a colour of its own.
  if(fresh)if(auto p=ponds::at(x,y))if(p->n)if(const float d=ponds::edge(*p,x,y);d<6)
   a.ink=float(pack(ponds::tint(*p,x,y,mn(-.1f,d),noise(.13f*x,.13f*y),0))&0xffffff);
- if(fresh&&quarter::near(x,y))a.ink=float(pack(quarter::water(x,y,{}))&0xffffff);
+ if(fresh&&!quarter::salty&&quarter::near(x,y))a.ink=float(pack(quarter::water(x,y,{}))&0xffffff);
  // White water on a wave that crosses the open sea.
  if(soil<.12f&&!planet::id&&!quarter::near(x,y)){
   const V calm=mix(rgb(0x26c1b7),rgb(0x05517d),sm(.4f,11,a.bed)),now=breaking(x,y,calm);

@@ -426,6 +426,7 @@ float bankMeter(float x,float y,float soil){
 }
 float basinDepth(float x,float y,float edge,bool sea){
  if(edge>=0)return 0;
+ if(quarter::salty&&quarter::near(x,y))return quarter::depth(x,y,0);
  if(!sea)if(auto p=ponds::at(x,y))if(p->n&&ponds::edge(*p,x,y)<0)return ponds::depth(*p,x,y,edge);
  auto b=habitat(x,y);
  bool broad=sea||b.kind==9;

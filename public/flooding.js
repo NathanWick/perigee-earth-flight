@@ -11,9 +11,9 @@ globalThis.flooding=(()=>{
  const near=(n,a,b)=>Math.max(a,Math.min(b,n)),FLOW=.6
  // `long` and `wide` are the hull, `tall` how high its sides reach, `full` how
  // much of that box it fills, `line` how deep it lies while it is whole.
- function begin({long,wide,tall,full,line,rooms=1,walls=tall}){
+ function begin({long,wide,tall,full,line,rooms=1,walls=tall,halves=false}){
   const n=near(Math.round(rooms),1,24),dx=long/n
-  return {n,dx,long,wide,tall,walls,area:full*wide*dx,at:[...Array(n)].map((_,i)=>(i+.5)*dx-long/2),water:Array(n).fill(0),holes:[],line,whole:line,trim:0,list:0,share:0}
+  return {n,dx,long,wide,tall,walls,halves,area:full*wide*dx,at:[...Array(n)].map((_,i)=>(i+.5)*dx-long/2),water:Array(n).fill(0),holes:[],line,whole:line,trim:0,list:0,share:0}
  }
  // A hole of so many square metres. One that is `long` opens several rooms.
  const leak=(w,{at=[0,0,0],size=1,long=0})=>w.holes.push({f:at[0],r:near(at[1]/(w.wide/2),-1,1),u:at[2],size,long})
@@ -54,7 +54,13 @@ globalThis.flooding=(()=>{
   w.trim=near(w.trim-near(pace*tip/hold,-.008*dt,.008*dt),-.62,.62)
   w.share=all/(area*tall*n)
   let side=0,size=0;for(const h of w.holes){side+=h.r*h.size;size+=h.size}
-  w.list=size?.1*side/size*Math.min(1,8*w.share)*Math.max(0,1-2.2*w.share):0
+  side/=size||1
+  // With a wall along its middle the water stays on the side of the hole. Past
+  // half a radian nothing holds the ship up any more, and it rolls over.
+  const lean=w.halves?4.5*side*w.share:.1*side*Math.min(1,8*w.share)*Math.max(0,1-2.2*w.share)
+  if(w.halves&&Math.abs(w.list)>.5)w.over=Math.sign(w.list)
+  if(w.over)w.list=near(w.list+w.over*dt*(.01+.05*Math.abs(Math.sin(w.list))),-2.6,2.6)
+  else w.list=w.halves?w.list+near(lean-w.list,-.03*dt,.03*dt):lean
   w.sunk=at.every((_,i)=>outside(w,i)>tall+4)
   return w
  }

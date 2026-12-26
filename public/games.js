@@ -990,7 +990,7 @@ const games=globalThis.games=(()=>{
   depth:(x,y)=>alpine.hydro().waterDepth?.(x,y)||0,
   slide:(x,y)=>globalThis.slides?.active?slides.over(x,y):null,
   date:()=>globalThis.worldClimate&&typeof skyTime!=='undefined'?{utc:skyTime.utc,hour:worldClimate.calendar(s).hour}:null,
-  laws:()=>laws,blast:(p,size)=>globalThis.gameBlasts?.add(p,size),
+  laws:()=>laws,blast(p,size){const wet=laws?.world!=='none'&&around.depth(p[0],p[1])>2;globalThis.gameBlasts?.add(p,size,wet?around.sea(...p)[0]:undefined)},
   floor(x,y,z){
    // Without the land, things rest on a level at the height of the start.
    if(laws?.world==='none')return cast?.frame.o[2]-.95||0

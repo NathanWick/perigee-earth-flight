@@ -278,6 +278,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
   if(def.nature||def.wants)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
+  // What floats begins on the water, not on the bed far below it.
+  const deep=def.floats!==undefined&&world.depth?.(a.p[0],a.p[1])||0
+  if(deep>1){const top=world.floor(a.p[0],a.p[1],1e4)+deep;if(a.p[2]<top){a.p[2]=top;a.old=[...a.p]}}
   // Two that arrive at one place take places side by side.
   if(globalThis.elbowRoom&&!def.fixed&&standsApart(a)){
    const [x,y,z]=a.p,at=elbowRoom.clear(x,y,z,girth(def,a.r),actors.filter(o=>standsApart(o)&&!passes(a,o)&&!passes(o,a)).map(stander),(u,v)=>!world.fits||world.fits(u,v,world.floor(u,v,z+1),a.r))
@@ -1279,7 +1282,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const c=route(row.along);if(!c)return false
   let q=a.trip
   if(q?.row!==row){
-   const o=c.at(0),up=a.age<.1&&a.lift?a.lift+world.floor(a.p[0],a.p[1],1e4):a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
+   const o=c.at(0),sea=world.depth?.(a.p[0],a.p[1])||0,up=a.age<.1&&(a.lift||sea&&a.def.floats===undefined)?(a.lift||0)+world.floor(a.p[0],a.p[1],1e4)+sea:a.p[2]-foothold(a),l=Math.hypot(o.v[0],o.v[1])||1,f=[o.v[0]/l,o.v[1]/l],d=[a.p[0]-o.p[0],a.p[1]-o.p[1]]
    q=a.trip={row,t:-(row.after||0),side:[d[0]*f[1]-d[1]*f[0],d[0]*f[0]+d[1]*f[1],up-o.p[2]].map(n=>Math.abs(n)<.5?0:n),f}
    a.axes=courses.pose(a.def.flies,o.v,o.a,world.gravity(),a.axes)
   }

@@ -34,6 +34,14 @@ globalThis.titanAir=(()=>{
   smokeday:{lit:[226,211,190],shade:[104,90,80]},
   smokelow:{lit:[238,186,140],shade:[92,76,78]},
   smokenight:{lit:[74,74,86],shade:[22,23,30]},
+  // Water in the air.
+  sprayday:{lit:[246,250,252],shade:[176,192,204]},
+  spraylow:{lit:[255,226,200],shade:[140,142,160]},
+  spraynight:{lit:[70,80,100],shade:[30,36,48]},
+  // Burning oil: black, with a brown edge.
+  oilday:{lit:[92,82,72],shade:[20,18,18]},
+  oillow:{lit:[112,78,58],shade:[20,16,18]},
+  oilnight:{lit:[34,32,36],shade:[8,8,11]},
   fire:{lit:[255,240,196],shade:[255,122,28]}
  }
  const shapes=[],art=new Map()
