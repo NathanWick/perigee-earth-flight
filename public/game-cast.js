@@ -278,6 +278,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
   if(def.nature||def.wants)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
+  // What floats begins on the water, not on the bed far below it.
+  const deep=def.floats!==undefined&&world.depth?.(a.p[0],a.p[1])||0
+  if(deep>1){const top=world.floor(a.p[0],a.p[1],1e4)+deep;if(a.p[2]<top){a.p[2]=top;a.old=[...a.p]}}
   // Two that arrive at one place take places side by side.
   if(globalThis.elbowRoom&&!def.fixed&&standsApart(a)){
    const [x,y,z]=a.p,at=elbowRoom.clear(x,y,z,girth(def,a.r),actors.filter(o=>standsApart(o)&&!passes(a,o)&&!passes(o,a)).map(stander),(u,v)=>!world.fits||world.fits(u,v,world.floor(u,v,z+1),a.r))
