@@ -299,7 +299,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   for(const p of poses)for(const q of rails)pair(p,q)
   for(const o of [...solids,...animals]){
    if(Math.abs(o.x-center[0])>b.radius+o.r+reach||Math.abs(o.y-center[1])>b.radius+o.r+reach)continue
-   if(o.hull){for(const p of poses)hull(p,o);continue}
+   // The vehicle it lies on is a floor to it, not something in its way.
+   if(o.hull){if(!b.bed||b.bed.rig!==o.rig)for(const p of poses)hull(p,o);continue}
    const q=o.bone?[...o.bone.slice(0,6),(o.bone[6]+o.bone[7])/2]:[o.x,o.y,o.z,o.x,o.y,o.z+o.h,o.r]
    for(const p of poses)pair(p,q,o)
   }
@@ -428,6 +429,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
     if(site.type&&top>h&&top<=z+.045&&(x-site.x)**2+(y-site.y)**2<=site.r**2){h=top;supported=true}
    }
    for(const o of decks){
+    if(o.bed){const on=frames.under([o.bed],p,.06);if(on&&on.z>h){h=on.z;supported=true;deck=o}continue}
     const [f,l]=o.hull.local(x,y)
     if(Math.abs(f)>o.hull.length||Math.abs(l)>o.hull.width)continue
     const top=o.hull.top(f,l)
@@ -464,7 +466,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   if(wind){for(let i=0;i<3;i++)vel[i]+=wind.go[i];if(wind.go[2])vel[2]*=Math.exp(-1.1*dt)}
   const landed=(gap<=.004||b.grounded&&gap<.14)&&vel[2]<=gravity*dt
   b.grounded=landed
-  let delta=[0,0,0],rotation=v=>v,pivot=b.center,angle=0
+  let delta=[0,0,0],rotation=v=>v,pivot=b.center,angle=0,bed=null
   if(!landed){
    // Wood from the hand falls like everything else that is thrown.
    vel[2]=Math.max(-40,vel[2]-(b.thrown?thrownGravity(vel[2]):gravity)*dt)
@@ -521,20 +523,27 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
     return Math.sign(v)*Math.max(0,Math.abs(v)-gravity*dt*resistance*k/Math.sqrt(tangent))
    }
    const roll=round&&!wood
-   // Friction drags timber along with the vehicle under it.
-   const ride=deck?.moving?deck.velocity:null
+   // Friction drags timber along with the vehicle under it. On a carrier of
+   // frames.js the bed has taken it along already, see haul: what is left to
+   // move here is its own way over the bed.
+   const under=deck?.bed||null,ride=under?frames.pace(under,b.center):deck?.moving?deck.velocity:null
+   bed=under
+   if(under&&!b.bed)b.yawRate+=under.body.spin
    if(ride){vel[0]-=ride[0];vel[1]-=ride[1];activeSupport=true}
-   const a=slide(along,.46,1),r=slide(across,roll?.075:.46,roll?2/3:1)
+   const hold=under?frames.grip:.46,a=slide(along,hold,1),r=slide(across,roll?.075:hold,roll?2/3:1)
    vel[0]=a*along[0]+r*across[0];vel[1]=a*along[1]+r*across[1];vel[2]=0
-   if(ride){vel[0]+=ride[0];vel[1]+=ride[1]}
    const speed=Math.hypot(vel[0],vel[1])
    if(speed>10){vel[0]*=10/speed;vel[1]*=10/speed}
+   if(ride){vel[0]+=ride[0];vel[1]+=ride[1]}
    // The contact ray is inset by .2 mm to reject grazing edges. Do
    // not turn that inset into vertical motion and another journal edit
    // on every seated course. The journal itself resolves millimetres.
-   delta=[vel[0]*dt,vel[1]*dt,wood&&Math.abs(gap)<.0005?0:-gap]
+   const own=under?sub(vel,ride):vel
+   delta=[own[0]*dt,own[1]*dt,wood&&Math.abs(gap)<.0005?0:-gap]
   }
   b.yawRate*=landed?.966:.997
+  if(b.bed&&!bed)b.yawRate-=b.bed.of.body.spin
+  b.bed=bed&&{of:bed,rig:deck.rig,p:bed.p,axes:bed.axes,pace:frames.pace(bed,b.center)}
   if(Math.abs(b.yawRate)<.003)b.yawRate=0
   const yaw=collide(b,solids,rails,delta,rotation,pivot,angle)
   if(yaw){
@@ -590,6 +599,22 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    shop.change(q.list,mid(q.start[0]),mid(poses[0]),rot)
   }
  }
+ // Where the bed under it has gone since the last tick, turned and tilted with
+ // it. It comes first, so a slow picture loses nothing on the road.
+ function haul(b,elapsed){
+  const {rig,p,axes,pace}=b.bed,of=animals.find(o=>o.rig===rig&&o.hull)?.bed
+  if(!of){b.yawRate-=b.bed.of.body.spin;b.bed=null;return}
+  const turn=v=>axes.reduce((sum,a,i)=>add(sum,scale(of.axes[i],dot(a,v))),zero),go=sub(add(of.p,turn(sub(b.center,p))),b.center)
+  // It takes over every change of speed that its grip can hold. A harder one
+  // is left to the steps, where it slides.
+  const now=frames.pace(of,add(b.center,go)),change=sub(now,pace)
+  if(Math.hypot(change[0],change[1])<=frames.grip*gravityHere(globalThis.groundId||0)*elapsed)b.vel=add(b.vel,change)
+  b.bed={of,rig,p:of.p,axes:of.axes,pace:now}
+  if(Math.hypot(...go)<1e-5&&Math.abs(dot(axes[0],of.axes[1]))<1e-6)return
+  b.axes=b.axes.map(turn);b.center=add(b.center,go)
+  for(const q of b.sections)shop.change(q.list,p,of.p,turn)
+  b.poses=b.list.map(u=>u.pose);b.changed=true;b.quiet=0
+ }
  function tick(now,hold){
   const elapsed=last==null?0:Math.max(0,Math.min(now-last,.18))
   last=now
@@ -614,6 +639,8 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   animals=getAnimals?.((x0+x1)/2,(y0+y1)/2,Math.hypot(x1-x0,y1-y0)/2)||[]
   held=hold
+  for(const o of animals)if(o.hull)o.bed=o.carrier||null
+  for(const [key,b] of active)if(b.bed&&current(key,b))haul(b,elapsed)
   while(lag>=step){
    lag-=step
    for(const [key,b] of active){
@@ -636,7 +663,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    if(resume&&valid(b.t)){
     wake(b.t,0,true,b.sections.map(q=>q.t))
     const next=busy(keyOf(b.t))
-    if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded,thrown:b.thrown,held:b.held})
+    if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded,bed:b.bed,thrown:b.thrown,held:b.held})
    }
   }
  }
@@ -690,8 +717,9 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   }
   return {moved,impulse:j}
  }
- // Wake whatever is lying on a roof that has started to move.
- function unseat(hull){
+ // Wake whatever is lying on a roof that is about to move, tied to where that
+ // is now, so that it starts with it and not a picture later.
+ function unseat(hull,rig,of){
   const {x,y,reach}=hull
   for(const t of beams.values()){
    if(!valid(t)||busy(keyOf(t)))continue
@@ -700,7 +728,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    const box=bounds(p),low=box.extent(up)-Math.abs(p[5]-p[2])/2
    for(let i=0;i<=8;i++){
     const a=g.at(p,i/8),[f,l]=hull.local(a[0],a[1])
-    if(Math.abs(f)<=hull.length&&Math.abs(l)<=hull.width&&Math.abs(a[2]-low-hull.top(f,l))<.05){wake(t);break}
+    if(Math.abs(f)<=hull.length&&Math.abs(l)<=hull.width&&Math.abs(a[2]-low-hull.top(f,l))<.05){
+     wake(t)
+     const b=busy(keyOf(t));if(of&&b&&!b.bed){b.bed={of,rig,p:of.p,axes:of.axes,pace:[0,0,0]};b.grounded=true}
+     break
+    }
    }
   }
  }
@@ -733,5 +765,5 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const b=busy(keyOf(t))
   return !!b&&b.changed&&(Math.hypot(...b.vel)>.12||Math.abs(b.omega)>.12)
  }
- return {strike,unseat,columns,balance,tick,flush,wake,launch,hold,weigh,nearby,awake:t=>!!busy(keyOf(t)),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();along.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,ridden:t=>busy(keyOf(t))?.bed?.rig,columns,balance,tick,flush,wake,launch,hold,weigh,nearby,awake:t=>!!busy(keyOf(t)),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();along.clear();cells.clear();last=undefined;lag=0}}
 }

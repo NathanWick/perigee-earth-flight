@@ -393,6 +393,7 @@ globalThis.cargo=(()=>{
   }
   return false
  }
+ let decks
  function fly(o,dt,m){
   if(!m||o.place!=='flight')return
   const d=size(o),half=d.height*.5,bounce=.23/(1+.12*(d.weight||0))
@@ -405,16 +406,18 @@ globalThis.cargo=(()=>{
    if(m.torchSolid(p.x,p.y,o.z)){p.y=o.y;o.vy*=-.35}
    if(o.vz>0&&m.torchSolid(p.x,p.y,p.z+half)){p.z=o.z;o.vz*=-.25}
    if(catchIn(o,p,half))return
-   const z=surface({...p,z:o.z-half},m)+half
+   // The bed of a truck is a floor too, one that may be under way.
+   const on=typeof buggy==='undefined'?null:frames.under(decks??=buggy.carriers(),[p.x,p.y,o.z-half],.08),floor=surface({...p,z:o.z-half},m)
+   const bed=on&&on.z>floor?on:null,z=(bed?bed.z:floor)+half,[gx,gy]=bed?bed.of.v:[0,0]
    if(p.z<=z&&o.vz<=0){
     p.z=z
     // A hard landing also grips: friction takes its share of the blow, so
     // a thing that comes down steeply stops there and does not skid on.
     const blow=-o.vz
     o.vz=blow>.82?blow*bounce:0
-    const friction=Math.max(0,1-9*h)*Math.max(0,1-.5*(blow+o.vz)/Math.max(.001,Math.hypot(o.vx,o.vy)))
-    o.vx*=friction;o.vy*=friction
-    if(Math.hypot(o.vx,o.vy,o.vz)<.18){
+    const friction=Math.max(0,1-9*h)*Math.max(0,1-.5*(blow+o.vz)/Math.max(.001,Math.hypot(o.vx-gx,o.vy-gy)))
+    o.vx=gx+(o.vx-gx)*friction;o.vy=gy+(o.vy-gy)*friction
+    if(Math.hypot(o.vx-gx,o.vy-gy,o.vz)<.18){
      Object.assign(o,p,{place:'ground',vx:0,vy:0,vz:0})
      dirty=true
      return
@@ -440,7 +443,7 @@ globalThis.cargo=(()=>{
   if(!loaded&&!loose.size)return
   const m=mesh()
   if(!m)return
-  dt=Math.min(.5,dt)
+  dt=Math.min(.5,dt);decks=null
   t+=dt
   for(const [o,a] of motions)if(t>=a.start+a.duration)motions.delete(o)
   if(loaded){
