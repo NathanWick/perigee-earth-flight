@@ -290,6 +290,7 @@ test-redwoods.mjs | 20
 test-remains.mjs | 30
 test-render-range.mjs | 6
 test-reroute.mjs | 35 | water
+test-rides.mjs | 1
 test-ridge-fauna.mjs | 3
 test-riding.mjs | 15
 test-river-continuity.mjs | 2 | water
@@ -535,4 +536,5 @@ test-wild.mjs | by hand
 test-wilderness.mjs | by hand
 test-woodland.mjs | by hand
 test-whirl.mjs | 1
+test-sled.mjs | 1
 test-remember.mjs | 1

@@ -247,7 +247,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Where the game was laid out: its middle, and which way is ahead.
  const field=plan.field,frame={o:[0,0,0],a:[0,1],way:(right,ahead,up=0)=>[frame.a[0]*ahead+frame.a[1]*right,frame.a[1]*ahead-frame.a[0]*right,up],
   of(p){const x=p[0]-frame.o[0],y=p[1]-frame.o[1];return [x*frame.a[1]-y*frame.a[0],x*frame.a[0]+y*frame.a[1]]}}
- let value=n=>n,hears=new Set(),soaked=0
+ let value=n=>n,hears=new Set(),soaked=0,smothered=0
  let touching=new Map(),dealt=new Map(),clock=0,lag=0,gazed=0,ids=plan.first||0,made=0,peak=0,pairs=0,state=seed>>>0||1,cause=0,serial=0
  // The same seed plays the same way, so a test or a replay can repeat it.
  const roll=()=>{state=Math.imul(state^state>>>15,0x2c1b3c6d)+0x9e3779b9>>>0;let x=Math.imul(state^state>>>12,0x297a2d39);return ((x^x>>>15)>>>0)/4294967296}
@@ -941,6 +941,25 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
  }
 
+ // Who stands in snow or mud that runs, deep and fast enough to take them.
+ function smother(){
+  for(const a of [you,...actors]){
+   if(a.gone||a.force||a.holder||a.def.fixed)continue
+   const [deep=0,u=0,v=0]=world.slide(a.p[0],a.p[1])||[],fast=Math.hypot(u,v),in_=deep>.45&&fast>3&&(a.air||0)<.4
+   if(in_&&!a.swept)tell('swept',fact(a,null,{speed:+fast.toFixed(1),depth:+deep.toFixed(1)}))
+   a.swept=in_
+  }
+ }
+ // What a game wants to know all the time: how fast a thing is, or how far it
+ // is from another, edge to edge. An avalanche begins where its snow does.
+ function measure(what){
+  const [one,other]=[what].flat().map(k=>k==='player'?you:actors.find(a=>!a.gone&&a.tags.includes(k)))
+  if(!Array.isArray(what))return one?size(one.v):0
+  if(!one||!other)return 9999
+  if(other.force?.near)return Math.min(999,other.force.near(one.p[0],one.p[1]))
+  return Math.min(9999,Math.max(0,size(one.p.map((q,i)=>q-other.p[i]))-one.r-other.r))
+ }
+
  // ---- Minds ---------------------------------------------------------------
  // Rows are tried from the top. The first that has something to go to wins.
  function nearest(a,want){
@@ -990,6 +1009,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // right one. It never leaves the field.
  function steered(a,row,dt){
   const own=row.steer==='player'&&world.hand?.(),c=own?{set:own}:control(row.steer);if(!c)return false
+  // What coasts is only steered: the slope moves it.
+  if(a.def.coasts){a.hand=c.set;a.want='steer';return true}
   const most=value(row.speed??a.def.speed??3)*(own?Math.sqrt(a.grown||1):1),[right,ahead]=frame.of(a.p),w=field?.width?field.width/2-a.r:Infinity
   let x=c.set[0]*most,y=c.set[1]*most
   // The player's own stick goes by where they look, and not by the field.
@@ -1287,6 +1308,40 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*Math.min(20,a.body.draft)).toFixed(2)}))
   if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
  }
+ // Something on runners, skis or a smooth belly. Gravity draws it down the real
+ // slope, the ground takes back what goes into it, and it leaves the ground
+ // where the land falls away faster than it does. The hand turns it, leans it
+ // forward or brakes, and the edges hold it to the way it points.
+ function coast(a,dt){
+  const c=a.def.coasts,low=a.r*(a.def.rests??1),at=(x,y)=>world.floor(x,y,a.p[2]+1),[x,y]=a.p,e=.9
+  let n=[at(x-e,y)-at(x+e,y),at(x,y-e)-at(x,y+e),2*e];const l=size(n);n=n.map(q=>q/l)
+  const gap=a.p[2]-at(x,y)-low,into=dot(a.v,n),[side,ahead]=a.hand||[0,0],was=a.air||0
+  a.course3??=Math.hypot(a.v[0],a.v[1])>.3?Math.atan2(a.v[0],a.v[1]):Math.atan2(frame.a[0],frame.a[1])
+  // A small dip is ridden out, from a real edge it flies.
+  const down=gap<.03||!was&&gap<.35&&into<1.6
+  if(!down){
+   a.air=was+dt;a.course3+=side*(c.turn??1.5)*.5*dt
+  }else{
+   if(gap>0&&!was)a.p[2]-=gap
+   a.v=a.v.map((q,i)=>q-into*n[i])
+   if(was>.25)tell('landed',fact(a,null,{speed:+Math.max(0,-into).toFixed(1),seconds:+was.toFixed(1),value:'ground'}))
+   a.air=0
+   let go=size(a.v);a.course3+=side*(c.turn??1.5)*Math.min(1,go/5)*dt
+   const f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,n),h0=f.map((q,i)=>q-k*n[i]),hl=size(h0)||1,h=h0.map(q=>q/hl)
+   let along=dot(a.v,h);const slip=a.v.map((q,i)=>q-along*h[i]),kept=Math.exp(-(c.grip??3)*dt),lost=dot(slip,slip)*(1-kept*kept)
+   // Most of what the edges take from the slip goes into the new way.
+   along=Math.sign(along||1)*Math.sqrt(along*along+.75*lost)
+   const rub=(c.rub??.06)*world.gravity()*n[2]+(ahead<0?-ahead*(c.brake??5):0),air=(c.drag??.008)*(ahead>0?1-.35*ahead:1)
+   along-=Math.sign(along)*Math.min(Math.abs(along),(rub+air*along*along)*dt)
+   if(ahead>0&&along<6)along+=ahead*(c.push??2.5)*dt
+   a.v=h.map((q,i)=>q*along+slip[i]*kept)
+  }
+  // It lies on the slope, and leans into the turn.
+  const up0=a.up3||n,soft=1-Math.exp(-(a.air?1.5:9)*dt),up1=up0.map((q,i)=>q+((a.air?[0,0,1][i]:n[i])-q)*soft),ul=size(up1),up=up1.map(q=>q/ul);a.up3=up
+  const f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,up),g=f.map((q,i)=>q-k*up[i]),gl=size(g)||1,fore=g.map(q=>q/gl),right=cross(fore,up)
+  a.lean=(a.lean||0)+(side*.28-(a.lean||0))*(1-Math.exp(-7*dt));const cs=Math.cos(a.lean),sn=Math.sin(a.lean)
+  a.axes=[fore,right.map((q,i)=>q*cs-up[i]*sn),up.map((q,i)=>q*cs+right[i]*sn)]
+ }
  function move(a,dt){
   if(a.force)return blow(a,dt)
   a.old=[...a.p]
@@ -1313,16 +1368,28 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const laws=world.laws?.()
   if(laws?.drag){const k=Math.exp(-laws.drag*dt);a.v=a.v.map(q=>q*k)}
   if(laws?.wind){const w=frame.way(...laws.wind);a.v[0]+=w[0]*dt;a.v[1]+=w[1]*dt}
-  const to=a.p.map((q,i)=>q+a.v[i]*dt),hit=a.def.ghost?null:world.sweep?.(a.p,to,a.r)
+  if(a.def.coasts)coast(a,dt)
+  const to=a.p.map((q,i)=>q+a.v[i]*dt),raised=q=>a.def.coasts?[q[0],q[1],q[2]+a.r+.25]:q
+  // Runners go over what is low.
+  const hit=a.def.ghost||a.free>clock&&a.def.coasts?null:world.sweep?.(raised(a.p),raised(to),a.r)
+  // Wedged between two trunks for long, it slips through.
+  if(a.def.coasts&&clock>(a.markAt??-1)){if(a.mark&&hit&&Math.hypot(a.p[0]-a.mark[0],a.p[1]-a.mark[1])<1.5)a.free=clock+1;a.mark=[...a.p];a.markAt=clock+1.5}
   if(hit){
    // Slide off trunks, walls and whatever else is solid.
    const into=a.v[0]*hit.nx+a.v[1]*hit.ny,back=1+(a.def.bounce??world.laws?.()?.bounce??.3)
-   for(let i=0;i<3;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
+   // On its way out of something it is free to go.
+   if(into<0||!a.def.coasts)for(let i=0;i<3;i++)to[i]=a.p[i]+(to[i]-a.p[i])*Math.max(0,hit.t-.01)
    if(into<0){
-    a.v[0]-=back*into*hit.nx;a.v[1]-=back*into*hit.ny
-    if(a.def.breaks)tell('landed',fact(a,null,{speed:-into}))
+    const was=[...a.v];a.v[0]-=back*into*hit.nx;a.v[1]-=back*into*hit.ny
+    if(a.def.breaks||a.def.coasts)tell('landed',fact(a,null,{speed:+(-into).toFixed(1),value:'solid'}))
+    // A slope would press it on for ever, so it is set beside what it struck.
+    if(a.def.coasts){a.v[2]=Math.max(0,a.v[2]);to[0]+=hit.nx*.06;to[1]+=hit.ny*.06
+     const f=[Math.sin(a.course3),Math.cos(a.course3)],on=Math.sign(f[1]*hit.nx-f[0]*hit.ny)||1
+     a.course3=Math.atan2(f[0]-.8*on*hit.ny,f[1]+.8*on*hit.nx)
+     // It glances off and goes on beside it with part of its speed.
+     const go=Math.max(.45*size(was),a.v[1]*on*hit.nx-a.v[0]*on*hit.ny);a.v[0]=-on*hit.ny*go+hit.nx;a.v[1]=on*hit.nx*go+hit.ny}
     // Something that wants to get past goes round.
-    if(a.mind){const side=a.id%2?1:-1;a.v[0]+=-hit.ny*side*2;a.v[1]+=hit.nx*side*2}
+    if(a.mind&&!a.def.coasts){const side=a.id%2?1:-1;a.v[0]+=-hit.ny*side*2;a.v[1]+=hit.nx*side*2}
    }
   }
   a.p=to
@@ -1336,6 +1403,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    return
   }
   const rest=floor+low
+  // What coasts has settled this with the slope itself.
+  if(a.def.coasts){if(a.p[2]<rest){if(a.p[2]<rest-.6)a.v[2]=Math.max(a.v[2],0);a.p[2]=rest}return}
   if(a.rest&&(!deck||a.p[2]>rest+.35))frames.free(a),deck=null
   if(a.rest||deck&&a.p[2]<rest+.02)settleOn(a,low)
   if(a.p[2]<rest){
@@ -1507,6 +1576,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   narrator.mind()
   if(world.wind)swept()
   if((hears.has('wet')||hears.has('dry'))&&world.depth&&clock>=soaked){soaked=clock+.25;soak()}
+  if(hears.has('swept')&&world.slide&&clock>=smothered){smothered=clock+.1;smother()}
   if(eared&&clock>=listened){listened=clock+.25;listen()}
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
@@ -1653,6 +1723,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,measure,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

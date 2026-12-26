@@ -484,6 +484,7 @@ globalThis.worldEvents=(()=>{
   const there=()=>sites().includes(q)
   // `lead` puts a tornado where somebody has it, as wide and strong as they say.
   return {lead:q.kind===6?(u,v,more={})=>{q.led=[u,v];q.idle=0;q.u=u;q.v=v;if(more.wide)q.wide=more.wide;if(more.power)q.power=Math.max(1,Math.min(5,Math.round(more.power)))}:null,
+   near:sliding(q)?(u,v)=>globalThis.slides?.near(u,v)??999:null,
    get at(){return [q.u??q.x,q.v??q.y]},get r(){return q.kind===6?(28+9*q.power)*Math.sqrt(q.wide||1):q.kind===12?cyclonePath.wall:q.kind===8?600:q.kind===5?Math.min(Math.max(q.reach||0,48*(2+q.power)),20+8*Math.max(0,q.time)):q.kind===7?600:q.shower?Math.max(q.r,...parts(q).map(p=>Math.hypot(p.x-q.x,p.y-q.y)+p.r)):q.r},
    get due(){return Math.max(0,-q.time)},get begun(){return q.time>=0&&!q.gone},get over(){return !there()||!!q.passed||over(q)},
    stop(){if(there())dropCast(q.cast)}}

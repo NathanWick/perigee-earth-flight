@@ -132,6 +132,17 @@ kinds:{me:{name:'You',look:'fish',r:1.6,speed:9,turn:36,mind:[{steer:'player'}]}
 
 `turn` is how fast it changes its way, in metres a second each second; without it, it answers at once. `player` in a rule, and `near:'player'` in the narrator, are then where that thing is. It keeps inside the narrator's field, and `controls` needs `side`, `forward`, `turn` and `tilt`.
 
+**Riding down a real slope.** A kind with `coasts` lies on runners, skis or a smooth belly, and the land itself moves it:
+
+```js
+view:{from:'behind',on:'sled',follows:true,distance:6.5,tilt:-14,at:[0,0,1.1]},
+kinds:{sled:{name:'You',look:'sled',r:.5,rests:0,kg:90,weight:1,coasts:{rub:.05,drag:.009,turn:1.7,grip:3.2,brake:5,push:3},mind:[{steer:'player'}]}}
+```
+
+Gravity pulls it down the ground as it is there, so the steepest way is the fastest. Left and right turn it, forward leans into the wind and kicks off when it is slow, back brakes. `rub` is the friction of the runners, `drag` the air, `turn` how fast it turns (radians a second), `grip` how soon it stops sliding sideways: 1 is ice, 8 is rails. `brake` and `push` are metres a second each second. Where the land falls away faster than it does, it flies. `landed` then tells `seconds` in the air with `value:'ground'`. Against a trunk or a rock it tells `value:'solid'` with the `speed`, and glances off. Low stones it runs over. `follows:true` in a `view` turns the camera with the thing and tips it with the slope. A slope of 20 to 40 percent is quick, 60 is wild.
+
+**Measuring.** `measures:{speed:'sled',gap:['sled','avalanche'],togo:['sled','goal']}` in the `scene` keeps numbers of the game up to date by themselves: how fast a thing is in metres a second, or how many metres lie between two things, edge to edge. `player`, a kind, a tag or a force of nature can stand there, and 9999 means that there is none. An avalanche or a mudslide is measured to its nearest moving snow, not to its middle. A meter, a rule and an `end` read them like any number.
+
 **Growing and shrinking.** `{grow:'who',to:'$size'}` makes one thing larger or smaller than its kind, over about a second. `by:1.2` is so many times what it is now. `grow` is `who`, `what`, or a kind or tag. What it touches with, its weight and its picture grow alike, the camera of a `view` behind it moves away, and one that the player steers gets faster with the root of its size, as real things do. The built-in `twister` is this and the next paragraph.
 
 **A whirl.** A kind with `whirls:{wide:1.5,high:6,pace:8}` and `holds:14` carries what it takes round in itself: so many metres out, up to so high, so many metres a second, all of it larger when it has grown. `{take:'what'}` then lifts anything, also what is `fixed` and has no `carried`. When there is no more room, the first one is thrown out over the land and is gone. Which rule takes what is up to the game: give things tags for how heavy they are and test the size with `if`.
@@ -162,6 +173,7 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
 | `heard` | `who`, a kind with `hears`, makes out a noise of `what`. See "Being heard" |
+| `swept` | Snow or mud that runs, deep and fast enough, has taken `who`: `speed`, `depth` |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `launched` | `who`, a boat on ropes, was let down until the water carried it |
 | `flooding` | Water stands in the hull of `who`: `value` is how much of it is full in percent, told every 5, and `lean` how far it leans in degrees |
@@ -581,7 +593,7 @@ Every force of nature is something a rule can call, like any other thing: which 
 | `tsunami` | A wave. In water it starts there, on land it wells up first. It is over after half a minute. With `life` more water keeps coming for so long, and it runs up to 300 m down a valley, faster and deeper with more `power`. `reach`, 100 to 900 metres, lets it run farther and carry what floats along faster. Another one in the same water joins it | `life`, `reach` |
 | `flood` | Real water that is let go here for 30 seconds, or `life`. It finds its own way down, lies in hollows and soaks in. A river swallows it, so use a tsunami there | `life` |
 | `earthquake` | The ground shakes | |
-| `avalanche`, `mudslide` | Snow or soil breaks loose and runs down the slope. On flat ground it stops at once, so choose a hillside | |
+| `avalanche`, `mudslide` | Snow or soil breaks loose and runs down the slope. On flat ground it stops at once, so choose a hillside. A thing or the player caught in deep, running snow tells `swept` with its `speed` and `depth` | |
 | `fire` | A wildfire that spreads | |
 | `volcano` | A cone rises and throws ash | |
 | `meteor`, `meteor shower` | From the sky. They leave craters | `fall`: seconds until a single one lands (12), `push` |
