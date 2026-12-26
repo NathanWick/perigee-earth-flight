@@ -51,6 +51,7 @@ void refresh(int id,V shift){
 }
 // Off the ground. Answers 0 for what isn't a building or has no place of its own.
 API(houseLift) int houseLift(int id){
+ if(id>=metro::cityIds)return metro::lift(id);
  if(U(id)>=U(framewood::assemblyLimit)||id<1)return 0;
  auto &b=lots[id];
  if(!b.kind||b.fallen())return 0;
@@ -74,25 +75,32 @@ API(houseLift) int houseLift(int id){
  return 1;
 }
 API(houseMove) void houseMove(int id,float x,float y,float z){
+ if(id>=metro::cityIds)return metro::move(id,{x,y,z});
  if(House *o=find(id)){o->shift=lots[id].shift={x,y,z};++grove::woodStamp;stored=false;}
 }
 // Down again, here. A blast from before doesn't count for the new place.
 API(houseSet) void houseSet(int id){
+ if(id>=metro::cityIds)return metro::put(id);
  House *o=find(id);if(!o)return;
  o->flying=false;lots[id].checked=impactRevision-1;refresh(id,o->shift);
 }
 // The shift at which it would touch whatever is below it, this far from home.
 // What lay under its floor at home, posts and footings, goes into the ground.
 API(houseRest) float houseRest(int id,float x,float y,float z){
+ if(id>=metro::cityIds)return metro::rest(id,{x,y,z});
  auto &b=lots[id];
  const float home=terrainZ((b.west+b.east)*.5f,(b.south+b.north)*.5f);
  float top=-1e9f;constexpr int n=7;
  for(int i=0;i<n;i++)for(int j=0;j<n;j++)
-  top=mx(top,footing(b.west+x+(b.east-b.west)*(i+.5f)/n,b.south+y+(b.north-b.south)*(j+.5f)/n,home+z+.8f));
+{
+  const float u=b.west+x+(b.east-b.west)*(i+.5f)/n,v=b.south+y+(b.north-b.south)*(j+.5f)/n;
+  top=mx(top,mx(footing(u,v,home+z+.8f),metro::roofAt(u,v)));
+ }
  return top-home;
 }
 // Everything back where it was built.
 API(housesHome) void housesHome(){
+ metro::home();
  for(int k=0;k<size;k++)if(houses[k].id){refresh(houses[k].id,houses[k].shift);refresh(houses[k].id,{});}
  heaps::unsettle();size=0;heaps::settle();
 }
