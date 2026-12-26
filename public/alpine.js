@@ -4290,7 +4290,7 @@ const alpine=(()=>{
   for(const [u,v] of [[.4,0],[-.4,0],[0,.4],[0,-.4]])if(Math.abs(m.elevation(a+u,b+v)-z)>.42)return true
   return false
  }
- return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},
+ return {scout(i,time){if(!m)return;m.scout(i,time);return config.slice(150,162)},strokeSway:()=>m?.strokeSway&&new Float32Array(m.memory.buffer,m.strokeSway(),3),
   hydro:()=>m,flightGiants,distantGiants,
   // True while the hardware renderer draws blasts as volumes.
   blastEarth,get blastVolumes(){return !!renderer&&!!blastReady?.()},warmBlasts:(sea=false)=>renderer&&warmBlasts?.(sea),

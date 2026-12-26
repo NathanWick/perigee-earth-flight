@@ -56,7 +56,7 @@ globalThis.fieldAudio=(()=>{
   if(bank)ready();else wake.push(ready)
   return out
  }
- function playTake(ac,name,pitch,volume,bus){
+ function playTake(ac,name,pitch,volume,bus,late){
   const takes=bank&&foleyBank.takes[name]
   if(!takes)return false
   // Repeats within 45 ms merge into one hit instead of adding up.
@@ -69,7 +69,7 @@ globalThis.fieldAudio=(()=>{
   const [start,length,level]=takes[pick],src=ac.createBufferSource(),gain=ac.createGain()
   gain.gain.value=level*volume*(.88+.2*Math.random())
   src.buffer=bank;src.playbackRate.value=pitch
-  src.connect(gain);gain.connect(bus);src.start(now,origin+start,length)
+  src.connect(gain);gain.connect(bus);src.start(now+late,origin+start,length)
   return true
  }
  async function load(ac){
@@ -88,14 +88,14 @@ globalThis.fieldAudio=(()=>{
    }catch{ /* Keep synthesis for offline or unsupported formats. */ }
   }
  }
- function play(ac,name,pitch,volume,bus){
+ function play(ac,name,pitch,volume,bus,late=0){
   const clip=clips.get(name)
-  if(!clip)return playTake(ac,name,pitch,volume,bus)
+  if(!clip)return playTake(ac,name,pitch,volume,bus,late)
   const target=({rifle:.43,timber:.35,land:.25,chop:.24,crack:.26,drip:.045,spark:.06,bolt:.11,latch:.1})[name]||.15
   const src=ac.createBufferSource(),gain=ac.createGain()
   gain.gain.value=volume*Math.min(1.4,target/clip.peak)
   src.buffer=clip.buffer;src.playbackRate.value=pitch
-  src.connect(gain);gain.connect(bus);src.start()
+  src.connect(gain);gain.connect(bus);src.start(ac.currentTime+late)
   return true
  }
  // Two acoustic paths stay inside the common limiter. The pilot hears
