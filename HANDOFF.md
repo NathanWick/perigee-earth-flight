@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## The live page is packed
+
+- Since build 470 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
+- `?v=` numbers no longer matter for the game's page. That includes the two for `earth3d.wasm`. Older sections below that ask to raise one are out of date, except for the films.
+- The build still needs `app/` and React: vinext, which builds the Worker, asks for them. The unused interface kit (`components/`, `hooks/`, `lib/`, Tailwind and about 20 packages) is gone.
+
 ## Q and E step sideways
 
 - Nathan asked for Q and E to strafe as in World of Warcraft (build 456). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
@@ -1966,7 +1972,7 @@ Run the tests above plus `node source/test-boot.mjs`, `node source/test-camp.mjs
 ## Code map
 
 - `source/earth.cpp`, adjacent headers and `source/forge.sh` implement and build the terrain, rendering and gameplay engine.
-- `source/shell.html` defines the game UI, script loading order and cache versions. `public/` contains the browser modules, shaders, maps, sounds and other assets.
+- `source/shell.html` defines the game UI and script loading order. `public/` contains the browser modules, shaders, maps, sounds and other assets.
 - `public/camp.js`, `public/joinery.js`, `public/forge.js`, `public/rafts.js`, and the draft's `source/joinery.h` and `source/timber-town.h` cover timber, building and tools.
 - `public/flood.js`, `source/flood.h`, `source/watersave.h` and `public/world-vault.js` cover simulation and saved worlds.
 - `worker/index.ts` serves the shell and dispatches co-op to `worker/session.js`. `public/coop.js` is the multiplayer client.
