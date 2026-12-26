@@ -19,7 +19,7 @@ function frame([x,y,h],z,slices=true,flow=true,dt=1/60){
   if(list[j]<0||!list[j+1]||k===0&&j)continue
   meshes[k+':'+j]=new Uint32Array(m.memory.buffer,m.geometry()+list[j]*16,list[j+1]*4).slice()
  }
- if(slices)while(m.waterSlice(64))surveys++;
+ if(slices)for(let k=0;(slices===true||k<slices)&&m.waterSlice(64);k++)surveys++;
  return [outer[0]>=0,outer[2]>=0]
 }
 const meshes={}
@@ -84,6 +84,33 @@ for(const [name,q] of Object.entries(events)){
   for(let k=0;k<4;k++)m.waterSlice(64)
  }
  assert(near.length>40000&&spikes(near)<20,'the flood stands in '+spikes(near)+' spikes')
+}
+// Few frames a second and little time in each: the ground near the eye is due
+// again before it is done. A flood far off still has to show, and to go again.
+{
+ start()
+ const at=[3600,-140],eye=[at[0],at[1]-420,60],z=m.terrainLevel(eye[0],eye[1])
+ const wet=()=>{
+  let n=0
+  for(const k in meshes){
+   const v=meshes[k],f=new Float32Array(v.buffer)
+   for(let i=0;i<v.length;i+=4){
+    const x=f[i],y=eye[1]+.5*f[i+1]+.866*f[i+2]-at[1],code=v[i+3]>>>24
+    if(Math.abs(x)<90&&Math.abs(y)<90&&code>=2&&code<=60)n++
+   }
+  }
+  return n
+ }
+ for(const k in meshes)delete meshes[k]
+ for(let i=0;i<20;i++)frame(eye,z,true,true,.2)
+ const dry=wet()
+ assert.equal(m.startSurge(...at,5,1,600),1);assert.equal(m.feedSurge(60),1)
+ let seen=0
+ for(let i=0;i<150&&!seen;i++){frame(eye,z,60,true,.2);if(wet()>dry+60)seen=i/5}
+ assert(seen&&seen<20,'a far flood shows on a slow computer, dry '+dry+', now '+wet())
+ for(let i=0;i<900;i++)frame(eye,z,60,true,.2)
+ assert.equal(wet(),dry,'and its end shows too')
+ console.log('A far flood shows after '+seen+' s at five frames a second')
 }
 // Pausing freezes the saved wave. Resuming finishes with the same water.
 const saved=()=>{const out=[];for(let k=0;k<8;k++){const n=m.saveWater(k);if(!n&&!k)return null;out.push(new Uint32Array(m.memory.buffer,m.waterPort(),n*8).slice())}return out}

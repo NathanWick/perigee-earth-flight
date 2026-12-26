@@ -277,6 +277,7 @@ test-rack.mjs | 1
 test-rain-chip.mjs | 6
 test-rangers.mjs | 9
 test-recipe-pin.mjs | 1
+test-redwoods.mjs | 20
 test-remains.mjs | 30
 test-render-range.mjs | 6
 test-reroute.mjs | 35 | water
@@ -514,6 +515,7 @@ test-tool-wheel-play.mjs | by hand
 test-travel-dial-play.mjs | by hand
 test-valley.mjs | by hand
 test-village.mjs | by hand
+test-toon-play.mjs | by hand
 test-voice-notes-play.mjs | by hand
 test-wild-social.mjs | by hand
 test-wild.mjs | by hand

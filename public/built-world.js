@@ -50,7 +50,7 @@ globalThis.planetMaker=(()=>{
  // Ready-made worlds. A record names the world it starts from (`is`) and says
  // only what differs.
  const presets=[
-  ['redwoods','Redwood world','Forest from pole to pole, in tall pines until the redwoods are ready',{seed:41,land:.6,mountains:.8,rain:1.5,trees:1.7,tree:'redwood',everywhere:true,size:.6}],
+  ['redwoods','Redwood world','Giant redwoods from pole to pole',{seed:41,land:.6,mountains:.8,rain:1.5,trees:1.7,tree:'redwood',everywhere:true,size:.6}],
   ['second-earth','Second Earth','Like ours, with other continents',{seed:7}],
   ['islands','Ten thousand islands','Palms, beaches and open sea',{seed:12,land:.14,pieces:2.8,warmth:7,rain:1.3,tree:'palm',size:.7}],
   ['ice','Ice world','Snow down to the equator',{seed:5,land:.45,warmth:-32,mountains:1.4,rain:1.2,tree:'spruce'}],
@@ -249,7 +249,7 @@ globalThis.planetMaker=(()=>{
  // The average colour of its land and sea, for the dot in the sky.
  function tint(from){const m=picture(from,64);let a=[0,0,0];for(let k=0;k<m.data.length;k+=4)for(let c=0;c<3;c++)a[c]+=m.data[k+c];return a.map(n=>n/(m.data.length/4)/255)}
  // Its one kind of tree for the engine, or -1.
- const treeOf=v=>v.tree==='redwood'?0:kinds[v.tree]
+ const treeOf=v=>kinds[v.tree]
  return {treeOf,dials,kinds,evergreen,kindNames,presets,plain,clean,pack,unpack,surprise,maps,spot,picture,globe,tint,lifted}
 })()
 // The planet this page stands on, when its address names one, and the one that
