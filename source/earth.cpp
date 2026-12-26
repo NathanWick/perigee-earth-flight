@@ -743,7 +743,7 @@ void face(V a,V b,V c,U color){if(grove::shaped){a=grove::shape(a);b=grove::shap
 // crest: see crag-land.h. steep: one more than the slope, zero if unknown.
 // No default values here. A global with a constructor makes the linker run
 // every constructor again in each call from the page.
-struct Grid{V p;V col;V local;float cover,edge,steep,crest;};
+struct Grid{V p;V col;V local;float cover,edge,steep,crest,sea;}; // sea: 1 on the open sea, 0 on rivers, lakes and floods
 int N=36,firstRing=0;
 // Visibility controls the outer footprint. Detail controls the distance
 // at which the renderer can simplify a mesh within that footprint.
@@ -1390,6 +1390,8 @@ V soilInk(V col,float x,float y){
 // Use the simulated wet mask wherever it is authoritative. Outside
 // solved areas the survey supplies signed distance to the actual bank.
 float wetEdgeOf(const WaterPaint &g,runoff::Sample f){
+ // A wave that crosses the open sea is as far from the shore as the sea it is in.
+ if(f.depth>.001f&&g.soil<.12f)return mn(-mx(.5f,3*f.depth),mn((g.soil-.046f)*2200,mn(g.bank,g.weight?g.river:99999.f)));
  if(f.depth>=0)return f.depth>.001f?-.5f:.5f;
  return mn((g.soil-.046f)*2200,mn(g.bank,g.weight?g.river:99999.f));
 }
@@ -1418,8 +1420,10 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   U rgb=pack(ink*shade);
   // Codes 209..239 mean the same as 255 and carry the broad slope, for the
   // detail that mountainside.js paints on it. The triangles alone would show their edges.
-  // The steep front of a wave is water. It must not get the rock of a cliff.
-  if(p.cover>=1&&p.edge<0&&sloped&&runoff::surge::active)return (rgb&0xffffffu)|(209u<<24);
+  // Codes 2..60 are water: how far the shore is, twice, for the sea and for
+  // all that lies in the land. public/waves.js paints it, and nothing that
+  // belongs to the ground may.
+  if(p.edge<0&&sloped)return (rgb&0xffffffu)|(U(p.sea>.5f?2.5f+40*sat(-p.edge/80):44.5f+16*sat(-p.edge/80))<<24);
   if(p.cover>=1)return p.steep>=1&&sloped?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
   return (rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
@@ -1436,11 +1440,12 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
  auto split=[&](Grid u,Grid v,Grid w){
   auto edge=[&](Grid q){
    float t=mn(.99f,mx(.01f,u.edge/(u.edge-q.edge)));
-   return Grid{mix(u.p,q.p,t),u.col,mix(u.local,q.local,t),u.cover,0,u.steep,0};
+   return Grid{mix(u.p,q.p,t),u.col,mix(u.local,q.local,t),u.cover,u.edge<0?-1e-4f:0,u.steep,0,u.sea};
   };
   Grid e=edge(v),f=edge(w);
   face(u,e,f);
-  e.col=v.col;e.cover=v.cover;f.col=w.col;f.cover=w.cover;
+  e.col=v.col;e.cover=v.cover;e.sea=v.sea;f.col=w.col;f.cover=w.cover;f.sea=w.sea;
+  e.edge=f.edge=v.edge<0?-1e-4f:0;
   face(e,v,w);face(e,w,f);
  };
  if(B==C)split(a,b,c);else if(A==C)split(b,c,a);else split(c,a,b);
@@ -1588,9 +1593,9 @@ Sample& fetch(int level,int i,int j,float step,bool paint){
 // distant longitudes. Keep half-metre *indices* exact. Interpolate only
 // an unrepresentable coordinate, between the same two survey samples on
 // every ring. Preserve every original sample and the fine axis of detail.
-struct TerrainNode {float z,depth,cover;V color;float edge,steep,crest;};
+struct TerrainNode {float z,depth,cover;V color;float edge,steep,crest,sea;};
 TerrainNode blendNode(TerrainNode a,TerrainNode b,float t){
- return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t),mix(a.edge,b.edge,t),mix(a.steep,b.steep,t),mix(a.crest,b.crest,t)};
+ return {mix(a.z,b.z,t),mix(a.depth,b.depth,t),mix(a.cover,b.cover,t),mix(a.color,b.color,t),mix(a.edge,b.edge,t),mix(a.steep,b.steep,t),mix(a.crest,b.crest,t),mix(a.sea,b.sea,t)};
 }
 TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking=false){
  auto get=[&](int a,int b){
@@ -1599,7 +1604,8 @@ TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking
   const V tone=paint?s.material.lit():haze;
   return TerrainNode{z,s.depth,s.cover,paint&&!regolith::active&&s.ground.soil<.12f?breaking(a*step,b*step,tone):tone,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1,
    paint&&s.crest>=0?s.steep:0,
-   paint&&s.crest>0&&!walking&&cragLand::active()&&!cragLand::isSettled(a*step,b*step)?mx(0,1.8f*s.crest*cragLand::outline(*cragLand::from,double(a)*step,double(b)*step,z,s.gx,s.gy)-.8f):0};
+   paint&&s.crest>0&&!walking&&cragLand::active()&&!cragLand::isSettled(a*step,b*step)?mx(0,1.8f*s.crest*cragLand::outline(*cragLand::from,double(a)*step,double(b)*step,z,s.gx,s.gy)-.8f):0,
+   float(paint&&s.ground.soil<.12f)};
  };
  auto spacing=[](int k){
   unsigned n=k<0?-k:k;
@@ -1697,7 +1703,7 @@ void ringNodes(const Ring &r){
   V a={east,north,z-d*d/12742000};
   auto &p=grid[j+N][i+N];
   r.lattice[j+N][i+N]=a;
-  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;p.steep=node.steep;p.crest=node.crest;
+  p.p=terrainCam(a);p.local=a;p.cover=node.cover;p.edge=node.edge;p.steep=node.steep;p.crest=node.crest;p.sea=node.sea;
   if(radialTerrain||(p.p.z>-step*6-apron&&ab(p.p.x)<aspect*p.p.z+step*10+apron&&ab(p.p.y)<p.p.z*viewScale+step*10+apron)){
    // At high latitudes the grid can end before 9 km. Midday software
    // frames skip the local lighting pass, so seal the outer nodes too.
