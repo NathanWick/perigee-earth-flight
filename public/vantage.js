@@ -94,7 +94,7 @@ globalThis.vantage=(()=>{
   at.fast=!!(input.boost||input.quick||input.superSprint)
  }
  function fly(dt){
-  const [right,ahead,up]=at.ask||[0,0,0],speed=at.fast?34:9,c=Math.cos(s.tilt),e=Math.sin(s.yaw),n=Math.cos(s.yaw)
+  const [right,ahead,up]=at.ask||[0,0,0],speed=(at.fast?34:9)*(at.pace?.()||1),c=Math.cos(s.tilt),e=Math.sin(s.yaw),n=Math.cos(s.yaw)
   const want=[(e*c*ahead+n*right)*speed,(n*c*ahead-e*right)*speed,(-Math.sin(s.tilt)*ahead+up)*speed],k=1-Math.exp(-dt*5)
   at.v=at.v.map((v,i)=>v+(want[i]-v)*k);at.p=at.p.map((v,i)=>v+at.v[i]*dt)
   const dx=at.p[0]-at.home[0],dy=at.p[1]-at.home[1],d=Math.hypot(dx,dy)
@@ -113,7 +113,7 @@ globalThis.vantage=(()=>{
  }
  function view(){
   if(!show&&!at&&!seat)return null
-  const now=[s.time,s.yaw,s.tilt,lens,show?.i,show?.t].join()
+  const now=[s.time,s.yaw,s.tilt,lens,show?.i,show?.t,at?.p,typeof skyRules==='undefined'?0:skyRules.hour].join()
   if(cached&&now===stamp)return cached
   stamp=now
   if(show)return cached=shotPose()
