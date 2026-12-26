@@ -3777,10 +3777,13 @@ void nightSky(){
   if(d.z<.015f)continue;
   V p={dot(d,right),dot(d,up),dot(d,front)};
   if(p.z<0||ab(p.x)>p.z*aspect+.06f||ab(p.y)>p.z*viewScale+.06f)continue;
+  // A star fades into the sky behind it. A dark colour of its own would leave
+  // black dots at dawn.
+  V back=skyAt(p.x/mx(p.z,.05f),p.y/mx(p.z,.05f));
   p=p*(43000/mx(p.z,.05f));
   float intensity=amount*sm(0,.17f,d.z);
   float l=rand1(j+312);
-  U color=pack(mix(V{8,18,41},V{214,232,255},intensity*(.26f+.74f*l)));
+  U color=pack(mix(back,V{214,232,255},intensity*(.26f+.74f*l)));
   float w=p.z*(.0011f+.00165f*l);
   emit(p+V{0,w,0},p+V{-w,-w*.58f,0},p+V{w,-w*.58f,0},color,color,color);
  }
