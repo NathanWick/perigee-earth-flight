@@ -4,7 +4,7 @@
 //   npm test -- titan ponds     those with one of these words in their name
 //   npm run test:water          the water tests
 //   --jobs=2    fewer at a time      --times   write the measured seconds down
-//   --part=1/8  one of eight shares of about the same length, for GitHub's
+//   --part=1/5  one of five shares of about the same length, for GitHub's
 //               computers in .github/workflows/tests.yml
 // A test that fails runs once more by itself, since a few depend on chance or
 // on the clock. Whatever needed that is named at the end.
