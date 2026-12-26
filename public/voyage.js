@@ -43,6 +43,16 @@ globalThis.voyage=(()=>{
   else quick=0
   return b.time+dt*pace
  }
+ // The two pages of a trip to a built world (built-world.js) each stand on
+ // their own body 0 and call the other one 10.
+ const beside=b=>b?.to===10,swap=n=>n===0?10:n===10?0:n
+ function local(q){
+  if(!globalThis.builtWorld===!cast?.host.builtWorld)return q
+  q.body=swap(q.body)
+  for(const o of [q.trip,q.ship])if(o)for(const k of ['from','to','body'])if(k in o)o[k]=swap(o[k])
+  if(q.ship)q.ship.body??=10
+  return q
+ }
  // Where this flight ends, exactly as flying there ends it.
  function landed(q){
   const end={...q,trip:{...q.trip,time:q.trip.duration}}
@@ -53,13 +63,16 @@ globalThis.voyage=(()=>{
  function prepare(q){
   const mine=next={trip:q.trip,actor:q,age:0,seen:performance.now(),frame:null}
   tried.add(q.trip)
-  worlds.stage(landed(q)).then(()=>{
+  // Nothing of a built world goes into the save, and the world at home is
+  // saved as it was when this flight left it (worlds.js, pilot).
+  const away=beside(q.trip)
+  ;(away?worlds.keep().then(()=>worlds.pack()):worlds.stage(landed(q))).then(()=>{
    if(next!==mine)return
    const frame=mine.frame=root.document.createElement('iframe')
    frame.title='No Man’s Craft';frame.allowFullscreen=true;frame.tabIndex=-1
    frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;opacity:0;pointer-events:none;background:#020511'
    root.voyage.cast={frame,host:window}
-   frame.src=location.href.split('#')[0]
+   frame.src=away?neighbour.address():location.href.split('#')[0]
    root.document.body.append(frame)
   }).catch(e=>{
    console.warn('Plain arrival',e)
@@ -75,7 +88,7 @@ globalThis.voyage=(()=>{
   if(root.voyage.cast?.host===window)root.voyage.cast=null
   old.frame?.remove()
   if(again)tried.delete(old.trip)
-  worlds.unstage()
+  if(!beside(old.trip))worlds.unstage()
  }
  // Everything about this moment that a save does not hold.
  function moment(){
@@ -94,7 +107,7 @@ globalThis.voyage=(()=>{
    if(b!==next.trip||q!==next.actor||room||other?.failed||next.age>PATIENCE&&!other?.ready){drop();return}
    if(!other?.ready||b.time/b.duration<MEET||!calm())return
    // Something was picked up or crafted on the way. Load once more with it.
-   if(worlds.outdated()){
+   if(!beside(b)&&worlds.outdated()){
     const again=!b.reloaded
     b.reloaded=true;drop(again);return
    }
@@ -146,7 +159,7 @@ globalThis.voyage=(()=>{
     if(height)s=height
     else{
      const from=structuredClone(cast.host.voyage.moment)
-     s=from.player;firstPerson=from.firstPerson;skyTime.set(from.sky.utc,from.sky.speed,from.sky.follow,true)
+     s=local(from.player);firstPerson=from.firstPerson;skyTime.set(from.sky.utc,from.sky.speed,from.sky.follow,true)
      if(s.trip)s.trip.time=Math.max(s.trip.time,MEET*s.trip.duration)
     }
     resize();draw()
@@ -158,9 +171,9 @@ globalThis.voyage=(()=>{
  function take(from){
   const now=structuredClone(from)
   delete now.player.feet
-  s=now.player;keys=now.keys;drag=null
+  s=local(now.player);keys=now.keys;drag=null
   tried.add(s.trip)
-  firstPerson=now.firstPerson;selectedBody=now.selectedBody;pace=now.pace
+  firstPerson=now.firstPerson;selectedBody=globalThis.builtWorld?10:now.selectedBody;pace=now.pace
   flightDeck.restoreHull(now.hull)
   for(const id of now.seen)sight(id)
   skyTime.set(now.sky.utc,now.sky.speed,now.sky.follow,true);skyTime.figures=now.sky.figures

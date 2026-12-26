@@ -3,7 +3,7 @@
 // at 8.2 km and fades out below that. From there up to space this draws the
 // same events over the globe, smaller and simpler the farther away they are.
 globalThis.farEffects=(()=>{
- const R=6371000,sat=v=>Math.max(0,Math.min(1,v)),ramp=(a,b,v)=>{v=sat((v-a)/(b-a));return v*v*(3-2*v)}
+ const R=6371000*(globalThis.builtWorld?.size||1),sat=v=>Math.max(0,Math.min(1,v)),ramp=(a,b,v)=>{v=sat((v-a)/(b-a));return v*v*(3-2*v)}
  const seen=p=>!p.body&&!globalThis.groundId&&!!p.basis&&!p.mapPose&&!p.diveView&&(p.godSurvey||p.film||!p.mirror&&!p.tune)
  const engine=()=>typeof alpine!=='undefined'?alpine.hydro?.():null
  // East, north and up at a place, as the eye sees them. Far around the globe

@@ -437,7 +437,7 @@ function lineElement(name,value){let el=document.createElement(name);el.textCont
 function atlasDestinations(){
  return new Set([...systemMembers(selectedBody),...systemMembers(s.body),0,100+4*3450132])
 }
-function driveBlocked(id){return s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':''}
+function driveBlocked(id){return s.trip?'In transit':s.homing?'Returning home':s.climb?'Dismount first':s.body===id?'Current location':besideBlocked(id)}
 function driveLabel(id){
  return (s.walk&&s.wings&&!s.riding&&solid(id)?'Fly in suit to ':s.walk?'Board & fly to ':'Fly to ')+titleOf(id)+'  ·  '+(starOf(id)===starOf(s.body)?16:22)+' s'
 }
@@ -500,6 +500,7 @@ function openPanel(next,list=false){
 function togglePanel(id){openPanel(panel===id?'':id)}
 function launchDrive(id){
  if(!validBody(id)||s.homing||s.trip||s.climb||id===s.body)return
+ if(besideBlocked(id))return notify(besideBlocked(id))
  const from=panel
  if(waitForMaps(()=>{if(panel===from&&selectedBody===id)launchDrive(id)}))return
  const suit=s.walk&&s.wings&&!s.riding&&!s.swim&&!s.rover&&solid(id)

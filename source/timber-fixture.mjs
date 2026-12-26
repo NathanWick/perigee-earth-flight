@@ -1,8 +1,8 @@
 // Replay the actual game systems against isolated local storage.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
-const wasm=new WebAssembly.Instance(new WebAssembly.Module(read('public/earth3d.wasm'))).exports
-wasm.prepare();wasm.bake()
+import {started} from './start-cache.mjs'
+const wasm=started(m=>{m.prepare();m.bake()})
 const c=new Float32Array(wasm.memory.buffer,wasm.config(),256)
 const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)}
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
