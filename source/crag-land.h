@@ -132,6 +132,7 @@ void draw(const Grid &a,const Grid &b,const Grid &c,const Grid &e,int span,int r
   q.cover=blend(a.cover,e.cover,side.cover);
   q.edge=blend(a.edge,e.edge,side.edge);
   q.steep=blend(a.steep,e.steep,side.steep);
+  q.sea=blend(a.sea,e.sea,side.sea);
   q.crest=mx(0,blend(a.crest,e.crest,side.crest));
   const bool edge=((rim&1)&&!i)||((rim&2)&&i==n)||((rim&4)&&!j)||((rim&8)&&j==n);
   const View &v=edge&&span==1<<(joint-1)?horizon:own;

@@ -708,7 +708,6 @@ const alpine=(()=>{
    uniform vec3 translation;
    uniform vec4 craft[4];
    uniform int pass;
-   uniform float mistDepth;
    uniform float breeze;
    uniform vec3 walker;
    uniform vec3 camera;
@@ -727,20 +726,20 @@ const alpine=(()=>{
    uniform vec2 rimStep;
    uniform int terrain;
    ${blastShader}
+   ${globalThis.waves?`uniform vec2 fieldPhase;${waves.vertex}`:''}
    ${globalThis.waterChip?.shader||''}
    ${globalThis.bodyChip?.shader||''}
    void main(){
     ${globalThis.waterChip?.main||''}
     ${globalThis.bodyChip?.main||''}
-    if(pass==5){
-     vec2 uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
-     paint=vec3(uv.x,1.-uv.y,0.);
-     gl_Position=vec4(2.*uv-1.,.1*mistDepth-1.,1.);
-     return;
-    }
     paint=color.rgb;receiveSun=color.a;pelage=vec3(0.);titanHide=vec4(0.);flank=vec2(0.);
     // Codes 209..239 stand for 255 and carry the broad slope (crag-land.h).
     if(terrain==1&&pass<2&&color.a>.818&&color.a<.939){flank=vec2((color.a*255.-209.)/20.,1.);receiveSun=1.;}
+    // Codes 2..60 are water: whether it is, metres to the shore, inland or not.
+    if(terrain==1&&pass<2&&color.a<.243){
+     float code=color.a*255.;
+     titanHide=vec4(1.,code<43.?(code-2.)*2.:max(0.,code-44.)*5.,code<43.?0.:1.,0.);receiveSun=1.;
+    }
     if(pass==0&&color.a>.312&&color.a<.815){
      ivec4 v=ivec4(color*255.+.5);
      int bits=(v.a-80)*64+(v.r&3)+4*(v.g&3)+16*(v.b&3);
@@ -956,7 +955,7 @@ const alpine=(()=>{
    out vec4 outColor;
    uniform vec4 rimInk;
    uniform int pass;
-   uniform sampler2D mist;
+   ${globalThis.waves?waves.fragment:''}
    uniform highp sampler2DArray crowns; // distant forests, or the bark of trees.js
    uniform vec4 boles[32];uniform int boleCount; // below zero without that bark
    ${globalThis.treeline?.barkInk||'vec3 barkInk(vec2 uv,vec2 dx,vec2 dy,float id,vec3 bark,inout vec3 n,vec3 up){return bark;}'}
@@ -1009,12 +1008,12 @@ const alpine=(()=>{
              +vec3(.12,-.09,-.18)*(tuft.r-tuft.b-.2));
    }
    void main(){
-    if(pass==5){outColor=texture(mist,paint.xy);return;}
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
     if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,axes*point);
     vec3 streetGlow=vec3(0.);
+    vec4 pool=vec4(0.); // open water here: how much of it, metres to the shore, inland, haze
     if(pelage.z<-66.&&pelage.z>-70.){
      vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
      if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
@@ -1084,6 +1083,9 @@ const alpine=(()=>{
      // valleys, rivers and streets. No other planet may wear them.
      if(offworld.x>0.){
       ${typeof regolith==='undefined'?'':'if(offworld.y>0.||offworld.x>1.5)col=airlessGround(col,offworld.x-1.,world.xy,fieldPhase+vec2(delta.x/chartEast,delta.y),vec2(delta.x/chartEast,delta.y),dist,sunSlope,clamp((solarRay.z+.03)/.13,0.,1.))*offworld.z;'}
+     }else if(titanHide.x>.5&&immersion.x<=0.){
+      // Water. Nothing that belongs to the ground may show on it.
+      pool=vec4(1.,titanHide.yz,fog);
      }else{
      if(world.x< -1800.&&world.x> -5400.&&abs(world.y)<1800.&&world.z>28.&&dist<1100.){
       float b=world.z+.031*world.x+1.6*sin(.047*world.y)+.24*sin(.31*world.x+.16*world.y);
@@ -1192,14 +1194,17 @@ const alpine=(()=>{
       float footprint=max(width,dist*.012);
       float interior=smoothstep(.5,3.,-water.y/footprint);
       float river=water.x*surveyWater*(1.-interior);
-      vec3 stream=streamTint(water.y,grain);
-      col=mix(col,mix(stream,haze,fog),river*.94*smoothstep(48.,118.,dist));
+      // The same colours as the water of the mesh beside it (groundPaint).
+      vec3 stream=mix(vec3(.02,.42,.52),vec3(.26,.76,.75),clamp(.30+.17*grain+.42*smoothstep(-18.,0.,water.y),0.,1.));
+      river*=.94*smoothstep(48.,118.,dist);
+      col=mix(col,mix(stream,haze,fog),river);pool=vec4(river,max(0.,-water.y),1.,fog);
      }
      vec2 chart=(world.xy+vec2(6148.))/vec2(16384.,12288.);
      if(dist>300.&&all(greaterThan(chart,vec2(.0)))&&all(lessThan(chart,vec2(1.)))){
       float water=textureLod(channels,chart,log2(max(1.,width/8.))).r;
       water=mix(water,sqrt(water),smoothstep(14.,64.,width))*reserveSupply(world.xy);
-      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water*surveyWater*smoothstep(300.,1100.,dist));
+      water*=surveyWater*smoothstep(300.,1100.,dist);
+      col=mix(col,mix(vec3(.055,.59,.67),haze,fog),water);if(water>pool.x)pool=vec4(water,20.,1.,fog);
      }
      ${typeof metro==='undefined'?'':`if(cityFrame.w>0.&&abs(world.z-cityFrame.z)<.05+dist*.0004){
       vec2 p=cityFrame.xy+vec2(delta.x/chartEast,delta.y),q=min(p,vec2(${metro.span.map(v=>v.toFixed(1)).join()})-p);
@@ -1426,6 +1431,13 @@ const alpine=(()=>{
      if(opacity<.012)discard;
      col*=.86+.24*curl;
     }
+    ${!globalThis.waves?'':`if(pool.x>.004&&immersion.x<=0.){
+     vec3 path=axes*point;float mirror;
+     vec2 rel=vec2(path.x/chartEast,path.y);
+     float pixel=sqrt(length(dFdx(path.xy))*length(dFdy(path.xy)));
+     Sea w=seaAt(fieldPhase+rel,rel,pixel,pool.y,pool.z,0.,immersion.y);
+     col=mix(col,seaLit(col,w,normalize(path),ambient,wet,mirror),pool.x*(1.-pool.w));
+    }`}
     // Low mist has its own wind drift. Keep the near field crisp and
     // suppress it indoors, in caves, underwater and above the valleys.
     if(airLayer>0.&&terrain==1&&immersion.x<=0.&&camera.z<1850.&&length(point)>46.){
@@ -1446,7 +1458,19 @@ const alpine=(()=>{
      vec2 uv=fieldPhase+path.xy;
      float t=immersion.y;
      float below=immersion.x;
-     if(sea){
+     ${!globalThis.waves?'':`if(sea&&below<=0.){
+      // The surface near the eye, by the same rule as the water beyond it. The
+      // graphics card's version says how much foam the current makes, the
+      // engine's has it in its colour.
+      vec2 rel=vec2(path.x/chartEast,path.y);
+      float pixel=sqrt(length(dFdx(path.xy))*length(dFdy(path.xy))),mirror;
+      bool told=titanHide.x>.5;
+      Sea w=seaAt(fieldPhase+rel,rel,pixel,told?titanHide.y:99.,told?titanHide.z:.4,told?titanHide.w:smoothstep(.51,.94,paint.r),t);
+      vec3 facet=cross(dFdx(path),dFdy(path));
+      float lip=1.-smoothstep(.21,.75,abs(facet.z)/max(1e-9,length(facet)));
+      col=mix(seaLit(col,w,ray,ambient,wet,mirror),col*ambient,lip);
+      opacity=clamp((receiveSun*255.-10.)/40.*(1.+mirror)+w.foam*.8,0.,1.);
+     }else `}if(sea){
       vec2 drift=texture(grass,uv/28.+vec2(t*.008,-t*.012)).rg-.47;
       uv+=drift*.78+vec2(.45*sin(.92*uv.y+t),.39*cos(.52*uv.x-.86*t));
       // Ripple normals, angle-dependent sky reflection and sun glitter.
@@ -1630,6 +1654,19 @@ const alpine=(()=>{
    gl.useProgram(program)
   }
   const sea=globalThis.waterChip?.attach(gl,m,loc)
+  const swell=globalThis.waves?.attach(gl,program,mobile||earthBoot.state.level===2)
+  // The player's own mark on the water: swimming, or in a vehicle that floats.
+  function swimmers(p,x,y){
+   const v=p.rover,[u,w]=p.walk?local(p):[x,y]
+   if(v?.wet>.05&&!v.sub){
+    waves.stir('ride',{x:u,y:w,yaw:Math.PI/2-p.yaw,long:2.3,wide:1.05,go:[p.east||0,p.north||0]})
+   }else if(p.walk&&p.swim&&!p.submarine&&eyeDepth(p)<=0)waves.stir('self',{x:u,y:w,yaw:Math.PI/2-p.yaw,long:.75,wide:.3,go:waded(u,w,config[3])})
+  }
+  let waders=null
+  function waded(x,y,t){
+   const dt=waders?t-waders[2]:0,go=dt>0&&dt<1?[(x-waders[0])/dt,(y-waders[1])/dt]:[0,0]
+   waders=[x,y,t];return go
+  }
   const bodies=globalThis.bodyChip?.attach(gl,m,loc)
   // Animals in the graphics card's version. They are solid, so they go before
   // water, smoke and all else that lets the light through.
@@ -2022,6 +2059,9 @@ const alpine=(()=>{
     for(let i=0;i<20;i++)if(emitters[i]!==priorLights[i])dirty=true
     priorLights.set(emitters)
     if(Math.abs(config[4]-priorState[4])>.015)dirty=true
+    // Water moves by itself: about eleven pictures a second of a view that stands still.
+    if(swell&&!p.mapPose&&earthBoot.state.level!==2&&Math.abs(p.time-(page.tide||0))>.09)dirty=true
+    if(dirty)page.tide=p.time
     priorState.set(config.subarray(0,20));lastHull=parked[0];lastX=x;lastY=y;lastZ=config[123];lastVersion=lastShadow
    }
    if(shockwaves(x,y,scale))dirty=true
@@ -2149,9 +2189,18 @@ const alpine=(()=>{
   let shadedBefore=0,allocated=0,lastShadow=-1
   // Event-only texture. Reuse the surface depth buffer without a GPU
   // readback or rebuilding the cached terrain when the trail moves.
-  const mistDepth=loc('mistDepth')
-  gl.uniform1i(loc('mist'),8)
-  let mistTexture,puffPass
+  let mistTexture,mistPass,mistDepth,puffPass
+  // A layer of smoke that was painted on a canvas, at one depth.
+  function hangMist(){
+   mistPass=gl.createProgram()
+   attach(gl.VERTEX_SHADER,`uniform float mistDepth;out vec2 uv;
+    void main(){vec2 q=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);uv=vec2(q.x,1.-q.y);gl_Position=vec4(2.*q-1.,.1*mistDepth-1.,1.);}`,mistPass)
+   attach(gl.FRAGMENT_SHADER,`uniform sampler2D mist;in vec2 uv;out vec4 pixel;void main(){pixel=texture(mist,uv);}`,mistPass)
+   gl.linkProgram(mistPass)
+   if(!gl.getProgramParameter(mistPass,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(mistPass))
+   mistDepth=gl.getUniformLocation(mistPass,'mistDepth')
+   gl.useProgram(mistPass);gl.uniform1i(gl.getUniformLocation(mistPass,'mist'),8)
+  }
   function drawMist(layer,p,w,h){
    if(!layer)return
    if(Array.isArray(layer)){for(const cloud of layer)drawMist(cloud,p,w,h);return}
@@ -2172,11 +2221,12 @@ const alpine=(()=>{
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,layer.canvas)
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
-   gl.uniform1i(pass,5);gl.uniform1f(mistDepth,layer.inverse)
+   if(!mistPass)hangMist()
+   gl.useProgram(mistPass);gl.uniform1f(mistDepth,layer.inverse)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    gl.depthMask(false)
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)
-   gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
+   gl.useProgram(program);gl.bindVertexArray(vao);gl.depthMask(true);gl.disable(gl.BLEND)
    gl.uniform1i(pass,0)
   }
   // A driver without room for the funnel's volume keeps the mesh funnel.
@@ -2397,6 +2447,10 @@ const alpine=(()=>{
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,512,gl.RED,gl.UNSIGNED_BYTE,cut)
    }
    gl.uniform2f(fieldPhase,x%1024,y%1024)
+   if(swell&&!globalThis.groundId){
+    swimmers(p,x,y)
+    swell.draw({x,y,h:p.h,time:config[3],wind:globalThis.breeze?.leaves(p.weather[1],0,config[3])||[.83,.56,.4],rain:p.weather[1]})
+   }
    gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
    gl.uniform3f(camera,x,y,config[123])
    if(p.walk&&avatar[0]===2){
