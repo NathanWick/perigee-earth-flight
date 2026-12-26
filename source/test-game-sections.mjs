@@ -87,7 +87,7 @@ const play=(kinds,rows,world={},rules=[],more={})=>{
  wrong('farm',g=>g.sections.fields.acts[0].tool='chainsaw',/tool/)
  wrong('farm',g=>g.world.month=13,/month/)
  wrong('farm',g=>g.scene.kinds.bed.grows={into:'tree',after:1},/no kind "tree"/)
- wrong('siege',g=>g.scene.rules[1].do=[{blast:'who',size:500}],/size.*1 to 40/)
+ wrong('siege',g=>g.scene.rules[1].do=[{blast:'who',size:500}],/size.*1 to 150/)
  wrong('siege',g=>g.physics={gravity:0},/gravity.*0\.05 to 4/)
  wrong('siege',g=>g.rules[0].do=[{urge:'Grey wolf',to:{go:'home'}}],/real animal can only be sent/)
  wrong('siege',g=>g.rules[0].do=[{urge:'Yeti',to:{seek:'player'}}],/nobody is called "Yeti"/)
