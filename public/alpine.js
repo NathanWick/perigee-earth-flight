@@ -3256,7 +3256,7 @@ const alpine=(()=>{
  // The way the feet swing, as long as they reach: it grows with the first step.
  function footWay(q,speed,dx,dy){
   const go=smooth(.1,.9,speed)
-  return q.going||[dx*go,dy*go]
+  return !q.climb&&q.going||[dx*go,dy*go]
  }
  function footwork(p,third,speed,facing){
   const [x,y]=local(p),aloft=onTitan(),base=aloft?s.feet:height(p),eye=base+p.h
@@ -3264,7 +3264,7 @@ const alpine=(()=>{
   const dx=speed>.01?s.east/speed:fx,dy=speed>.01?s.north/speed:fy
   const across=dx*rx+dy*ry,along=dx*fx+dy*fy
   // The hips turn toward the way they go, and boots and knees with them.
-  const hips=s.hips||0,ch=Math.cos(hips),sh=Math.sin(hips),lx=fx*ch+rx*sh,ly=fy*ch+ry*sh,kx=rx*ch-fx*sh,ky=ry*ch-fy*sh
+  const hips=s.climb?0:s.hips||0,ch=Math.cos(hips),sh=Math.sin(hips),lx=fx*ch+rx*sh,ly=fy*ch+ry*sh,kx=rx*ch-fx*sh,ky=ry*ch-fy*sh
   const sideways=sidestep(s),ahead=Math.abs(across*sh+along*ch)
   const phase=s.stride||0,[goE,goN]=footWay(s,speed,dx,dy),goR=goE*rx+goN*ry,goF=goE*fx+goN*fy,raise=smooth(.1,2.2,speed),sprint=third?smooth(6,11,speed):0
   // A floating stride lifts both boots off the ground and opens the legs.

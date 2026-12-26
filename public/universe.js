@@ -437,7 +437,8 @@ function wayOff(q){
 // How much of a sidestep this is: 0 while the legs walk forward or back, 1
 // while they step to the side.
 function sidestep(q){
- if(q.riding||!(q.v>.01)||!Number.isFinite(q.east+q.north))return 0
+ // On a Titan the way isn't kept in east and north.
+ if(q.riding||q.climb||!(q.v>.01)||!Number.isFinite(q.east+q.north))return 0
  const [across,far]=swayOf(q)
  return smooth(.3,.85,far>.02?across/far:Math.abs(Math.sin(wayOff(q)-(q.hips||0))))
 }
