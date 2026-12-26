@@ -1927,7 +1927,7 @@ const fieldcraft=(()=>{
     // about it, slowly at first, like any tall thing.
     if(holding){b.tip=0;b.lean+=(tau/4-b.lean)*(1-Math.exp(-3*dt))}
     else{
-     const was=Math.cos(b.lean);b.tip=Math.max(.35,b.tip)+1.5*9.81/b.len*was*dt;b.lean=Math.max(lean,b.lean-b.tip*dt)
+     const was=Math.cos(b.lean);b.tip=Math.max(.35,b.tip)+1.5*gravityHere()/b.len*was*dt;b.lean=Math.max(lean,b.lean-b.tip*dt)
      if(b.stood){const go=b.len*(Math.cos(b.lean)-was)/2;b.at[0]+=go*Math.cos(t.angle);b.at[1]+=go*Math.sin(t.angle)}
     }
     floor=Math.max(floor,m.terrainLevel(at.x,at.y)+t.r+b.len*Math.sin(b.lean)/2)

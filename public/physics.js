@@ -687,6 +687,10 @@ function deorbit(q){
  return true
 }
 function localGravity(id,h=0){const [radius,mu]=well(id);return mu/(radius+h)**2}
+// What everything near the player falls with, in m/s²: the world underfoot,
+// times what a game made of it (`physicalBodies.pull`). Whatever moves by
+// itself asks this and has no number of its own.
+function gravityHere(id=typeof s==='object'&&s?.body||0){return localGravity(id)*(typeof physicalBodies==='undefined'?1:physicalBodies.pull)}
 function orbitalSpeed(q){const [radius,mu]=well(q.body);return Math.sqrt(mu/(radius+q.h))}
 // Dynamic pressure in Pa. The gust field is sampled in the local tangent
 // frame at the same fixed step as thrust, never from a camera frame.
@@ -704,7 +708,7 @@ function blowLoose(o,dt,m,z,mass=75){
   const x=o.x+flow.go[0]*step,y=o.y+flow.go[1]*step
   if(!m.torchSolid(x,y,z+up+.7)&&(up>.5||!m.solidStep?.(o.x,o.y,x,y,z,.3))){o.x=x;o.y=y}
  }
- o.windSpeed=speed+step*((flow?.go[2]||0)-9.81-1.24*speed)
+ o.windSpeed=speed+step*((flow?.go[2]||0)-gravityHere()-1.24*speed)
  o.windHeight=Math.max(0,up+o.windSpeed*step)
  if(!o.windHeight)o.windSpeed=0
  return true

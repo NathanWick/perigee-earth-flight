@@ -5,9 +5,11 @@
 // and one place that multiplies by it.
 globalThis.effects=(()=>{
  // lo and hi bound a multiplier. 1 is how everything behaves that says nothing.
+ // `ways` names the directions that something acts on: only those can be set.
  const list={
-  damage:{lo:0,hi:100,note:'Health lost to a blow. At 0 none is lost and no `hurt` is told. The contact is still told as `touch`, and still pushes'}}
- const ways=['gives','gets'],has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+  damage:{ways:['gives','gets'],lo:0,hi:100,note:'Health lost to a blow. At 0 none is lost and no `hurt` is told. The contact is still told as `touch`, and still pushes'},
+  gravity:{ways:['gets'],lo:-5,hi:5,note:'How strongly it falls, times its `weight` and the gravity of the place. At 0 it drifts, below 0 it rises. How heavy it is in a collision stays the same'}}
+ const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
  const amount=v=>v===true?1:v===false?0:v
  const both=Object.freeze({gives:1,gets:1}),usual=Object.freeze(Object.fromEntries(Object.keys(list).map(k=>[k,both])))
  function check(v,at,bad){
@@ -15,9 +17,9 @@ globalThis.effects=(()=>{
   for(const [k,q] of Object.entries(v)){
    const row=has(list,k)&&list[k],here=at+'.'+k
    if(!row){bad(at,'unknown effect '+k+'. Known: '+Object.keys(list).join(', '));continue}
-   if(!plain(q)){bad(here,'must say gives, gets or both, as in {"gets":0}');continue}
+   if(!plain(q)){bad(here,'must say '+row.ways.join(', ')+(row.ways.length>1?' or both':'')+', as in {"gets":0}');continue}
    for(const [way,n] of Object.entries(q)){
-    if(!ways.includes(way))bad(here,'unknown field '+way+'. Known: '+ways.join(', '))
+    if(!row.ways.includes(way))bad(here,'unknown field '+way+'. Known: '+row.ways.join(', '))
     else if(typeof n!=='boolean'&&(!Number.isFinite(n)||n<row.lo||n>row.hi))bad(here+'.'+way,'must be true, false or a number from '+row.lo+' to '+row.hi)
    }
   }
@@ -40,5 +42,5 @@ globalThis.effects=(()=>{
  // How much of an effect arrives when one gives it and the other gets it.
  // Someone without settings, a fall or the clock counts as 1.
  const passes=(k,from,to)=>(from?from[k].gives:1)*(to?to[k].gets:1)
- return {list,ways,usual,check,of,over,laid,passes}
+ return {list,usual,check,of,over,laid,passes}
 })()

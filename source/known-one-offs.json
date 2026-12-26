@@ -313,23 +313,14 @@
   "blast.js",
   "bodies.js",
   "buggy.js",
-  "camp.js",
   "cinema-fx.js",
-  "decks.js",
-  "fishing.js",
-  "giants.js",
   "instruments.js",
-  "marksman.js",
   "physics.js",
   "plumbing.js",
   "sandbox.js",
-  "timber-physics.js",
   "titan-wings.js",
   "titan-worm.js",
-  "trail.js",
   "universe.js",
-  "waves.js",
-  "wayfinder.js",
-  "world-events.js"
+  "waves.js"
  ]
 }

@@ -93,13 +93,13 @@ What was changed belongs to the individual and ends with it. `kind` turns it int
 
 ## Effects: giving and getting
 
-*Live* for `damage`: in games and directors, for the player of a game and for blows and bites of the built-in animals. Vehicles, Titans and street things follow in step 5. *Planned* as rows of the same table for the others.
+*Live* for `gravity`, and for `damage`: in games and directors, for the player of a game and for blows and bites of the built-in animals. Vehicles, Titans and street things follow in step 5. *Planned* as rows of the same table for the others.
 
 ```json
 {"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
 ```
 
-- `gives` is what its blows are multiplied by and `gets` what blows on it are multiplied by, each 0 to 100. `false` is 0, `true` is 1. Left out means 1.
+- `gives` is what its blows are multiplied by and `gets` what blows on it are multiplied by, each 0 to 100. Every effect names its limits and the ways that something acts on in `list`: gravity can only be got so far. `false` is 0, `true` is 1. Left out means 1.
 - What arrives is `points * gives of the one * gets of the other`. At 0 nothing arrives: no health is lost and no `hurt` is told. The contact itself still happens, pushes, and is told as `touch`.
 - An effect never switches anything else off. Something that gets no damage still collides, falls, burns fuel, trades and thinks. To let things pass through it, use `solid`, `passes` or `ghost`.
 - **Conditions** are rules, not a second language in the field: `{on:'stay',when:{who:'player',what:'shrine'},do:[{change:'who',to:{effects:{damage:{gets:0}}}}]}`.
@@ -111,7 +111,7 @@ Which way each effect goes today, and the words that already do it:
 | Effect | Gives | Gets | State |
 | --- | --- | --- | --- |
 | Damage | `effects.damage.gives` | `effects.damage.gets` | Live |
-| Gravity | Planets only, by mass (`localGravity`) | `weight` on an actor, -2 to 5. It leaves `kg` and collisions alone | Partly. Several movers still use 9.81 of their own |
+| Gravity | Planets only, by mass (`localGravity`). Everything asks `gravityHere()`, which also holds what a game made of it | `weight` of a game's kind, -2 to 5, times `effects.gravity.gets`, -5 to 5, which one of them can change. Neither touches `kg` and collisions | Live for actors, vehicles, felled and thrown animals, trees, timber, Titans in the air, floats, rounds and bombs |
 | Contact | Always told | `solid`, `fixed`, `passes`, `ghost` | Live for actors |
 | Wind and currents | `flow::at`, `forces` | `grip`, weight | Live ([things.md](things.md), "Flows") |
 | Water carrying it | Any water | `floats`, or `immerse` for vehicles and loose parts | Partly: two solvers |
@@ -211,7 +211,7 @@ In this order, one release each. Every step must leave old saves, games and spee
 | # | Step | Why now | Risk |
 | --- | --- | --- | --- |
 | 1 | `effects.damage` | Smallest whole path from record to rule | Low |
-| 2 | One gravity: every mover asks `physicalBodies.gravity`. Then `effects.gravity.gets` for what the page moves | Thrown animals, fishing lines and Titans fall as on Earth everywhere | Low |
+| 2 | One gravity: every mover asks `gravityHere()`. Then `effects.gravity.gets` for what the page moves | Thrown animals, fishing lines and Titans fall as on Earth everywhere | Low |
 | 3 | Packages (`with`), worked out in `castCheck.complete` | Villagers with a trade, without a type for each mix | Low. Format grows |
 | 4 | One `weigh` for page and games, with open inputs | One place that decides, for needs nobody has thought of yet | Medium. Characters choose differently, as intended |
 | 5 | `effects.damage` for vehicles, Titans and street things, through their row in `kinds.js` | Same field everywhere | Low |

@@ -6,7 +6,7 @@ const physicalBodies=(()=>{
  // Weight in this world. A game can set `physicalBodies.pull` to make the Earth
  // feel like the Moon (.165), Mars (.38) or Jupiter (2.5). 1 is real.
  let pull=1
- const gravity=()=>(typeof localGravity==='function'&&typeof s==='object'&&s?localGravity(s.body||0,0):9.81)*pull
+ const gravity=()=>typeof gravityHere==='function'?gravityHere():9.81*pull
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
  const limit=(n,a,b)=>Math.max(a,Math.min(n,b))

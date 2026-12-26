@@ -627,7 +627,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function turn(a,to){
   if(to.kind&&!a.guest)become(a,to.kind)
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
-  if(to.effects)a.effects=effects.over(a.effects,to.effects)
+  if(to.effects){a.effects=effects.over(a.effects,to.effects);a.asleep=false}
   if(to.learn)learn(a,to.learn)
   if(to.forget)forget(a,to.forget)
  }
@@ -910,7 +910,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   }
   const v=air||[0,0,0],d=[v[0]-a.v[0],v[1]-a.v[1]],k=Math.min(4,2.4*a.r*a.r*Math.hypot(...d)/a.kg)*dt
   a.v[0]+=d[0]*Math.min(1,k);a.v[1]+=d[1]*Math.min(1,k)
-  a.v[2]+=(Math.min(1,.35+4/Math.cbrt(a.kg))*v[2]-world.gravity())*dt;a.v[2]=Math.max(-40,Math.min(25,a.v[2]))
+  a.v[2]+=(Math.min(1,.35+4/Math.cbrt(a.kg))*v[2]-world.gravity()*a.effects.gravity.gets)*dt;a.v[2]=Math.max(-40,Math.min(25,a.v[2]))
   a.p=a.p.map((q,i)=>q+a.v[i]*dt)
   const rest=world.floor(a.p[0],a.p[1],a.p[2])+a.r*(a.def.rests??.5)
   if(a.p[2]<rest){
@@ -947,7 +947,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(a.mind||a.urges?.length)think(a,dt)
   if(sails(a))return sail(a,dt)
   if(afoot(a))return stride(a,dt)
-  if(a.def.weight)a.v[2]-=world.gravity()*a.def.weight*dt
+  // What it falls with: its kind says `weight`, and one of them may differ.
+  const pulled=(a.def.weight||0)*a.effects.gravity.gets
+  if(pulled)a.v[2]-=world.gravity()*pulled*dt
   // What the game says about the air: how much it slows things, and a wind.
   const laws=world.laws?.()
   if(laws?.drag){const k=Math.exp(-laws.drag*dt);a.v=a.v.map(q=>q*k)}
@@ -976,9 +978,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    a.p[2]=rest
    if(a.v[2]<0){
     const speed=-a.v[2];a.v[2]=speed*(a.def.bounce??world.laws?.()?.bounce??.3)
-    if(a.def.weight){for(let i=0;i<2;i++)a.v[i]*=.8;a.w=a.w.map(q=>q*.7)}
+    if(pulled){for(let i=0;i<2;i++)a.v[i]*=.8;a.w=a.w.map(q=>q*.7)}
     if(a.def.breaks)tell('landed',fact(a,null,{speed}))
-    if(a.def.weight&&speed<.7&&Math.hypot(a.v[0],a.v[1])<.3){a.v=[0,0,0];a.w=[0,0,0];a.asleep=true}
+    if(pulled&&speed<.7&&Math.hypot(a.v[0],a.v[1])<.3){a.v=[0,0,0];a.w=[0,0,0];a.asleep=true}
    }
   }
   const b=scene.bounds

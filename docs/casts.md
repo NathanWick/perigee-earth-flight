@@ -64,12 +64,13 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 {"id":"sentinel","name":"Sentinel","is":"machine","effects":{"damage":{"gives":2,"gets":0}}}
 ```
 
-`gives` multiplies the damage it does and `gets` the damage done to it, each from 0 to 100. `false` is 0, `true` is 1, and what is left out is 1. So this sentinel hits twice as hard and nothing can hurt it, `{"gives":0}` is harmless and can be destroyed, and a thing that says nothing behaves as ever.
+`gives` multiplies the damage it does and `gets` the damage done to it, each from 0 to 100 for damage. `false` is 0, `true` is 1, and what is left out is 1. So this sentinel hits twice as hard and nothing can hurt it, `{"gives":0}` is harmless and can be destroyed, and a thing that says nothing behaves as ever.
 
 - At 0 no health is lost and no `hurt` is told. It still collides, is pushed, falls, trades and thinks. To let things pass through it, use `solid`, `passes` or `ghost` of a game's kind.
 - Types hand it down one number at a time. A game's own kind may say it too and then wins, also one number at a time.
 - A rule changes it for one of them: `{change:'who',to:{effects:{damage:{gets:0}}}}`. Conditions are such rules.
 - For one of the built-in animals, a record of kind `change` says how blows and bites count, `{"wild":"Lion","effects":{"damage":{"gives":0}}}`. Falls, vehicles, floods and other animals act on wild ones as ever.
+- `"gravity":{"gets":0.2}` makes it fall slower, times its `weight` in a game, from -5 to 5: at 0 it drifts, below 0 it rises. Its `kg`, and so how hard it hits, stays. In the open world it acts on animals that were thrown or felled.
 - `effects` in `GET /api/casts/parts` lists every effect there is.
 
 ### Which fields a record needs

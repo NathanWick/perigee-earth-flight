@@ -187,7 +187,7 @@ globalThis.decks=(()=>{
  // A deck that leans far takes the feet away, and so does a blow. Shoes hold
  // better than hooves (`slide` in game-cast.js has the same rule).
  function skid(a,dt){
-  const v=on.skid||=[0,0],b=a.body,g=globalThis.games?.around?.gravity?.()??9.81
+  const v=on.skid||=[0,0],b=a.body,g=globalThis.games?.around?.gravity?.()??gravityHere()
   if(!b||s.jump>0)return Math.hypot(...v)
   const fall=[-Math.sin(b.pitch)*g,-Math.sin(b.roll)*g],shove=b.shove
   if(shove&&shove!==on.shove){on.shove=shove;const l=Math.hypot(...shove);if(l>.8){v[0]-=.5*shove[0];v[1]-=.5*shove[1]}}

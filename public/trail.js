@@ -334,14 +334,16 @@ const trail=(()=>{
   }
   // Project gravity onto the slope. Friction opposes velocity along
   // that plane, never reversing motion during the final time step.
-  const scale=1/(1+slope2),gdt=9.81*h*scale
+  const scale=1/(1+slope2),fall=fallOf(b)*h,gdt=fall*scale
   b.vx-=gx*gdt;b.vy-=gy*gdt
   const vertical=b.vx*gx+b.vy*gy
   const speed=Math.hypot(b.vx,b.vy,vertical)
-  const keep=Math.max(0,1-slide*9.81*h*Math.sqrt(scale)/Math.max(.00001,speed)-.17*h)
+  const keep=Math.max(0,1-slide*fall*Math.sqrt(scale)/Math.max(.00001,speed)-.17*h)
   b.vx*=keep;b.vy*=keep;b.vz=Math.min(0,vertical*keep)
   return keep>0
  }
+ // What a body falls with, by its place and what its kind gets of gravity.
+ function fallOf(b){return gravityHere()*(b.kind?1:effects.passes('gravity',null,lifeProfiles[b.type]?.effects))}
  let pendingRemains=[]
  function saveRemains(){
   const poses=bodies.filter(b=>(b.cause||b.fatalInjury)&&!b.ref&&!b.patient&&!b.kind).map(b=>[b.id,b.x,b.y,b.z,b.a,b.whole??b.scale,b.side,b.roll])
@@ -403,7 +405,7 @@ const trail=(()=>{
      if(next<b.z+.22&&m.ceiling(fx,fy,next)>next+.58*b.scale){
       b.x=fx;b.y=fy;b.base=next
      }else b.vx=b.vy=0
-     b.vz-=9.81*h;b.z+=b.vz*h
+     b.vz-=fallOf(b)*h;b.z+=b.vz*h
      if(b.z<=b.base&&b.vz<-.95){
       // A short, damped hinge impulse travels into the limbs on contact.
       b.kick=Math.min(1,b.kick+Math.min(14,-b.vz)*.069)
@@ -607,7 +609,7 @@ const trail=(()=>{
  function hoist(b){
   const mid=b.kind?.9*(b.tall||1):.61*b.scale
   b.lifted=true;b.spin=0;b.kick=1
-  return {kind:b.kind?'person':'animal',alive:()=>!!b.patient&&bodies.includes(b),at:()=>[b.x,b.y,b.z+mid],velocity:()=>[b.vx,b.vy,b.vz],pull:()=>9.81,
+  return {kind:b.kind?'person':'animal',alive:()=>!!b.patient&&bodies.includes(b),at:()=>[b.x,b.y,b.z+mid],velocity:()=>[b.vx,b.vy,b.vz],pull:()=>fallOf(b),
    push(d){
     b.vx+=d[0];b.vy+=d[1];b.vz+=d[2];b.held=s.time
     if(b.asleep){b.asleep=false;b.stamp=s.time}

@@ -61,6 +61,12 @@ function stage(scene={}){
 { // The player is one of them.
  const t=stage({player:{hp:20,effects:{damage:{gives:3,gets:.5}}}}),a=t.make('crate');t.meet(a,t.cast.you);assert.equal(t.cast.you.hp,18);t.meet(t.cast.you,a);assert.equal(a.hp,18)
 }
+{ // Gravity: one of them falls slower, drifts or rises, and weighs the same.
+ const fall=gets=>{const t=stage({kinds:{ball:{name:'Ball',r:.5,kg:9,weight:1}}}),a=t.cast.make('ball',{p:[0,0,50],v:[0,0,0]});if(gets!==undefined)t.cast.act([{change:'who',to:{effects:{gravity:{gets}}}}],{actors:{who:a}});for(let i=0;i<60;i++)t.cast.step();assert.equal(a.kg,9);return a.p[2]-50}
+ const plain=fall();assert(plain<-4&&plain>-6);assert.equal(fall(1),plain);assert.equal(fall(0),0);assert(Math.abs(fall(.5)-plain/2)<1e-9);assert(Math.abs(fall(-1)+plain)<1e-9)
+ // What lies asleep notices.
+ const t=stage({kinds:{ball:{name:'Ball',r:.5,kg:9,weight:1}}}),a=t.cast.make('ball',{p:[0,0,.5],v:[0,0,0]});for(let i=0;i<60;i++)t.cast.step();assert(a.asleep);t.cast.act([{all:'ball',to:{effects:{gravity:{gets:-.1}}}}],{actors:{}});for(let i=0;i<60;i++)t.cast.step();assert(a.p[2]>.8)
+}
 
 // ---- Records: types, checks, and what the server lists.
 {
@@ -68,7 +74,7 @@ function stage(scene={}){
  const old=castCheck.complete({name:'x',things}).things.get('old');assert.deepEqual(old.effects,{damage:{gives:.5,gets:0}},'inherited one way at a time')
  const said=v=>castCheck.check({name:'Guards',about:'x',things:[{...things[1],is:undefined,kind:'object',type:'guard',about:'x',effects:v}]}).filter(p=>/effects/.test(p))
  for(const good of [{damage:{gives:0}},{damage:{gets:100}},{damage:{gives:true,gets:false}},{}])assert.deepEqual(said(good),[])
- for(const [bad,why] of [[false,/must be an object/],[{magic:{gives:1}},/unknown effect magic\. Known: damage/],[{damage:false},/must say gives/],[{damage:{gives:-1}},/from 0 to 100/],[{damage:{gets:'x'}},/true, false or a number/],[{damage:{takes:1}},/unknown field takes/],[{constructor:{gives:1}},/unknown effect/]])assert(said(bad).some(p=>why.test(p)),JSON.stringify([bad,said(bad)]))
+ for(const [bad,why] of [[false,/must be an object/],[{magic:{gives:1}},/unknown effect magic\. Known: damage, gravity/],[{damage:false},/must say gives/],[{damage:{gives:-1}},/from 0 to 100/],[{damage:{gets:'x'}},/true, false or a number/],[{damage:{takes:1}},/unknown field takes/],[{gravity:{gives:1}},/unknown field gives\. Known: gets/],[{constructor:{gives:1}},/unknown effect/]])assert(said(bad).some(p=>why.test(p)),JSON.stringify([bad,said(bad)]))
  // A built-in animal too, by a record of kind change.
  const change=v=>castCheck.check({name:'Kind',about:'x',things:[{id:'a',name:'A',about:'x',kind:'change',type:'lion',wild:'Lion',effects:v}]}).filter(p=>/effects/.test(p))
  assert.deepEqual(change({damage:{gets:0}}),[]);assert.equal(change({damage:{gets:-1}}).length,1)
