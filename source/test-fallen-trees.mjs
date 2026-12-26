@@ -22,6 +22,13 @@ for(const t of lying){
  assert(Math.min(...gaps)<.35,'floats: '+gaps.map(v=>v.toFixed(2)))
  assert(gaps[0]>-.9&&gaps[0]<1.2,'foot at '+gaps[0])
 }
+// In a wood too thick for one list the trunks at hand are always in it.
+wasm.pressDown(3030,618,60)
+const thick=strewn(3030,618,30)
+assert.equal(thick.length,64)
+const gap=(t,x,y)=>{const d=Math.max(0,Math.min(t.h,(x-t.x)*t.dx+(y-t.y)*t.dy));return Math.hypot(x-t.x-d*t.dx,y-t.y-d*t.dy)}
+const edge=Math.max(...thick.map(t=>gap(t,3030,618)))
+assert(strewn(3030,618,14).every(t=>gap(t,3030,618)>edge+.01||thick.some(o=>o.x===t.x&&o.y===t.y)),'nearest first')
 // Walk up to the middle of one and look at it.
 const clear=lying.filter(t=>t.h>6&&t.h<15).sort((a,b)=>a.h-b.h)
 function approach(t,f=.45){

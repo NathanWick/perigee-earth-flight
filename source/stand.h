@@ -106,17 +106,31 @@ bool pressed(Fir &t,U id,float z,history::Fate &f,bool tended=false){
 constexpr int strewnRows=64;
 float strewnList[1+strewnRows*9];
 API(strewnNear) float* strewnNear(float x,float y,float reach){
- int n=0;
+ float away[strewnRows];int n=0;
  if(!history::quiet())woodland::every(x,y,reach,[&](Fir t,U id){
   if(ab(t.x-x)>reach||ab(t.y-y)>reach)return false;
   history::Fate f;const float z=terrainZ(t.x,t.y);
   // One that the blast has yet to reach still stands.
   if(!pressed(t,id,z,f)||t.h<1.5f||weather::struck(t.x,t.y)<3)return false;
-  const auto bed=restOf(t.x,t.y,f.dx,f.dy,t.h);
-  float *v=strewnList+1+9*n++;
-  v[0]=t.x;v[1]=t.y;v[2]=bed.z;v[3]=t.h;v[4]=id&65535;v[5]=id>>16;v[6]=f.dx;v[7]=f.dy;v[8]=bed.slope;
-  return n>=strewnRows;
+  // A thick wood has more than fit, so the trunks nearest to the place stay.
+  const float along=mn(t.h,mx(0.f,(x-t.x)*f.dx+(y-t.y)*f.dy)),u=x-t.x-along*f.dx,w=y-t.y-along*f.dy,d=u*u+w*w;
+  int k=n;
+  if(n<strewnRows)n++;
+  else{
+   k=0;
+   for(int i=1;i<n;i++)if(away[i]>away[k])k=i;
+   if(d>=away[k])return false;
+  }
+  away[k]=d;
+  float *v=strewnList+1+9*k;
+  v[0]=t.x;v[1]=t.y;v[3]=t.h;v[4]=id&65535;v[5]=id>>16;v[6]=f.dx;v[7]=f.dy;
+  return false;
  });
+ for(int k=0;k<n;k++){
+  float *v=strewnList+1+9*k;
+  const auto bed=restOf(v[0],v[1],v[6],v[7],v[3]);
+  v[2]=bed.z;v[8]=bed.slope;
+ }
  strewnList[0]=n;
  return strewnList;
 }
