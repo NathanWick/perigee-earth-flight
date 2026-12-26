@@ -18,7 +18,14 @@ The WebGL surface shader in `public/alpine.js` and the software pass in `source/
 
 ## Upscaling
 
-`public/upscale.js` holds an optional last step for the surface renderer. The scene is drawn into `stage`, a smaller target. One pass smooths its edges, then two (FidelityFX Super Resolution 1.0) rebuild and sharpen it at the canvas size. Multisampling is left out on purpose: it shows hairline gaps between faces as dotted lines, and the effects copy the depth in the middle of a frame. `stage` is null when the setting is off, and everything draws to the canvas as before. A pass in `alpine.js` that returns to the visible picture must bind `overhead.active?page.live.fb:stage`, never null. Effects over the whole picture belong right before `conclude()`. The canvas keeps its size while the scene's own size adapts, so a change of resolution never clears the picture. Views from above use the overhead page, which is already finer than the canvas and skips the upscale.
+`public/upscale.js` holds an optional last step for the surface renderer. The scene is drawn into `stage`, a smaller target. One pass smooths its edges, one (`GATHER`) joins it with the last frames at the canvas size, and one sharpens. Where a picture has to stand for itself (photos, maps, previews) two passes of FidelityFX Super Resolution 1.0 rebuild it instead. Multisampling is left out on purpose: it shows hairline gaps between faces as dotted lines, and the effects copy the depth in the middle of a frame. `stage` is null when the setting is off, and everything draws to the canvas as before. A pass in `alpine.js` that returns to the visible picture must bind `overhead.active?page.live.fb:stage`, never null. Effects over the whole picture belong right before `conclude()`. The canvas keeps its size while the scene's own size adapts, so a change of resolution never clears the picture. Views from above use the overhead page, which is already finer than the canvas and skips the upscale.
+
+One look at each pixel misses whatever is thinner than a pixel, so stems turned into dots and fields into grain, and upscaling made every dot bigger. `lookAside` in `alpine.js` therefore tilts the view by less than a pixel, a new spot each frame, and `GATHER` finds where each point was a frame ago from the depth of the scene. Nothing drawn needs to know about it. Rules it depends on:
+
+- The past counts only as far as it resembles this frame around the same spot. Something that moves by itself (a branch, an animal) falls back to this frame at once.
+- What follows the lens (the walker, a car) is looked up at the same place on the screen, up to `near` metres ahead. Hands and tools always are.
+- A jump, another world or a sharp turn begins a new picture.
+- It still helps when a thin thing covers at least one drawn pixel. `plants.js` widens leaves seen on their edge for that, in every graphics mode. New thin shapes should do the same.
 
 `rainTrial.start('upscale')` compares the choices on the spot, with the graphics chip's time where the browser gives it.
 

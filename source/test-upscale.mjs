@@ -4,13 +4,14 @@ import {readFileSync as read} from 'node:fs'
 const store={},localStorage={getItem:k=>store[k]??null,setItem(k,v){store[k]=v}}
 const load=()=>Function('localStorage','globalThis',read('public/upscale.js','utf8')+';return globalThis.upscale')(localStorage,{})
 // A drawing context that remembers what is bound and what was made.
-function context({complete=true}={}){
+function context({complete=true,deep=false}={}){
  const calls=[],bound={},live=new Set;let n=0,program='world'
  const known={
   createFramebuffer:()=>{const id='fb'+ ++n;live.add(id);return id},createTexture:()=>{const id='tex'+ ++n;live.add(id);return id},createRenderbuffer:()=>{const id='rb'+ ++n;live.add(id);return id},
   deleteFramebuffer:x=>live.delete(x),deleteTexture:x=>live.delete(x),deleteRenderbuffer:x=>live.delete(x),
   createProgram:()=>'p'+ ++n,useProgram:p=>{program=p},getParameter:k=>k==='CURRENT_PROGRAM'?program:4,
   getShaderParameter:()=>true,getProgramParameter:()=>true,
+  getExtension:k=>deep&&k==='EXT_color_buffer_float'?{}:null,getUniformLocation:(p,k)=>k,
   checkFramebufferStatus:()=>complete?'FRAMEBUFFER_COMPLETE':'no',
   bindFramebuffer:(k,x)=>{bound[k]=x},viewport:(...a)=>{bound.view=a}
  }
@@ -57,8 +58,38 @@ store['perigee.upscale']='fast';u=load();c=context({complete:false});pass=u.atta
 assert.equal(pass.begin(1386,779,0),null);assert(pass.failed);assert.equal(c.bound.FRAMEBUFFER,null);assert.equal(c.live.size,0)
 assert.equal(u.share,1,'and at full size');assert(!u.active)
 console.warn=warn
+// Thin things: every frame looks a little to the side and joins the picture so far.
+{
+ store['perigee.upscale']='fast';u=load();c=context({deep:true});pass=u.attach(c.gl)
+ pass.begin(1337,808)
+ assert.equal(pass.nudge(false),null,'a photo or a map stands for itself')
+ const spots=Array.from({length:24},()=>pass.nudge(true))
+ assert.equal(new Set(spots.map(String)).size,24,'each frame looks somewhere else')
+ for(const k of [0,1]){
+  assert(spots.every(p=>Math.abs(p[k])<=.5),'never past its own pixel')
+  assert(Math.abs(spots.reduce((a,p)=>a+p[k],0)/24)<.05,'evenly, so the picture does not shift')
+ }
+ const straight=[1,0,0,0,0,1,0,1,0],view=(x,more={})=>({axes:straight,lens:[1,.6],eye:[x,0,2],east:1,near:0,place:0,...more})
+ const fresh=()=>c.calls.filter(q=>q[0]==='uniform1f'&&q[1]==='fresh').at(-1)[2]
+ const frame=v=>{pass.begin(1337,808);pass.nudge(true);pass.finish(2400,1451,v)}
+ frame(view(0));assert.equal(fresh(),1,'nothing to remember at first')
+ assert.equal(c.bound.FRAMEBUFFER,null);assert.deepEqual(c.bound.view,[0,0,2400,1451])
+ const kept=c.live.size
+ frame(view(.4));assert.equal(fresh(),0,'a step goes on')
+ assert.deepEqual(c.calls.filter(q=>q[1]==='went').at(-1)[2],[.4,0,0])
+ frame(view(900));assert.equal(fresh(),1,'a jump begins anew');frame(view(900));assert.equal(fresh(),0)
+ frame(view(900,{place:1}));assert.equal(fresh(),1,'so does another world');frame(view(900,{place:1}))
+ frame(view(900,{place:1,axes:[-1,0,0,0,0,1,0,-1,0]}));assert.equal(fresh(),1,'and turning right round')
+ assert.equal(c.live.size,kept,'a steady size makes nothing new')
+ // A photo in between neither uses nor disturbs what was gathered.
+ const before=c.calls.length;pass.begin(1337,808);pass.nudge(false);pass.finish(2400,1451)
+ assert(!c.calls.slice(before).some(q=>q[1]==='went'));frame(view(900,{place:1,axes:[-1,0,0,0,0,1,0,-1,0]}));assert.equal(fresh(),0)
+ u.preview('off');pass.begin(1337,808);assert.equal(c.live.size,0,'off gives all memory back');u.preview(null)
+ // A graphics chip that cannot store it draws as before.
+ c=context();pass=load().attach(c.gl);pass.begin(1337,808);assert.equal(pass.nudge(true),null)
+}
 // Every pass that comes back to the visible picture goes through `stage`.
 const alpine=read('public/alpine.js','utf8')
 assert(!/page\.live\.fb:null/.test(alpine))
 assert.equal(alpine.match(/conclude\(\)/g).length,3)
-console.log('Upscaling: choice, memory, fallback and targets hold')
+console.log('Upscaling: choice, gathered frames, memory, fallback and targets hold')

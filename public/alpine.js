@@ -1729,10 +1729,24 @@ const alpine=(()=>{
   }
   // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
   const upscaler=globalThis.upscale?.attach(gl)
-  let stage=null
+  let stage=null,sight=null
+  // Every frame looks past the last one by less than a pixel, and upscale.js
+  // gathers them: that is what keeps thin stems and twigs whole. Tilting the
+  // two flat axes a little toward the view moves the picture, and nothing else.
+  // Pictures, maps, and the view from above, which is kept, stand for themselves.
+  function lookAside(p,w,h){
+   sight=null
+   if(!stage)return
+   const own=!!p.mirror||!!p.tune||!!p.mapPose||!!p.depthLens||p.h>=90&&config[15]<=-.975
+   const by=upscaler.nudge(!own);if(!by)return
+   // How far in front of the lens the one it follows may be, in metres.
+   const far=p.shoulder&&!p.ownEye?2*Math.hypot(...p.shoulder)+1:0
+   sight={near:far,axes:config.slice(7,16),lens:[p.fov*w/(2*h),p.fov/2],east:chartScale(p),place:globalThis.groundId||0}
+   for(let i=0;i<3;i++){config[7+i]+=by[0]*p.fov/h*config[13+i];config[10+i]+=by[1]*p.fov/h*config[13+i]}
+  }
   // The last step of a frame. Later effects belong right before it.
   function conclude(){
-   if(stage&&!overhead.active){upscaler.finish(canvas.width,canvas.height);gl.useProgram(program);gl.bindVertexArray(vao)}
+   if(stage&&!overhead.active){upscaler.finish(canvas.width,canvas.height,sight&&{...sight,eye:[config[0],config[1],config[123]]});gl.useProgram(program);gl.bindVertexArray(vao)}
    return !gl.isContextLost()&&gl.drawingBufferWidth===canvas.width&&gl.drawingBufferHeight===canvas.height
   }
   function clearScene(){
@@ -2334,6 +2348,7 @@ const alpine=(()=>{
    overhead.active=false
    if(gl.isContextLost())return false
    stage=upscaler?.begin(w,h)||null
+   lookAside(p,w,h)
    if(tuning)gl.uniform4fv(tuning,p.tune||[0,0,0,0])
    if(bends)gl.uniform1f(bends,m.riversAge?.(-1)??0)
    if(regional)regional(waterLoc,chartHeight,x,y,p.h)
