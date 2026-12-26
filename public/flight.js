@@ -2267,7 +2267,7 @@ canvas.addEventListener('mousedown',e=>{
   return
  }
  if(s.walk&&!paused&&!panel&&!s.trip&&trail.pocket&&e.button===2){pocketPhone.flip();e.preventDefault();return}
- if(s.walk&&!paused&&!panel&&trail.beaming&&e.button===2){lodestone.letGo();e.preventDefault();return}
+ if(s.walk&&!paused&&!panel&&trail.beaming&&e.button===2){lodestone.hurl();e.preventDefault();return}
  if(paused||panel||s.walk||s.trip)return
  if(e.button===2){
   steering=true
@@ -2339,7 +2339,7 @@ function tapView(){
  if(globalThis.mounts?.driving){mounts.strike('hammer');return}
  if(globalThis.cargo?.carrying){if(cargo.canThrow)cargo.throw();return}
  if(globalThis.garden?.walking){garden.press('pointer',true);garden.release('pointer',true);return}
- if(trail.beaming){lodestone.trigger();return}
+ if(trail.beaming){lodestone.tap();return}
  if(globalThis.fieldStation?.press?.()||globalThis.fieldItems?.primary?.())return
  // The rifle and eggs keep to their button. Empty hands stay empty.
  if(s.rover||s.riding||s.exitHop||trail.rifle||trail.spawnEgg||trail.hand<0)return

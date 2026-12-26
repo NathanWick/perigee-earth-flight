@@ -1054,6 +1054,7 @@ const trail=(()=>{
  let holding=null,lastWide=false,lastBeamMode=-1,lastPad=false,beam=null
  function stopBeam(source,released=true){
   globalThis.fishing?.release(source,released&&!paused&&!panel)
+  globalThis.lodestone?.release(source)
   // A cancelled trigger (disconnect, blur or menu) is never a tap.
   if(source&&released&&holding?.source===source&&holding.hand===1&&holding.armed&&!paused&&!panel){
    holding.released??=hands
@@ -1262,8 +1263,8 @@ const trail=(()=>{
    return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G',pair?'Bind all':'Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
   }
   if(state.hand===18)return lodestone.holding?
-   ['Lodestone · '+lodestone.held.name,'Hurl','RT',use,'Let go','LT','Right-click','Nearer / farther','↓ / ↑','[ / ] or wheel']:
-   ['Lodestone','Grab from afar','RT',use]
+   ['Lodestone · '+lodestone.held.name,'Let go','Release RT',lodestone.gripped?'Release '+use:use,'Hurl','LT','Right-click','Nearer / farther','↓ / ↑','[ / ] or wheel']:
+   ['Lodestone','Grab and carry','Hold RT','Hold '+use]
   if(state.hand===14)return ['Diagnostics','Scan','Aim','Aim','Put away','RT','Shift + P']
   if(state.hand===20)return ['Event viewer','Next event','RT',use,'Put away','Hold LB, then B','Shift + O']
   if(state.hand===16)return viewfinder()?
@@ -1294,7 +1295,7 @@ const trail=(()=>{
   else if(state.hand===20){use.textContent='Next';toolHint('')}
   else if(state.hand===14){use.textContent='Stow';toolHint('Diagnostics · Aim at wildlife, water, clouds or land')}
   else if(state.hand===16){use.textContent=viewfinder()?'Photo':'Next';toolHint('')}
-  else if(state.hand===18){use.textContent=lodestone.holding?'Hurl':'Grab';toolHint(lodestone.hint())}
+  else if(state.hand===18){use.textContent=lodestone.holding?'Let go':'Grab';toolHint(lodestone.hint())}
   else if(state.hand===6){readAt=-1;shovelHint()}
   else if(state.hand===3){
    const using=typeof pad!=='undefined'&&pad.using
@@ -2418,7 +2419,7 @@ const trail=(()=>{
   if(state.hand===14&&handActive()){if(!repeat)select(14);return true}
   if(state.hand===16&&handActive()){if(!repeat)pocketPhone.use();return true}
   if(state.hand===20&&handActive()){if(!repeat)eventViewer.step();return true}
-  if(beaming())return repeat||lodestone.trigger()
+  if(beaming())return repeat||(lodestone.holding?lodestone.letGo():lodestone.tap())
   if(rodOut())return true
   if(globalThis.garden?.walking){garden.work();return true}
   if(!enabled())return false
@@ -2492,7 +2493,7 @@ const trail=(()=>{
  function press(source='pointer'){
   if(globalThis.games&&!games.allows('use'))return !!games.primary?.()
   if([14,16,20].includes(state.hand)&&handActive())return action()
-  if(beaming())return lodestone.trigger()
+  if(beaming())return lodestone.press(source)
   if(rodOut())return !s.swim&&!s.wings&&!!globalThis.fishing?.press(source)
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true
@@ -2508,7 +2509,12 @@ const trail=(()=>{
    holding={owner:s,source,hand:state.hand,...(state.hand===1?{start:hands,armed:true,yaw:s.yaw,tilt:s.tilt}:{})}
   return used
  }
- for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>{
+ // Lifting the thumb that walks must not end what another finger holds down.
+ let finger=null
+ use.addEventListener?.('pointerdown',e=>{finger=e.pointerId})
+ for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,e=>{
+  if(event!=='blur'&&finger!=null&&e?.pointerId!==finger)return
+  finger=null
   stopBeam(event==='blur'?null:'pointer',event==='pointerup')
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pointer')
  })
@@ -2690,7 +2696,7 @@ const trail=(()=>{
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
    wield()
    if(state.hand===5)toolHint(fieldcraft.rockHint)
-   if(state.hand===18){toolHint(lodestone.hint());const word=lodestone.holding?'Hurl':'Grab';if(use.textContent!==word)use.textContent=word}
+   if(state.hand===18){toolHint(lodestone.hint());const word=lodestone.holding?'Let go':'Grab';if(use.textContent!==word)use.textContent=word}
    if(state.hand===19){
     globalThis.fishing?.frame(m,c,!s.swim&&!s.wings&&!panel)
     toolHint(globalThis.fishing?.hint()||'')
