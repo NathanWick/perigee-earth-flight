@@ -36,7 +36,7 @@ Mouth mouth(int i,int j){
 }
 Site site(float x,float y){
  // This cell is reserved for the settlement and has no tube survey.
- if(blank::kind||ab(x)<8192&&ab(y)<8192)return {1e6f,1e6f,0,false};
+ if(blank::bare()||ab(x)<8192&&ab(y)<8192)return {1e6f,1e6f,0,false};
  int i=fl(x/16384+.5f),j=fl(y/16384+.5f);
  Mouth m=mouth(i,j);
  if(!m.valid)return {1e6f,1e6f,m.id,false};

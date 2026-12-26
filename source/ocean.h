@@ -3,6 +3,7 @@
 // the coast mask or a single stored litre on shore.
 extern float X,Y,Z;
 namespace ocean {
+// Metres in a degree on the Earth. `recipe::scale` is a built world's share.
 constexpr double north=111194.92664455874,east=92926.88183850632;
 struct Site{double x,y;float z,yaw;};
 // Chart metres, depth survey at the arrival point, clockwise heading.
@@ -17,15 +18,17 @@ API(oceanSites) const Site *locations(){return sites;}
 constexpr B bathymetry[360][720]={
 #include "ocean-grid.inc"
 };
-float latitude(double y){return y/north+33.31;}
+float latitude(double y){return y/(north*recipe::scale)+33.31;}
+// Metres of depth in the maps, or from the settings of a built world.
+int mapped(int j,int i){return blank::kind?recipe::deep[720*j+i]:bathymetry[j][i];}
 float reference(double x,double y){
- double a=2*(x/east+68.2538)-.5;
+ double a=2*(x/(east*recipe::scale)+68.2538)-.5;
  float b=mx(0,mn(358.99997f,2*(latitude(y)+90)-.5f));
  int i=__builtin_floor(a),j=int(b);
  float u=a-i,v=b-j;
  i=(i%720+720)%720;
  int k=(i+1)%720;
- auto read=[](int j,int i){return sq(bathymetry[j][i])/6;};
+ auto read=[](int j,int i){const float d=mapped(j,i);return d*d/6;};
  return mix(mix(read(j,i),read(j,k),u),mix(read(j+1,i),read(j+1,k),u),v);
 }
 // Fixed chart lattice. Keep the fractional part of local metres until
@@ -40,12 +43,13 @@ float radius(double x,double y,const Site &s){
  return root(sq(x-s.x)+sq(y-s.y));
 }
 bool sea(double x,double y){
- return !planet::id&&coastReady&&y>-13712000&&y<6304000&&land(x,y)<.12f;
+ return !planet::id&&coastReady&&ab(latitude(y))<89.99f&&land(x,y)<.12f;
 }
 bool submerged(){return Z<-.04f&&sea(X,Y);}
 // The Australian shelf follows the reef province from Torres Strait
 // through the Coral Sea. The barrier is interrupted by tidal passages.
 float barrier(double x,double y){
+  if(blank::kind)return 0;
  float lat=latitude(y);
  if(lat> -9.5f||lat< -25)return 0;
  float south=-lat-16.9f;
@@ -65,14 +69,14 @@ Cone seamount(double x,double y){
 }
 float vent(double x,double y){
  float d=radius(x,y,sites[4]);
- if(d<900)return sm(900,40,d);
+ if(d<900&&!blank::kind)return sm(900,40,d);
  return sm(350,40,seamount(x,y).r);
 }
 float depth(double x,double y){
- if(planet::id||!coastReady||y<=-13712000||y>=6304000)return 0;
+ if(planet::id||!coastReady||ab(latitude(y))>=89.99f)return 0;
  float coast=land(x,y);
  if(coast>=.12f)return 0;
- if(blank::kind)return blank::depth(x,y);
+ if(blank::bare())return blank::depth(x,y);
  float ref=reference(x,y),d=mx(14,ref);
  // Relief below the atlas spacing. Folded ridges, an eroded cone and
  // nested basalt terraces break up the broad surveyed abyssal plains.
@@ -92,7 +96,7 @@ float depth(double x,double y){
  // Long, narrow subduction channel. The steep inner walls include
  // stepped scarps. At the sounding its measured depth fixes the datum.
  float u=x-sites[0].x,v=y-sites[0].y;
- if(ab(u)<245000&&ab(v)<125000){
+ if(!blank::kind&&ab(u)<245000&&ab(v)<125000){
   float cross=ab(v+.1f*u+5500*sin1(u/54000));
   float inner=sm(245000,4000,ab(u))*sm(85000,1200,cross);
   float wall=sm(25,1200,cross);
@@ -106,7 +110,7 @@ float depth(double x,double y){
   inset-=cliff*(42+13*detail(x,y,17)+4*detail(x,y,5));
   d=mix(d,inset+texture*sm(0,30,root(u*u+v*v)),inner);
  }
- for(int i=1;i<=4;i++){
+ if(!blank::kind)for(int i=1;i<=4;i++){
   auto &s=sites[i];
   float dx=x-s.x,dy=y-s.y;
   float reach=i==4?22500:i==1?1600:5600;
