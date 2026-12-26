@@ -528,7 +528,7 @@ const soils={
 function landingDust(p,pen=ctx){
  if(!solid(s.body)||s.walk||s.trip||s.h>22||p.tune||p.mirror||globalThis.earthStudio?.active)return
  const id=kind(s.body),airless=id===1||id===3
- const fall=Math.max(.82,Math.min(1.86,Math.sqrt(localGravity(0)/localGravity(s.body))))
+ const fall=Math.max(.82,Math.min(1.86,Math.sqrt((globalThis.builtWorld?9.8203:localGravity(0))/localGravity(s.body))))
  const age=s.landed?(s.time-s.touchTime)/fall:0
  if(s.landed&&!(age>=0&&age<2.45))return
  const m=id===0?alpine.hydro():null

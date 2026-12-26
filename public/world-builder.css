@@ -1,0 +1,20 @@
+/* The World builder page of the menu (world-builder.js). */
+#menu:has(#builderPage:not([hidden])){width:min(760px,95vw)}
+#builderTop{display:grid;grid-template-columns:minmax(150px,260px) 1fr;gap:20px;align-items:center}
+#builderGlobe{width:100%;aspect-ratio:1;display:block}
+#builderPage .builderName{display:grid;gap:5px;font:14px Inter;color:#a9c7d9}
+#builderName{font:17px Space,Inter;color:#eefaff;background:#0a1c2a;border:1px solid #bce9ff3d;border-radius:10px;padding:9px 11px;min-width:0;width:100%;box-sizing:border-box}
+#builderWorlds{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#builderWorlds button,.builderGo button{font:14px Inter;padding:8px 11px;border-radius:10px;background:#a2e1ff0f;border:1px solid #bce9ff2b;color:#dff3fb}
+#builderDials{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:7px 18px;margin:16px 0}
+#menu .builderDial{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:center;font:14px Inter;color:#e1f1f8;background:none;border:0;border-radius:8px;padding:5px 4px;text-align:left}
+.builderDial output{color:#9fc4d6;font-size:13px;text-align:right}
+.builderDial input{grid-column:1/-1;width:100%;margin:0;accent-color:#62d6f5}
+.builderDial select{font:14px Inter;color:#eefaff;background:#0a1c2a;border:1px solid #bce9ff3d;border-radius:8px;padding:7px}
+.builderDial[role=switch][aria-checked=true] output{color:#7ff0c0}
+#builderPage :is(button,input,select):focus-visible{outline:2px solid #7ce4ff;outline-offset:2px}
+.builderGo{display:flex;flex-wrap:wrap;gap:8px}
+.builderGo button{padding:11px 16px}
+#menu #builderFly{background:#1d7f9e;border-color:#7cdcf9a6;color:#fff}
+#builderNote{font:14px/1.5 Inter;color:#a9c7d9;min-height:21px;margin:12px 0 0}
+@media(max-width:560px){#builderTop{grid-template-columns:1fr}#builderGlobe{width:min(100%,190px);margin:auto}}
