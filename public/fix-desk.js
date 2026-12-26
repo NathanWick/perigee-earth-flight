@@ -40,6 +40,18 @@ globalThis.fixDesk=(()=>{
   try{visitor=localStorage.getItem('nmc.visitor')||undefined}catch{}
   return call({action:'send',note,text,...seen,visitor,player:globalThis.account?.token||undefined},feedbackPoint)
  }
+ // How much of the farthest layer is pure black, from 0 to 1. The planet never
+ // is, so a high number tells a failed picture from a dark night.
+ let seen
+ function blackness(from){
+  if(!from?.width||!from.height)return
+  const small=document.createElement('canvas'),w=small.width=32,h=small.height=18
+  const ink=small.getContext('2d',{willReadFrequently:true});ink.drawImage(from,0,0,w,h)
+  const d=ink.getImageData(0,0,w,h).data
+  let n=0
+  for(let i=0;i<d.length;i+=4)if(!(d[i]||d[i+1]||d[i+2]))n++
+  return +(n/(w*h)).toFixed(2)
+ }
  // Copies inside the frame it draws, because WebGL canvases are cleared once
  // they are shown. Packing the copy into a JPEG happens off to the side, so
  // it can't hold up the first words. Resolves to a data address, or ''.
@@ -49,6 +61,7 @@ globalThis.fixDesk=(()=>{
    const layers=sceneLayers()
    const w=1280,h=Math.round(w*innerHeight/innerWidth),sheet=document.createElement('canvas')
    sheet.width=w;sheet.height=Math.min(h,1600)
+   seen=blackness(layers[0]?.[0])
    const ink=sheet.getContext('2d');ink.fillStyle='#071019';ink.fillRect(0,0,w,sheet.height)
    for(const [from,weight,,top=0] of layers)if(from?.width&&from.height){ink.globalAlpha=weight;ink.drawImage(from,0,top*sheet.height,w,(1-top)*sheet.height)}
    const pack=quality=>new Promise(done=>sheet.toBlob(blob=>{
@@ -79,6 +92,7 @@ globalThis.fixDesk=(()=>{
    const list=near?globalThis.wildMotives?.meant?.(view(s),3):null
    return list?.length?{animals:list.map(({name,d,aimed,lines,row})=>({name,away:round(d,1),...aimed&&{aimed},state:lines.join('\n'),row}))}:{}
   })
+  add(()=>({globe:{black:seen,...gpuRender?gpuRender.report?.(flightView()):{painted:true}}}))
   out.errors=errors.slice()
   return out
  }

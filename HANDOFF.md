@@ -140,6 +140,7 @@ A player shares a house as a link and somebody else places it in another world. 
 - The end of `if(world.x==0.)` in scene.js blends the last land into the sky above the horizon. The enhanced look grades the full color where the picture is partly see-through (`whole`), or soft edges turn into bright lines.
 - Clouds of the enhanced look are blended by the alpha of the canvas (`DST_ALPHA`), so they stay out of the parts the globe fills.
 - The cloud map is the red channel of earth.webp. source/cloud-seam.py closes its edges at the date line; run it after fields.py, then weather-field.py and mobile-maps.mjs. `regionalSky` shapes clouds by thickness and sun side from 90 km up, with a shadow two pixels wide.
+- A planet that is pure black with the pilot lit means a broken input, not a dark night. Two do it: a number in `p.weather` that is not one (`mendSky` in physics.js heals it), and a smoke or cloud sheet the browser can't hand over (`composite` in scene.js skips it). A note sent from the game says under `globe` how much was black, the weather, the sheets and any graphics error (`gpuRender.report`). Neither was caught happening by itself (note 327), so look there first if it comes back.
 - Run `node source/test-clear-descent.mjs`. Changed maps need a new `?v=` in scene.js, world.js, cinema-orbit.js and boot.js.
 
 ### Titans seen from high up

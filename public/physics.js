@@ -1056,6 +1056,11 @@ function frontPhase(s,wt){
 }
 function frontRain(s,wt){return smooth(.72,.98,frontPhase(s,wt))}
 function flashPeriod(s){return 19.1-1.8*stormLevel(s,s.climate)}
+// The sky eases from what it was, so one broken number would stay for good.
+// The globe is drawn from these, and turns black over a broken one.
+function mendSky(s){
+ for(const [k,clear] of [['cover',-1],['rain',0],['charge',0]])if(!Number.isFinite(s[k]))s[k]=clear
+}
 function advance(s,dt,input){
  if(s.walk&&globalThis.journeys)input=journeys.steer(s,dt,input)
  if(s.walk&&globalThis.games)input=games.rein(s,input)
@@ -1071,7 +1076,7 @@ function advance(s,dt,input){
  const bias=event===0?-.09+.26*phase:event===1?-.64:event===2?.16:.2+.39*force
   // A hurricane brings its own sky, even with the weather switched off.
   const gale=s.eventStorm?.kind===9&&typeof alpine!=='undefined'?cyclonePath.sky(Math.hypot(...alpine.local(s).map((v,i)=>v-[s.eventStorm.u,s.eventStorm.v][i])),s.eventStorm.power,s.eventStorm.strength):null
- const wet=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-(1-force)**1.65):0
+ const wet=event===0?smooth(.72,.98,phase):event===3||event===4||event===6||event===7||event===8?.27+.73*(1-Math.max(0,1-force)**1.65):0
  // Incoming moisture can sustain a shower. Only the original front
  // seeds a new air mass, so a cloud cannot keep spawning its successor.
  s.frontalRain=wet
@@ -1080,6 +1085,7 @@ function advance(s,dt,input){
  s.cover+=ease*((gale?.cover??bias)-s.cover);s.rain+=ease*((gale?.rain??rain)-s.rain)
  s.charge+=ease*((event===4||event===6?.35+.65*Math.min(1,force*2):event===0?smooth(.9,.99,phase):0)-s.charge)
  }
+ mendSky(s)
  if(s.trip?.suit){travel(s,dt);return}
  if(s.walk){
   if(s.climb?.mount&&mounts.ride(dt,input))return
@@ -1195,6 +1201,7 @@ function advance(s,dt,input){
 
 }
 function view(s){
+ mendSky(s)
  // Footing, stair smoothing and jumps set eye height. Looking and
  // zooming stay independent of terrain grade, gait and movement speed.
  const h=s.rover?s.rover.z-s.feet+1.89:s.walk?(s.riding&&!s.swim?s.riding.eye:s.climb?.eye??1.72)+s.jump-(s.crouch||0):s.h+6,high=smooth(8000,500000,h)
