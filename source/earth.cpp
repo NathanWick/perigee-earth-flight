@@ -648,6 +648,13 @@ struct Placed {
  ~Placed(){modelTail=tail;}
  V at(double x,double y,float z)const{return {float(x-modelTile.x),float(y-modelTile.y),z};}
 };
+// The same for something whose place came from the page: a float, and what the
+// float left out of it.
+struct Tailed {
+ V tail=modelTail;
+ Tailed(float x,float y){modelTail={x,y,0};}
+ ~Tailed(){modelTail=tail;}
+};
 V modelCam(V v){return projectRay(geographic((v-(eye-modelTile))+(modelTail-cameraTail)));}
 float guard=0;
 // Contact fitting needs the far flank and the off-screen feet too.
@@ -3457,7 +3464,9 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  portable::task[0]=0;grove::sawing[9]=0;grove::woodTool=0;
  V r=norm(V{::right.x,::right.y,0});
  float turn=q[3]-angleOf(-r.y,r.x),speed=q[4];
- pilot[0]=pilot[4]=1;pilot[1]=eye.x-x;pilot[2]=eye.y-y;
+ // The rig hangs on the exact eye, so it takes the exact way to the friend.
+ const float offX=cameraTail.x-q[0],offY=cameraTail.y-q[1];
+ pilot[0]=pilot[4]=1;pilot[1]=offX;pilot[2]=offY;
  const int mode=held[0];
  const float raised=mode==summits::Saddled?held[2]-1.72f:mode==summits::Crouched?-.62f*held[1]:0;
  pilot[3]=eye.z-z-1.72f-raised;
@@ -3501,7 +3510,7 @@ bool crewRig(int i,float x,float y,float z,const float *q,const float *kit,float
  if(const float *b=summits::friendBody[i];b[4]>0){
   const float outfit=pilot[40],lands=pilot[33];
   memcpy(pilot,b,sizeof pilot);
-  pilot[1]=eye.x-x;pilot[2]=eye.y-y;pilot[3]=eye.z-z-b[1];pilot[40]=outfit;
+  pilot[1]=offX;pilot[2]=offY;pilot[3]=eye.z-z-b[1];pilot[40]=outfit;
   pilot[33]=mx(b[33],lands);
   // The canopy keeps its own bearing. Everyone else turns with the body.
   const float face=turn+b[11];
@@ -3532,10 +3541,10 @@ namespace dive {void guest(const float *);}
 void explorers(){
  raceway::markers();
  for(int i=0;i<int(grove::garage::pieceRow[0])&&i<grove::garage::pieceMost;i++){
-  const float *q=grove::garage::pieceRow+1+20*i;
+  const float *q=grove::garage::pieceRow+1+grove::garage::pieceSize*i;
   V center={q[1],q[2],q[3]};
-  if(!visible(center,q[0]>=grove::garage::modelPart?q[10]:mx(1.3f,q[10]*1.7f)))continue;
-  LocalRig rig;space(center,0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
+  if(!visible(center,(q[0]>=grove::garage::modelPart?q[10]:mx(1.3f,q[10]*1.7f))+ab(q[19])+ab(q[20])))continue;
+  Tailed exact(q[19],q[20]);LocalRig rig;space(center,0,1,root(sq(q[1]-X)+sq(q[2]-Y)));
   Supple soft;supple=false;
   grove::garage::piece(pos(0,0,0),q);
  }
@@ -3544,7 +3553,7 @@ void explorers(){
   V center={car[1],car[2],car[3]};
   if(!visible(center,5))continue;
   float d=root(sq(X-center.x)+sq(Y-center.y));
-  LocalRig rig;space(center,PI*.5f-car[5],1,d);
+  Tailed exact(grove::fleetTails[i][0],grove::fleetTails[i][1]);LocalRig rig;space(center,PI*.5f-car[5],1,d);
   if(i<6&&d<155)grove::buggy(pos(0,0,1.89f),car);
   else rod(pos(-1.9f,0,.75f),pos(1.9f,0,.75f),1,.78f,rgb(car[22]?0xd76431:0xc1c7c9),6);
  }
@@ -3554,6 +3563,8 @@ void explorers(){
   if(q[5]<1){spaceship(x,y,freeSurface(x,y)+q[2]+landing::ride(x,y,q[3],q[2]),q[3],false,true,q[2]);continue;}
   const auto car=grove::guestCars[i];
   if(!visible({x,y,z+.9f},car[0]?3.6f:2.f)||d<.3f)continue;
+  // Friends come measured from the eye, and X+q[0] is rounded.
+  Tailed exact((X-x)+q[0],(Y-y)+q[1]);
   if(car[0]==5){
    if(d<180){LocalRig hull;space({x,y,z+1.89f},0,1,d);dive::guest(car);}
    continue;
