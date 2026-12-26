@@ -682,7 +682,7 @@ const companions=(()=>{
   f.seen=s.time
   const n=Math.max(1,Math.ceil(dt*60)),h=dt/n,wet=aquatic(r.type)
   if(f.up)for(let i=0;i<n;i++){
-   f.vz=Math.max(-60,f.vz-9.81*h)
+   f.vz=Math.max(-60,f.vz-gravityHere()*h)
    const u=f.x+f.vx*h,v=f.y+f.vy*h
    if(mesh.torchSolid?.(u,v,f.z+.6*r.scale)){f.vx*=-.3;f.vy*=-.3}else{f.x=u;f.y=v}
    f.z+=f.vz*h
@@ -714,7 +714,7 @@ const companions=(()=>{
   return {key:dragon?'dragon':r,name:r.name||species[r.type],kg:things.mass('animal',r),x:r.x,y:r.y,z:r.z,h:2*mid,r:Math.max(.12,.42*r.scale),foot:r.z,open:true,hold(){
    const f={x:r.x,y:r.y,z:r.z,x0:r.x,y0:r.y,vx:0,vy:0,vz:0,a:r.a,held:s.time,up:true,seen:s.time}
    away.set(r,f)
-   return {kind:'animal',alive:()=>away.get(r)===f,at:()=>[f.x,f.y,f.z+mid],velocity:()=>[f.vx,f.vy,f.vz],pull:()=>9.81,
+   return {kind:'animal',alive:()=>away.get(r)===f,at:()=>[f.x,f.y,f.z+mid],velocity:()=>[f.vx,f.vy,f.vz],pull:()=>gravityHere(),
     push(d){f.vx+=d[0];f.vy+=d[1];f.vz+=d[2];f.held=s.time;f.up=true}}
   }}
  }

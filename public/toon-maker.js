@@ -44,12 +44,12 @@ globalThis.toonMaker=(()=>{
    tiles('cut','Haircut',named({short:'Short',swept:'Swept',jagged:'Jagged',cropped:'Cropped',curls:'Curls',bob:'Bob',ponytail:'Ponytail',bun:'Bun',braids:'Braids',beehive:'Beehive',spikes:'Spikes',bald:'Bald'}),true),
    color('hair','Hair color',hairs),color('streak','Highlights',hairs)]},
   {name:'Hat',rows:[
-   tiles('hat','Hat',named({none:'None',brim:'Wide brim',knit:'Woolly hat',cap:'Cap',hood:'Hood',goggles:'Goggles',headset:'Headset',helmet:'Helmet'}),true),
+   tiles('hat','Hat',named({none:'None',brim:'Wide brim',knit:'Woolly hat',cap:'Cap',hood:'Hood',goggles:'Goggles',headset:'Headset',helmet:'Helmet',dome:'Space helmet'}),true),
    color('trim','Trim color',cloths)]},
   {name:'Clothes',whole:true,rows:[
    color('coat','Jacket',cloths),color('lining','Lining',cloths),color('shirt','Shirt',cloths),color('trousers','Trousers',cloths),color('boots','Boots',cloths),color('trim','Trim',cloths),
    range('hem','Jacket length',.04,.5),range('open','Jacket open',0,.6)]},
-  {name:'Extras',whole:true,rows:[tiles('gear','Carries',[['none','Nothing'],['spear','Cape'],['satchel','Satchel'],['rope','Rope']],false,true)]}
+  {name:'Extras',whole:true,rows:[tiles('gear','Carries',[['none','Nothing'],['spear','Cape'],['satchel','Satchel'],['rope','Rope'],['pack','Backpack'],['air','Space suit']],false,true)]}
  ]
  const lens=whole=>whole?[.8,1.16]:[.04,3.3]
  let dialog,draft=null,editing='',page=0,angle=-.3,frame=0,last=0,tiling=[],tileAt=0,asked=false,left=null

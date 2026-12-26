@@ -1,7 +1,7 @@
 // Select the journal before any of the game systems read their preferences.
 // Room queues and the multiplayer author identity are never portable.
 function openWorldVault(env){
- const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot','perigee.hollowLot','perigee.ponds','perigee.wayside','perigee.scenes']
+ const names=['perigee.plumbing.v1','perigee.cargo.v1','perigee.trip.v1','perigee.kits.v1','perigee.gear.v1','perigee.guide.v1','perigee.atmosphere.v1','pg10:solo','pg.fps','perigee.quality1','perigee.surface','perigee.herd.v1','perigee.nudge.v1','perigee.bonds.v1','perigee.zoo.settled.v1','perigee.winter','perigee.raftMotion.v1','perigee.fairClouds','perigee.sky.v1','perigee.rangers.1','perigee.steady','perigee.flight13','perigee.crests.v1','perigee.renderDistance','perigee.detailDistance','perigee.treeDetailDistance','perigee.shipLights','perigee.pack.v1','perigee.axe.v1','perigee.trials.v1','perigee.loose.v1','perigee.raceway','perigee.rivers','perigee.land','perigee.built','perigee.civicLots','perigee.cityLot','perigee.farmLot','perigee.farmCrops','perigee.townLot','perigee.hollowLot','perigee.ponds','perigee.wayside','perigee.scenes','perigee.known']
  const keys=new Set(names),pointer='perigee.currentWorld',prefix='perigee.file.',limits=[1,131072,6144,65536,6144,32768,131072,131072]
  const uuid=()=>env.crypto.randomUUID()
  const check=ok=>{if(!ok)throw Error('Invalid or incompatible world file. Your world is unchanged.')}
@@ -202,6 +202,12 @@ function openWorldVault(env){
     const data=parse(v);check(obj(data)&&(!globalThis.scenes||scenes.valid(data)))
     continue
    }
+   // What characters of games have learnt and become (remember.js).
+   if(k==='perigee.known'){
+    check(v.length<=200000)
+    const data=parse(v);check(obj(data)&&(!globalThis.remember||remember.valid(data)))
+    continue
+   }
    if(k==='perigee.raceway'){check(v==='1'||v==='0');continue}
    const data=parse(v)
    if(k==='perigee.shipLights'){check(Array.isArray(data)&&data.length===4&&data.every(Number.isFinite));continue}
@@ -258,6 +264,10 @@ function openWorldVault(env){
   for(const t of ['sessionStorage','localStorage'])try{env[t].setItem(pointer,id);linked=true}catch{}
   if(!linked)throw Error('Browser storage is blocked. Allow site data to switch worlds.')
  }
+ // The planets of the World builder lie on a shelf of their own (`env.apart`),
+ // so a page that knows nothing of them never meets one. Each has one place on
+ // it, `apart.id`, named by its settings.
+ const first=env.apart?.id||'first'
  const summary=w=>({id:w.id,name:w.name,updated:w.updated,revision:w.revision,edits:tally('pg10:solo',w.entries['pg10:solo']||'[]',a=>a.length),pets:tally('perigee.bonds.v1',w.entries['perigee.bonds.v1']||'{}',a=>a?.pets?.length||0)})
  const markId=id=>'checkpoint:'+id
  const storageKey=id=>id.startsWith('checkpoint:')?'perigee.lastSave.'+id.slice(11):prefix+id
@@ -312,23 +322,26 @@ function openWorldVault(env){
    tx.onabort=()=>reject(error||tx.error||Error('Storage unavailable'))
   })
  }
- async function open(){
-  if(env.indexedDB){
+ async function connect(){
+  if(env.indexedDB&&!db){
    db=await new Promise((resolve,reject)=>{
-    const req=env.indexedDB.open('Perigee.worlds',1)
+    const req=env.indexedDB.open(env.apart?.shelf||'Perigee.worlds',1)
     req.onupgradeneeded=()=>{for(const s of ['data','list'])req.result.createObjectStore(s,{keyPath:'id'})}
     req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)
    }).catch(()=>null)
   }
+ }
+ async function open(){
+  await connect()
   const id=read('sessionStorage',pointer)||read('localStorage',pointer)
-  current=await get('data',id||'first')||await get('data','first')
+  current=await get('data',id||first)||await get('data',first)
   if(!current){
    const legacy={}
    for(const k of names){const v=read('localStorage',k);if(v!=null)legacy[k]=v}
-   const initial={id:'first',revision:0,name:'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
+   const initial={id:first,revision:0,name:env.apart?.name||'Pinecrest',entries:legacy,streams:legacy['pg10:solo']||legacy['perigee.flight13']||legacy['perigee.raftMotion.v1']?0:1,runtime:null,water:null}
    // Rivers move with the years only in worlds that start out that way.
    if(initial.streams)initial.entries['perigee.rivers']=initial.entries['perigee.land']='1'
-   try{current=await write(initial)}catch{current=await get('data','first')||initial}
+   try{current=await write(initial)}catch{current=await get('data',first)||initial}
   }
   settle()
  }
@@ -390,7 +403,7 @@ function openWorldVault(env){
  }
  function remove(id,revision){
   return enqueue(async()=>{
-   if(!id||id===current.id||id.startsWith('checkpoint:')||!revision)throw Error('Switch to another world first.')
+   if(!id||id===current?.id||id.startsWith('checkpoint:')||!revision)throw Error('Switch to another world first.')
    if(!db){
     if(local(id)?.revision!==revision)throw conflict()
     env.localStorage.removeItem(prefix+id);env.localStorage.removeItem(storageKey(markId(id)))
@@ -407,7 +420,7 @@ function openWorldVault(env){
    })
   })
  }
- return {open,carry:()=>env.carry?.(),stays:key=>regional.includes(key),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return current?cratered(current):2},
+ return {open,connect,get lasting(){return !!db},carry:()=>env.carry?.(),stays:key=>regional.includes(key),adopt,select,commit,create,revert,remove,portable,unpack,list:()=>get('list'),get current(){return current},get cratered(){return current?cratered(current):2},
   set onChange(fn){change=fn},set active(v){active=v},
   setJournal(list){if(active){journal=list;change?.()}},
   getItem(k){if(k==='pg10:solo')flushJournal();return keys.has(k)?entries[k]??null:read('localStorage',k)},
@@ -422,6 +435,13 @@ function openWorldVault(env){
 
 // A field session gets a new, memory-only world before the first engine
 // script reads the edit journal. It never selects or migrates a save slot.
+const planetShelf='Perigee.planets'
+// The planets somebody has been to, for the World builder to list and forget.
+async function openPlanets(env){
+ const shelf=openWorldVault({crypto:env.crypto,localStorage:new Map(),indexedDB:env.indexedDB,apart:{shelf:planetShelf}})
+ await shelf.connect()
+ return shelf.lasting?{list:async()=>(await shelf.list()).filter(w=>!w.id.startsWith('checkpoint:')).sort((a,b)=>b.updated-a.updated),forget:w=>shelf.remove(w.id,w.revision)}:null
+}
 function fieldStorage(env){
  const data=new Map()
  for(const k of ['perigee.surface','perigee.quality1','perigee.steady']){
@@ -451,7 +471,10 @@ function fieldStorage(env){
   key:i=>Array.from(data.keys())[i],get length(){return data.size}}
  // A test world sets its own rules, but the picture is still this player's.
  const choices=env.playerSettings?.forWorld(['perigee.winter','pg.fps',...env.playerSettings.rules])
- return {localStorage,crypto:env.crypto,carry,choices}
+ // A planet from the World builder is kept, on its own shelf. One that a game
+ // plays on starts afresh like any world of a game.
+ const kept=env.builtWorld&&!new URLSearchParams(env.location?.search).get('game')
+ return {localStorage,crypto:env.crypto,carry,choices,...kept&&{indexedDB:env.indexedDB,apart:{shelf:planetShelf,id:planetMaker.idOf(env.builtWorld),name:env.builtWorld.name}}}
 }
 if(typeof document!=='undefined'){
  globalThis.fieldSession=new URLSearchParams(location.search).get('sandbox')||''
@@ -470,6 +493,8 @@ if(typeof document!=='undefined'){
   let slow,failed=false
   try{
    await (globalThis.account?.open()??worldVault.open())
+   // A simulation can stand on the Moon. Its ground is there from the start.
+   if(globalThis.simWorld&&new URLSearchParams(location.search).get('on')==='moon')worldVault.current.groundId=1
    globalThis.groundId=worldVault.current.groundId||0
    if(globalThis.builtWorld){
     document.getElementById('phase').textContent='Shaping '+builtWorld.name

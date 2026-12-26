@@ -598,7 +598,7 @@ globalThis.routines=(()=>{
   c.condition??=things.whole('vehicle')
   c.bent=1+(Math.abs(dx)>Math.abs(dy)?dx>0?0:2:dy>0?1:3)
   const was=c.condition[1]
-  things.harm('vehicle',c.condition,1,things.hit('vehicle',Math.max(0,speed-5)*.08),100)
+  things.harm('vehicle',c.condition,1,things.hit('vehicle',Math.max(0,speed-5)*.08,'vehicle'),100)
   if(was&&!c.condition[1])smoke(c)
  }
  const outline=c=>physicalBodies.hull({x:c.x,y:c.y,yaw:c.yaw,z:c.z,low:.2,high:c.high,length:c.half,width:c.wide})

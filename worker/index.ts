@@ -44,6 +44,7 @@ import simulationTables from '../drizzle/0010_simulations.sql?raw'
 import simulationsShell from '../source/simulations-page.html?raw'
 import tristate from '../public/simulations/tristate.json?raw'
 import aug61945 from '../public/simulations/aug61945.json?raw'
+import apollo11 from '../public/simulations/apollo11.json?raw'
 import nevada53 from '../public/simulations/nevada53.json?raw'
 import { scoutWorld } from './scout.js'
 import { scoutPage } from './scout-page.js'
@@ -56,7 +57,7 @@ const ownCasts={dinosaurs,beavers,mammals,birds,sealife,reptiles,insects}
 // Works out what a change to a built-in animal does before it is taken.
 const rehearse=rehearsal(animals,wild,reserves,[mammals,birds,sealife,reptiles,insects])
 // Real events that ship with the game, by the name of their file.
-const events={nevada53,tristate,aug61945}
+const events={apollo11,nevada53,tristate,aug61945}
 export default {
  async fetch(request: Request, env: any, ctx: any) {
   const path = new URL(request.url).pathname
@@ -88,7 +89,7 @@ export default {
   if(path==='/simulations')return new Response(simulationsPage(simulationsShell,events),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}})
   // The short address of one simulation opens it, in the role that was chosen.
   const event=/^\/simulations\/([a-z0-9]{8})\/?$/.exec(path),role=/^[a-z0-9]{1,24}$/i.exec(new URL(request.url).searchParams.get('as')||'')?.[0]
-  if(event)return Response.redirect(new URL('/?sim='+event[1]+(role?'&as='+role:''),request.url).href,302)
+  if(event)return Response.redirect(new URL('/?sim='+event[1]+(JSON.parse((events as any)[event[1]]||'{}').event?.on==='moon'?'&on=moon':'')+(role?'&as='+role:''),request.url).href,302)
   if(path==='/api/casts'||path.startsWith('/api/casts/'))return casts(request,env,openTables,ownCasts,Date.now(),animals,rehearse)
   if(path==='/casts/guide.md')return new Response(castGuide,{headers:{'content-type':'text/markdown; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}})
   if(path==='/games/')return Response.redirect(new URL('/games',request.url).href,308)

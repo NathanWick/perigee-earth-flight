@@ -1,7 +1,5 @@
 .instrumentOn #removeBar>span,.instrumentOn #toolBadge{display:none!important}
 #toolReason{background:#341e28ed;border-left:3px solid #ff916c;padding:.55em .8em;border-radius:6px;color:#ffe1d7;max-width:26em;font:600 13px system-ui}
-.pickerSetting{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 2px}
-.pickerSetting select{font:inherit;border:1px solid #358988;background:#10343f;color:white;padding:6px;border-radius:7px}
 #godView #godWorldTools button{width:30%;height:27%}
 #hud #fieldPhone{animation:raisePhone .26s ease-out both;transform-origin:bottom center;background:linear-gradient(152deg,#164452,#0d242e 46%,#061622);box-shadow:inset 0 0 0 1px #499695,0 0 0 2px #82a8a9,0 18px 47px #00131f94}
 #hud #fieldPhone.expanded{width:min(465px,87vw);max-height:83vh;overflow:auto;pointer-events:auto;font-size:13px}

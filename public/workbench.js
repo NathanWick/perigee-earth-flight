@@ -13,11 +13,9 @@ globalThis.shipLights=(()=>{
  function refresh(save=true){
   if(+flux.value)last=+flux.value
   Object.assign(lights,{beam:+flux.value/100,angle:+angle.value,tilt:+tilt.value})
-  for(const [id,text,on] of [['beamToggle','Headlight',!!lights.beam],['landToggle','Landing lights',lights.landing]]){
-   $(id).setAttribute('aria-pressed',on)
-   $(id).textContent=text+(on?' · On':' · Off')
-  }
-  $('fluxRead').textContent=(+flux.value*10000).toLocaleString()+' lm'
+  $('beamToggle').setAttribute('aria-pressed',!!lights.beam)
+  $('landToggle').setAttribute('aria-pressed',lights.landing)
+  $('fluxRead').textContent=flux.value+'%'
   $('angleRead').textContent=lights.angle*2+'°'
   $('tiltRead').textContent=lights.tilt?Math.abs(lights.tilt)+'° '+(lights.tilt>0?'down':'up'):'Straight ahead'
   if(save)try{store.setItem(key,JSON.stringify([+flux.value,lights.angle,lights.tilt,+lights.landing]))}catch{}

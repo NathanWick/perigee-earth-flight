@@ -8,7 +8,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256),data=new Map(),els={}
 const stub=()=>({children:[],dataset:{},setAttribute(){},after(){},append(b){this.children.push(b);if(b)els[b.id]=b},querySelector(q){return this[q]??=stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const $=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','natures','decide','kinds','things','herd','session','characters','jobs','elbow-room','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['effects','physics','universe','wild','lives','weighing','natures','decide','kinds','things','herd','session','characters','jobs','elbow-room','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,state,actors:()=>actors,guards,wounds,down,hurt,personKey,converse,locate,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','read',reserveData+lib+`
@@ -107,9 +107,9 @@ const ids=['mira','rowan','ivo','sentinel.1','ann','baldhood','beehivenone'],see
 assert.equal(new Set([plainSuit,...seen]).size,ids.length+1,'each look is its own picture')
 assert.equal(shot(''),plainSuit,'taking it off leaves nothing behind')
 // The village shows trolls until somebody picks the people, and remembers it.
-assert.equal(localStorage.getItem('nmc.villageTrolls')??null,null);assert.match($('villageFolk').textContent,/Trolls/)
-$('villageFolk').onclick();assert.notEqual(shot('mira'),seen[0],'people instead of trolls');assert.equal(localStorage.getItem('nmc.villageTrolls'),'0')
-$('villageFolk').onclick();assert.equal(shot('mira'),seen[0],'and back');assert.equal(localStorage.getItem('nmc.villageTrolls'),'1')
+assert.equal(localStorage.getItem('nmc.villageTrolls')??null,null);assert.equal($('villageFolk').value,'trolls')
+$('villageFolk').value='people';$('villageFolk').onchange();assert.notEqual(shot('mira'),seen[0],'people instead of trolls');assert.equal(localStorage.getItem('nmc.villageTrolls'),'0')
+$('villageFolk').value='trolls';$('villageFolk').onchange();assert.equal(shot('mira'),seen[0],'and back');assert.equal(localStorage.getItem('nmc.villageTrolls'),'1')
 // Others in a room see it, from the fraction of a number old pages ignore.
 assert.equal(new Set(characters.list.map(p=>characters.sign(p.who))).size,characters.list.length)
 globalThis.pilotStyle=11;globalThis.pilotLook='ann'

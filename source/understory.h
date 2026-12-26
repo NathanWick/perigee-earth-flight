@@ -15,7 +15,7 @@ void updateParking(){
  }
 }
 bool blocked(Fir tree,float ground){
- if(planet::barren())return true;
+ if(planet::barren()||clearing::places&&clearing::at(tree.x,tree.y))return true;
  using namespace grove;
  float x=tree.x,y=tree.y;
  if(regions::cover(x,y)==1||impactArea(x,y))return true;
@@ -456,7 +456,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
  if(blank::bare()||cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
-  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||clearing::places&&clearing::at(a,b)||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;
   float z=elevation(a,b);
   if((draw&&!visible({a,b,z},2))||sculpt::offset(a,b)<-.06f||!supportedPatch(a,b))return false;
   float k=sm(.04f,.25f,land(a,b))*(.25f+1.3f*sq(rand1(id+3)));
@@ -469,7 +469,7 @@ bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool
   U id=hash(seed(x,y)^0x735389u);
   float a=(x+rand1(id+1))*3,b=(y+rand1(id+2))*3;
 
-  if(sq(a-cx)+sq(b-cy)>sq(range)||regions::cover(a,b)==1||!site(a,b)||modified(fl(a),fl(b)))return false;
+  if(sq(a-cx)+sq(b-cy)>sq(range)||regions::cover(a,b)==1||clearing::places&&clearing::at(a,b)||!site(a,b)||modified(fl(a),fl(b)))return false;
   float z=terrainZ(a,b);
   if((draw&&!visible({a,b,z},1.8f))||z>395||land(a,b)<.48f||waterDepth(a,b)>.01f||strata::cut(a,b)||!supportedPatch(a,b))return false;
   auto bio=habitat(a,b);
@@ -713,4 +713,15 @@ float rockContact(double x,double y,float w,float threshold,float floor){
  });
  return threshold<0?highest:found;
 }
+}
+// Opens the clearings of the plan around a place, or closes them all with none.
+API(clearingOpen) void clearingOpen(double x,double y,int n,int plain){
+ using namespace clearing;
+ float wide=0;for(int i=0;i<places;i++)wide=mx(wide,root(sq(discs[i].x)+sq(discs[i].y))+discs[i].r);
+ const double oldX=middleX,oldY=middleY;const bool was=places>0;
+ clearing::plain=plain;places=mn(most,mx(0,n));if(places){middleX=x;middleY=y;}
+ for(int i=0;i<places;i++){discs[i]={plan[3*i],plan[3*i+1],plan[3*i+2]};wide=mx(wide,root(sq(discs[i].x)+sq(discs[i].y))+discs[i].r);}
+ ponds::clearWoods();++woodland::brushStamp;++revision;stored=false;
+ if(was)bedCache::brush(int(fl(oldX)),int(fl(oldY)),int(wide)+20);
+ if(places)bedCache::brush(int(fl(x)),int(fl(y)),int(wide)+20);
 }

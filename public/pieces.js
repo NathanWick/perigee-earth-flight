@@ -13,14 +13,16 @@ const pieces=(()=>{
  // Half length, half width, half height. A round shape also touches the
  // ground around its rim. Size and look agree with source/pieces.h.
  const shapes={
-  wheel:{id:1,half:[.5,.19,.5],round:true,mass:38,float:1.7,noise:'land'},
+  wheel:{id:1,half:[.5,.19,.5],round:true,mass:38,sealed:.17,noise:'land'},
   hood:{id:2,half:[.57,.97,.05],mass:22,noise:'latch'},
-  bumper:{id:3,half:[.16,1,.2],mass:19,float:1.3,noise:'latch'},
+  bumper:{id:3,half:[.16,1,.2],mass:19,sealed:.1,noise:'latch'},
   door:{id:4,half:[.5,.06,.42],mass:34,noise:'latch'},
   engine:{id:5,half:[.36,.4,.3],mass:190,noise:'land'},
   shard:{id:6,half:[.22,.16,.03],mass:3,noise:'spark'},
   tailgate:{id:7,half:[.05,.87,.27],mass:26,noise:'latch'}
  }
+ // Hollow ones may float (`sealed`). The rest is bare metal.
+ const lifted=k=>k.lift??=k.sealed?buoyancy.lift(k.mass,buoyancy.box(...k.half.map(n=>2*n),k.sealed)):buoyancy.solid(7800)
  const corners=h=>[-1,1].flatMap(a=>[-1,1].flatMap(b=>[-1,1].map(c=>[a*h[0],b*h[1],c*h[2]])))
  const rim=h=>[-1,1].flatMap(b=>Array.from({length:10},(_,i)=>[h[0]*Math.cos(i*Math.PI/5),b*h[1],h[0]*Math.sin(i*Math.PI/5)]))
  for(const p of Object.values(shapes)){
@@ -57,7 +59,7 @@ const pieces=(()=>{
   // Gyration about each axis, from the bones and their own thickness.
   const k=[0,1,2].map(i=>parts.reduce((n,p)=>n+p.kg*([0,1,2].reduce((s,j)=>j===i?s:s+(p.at[j]-at[j])**2+p.d[j]**2/12,0)+p.r**2/2),0)/mass)
   const thick=Math.max(...parts.map(p=>p.r))
-  return {at,kind:{mass,k,points,bones:own,thick,reach:Math.max(...points.map(p=>Math.hypot(...p))),noise:'land'}}
+  return {at,kind:{mass,k,points,lift:globalThis.buoyancy?.solid(density),bones:own,thick,reach:Math.max(...points.map(p=>Math.hypot(...p))),noise:'land'}}
  }
  const nowhere={position:[0,0,0],velocity:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]]}
  function launch(parent,{shape,bones,density=1000,landed,at=[0,0,0],velocity=[0,0,0],spin=[0,0,0],size=1,paint=0,style=0,axes,born}){
@@ -122,7 +124,7 @@ const pieces=(()=>{
   const wind=(alpine.airMoving||globalThis.slides?.moving)&&alpine.flow(...q.p,{tall:.5*q.size,mass:q.mass,u:q.v[0],v:q.v[1],dt,dry:true})
   if(wind)for(let i=0;i<3;i++)q.v[i]+=wind.go[i]
   const wet=water(m,q.p[0],q.p[1]),under=wet?limit((wet.top-q.p[2])/(.5*q.size)+.5,0,1):0
-  if(under){immerse(q.v,dt,under,q.kind.float||.35,.6,g,stream(m,q.p[0],q.p[1]));for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
+  if(under){immerse(q.v,dt,under,lifted(q.kind),.6,g,stream(m,q.p[0],q.p[1]));for(let i=0;i<3;i++)q.w[i]*=Math.exp(-2*under*dt)}
   if(hits.length&&before<-2.4&&q.age-(q.rang??-1)>.3){
    q.rang=q.age
    if(q.landed)q.landed(q,-before)

@@ -361,7 +361,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   return advance({poses,t:t||{},center,radius,inertia:radius*radius,age:0,mass:mass*kinds.materials.wood.density,list:poses},true)
  }
  function advance(b,inspect=false){
-  const gravity=9.81*localGravity(globalThis.groundId||0)/(globalThis.builtWorld?9.8203:localGravity(0))
+  const gravity=gravityHere(globalThis.groundId||0)
   b.age+=step
   if(b.age<0)return
   const {list,t,vel,poses}=b,m=mesh(),dt=step,wheel=t.item?.key==='wheel'

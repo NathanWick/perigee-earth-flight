@@ -168,7 +168,7 @@ globalThis.fishing=(()=>{
  }
  // One moment through the air. Says what it met: water, land or nothing.
  function glide(p,v,dt){
-  v[2]-=9.81*dt
+  v[2]-=gravityHere()*dt
   for(let i=0;i<3;i++){v[i]*=1-.12*dt;p[i]+=v[i]*dt}
   const w=waterAt(p[0],p[1],p[2])
   if(w)return p[2]<=w.z?w:null

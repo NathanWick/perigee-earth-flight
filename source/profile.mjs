@@ -10,7 +10,7 @@ const c=new Float32Array(m.memory.buffer,m.config(),256)
 const data=new Map(),el={}
 const $=id=>el[id]??={children:[],append(e){this.children.push(e)},replaceChildren(...e){this.children=e},setAttribute(){},style:{setProperty(){}},classList:{toggle(){}}}
 const doc={createElement:()=>({...$('stub')}),body:$('body')}
-const code=['physics','universe','alpine','wild','reserves','lives','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','aiming','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
+const code=['physics','universe','alpine','wild','reserves','lives','weighing','natures','decide','kinds','things','urges','herd','wayfinder','sanctuary','aiming','companions'].map(name=>read('public/'+name+'.js','utf8')).join('\n').replace('let m,config,nHull','let m=wasm,config=values,nHull')
 const run=()=>Function('wasm','values','$','document','window','localStorage',`
  let handlers={},keys={KeyL:true},panel='',s,canvas={getBoundingClientRect:()=>({left:0,top:0,width:900,height:600})}
  function notify(){}

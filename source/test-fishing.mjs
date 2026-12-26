@@ -22,7 +22,7 @@ const hydro={memory:m.memory,angler:m.angler,guestLook:m.guestLook,
  pursue(id,x,y){const o=world.fish.find(o=>o.id===id),d=Math.hypot(x-o.x,y-o.y);if(d>.7){o.x+=(x-o.x)/d*.05;o.y+=(y-o.y)/d*.05}},
  defeat:(id,t)=>{fell.set(id,t);world.fish=world.fish.filter(o=>o.id!==id)},revive:id=>fell.delete(id)}
 const s={time:0,yaw:0,rain:0,walk:true}
-const env={s,species:names,lifeProfiles:lives,makings:globalThis.makings,notify:t=>notes.push(t),sight(){},
+const env={s,gravityHere:()=>9.81,species:names,lifeProfiles:lives,makings:globalThis.makings,notify:t=>notes.push(t),sight(){},
  alpine:{hydro:()=>hydro,local:()=>[0,0],height:()=>5,flow:()=>world.flow},daylight:()=>({hour:world.hour}),
  things:{mass:(k,o)=>lives[o.type].sexes.kg*(o.scale/lives[o.type].scale)**3},
  fieldcraft:{earn:k=>earned.push(k)},pad:{using:false},mobileDisplay:false}

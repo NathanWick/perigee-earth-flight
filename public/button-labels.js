@@ -70,7 +70,7 @@ globalThis.buttonLabels=(()=>{
   const e=pad.using&&document.activeElement
   const at=e&&e!==document.body&&e.closest?.('dialog[open],#drawer')
   if(!at||e.closest(own)||e===at||e.checkVisibility?.()===false)return ''
-  const steps=['range','number','datetime-local'].includes(e.type)||e.tagName==='SELECT'||e.id==='petName'
+  const steps=e.role==='tab'||['range','number','datetime-local'].includes(e.type)||e.tagName==='SELECT'||e.id==='petName'
   return steps?'← →':pad.legend('A')
  }
  function follow(){

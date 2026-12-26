@@ -2,6 +2,8 @@
 // other worlds, and whatever a cast adds. The card shows one after the other.
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
+import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-body.js'
 import '../public/cast-skills.js'

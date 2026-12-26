@@ -58,12 +58,12 @@
 
 ## Flying in games
 
-- The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial and in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
+- The suit doesn't fly while a game runs or in a simulation. `games.mayFly` is the one answer: true outside them, for a game with `fly:true`, or when the player turned on Flying in games (setting `gameFlight`, on the Games dial, and Fly in games in Settings). `wings()` in `public/expedition.js` asks before a take-off, and `ground` in `public/games.js` brings down whoever is in the air already, by whatever way they got there.
 - Mounts that fly, the slam from a jump, the ship and the free camera are left alone. Tests: `source/test-games.mjs`, and `source/test-game-flight-play.mjs` in the running game.
 
 ## Picking and restarting games
 
-- Settings starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
+- Settings, Game starts with Games & simulations and Start over (`settings`, `open(true)` and `replay` in `public/games.js`). The Games dial is the same one as on the quick wheel. `last` remembers what was played, so it can begin again after its card is gone.
 - Simulations come from `/api/simulations`, which lists the roles of each (`events` in `public/game-portal.js`). A new one appears by itself. Starting one over loads the page again, because the storm has been over the land.
 - Inside a simulation or another temporary world (`ownWorld`), choosing an ordinary game leaves it for the world the player came from (`home` in `public/game-portal.js`). Test in the browser: `node source/test-pick-game-play.mjs`.
 
@@ -78,6 +78,11 @@
 - `scene.town` is a city worked out from a few numbers: `source/quarter.h` is the ground, rivers, blocks and which house fell, `source/quarter-view.h` draws it, `public/townsite.js` opens it, closes it and hands the engine the strongest wave. It exists only while `quarterOpen` holds a plan, so every other place asks one flag. Houses are not things and keep no state: whether one stands follows from how far the front came and how hard it was there. The software renderer draws them too.
 - The light of a flash has a shadow map of its own (`flash` in `public/shadow-maps.js`, 40 m, texture unit 15, made at the first flash), read by the scene pass of `public/blast.js`. Inside it the walk through the depth picture is skipped, because that leaves dots. What a game put here now casts shadows for the sun and lamps as well (`castPieces` in `source/pieces.h`), collected again at most ten times a second and only when something moved. People throw one only while a flash is near (`flashFolk`, `castFolk` in `source/outposts.h`).
 - People who keep still (`pose`) come to the engine as a stride of 2 and up (`Kept` in `source/outposts.h`).
+- Things on rails: `public/courses.js` turns points into place, speed and lean, `travel` in game-cast.js moves an actor along (also a `fixed` one) and tells `arrived`. `public/hums.js` makes every lasting engine sound from one table, with distance, shift in pitch and no air. A thrust course within 35 m of the ground calls `world.wash`, which is `gameBlasts.wash`, or `bootDust.blow` on a world without air. Test: `node source/test-courses.mjs`.
+- `scene.clear` and `world:{crystals:false}` go through `townsite.clear` to `source/clearing.h`. `patchAt`, `blocked` and the ore ask it. It is session only and moves no ground.
+- `event.on:'moon'` opens the temporary world on the Moon (`&on=moon`, `groundId` in world-vault.js). `cinema.light` is a brightness filter on both ground canvases. Without air it dims the stars' canvas instead.
+- The Moon turns as the real one does (`moonAxes` in sky-time.js), with its libration, so the Sun stands as high over a place as it did on that day: 10.7 degrees when Apollo 11 landed. Low over the Moon the globe behind the ground keeps its swells flat (`calm` in scene.js), or they tower over the horizon.
+- The pressure suit is the hat `dome` with the gear `air` (person-hair.h, person-gear.h). `outfit` in outposts.h limits both lists: a new hat or gear at the end of a list needs its limit raised there. `sealed` in person-player.h gives the player its gloves.
 - Test: `node source/test-simulations.mjs`. Not tried: a real controller, a real phone, a real graphics card.
 
 ## Forces of nature in games
@@ -113,8 +118,8 @@
 
 - Start, Dev lab, World builder: `public/world-builder.js` makes a record, `public/built-world.js` turns it into maps, `source/planet-recipe.h` holds the settings for the engine. Format, addresses and how to add a setting: [docs/worlds.md](docs/worlds.md).
 - A built world is the Earth's engine with other maps: `blank::kind` is `Built` (6) and `groundId` stays 0. Whatever asks `blank::kind` must decide whether it means "no Earth places" (any kind) or "empty land" (`blank::bare()`).
-- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach a save, and `beforeTrip` in worlds.js saves a traveller where the flight began.
-- Nothing on a built world is kept. Keeping worlds needs a save entry and Nathan's yes.
+- `globalThis.builtWorld` is the planet this page stands on, or null. `globalThis.neighbour` is body 10 of universe.js: a built world seen from the Earth, or the Earth seen from a built one. A trip changes the address of the page, so nothing of a built world can reach the save of the world at home, and `beforeTrip` in worlds.js saves a traveller where the flight began.
+- What is built on a planet is kept in a database of its own, `Perigee.planets` (`env.apart` in world-vault.js), which older pages never open. `worldVault.lasting` says whether this page keeps anything. A game on a planet (`world.planet`) keeps nothing.
 - Test: `node source/test-built-world.mjs`.
 
 ## The public list of games
@@ -366,6 +371,28 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 - In first person the move is in `p.shoulder` and `p.ownEye` is true, so guides and tools line up with the picture. Ask `!p.shoulder||p.ownEye` for "is this the player's own eye".
 - Run `node source/test-cave-lens.mjs`.
 
+## The Settings page
+
+`#optionsPage` in shell.html has six sections behind tabs: Game, Picture, Sound,
+Screen, Controls and Vehicles. `public/settings-page.js` opens them,
+`settings-page.css` draws them. Every row is a `.setRow`: a name a new player
+understands, one plain sentence, and its state on the right. Three kinds only:
+
+- a switch: `<button class="setRow" aria-pressed>` or a label with a checkbox.
+  Its script sets `aria-pressed` and never writes the words On or Off.
+- one of several: a label with a `select`, never a button that goes round.
+- an amount: a label `.setRow.slide` with an `output` and a slider.
+
+`.setRow.go` opens another page. Old names stay findable through `aliases` in
+quick-find.js. LT and RT (Page Up and Page Down) change the section.
+
+Picture quality (`pictureChoice`) sets the rows under Fine-tune the picture:
+Automatic, Smoother or Prettier (`ready` in settings-page.js). It stores nothing
+itself. Any other mix shows as My own mix, and is kept under `ownPicture` before a
+ready-made choice replaces it. A new picture setting belongs in `now`, `wear` and
+all three of `ready`. `leave()` in enhanced.js and upscale.js gives the choice back
+to the computer. Test: `source/test-settings-page-play.mjs`.
+
 ## Settings are remembered by default
 
 `public/settings.js` loads first and keeps the player's menu choices on this
@@ -517,12 +544,12 @@ its own starts with the last choice. The shared world never takes a player's sky
 - The far rings are kept while the player moves on, so rings 16 m and 32 m meet with crags seen from the same place (`horizon`). In fast flight crags stand half as high, because a renewed ring sees them from much farther on.
 - Give `Grid` and other structs with global arrays no default member values. The linker then runs every constructor in each call from the page: a lookup took 200 µs instead of 0.2, and prepared rings were wiped.
 - Off on other planets, through a scope, where something was built (`settle`), and without a graphics card.
-- Settings, Graphics, Sharper mountains (`cragLines`, on by default) calls the engine's `cragLand(0 or 1)`; -1 only reads it.
+- Settings, Picture, Sharper mountains (`cragLines`, on by default) calls the engine's `cragLand(0 or 1)`; -1 only reads it.
 - Run `node source/test-crag-land.mjs`.
 
 ## The enhanced look (on where the computer stays smooth)
 
-- Settings, Graphics, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: `off`, `look`, `gpu` or `on`, absent while the computer decides) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the look off, nothing is built or drawn and the engine's frames stay byte for byte the same.
+- Settings, Picture, Enhanced look. `public/enhanced.js` holds the choice (`perigee.enhanced` on this computer: `off`, `look`, `gpu` or `on`, absent while the computer decides) and the lighting pass. Other work for strong graphics cards follows `enhanced.gpu`. With the look off, nothing is built or drawn and the engine's frames stay byte for byte the same.
 - Without a choice, `try-out.js` decides from frame times, for this look and for smart upscaling (`perigee.upscaleAuto`, always Sharper, only where `chipWork.real`). alpine.js calls both next to `graphics.frame` and lets only one be on trial at a time, or neither would know which was too much. Upscaling costs less and goes first. A new effect with a price can use it too: `tryOut(key,tell)`. Test: `source/test-try-out.mjs`. Three seconds of smooth walking at full resolution earn the look a try. If play slows down, the look comes off for one more measurement: only if that helped was it to blame. `perigee.enhancedAuto` keeps the result, `yes` or `no` with a date, and a `no` is tried again after 30 days. Phones, Performance quality and software drawing never try it. When filming or comparing pictures set `perigee.enhanced` to `off` or `on` and `perigee.upscale` to `off` or `sharp` first, or the look can change under you.
 - The pass is the last thing drawn (`finishLook` in alpine.js). It copies the finished picture and its depth, then works at half size or less, at most 520,000 pixels, so a sharp screen costs little more: contact shadows and light bounced off neighbors, a short shadow search toward the sun, glow, sun beams, and one final step for haze and color. Hands and tools (depth above .9) get only the color. `u.target` lets it draw into a framebuffer instead of the canvas.
 - The clouds are ray marched between 1,800 and 4,600 m from the same weather map as before (`weatherField`), so they hang where they always did and shade the land. `openAir(1)` tells the engine to leave its painted clouds out of the sky.
@@ -546,7 +573,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - Work per frame is capped: new patches get .9 ms of processor time, and a timer on the card thins the blades when they take more than 2.4 ms. Apple and phone cards draw in tiles and time the whole picture, so there the timer is ignored. On any other card the timer must first notice when half the blades are gone. Tiles that `hidden` reports are skipped. `sward.stats` shows the counts.
 - `sward.tread.press(x,y,r,yaw,seconds)` lays the field flat. People, animals and vehicles call it through `things.around`. It is a look only and is never saved. Grass has no contact.
 - Fire, hoeing, floods, snow, roads and farms clear or change grass through the same checks as before. `swardStamp()` says when the patches must be read again.
-- Settings, Graphics, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
+- Settings, Picture, Grass: Full, Light, Simple (`perigee.grass`). Simple, the software renderer and the Moon use the engine's own tufts (`flora()`). A computer that falls behind goes to Simple before it gives up the graphics card.
 - Texture units 31 (patches) and 30 (trodden ground, bound again every frame). Whole numbers must never lie on a unit that the surface program reads (19 to 21): every draw of the ground then fails.
 - Tests: `node source/test-sward.mjs`.
 
@@ -856,6 +883,7 @@ its own starts with the last choice. The shared world never takes a player's sky
 - `games.marks` draws everything a game shows over the picture: the arrow (`guide`, found by `cast.leads` five times a second), names, points, hits and blows. It is all canvas, so it needs no line in hud-room.js, and it keeps clear of the card (`under`). Every game gets it from its facts. Never draw something for one game.
 - A game can ask for a place that the land already has: a layout row `{find:'water',name,within,reach}` names the nearest pond (`around.sites` in games.js, `ponds.near`). Rows beside it need `otherwise`, because rooms and other planets have no ponds. The Timed hunt uses it.
 - What a game may do with the player's eyes and nerves is general and in docs/games.md, "Being watched, hunted and afraid": `sight` and the signal `gaze` (`around.view` in games.js, `things.clear`), `bring`, `look`, `voice`, `nerves`, `world.hour` (`skyRules.show`, light only, never saved) and `physics.top` (`games.laws.top` in universe.js). Sounds by name are in `public/game-sounds.js`. Mister Withy is the example, `source/test-stalker.mjs` the test.
+- Hearing is general too, docs/games.md, "Being heard": `din`, `loudness` and `listen` in game-cast.js, the signal `heard`, `hears`, `noise`. Hush is the example, `source/test-hearing.mjs` the test. `registry.lendMythical` (world-bestiary.js) shows a game's dragon while the mystical pack is off.
 - Games save nothing. Run `node source/test-games.mjs` and `node source/test-game-cast.mjs`.
 
 ## Going somewhere by itself
@@ -1391,7 +1419,7 @@ Anything that leaves the hand falls by `thrownGravity` in universe.js, not 9.81,
 
 ## Build 235
 
-- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
+- `source/trolls.h` draws the village residents and sentinels as masked trolls, after the staff bearer in the Cinema short. It takes the same `Look`, joints, gestures and trail state as `resident()`, which still draws the people. Settings > Game > Who lives in the village switches between them (`villageTrolls` in the engine, `nmc.villageTrolls` on the device, trolls by default). The trolls are an experiment: to remove them, delete the header, the branch in `resident()` and `showFolk()` in `trail.js`.
 - `source/people.h` holds the looks: `Look`, the crew (`crew`, rig style 11), worn looks (`disguise`) and `regard()` for the gaze. Bodies are in `source/person.h`, see "People on one body". `closeUp()` sets where the finest level stops, sooner in a crowd or on low detail. `faceOf` in `session.js` picks a crew face from the player's name. Run `node source/test-people.mjs`.
 
 ## Build 234
@@ -1862,6 +1890,18 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## One contract for objects
+
+[docs/object-architecture.md](docs/object-architecture.md) is the contract, with what is live. Where the code is:
+
+- `public/effects.js`: what a thing gives and gets, resolved once a kind. Damage goes through `harm(a, points, by, from)` in `game-cast.js` and `things.passes` for the engine's own objects (`things.alter` changes them for one game).
+- `gravityHere()` in `physics.js`: the only source of gravity. Nothing has 9.81 of its own; `source/test-one-offs.mjs` watches that.
+- Packages: records of `kind:'package'`, laid over a type by `with` and learnt at run time by `pack` in `game-cast.js`.
+- `public/weighing.js`: how pressing a need is and which wish wins. `lift` is steep near the limit. `drives.h` has the same rule for the engine's animals, so change both.
+- `public/frames.js`: the one rule for whatever sits on or in something else.
+- `public/warmth.js` and `heats` in `game-cast.js`: degrees of a thing. Exact for any length of step, so it is looked at every quarter second to four seconds, far away eight times as rarely, and never if nothing about it depends on warmth.
+- `buoyancy` in `bodies.js`: how deep anything lies in water, from mass and volume.
+
 ## Boats in games
 
 - The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
@@ -1953,8 +1993,8 @@ bed, and `immerse` applies lift and drag to any velocity by the share that is
 under. Use these for anything heavy that enters water: vehicles, tumbling
 bodies and loose pieces already do.
 
-`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
-weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+`wade()` in buggy.js floats a vehicle (`sealed` in its spec, the share of its
+box that keeps water out; `buoyancy` makes lift and draft from it and its mass) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
 drains on land and starts again, so nothing in the truck bed is lost: Grapple
 suspension crawls out along the bed. None of it is in the save format; only
 where the vehicle stands is, as before. `rover.sink` takes the chase camera

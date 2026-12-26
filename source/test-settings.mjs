@@ -66,11 +66,12 @@ localStorage.setItem('nmc.setting.'+lab,'{');v=await open();assert(v.getItem(lab
 }
 // Every switch, slider and list in the menus, and where it is kept.
 const kept={
+ villageFolk:'trail nmc.villageTrolls',vehicleGravity:'buggy vehicleGravity',grassSetting:'sward perigee.grass',pictureChoice:'settings-page ownPicture',menuSound:'flight sound',
  powerLayout:'god perigee.godLayout',divineHands:'divine perigee.hands',eggSetting:'play perigee.paintedEggs',targetTint:'play nmc.targetTint',
  controlGuide:'flood nmc.controlGuide',clearView:'phone-screen perigee.clearView',clearHands:'clear-hands clearHands',questFilms:'quest-film nmc.questFilms',truckGrapple:'buggy perigee.truckGrapple',
  petZoc:'play perigee.petZoc',autoGraphics:'auto-graphics perigee.autoGraphics',upscaleMode:'upscale perigee.upscale',enhancedLook:'enhanced perigee.enhanced',renderDistance:'settings perigee.renderDistance',
  detailDistance:'settings perigee.detailDistance',treeDetailDistance:'settings perigee.treeDetailDistance',detailHeight:'play perigee.detailHeight',
- beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
+ beamToggle:'settings perigee.shipLights',landToggle:'settings perigee.shipLights',beamFlux:'settings perigee.shipLights',beamAngle:'settings perigee.shipLights',beamTilt:'settings perigee.shipLights',sprintSpeed:'controller perigee.superSprint',
  airSprint:'controller perigee.flySprint',gameFlight:'games gameFlight',rifleAim:'marksman nmc.rifleAim',musicVolume:'music nmc.music',steady:'settings perigee.steady',
  christmas:'settings perigee.winter',alwaysDay:'settings perigee.sky.v1',noWeather:'settings perigee.sky.v1',weatherSwitch:'settings perigee.sky.v1',naturalMeteors:'world-events perigee.meteors',
  cragLines:'play cragLines',eventPin:'event-watch perigee.eventWatch',fairClouds:'settings perigee.fairClouds'

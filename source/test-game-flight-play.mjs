@@ -30,7 +30,7 @@ assert.equal(await guide(p),0,'the key guide does not offer it');await shot(p,'g
 // The switch on the Games dial, the last before the top.
 const press=async(...keys)=>{for(const k of keys){await p.keyboard.press(k,{delay:60});await p.waitForTimeout(500)}}
 await landed(p);await p.evaluate('games.open()');await p.waitForTimeout(700);await press('ArrowLeft');await shot(p,'dial')
-await press('Enter');await shot(p,'dial-on');assert.equal(await p.evaluate("$('gameFlight').textContent"),'Flying in games · On')
+await press('Enter');await shot(p,'dial-on');assert.equal(await p.evaluate("$('gameFlight').getAttribute('aria-pressed')"),'true')
 await press('Escape');await p.waitForFunction('!paused');await p.waitForTimeout(500);await twice(p)
 assert(await p.evaluate('s.wings&&!s.gliding&&!!games.active'),'the switch gives it back')
 await p.evaluate("$('gameFlight').click()");await landed(p)

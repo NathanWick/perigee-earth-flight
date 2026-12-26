@@ -4,7 +4,7 @@
 #editPage .editBar,#editKey{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:9px 0;flex-wrap:wrap}
 #editPage button,#menu #openEdits{display:flex;align-items:center;justify-content:center;background:#153447;border:1px solid #30526a;color:#e7f8ff;border-radius:10px;min-height:36px;font:600 14px Space;padding:7px 11px;gap:8px}
 #editPage button:hover,#menu #openEdits:hover{background:#1a4957}
-#editPage button[aria-pressed=true],#menu #shipLightSettings button[aria-pressed=true]{background:#164747;color:#9dffea;border-color:#6df2d5}
+#editPage button[aria-pressed=true]{background:#164747;color:#9dffea;border-color:#6df2d5}
 #editPage button:disabled{opacity:.45}
 #menu #openEdits,#editLog button{width:100%;margin:5px 0;justify-content:space-between}
 #menu #openEdits{min-height:48px;margin:9px 0}
@@ -18,7 +18,6 @@
 #editLocation,#editSlice,#editKey,#editLog small,#menu #openEdits span{font:12px/1.4 Mono;color:#b8d4e6}
 #editKey span:before,#editLog button:before{display:inline-block;content:"";width:9px;height:9px;border-radius:50%;background:var(--type);margin-right:5px}
 #editLog small{margin-left:auto}
-#shipLightSettings label{margin-top:12px}
 @media(max-width:700px){
  #editPage .editLayout{grid-template-columns:1fr;gap:0}
  #menu:has(#editPage:not([hidden])){padding:14px}

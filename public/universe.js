@@ -272,7 +272,7 @@ function startSkydive(q){
  q.feet=dropFloor(q);q.jump=Math.max(.01,z-q.feet)
  // Estimate momentum carried into the drop using quadratic horizontal drag.
  // Search around that lead for a clear, reasonably flat landing zone.
- const duration=Math.sqrt(2*altitude/9.81)
+ const duration=Math.sqrt(2*altitude/localGravity(q.body))
  const resistance=.5*airDensity({body:q.body,h:z})*.54*q.v/88
  const lead=resistance?Math.log1p(resistance*(1-Math.exp(-.72*duration))/.72)/resistance:0
  const distance=Math.min(135,6+duration*3)
@@ -867,6 +867,8 @@ function home(slot=0){
  const pad={...q}
  displace(pad,14.8,5.45)
  // An empty land begins in its middle, and the ship stays where it was.
+ // A simulation on the Moon begins there.
+ if(globalThis.simWorld)q.body=globalThis.groundId||0
  if(globalThis.blankLand)setGeo(q,...blankMiddle.map(v=>v*Math.PI/180),0,0)
  Object.assign(q,{ship:{lat:pad.lat,lon:pad.lon,yaw:-.42},tilt:-.163,jump:0,jv:0,east:0,north:0,stride:0,pan:0})
  if(slot)displace(q,2.1*((slot-1)%3-1),-2.05*Math.ceil(slot/3))

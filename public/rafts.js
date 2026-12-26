@@ -63,27 +63,12 @@ function createRafts(mesh,scope,beach,woodIndex=()=>0,geo){
   // Leave the tallest courses out of the deck footprint. Raised
   // members still add their full mass and their actual displacement.
   const deck=new Set([...parts].filter(p=>p.mid-p.half<base+.12))
-  function displaced(line){
-   let total=0
-   for(const p of parts){
-    const d=Math.max(-1,Math.min(1,(line-p.mid)/p.half))
-    total+=p.size*(p.round?.5+(Math.asin(d)+d*Math.sqrt(1-d*d))/Math.PI:.5+.5*d)
-   }
-   return total
-  }
-  function draft(load){
-   let lo=base,hi=top
-   for(let j=0;j<16;j++){
-    const mid=(hi+lo)*.5
-    if(displaced(mid)<load)lo=mid
-    else hi=mid
-   }
-   return hi-base
-  }
-  const mass=kinds.materials.wood.density/1000*volume // tonnes
-  if(displaced(top)<mass)return
-  const unloaded=draft(mass),loaded=draft(mass+.065)
-  return {parts:deck,mass,base,unloaded,loaded,ride:loaded<top-base-.01}
+  // buoyancy (bodies.js) finds the waterline for its weight, without and with
+  // somebody of 65 kg on it.
+  const floats=[...parts],mass=kinds.materials.wood.density*volume,empty=buoyancy.line(floats,mass)
+  if(empty===null)return
+  const unloaded=empty-base,loaded=(buoyancy.line(floats,mass+65)??top)-base
+  return {parts:deck,mass:mass/1000,base,unloaded,loaded,ride:loaded<top-base-.01}
  }
  function afloat(list){
   const hullData=hull(list)

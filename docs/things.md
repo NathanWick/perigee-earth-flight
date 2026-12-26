@@ -234,6 +234,7 @@ The engine runs without any of these. Another game leaves a list empty or brings
 | `ends` | Without it the whole stops: a body dies, a vehicle no longer drives |
 
 - `things.harm(plan, condition, part, blow, max)` is the only place where a part takes damage. The part's `material`, flesh if it names none, says how much of the blow gets through. It returns `{name, lost, broke, ends}`.
+- How strongly a kind gives and gets damage is `effects` in its record ([casts.md](casts.md)). For vehicles, Titans, buildings and street things `things.hit(tool, scale, from)`, `things.wear(…, kind)` and `things.harm(…, kind)` do that by themselves. Elsewhere multiply the force of a blow by `effects.passes('damage', giver, receiver)` before it goes in, and leave `things.harm` out when that is 0. The settings of a built-in animal are in `lifeProfiles[type].effects`, if it has any.
 - `things.able(plan, condition)` gives what is left of moving, working and sensing, 0 to 1. Slower walking, weaker bites, wider misses and less grip all read it.
 - The owner keeps `condition`, a list with one number for each part. `things.whole(plan)` starts one.
 - Which part a line meets first is the owner's job, because it knows the pose: `trail.regionHit`, `buggy.aimed`, `m.scopePart`.

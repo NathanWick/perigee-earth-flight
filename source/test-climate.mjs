@@ -10,7 +10,7 @@ const mesh=Object.create(m,{eventPose:{value:(...args)=>{poses.push(args);m.even
 const alpine={belowRock:()=>false,hydro:()=>mesh,local:()=>[415,-250],height:()=>m.terrainLevel(415,-250)}
 const root={atmosphere:{step:seconds=>skySteps.push(seconds)}}
 const {clock,weather,garden,model,events}=Function('globalThis','s','$','alpine','shots',`
- const room=false,document={createElement:()=>$(Math.random())},notify=()=>{},trailSound=()=>{}
+ const gravityHere=()=>9.81,room=false,document={createElement:()=>$(Math.random())},notify=()=>{},trailSound=()=>{}
  let firstPerson=true
  const forge={godEdit(x,y,r,op){shots.push(op);return alpine.hydro().edit(x,y,r,op)}}
  ${['sky-time','climate','action-dial','crops','garden','world-events'].map(source).join('\n')}
