@@ -36,7 +36,7 @@
 <link rel="stylesheet" href="./phone-screen.css?v=404">
 <link rel="stylesheet" href="./tool-wheel.css?v=417">
 <link rel="stylesheet" href="./clear-hands.css?v=417">
-<link rel="stylesheet" href="./pilot-hud.css?v=377"><link rel="stylesheet" href="./effect-studio.css?v=460">
+<link rel="stylesheet" href="./pilot-hud.css?v=377"><link rel="stylesheet" href="./effect-studio.css?v=460"><link rel="stylesheet" href="./world-builder.css">
 </head>
 <body class="parked walking">
 <script src="./voyage.js?v=408"></script>
@@ -637,9 +637,17 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="476">
+   <h3>The gravity beam picks up everything</h3>
+   <p>Fish, zoo and farm animals, crops, rafts, your own log houses, the parked ship, the people and animals of a game and even the city's dragon can now be lifted and hurled. Animals walk home afterwards, the ship lands by itself, and a house comes down in one piece. A building hurled at a tall tower drops its rubble to the street.</p>
+  </article>
+  <article data-release="475">
+   <h3>Build your own planet</h3>
+   <p>Open Menu, Dev lab, World builder. Set the size, the pull, land and sea, mountains, warmth, rain and trees, watch the globe change, then fly there and land. It is a whole planet with rivers, ponds, caves, weather and animals. Start from a forest world, an ice world, a desert, a planet so small that you see it curve, or let chance decide. A link takes a friend to the same planet. What you build there is not kept yet, and your own world stays as you left it.</p>
+  </article>
   <article data-release="474">
-   <h3>The gravity beam picks up everybody</h3>
-   <p>Fish, zoo and farm animals, the people and animals of a game and even the city’s dragon can now be lifted and hurled. Animals of the zoo and the farms walk home afterwards. A building hurled at a tall tower drops its rubble to the street.</p>
+   <h3>A laser that keeps cutting</h3>
+   <p>The laser has a new mode, Drill, right after Dig. Hold the trigger and the ground sinks away under the beam without a break. Sweep it across a hill to carve, or point it at a cliff and walk into the tunnel as it opens. Bushes, rocks, trees and ore melt with the ground, and only something built or alive stops it. It goes up to 10 meters wide, and one undo puts back everything from one press.</p>
   </article>
   <article data-release="473">
    <h3>A quicker start</h3>
@@ -3462,6 +3470,7 @@
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
  <button id="openEdits" data-icon="layers" data-page="editPage">World edits <span>Compare &amp; visit</span></button>
  <button id="studioLaunch" data-icon="layers">Earth Studio <span>Surface ↔ Orbit</span></button>
+ <button id="worldBuilderLaunch" data-icon="map" data-page="builderPage">World builder <span>Make a planet and fly there</span></button>
  <button id="effectStudioLaunch" data-icon="flame">Effects Studio <span>Frame by frame</span></button>
  <button id="fixSetup" data-icon="crew">Fix requests to Claude <span>Owner only</span></button>
  <p class="galleryHelp" id="trialTip">Local experiments · Animal reactions, impact physics and distance haze start on. Pet chase is optional. Herd test adds eight temporary deer on foot. Reset clears test bodies and restores followers.</p>
@@ -3492,6 +3501,19 @@
  <div class="galleryBar"><button data-page="">‹ Back</button><span>EARTH · 4 GIANTS</span></div>
  <p class="galleryHelp">Summon a giant and stay near. It comes to look at you, then lays its hand on the ground. Walk up its fingers for a ride.</p>
  <div id="giantGrid" class="photoCards"></div>
+</div>
+<div id="builderPage" class="menuPage" hidden>
+ <div class="sectionTitle"><button data-page="labPage">‹ Back</button>World builder</div>
+ <div id="builderTop">
+  <canvas id="builderGlobe" width="300" height="300" role="img" aria-label="The planet you are making"></canvas>
+  <div>
+   <label class="builderName">Name <input id="builderName" type="text" maxlength="32" autocomplete="off" spellcheck="false"></label>
+   <div id="builderWorlds"></div>
+  </div>
+ </div>
+ <div id="builderDials"></div>
+ <div class="builderGo"><button id="builderFly">Fly there</button><button id="builderJump">Go there now</button><button id="builderHome" hidden>Go back to the Earth</button><button id="builderLink">Copy link</button></div>
+ <p id="builderNote" role="status"></p>
 </div>
 <div id="pilotPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Choose your explorer</div>
@@ -3806,7 +3828,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=417"></script><script src="./creature-speeds.js?v=417"></script>
 <script src="./quest-film.js?v=417"></script>
 <script src="./lessons.js?v=462"></script>
-<script src="./game-check.js?v=469"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=435"></script><script src="./cast-check.js?v=436"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=456"></script><script src="./game-display.js?v=429"></script><script src="./game-blasts.js?v=437"></script><script src="./game-sounds.js?v=468"></script><script src="./game-list.js?v=438"></script><script src="./game-icons.js?v=439"></script><script src="./forces.js?v=435"></script><script src="./afloat.js?v=449"></script><script src="./decks.js?v=470"></script><script src="./game-cast.js?v=452"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=460"></script><script src="./townsite.js?v=440"></script><script src="./games.js?v=472"></script><script src="./cast-book.js?v=436"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=450"></script><script src="./effect-studio.js?v=460"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
+<script src="./game-check.js?v=469"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=435"></script><script src="./cast-check.js?v=436"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=456"></script><script src="./game-display.js?v=429"></script><script src="./game-blasts.js?v=437"></script><script src="./game-sounds.js?v=468"></script><script src="./game-list.js?v=438"></script><script src="./game-icons.js?v=439"></script><script src="./forces.js?v=435"></script><script src="./afloat.js?v=449"></script><script src="./decks.js?v=470"></script><script src="./game-cast.js?v=452"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=460"></script><script src="./townsite.js?v=440"></script><script src="./games.js?v=472"></script><script src="./cast-book.js?v=436"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=450"></script><script src="./effect-studio.js?v=460"></script><script src="./world-builder.js"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
 <script src="./builds.js?v=450"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=456"></script><script src="./recipe-pin.js?v=407"></script>
@@ -3826,5 +3848,6 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 </template>
 <script src="./settings.js?v=336"></script>
 <script src="./account.js?v=435"></script>
+<script src="./built-world.js"></script>
 <script src="./world-vault.js?v=467" onerror="document.getElementById('phase').textContent='World loader unavailable';const b=document.getElementById('retry');b.hidden=false;b.onclick=()=>location.reload()"></script><output id="waterAdvance" role="status" hidden></output>
 </body></html>

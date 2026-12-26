@@ -453,7 +453,7 @@ bool supportedPatch(float x,float y){
  return true;
 }
 bool patchAt(int x,int y,int layer,Patch& out,float range,float cx,float cy,bool draw){
- if(blank::kind||cleared[siteIndex(x,y,layer)].layer)return false;
+ if(blank::bare()||cleared[siteIndex(x,y,layer)].layer)return false;
  if(layer){
   U id=seed(x,y);float a=(x+rand1(id))*9,b=(y+rand1(id+1))*9;
   if(sq(a-cx)+sq(b-cy)>sq(range)||commons::which(a,b)>=0||raceway::lane(a,b)||highways::lane(a,b)||regions::cover(a,b)==1||shoreDistance(a,b)<1||modified(fl(a),fl(b))||a*a+b*b<510)return false;

@@ -24,13 +24,13 @@ void orbit(float decl,float delayed){
  for(int i=0;i<=180;i++){
   float lat=(i-90)*(PI/180),s=sin1(lat);
   float a=s*sin1(decl),b=mx(.000001f,cos1(lat)*cos1(decl));
-  float h=sunset(-a/b),annual=29-48*sq(s);
+  float h=sunset(-a/b),annual=29+recipe::warmth-48*sq(s);
   belts[i]={annual+44*s*sin1(delayed),h*(24/PI),sat((h*a+b*sin1(h))/1.26f),annual+17.5f*ab(s)};
  }
 }
 Response at(float y,float z,float moisture){
  if(!enabled)return {18,12,.8f,1,0,false};
- float u=180*sat((90+(planet::id?0:blank::kind==blank::Snow?74:33.31f)+y*.000008993216f)/180);
+ float u=180*sat((90+(planet::id?0:blank::kind==blank::Snow?74:33.31f)+y*recipe::degrees)/180);
  int i=mn(179,fl(u));float f=u-i;
  const auto &a=belts[i],&b=belts[i+1];
  float lapse=.0065f*mx(0,z);

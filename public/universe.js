@@ -3,17 +3,22 @@
 const solarNames=['Earth','Moon','Mars','Mercury','Venus','Jupiter','Saturn','Uranus','Neptune','Sol']
 const tints=['#55bced','#c2cad6','#e9814b','#bca38b','#f2b866','#d28f63','#f2cb91','#64d8d2','#578bf2','#ffb04a','#ba80fc','#5bd3b7','#ea728f','#8db8fe']
 function hash01(n){n=Math.imul(n^n>>>16,0x45d9f3b);n=Math.imul(n^n>>>16,0x45d9f3b);return ((n^n>>>16)>>>0)/4294967296}
-function validBody(n){return Number.isInteger(n)&&n>=0&&(n<=9||n>=100&&n<100+4608*2048*4)}
+// 10 is the neighbour (built-world.js): a planet from the World builder, or the
+// Earth for somebody standing on one.
+const besides=n=>n===10&&!!globalThis.neighbour?.world
+function validBody(n){return Number.isInteger(n)&&n>=0&&(n<=9||besides(n)||n>=100&&n<100+4608*2048*4)}
 function starOf(n){return n<100?9:n-n%4}
-function kind(n){return n<10?n:n%4===0?9:10+Math.floor(hash01(n)*4)}
+function kind(n){return n<10?n:n===10?11:n%4===0?9:10+Math.floor(hash01(n)*4)}
 // Giant planets have a fictional walkable cloud crust. Stars stay orbital.
 function solid(n){return kind(n)!==9}
 function titleOf(n){
+ if(n===0&&globalThis.builtWorld)return builtWorld.name
+ if(n===10)return globalThis.neighbour?.world?.name||'Neighbour'
  if(n<10)return solarNames[n]
  const a=starOf(n),v=(a-100)/4
  return ['Aster','Ember','Iris','Orin','Nova','Cael','Lumen','Rhea'][v%8]+' '+v.toString(36).toUpperCase()+(n%4?['',' b',' c',' d'][n%4]:'')
 }
-function describe(n){return ['Homeworld','Luna · Earth’s natural satellite','Red desert','Rocky planet','Sulfur plains','Gas giant','Ringed giant','Ice giant','Ice giant','Stellar orbit','Violet highlands','Garden planet','Coral mesas','Glacial plains'][kind(n)]}
+function describe(n){return n===10?(globalThis.builtWorld?'Home':'Your own world'):['Homeworld','Luna · Earth’s natural satellite','Red desert','Rocky planet','Sulfur plains','Gas giant','Ringed giant','Ice giant','Ice giant','Stellar orbit','Violet highlands','Garden planet','Coral mesas','Glacial plains'][kind(n)]}
 function styleOf(n){
  const k=kind(n)
  return [k,hash01(n)*1000,k===9?hash01(n+421):0,0]
@@ -24,10 +29,10 @@ function starVector(id){
  const u=((cell%4608+.5)/4608-.5)*TAU,v=(.5-((cell/4608|0)+.5)/2048)*2.79253-.39
  return [Math.cos(v)*Math.sin(u),Math.cos(v)*Math.cos(u),Math.sin(v)]
 }
-function systemMembers(id){return id<100?[9,3,4,0,1,2,5,6,7,8]:[0,1,2,3].map(i=>starOf(id)+i)}
+function systemMembers(id){return id<100?[9,3,4,0,1,2,5,6,7,8,...besides(10)?[10]:[]]:[0,1,2,3].map(i=>starOf(id)+i)}
 function bodyVector(id,solar){
  if(solar?.targets?.[id])return toBasis(originFrame,solar.targets[id])
- if(solar?.origin&&id<10)return toBasis(originFrame,unit(add(orbitPosition(id,solar.days),solar.origin,-1)))
+ if(solar?.origin&&id<=10)return toBasis(originFrame,unit(add(orbitPosition(id,solar.days),solar.origin,-1)))
  if(kind(id)===9)return starVector(id)
  let [x,y,z]=[[.22,1,-.24],[.78,1,-.13],[.38,1,-.04],[-.9,1,-.33],[-.22,1,-.20],[1,.05,.14],[-1,-.9,.3],[.3,-1,.3],[.4,.5,.77]][id]||[[.74,1,-.12],[-.23,1,-.14],[-1,.8,.13]][id%4-1]
  return unit([x,y,z])
@@ -419,7 +424,7 @@ function dropTime(height){return Math.sqrt(2*Math.max(0,height)/thrownGravity(-1
 // falling hip keep time with the square root of gravity: .41 on the Moon,
 // .62 on Mars. The way a walker looks follows it. Speed and control do not.
 function footTempo(q){
- return q.riding||!q.body||!solid(q.body)?1:Math.max(.36,Math.min(1.2,Math.sqrt(localGravity(q.body)/localGravity(0))))
+ return q.riding||!q.body&&!globalThis.builtWorld||!solid(q.body)?1:Math.max(.36,Math.min(1.2,Math.sqrt(localGravity(q.body)/(globalThis.builtWorld?9.8203:localGravity(0)))))
 }
 // A slow walk takes shorter steps: 0.7 m at a creep, 1.4 m at walking pace.
 // Boots, sound and prints all follow this one count.
@@ -745,7 +750,14 @@ function run(q,dt,c){
  }
 }
 const farRange=3.4e8
+// A built world is a page of its own, reached from the Earth and back.
+function besideBlocked(id){
+ if(globalThis.builtWorld)return id===10?'':'Fly home to the Earth first'
+ if(id!==10)return ''
+ return typeof room!=='undefined'&&room?'Leave co-op first':globalThis.groundId?'Fly there from the Earth':globalThis.ownWorld?'Go back to your world first':''
+}
 function depart(q,id){
+ if(besideBlocked(id))return false
  const suit=q.walk&&q.wings&&!q.riding&&!q.swim&&!q.rover&&!q.climb&&solid(id)
  if(!validBody(id)||id===q.body||q.trip||q.walk&&!suit)return false
  const inter=starOf(id)!==starOf(q.body)
@@ -764,9 +776,9 @@ function travel(q,dt){
  q.body=arrival?b.to:b.from
  let h=(home+3500)*Math.exp(Math.log((farRange+3500)/(home+3500))*k)-3500
  // Arrive facing the near side shown in Earth's sky.
- const nearSide=b.from===0&&b.to===1
- const lat=arrival?(nearSide?0:q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
- const lon=arrival?(nearSide?0:q.body===0?-111.7462*RAD:hash01(q.body)*TAU-Math.PI):b.lon
+ const nearSide=b.from===0&&b.to===1,site=q.body===0&&globalThis.builtWorld?.spot
+ const lat=arrival?(site?site[0]*RAD:nearSide?0:q.body===0?32.65*RAD:(hash01(q.body+36)-.5)*1.32):b.lat
+ const lon=arrival?(site?site[1]*RAD:nearSide?0:q.body===0?-111.7462*RAD:hash01(q.body)*TAU-Math.PI):b.lon
  const yaw=arrival?0:b.yaw
  q.bank=b.bank*(1-smooth(0,.1,u));q.thrust=smooth(0,.22,u)*smooth(1,.78,u)
  q.v=Math.abs(h-q.h)/dt
@@ -794,6 +806,7 @@ function routePitch(b){
  return t<.5?mix(b.pitch,-.21,smooth(0,.33,t)):mix(1.56,.54,smooth(.7,1,t))
 }
 function worldRGB(n){
+ if(besides(n))return neighbour.tint
  const k=kind(n),hex=k===9&&n!==9?['#ff9531','#61caff','#f55834','#e6c4ff'][Math.floor(hash01(n+421)*4)]:tints[k]
  return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
 }
@@ -848,7 +861,8 @@ function keepShip(destination,actor){
 }
 function home(slot=0){
  const q=initial()
- setGeo(q,HOME_LAT,HOME_LON,0,0)
+ if(globalThis.builtWorld)setGeo(q,...builtWorld.spot.map(v=>v*RAD),0,0)
+ else setGeo(q,HOME_LAT,HOME_LON,0,0)
  q.landed=true;q.walk=true;q.v=0;q.vel=[0,0,0]
  const pad={...q}
  displace(pad,14.8,5.45)

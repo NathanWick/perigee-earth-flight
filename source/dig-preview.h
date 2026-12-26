@@ -7,7 +7,7 @@ double rockHit[9];
 API(toolReach) double toolReach(double z,double u,double v,double w){
  double xy=__builtin_sqrt(u*u+v*v);
  double horizontal=xy>0?1/(chartEdge()*xy):1e8;
- double vertical=w<0?(6371001+z)/-w:w>0?(9001-z)/w:1e8;
+ double vertical=w<0?(recipe::radius+1+z)/-w:w>0?(9001-z)/w:1e8;
  return horizontal<vertical?horizontal:vertical;
 }
 API(digRay) double* digRay(double x,double y,double z,double u,double v,double w,double reach){

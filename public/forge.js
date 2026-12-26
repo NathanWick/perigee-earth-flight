@@ -196,7 +196,7 @@ const forge=(()=>{
  function world(id,copy=false){
   globalThis.worldEvents?.stop();globalThis.worldEvents?.forget?.();globalThis.wildfire?.douse();globalThis.slides?.stop()
   grade.choose(0);mapGrade.choose(0)
-  warnedFlow=false;beamEdits.clear()
+  warnedFlow=false;beamEdits.clear();drill=null
   m?.clearFlood?.()
   if(typeof fieldcraft!=='undefined')fieldcraft.travel(id)
   committed.clear()
@@ -229,7 +229,7 @@ const forge=(()=>{
  function resetExperiment(){
   // A station adds unjournaled bed cuts. Discard them even if there
   // were no user edits to trigger the ordinary journal reconciliation.
-  m.resetWorld();rendered=[];fieldcraft.clear();seed();world('')
+  drill=null;m.resetWorld();rendered=[];fieldcraft.clear();seed();world('')
  }
  function payload(most=24){return {after:cursor,author,edits:pending.slice(0,most)}}
  // The room cannot store this edit. Take it back here too, or this world
@@ -242,6 +242,8 @@ const forge=(()=>{
  }
  function receive(data){
   if(!data.edits)return
+  // Another player's edit may lay the ground anew, without a cut that isn't saved yet.
+  drillSave()
   more=data.edits.length===512
   if(!data.edits.length&&!data.reject.length)return
   const ack=new Set(data.reject),recent=new Set()
@@ -297,8 +299,7 @@ const forge=(()=>{
   // The hand hoe never moves the floor, even when working underfoot.
   if(op[4]!==19||op[3]!==-51200001)settleChanges()
  }
- // Save and settle once for a group, never once per object.
- function submitAll(ops){
+ function enter(ops){
   activityRevision++
   if(shared){
    for(const op of ops)owned.add(op[0])
@@ -307,6 +308,10 @@ const forge=(()=>{
   }else{
    mark(ops);log.push(...ops);save('solo',log)
   }
+ }
+ // Save and settle once for a group, never once per object.
+ function submitAll(ops){
+  enter(ops)
   if(ops[0].length===2)return update()
   for(const op of ops){applyEdit(op,true,true);rendered.push(op)}
   settleChanges()
@@ -421,7 +426,7 @@ const forge=(()=>{
   if(!face&&!ptr)return {error:'Move closer to the rock'}
   return rockStamp(face||new Float64Array(m.memory.buffer,ptr,9),feet,crafted,hand,w)
  }
- function rockStamp(hit,feet,crafted,hand,w,beam=false){
+ function rockStamp(hit,feet,crafted,hand,w,beam=''){
   const face=hit.length===13
   let [a,b,impact,i,j,nx,ny,nz,d,h=impact]=hit
   // Rounded corners let a floor or roof face stand almost upright at the
@@ -451,7 +456,7 @@ const forge=(()=>{
   const z=floor?h-(crafted?.50:.35):roof?h-.12:beam?h-1.325:steps?feet+.52:Math.min(h-.12,Math.max(feet,h-2.4))
   // The foot of a bank slopes up inside the cell in front of the wall. From
   // eye level that cell looks open, yet it would leave a sill across the hole.
-  if(op===34&&(!beam||boreWidth()===2)&&!m.shaftAt(i+nx,j+ny)&&!m.modified(i+nx,j+ny)){
+  if(op===34&&(!beam||boreWidth(beam)===2)&&!m.shaftAt(i+nx,j+ny)&&!m.modified(i+nx,j+ny)){
    const sill=m.elevation(i+nx+.5,j+ny+.5)
    // In a cave this is the hill overhead, far above the aim.
    if(sill>z+.53&&sill<=h){x+=nx;y+=ny}
@@ -459,8 +464,15 @@ const forge=(()=>{
   let value=Math.round(z*100)
   if(beam&&value>=-1500000&&value<=900000){
    // An odd width is centred on the cell, an even one on its corner.
-   if(boreWidth()%2){x=i;y=j}
-   value=sizeTag(boreWidth(),value)
+   const wide=boreWidth(beam)
+   if(wide%2){x=i;y=j}
+   // A drill takes one metre off the face at a time, however wide it is.
+   if(beam==='drill'&&op===34){
+    const back=n=>n>0?Math.floor(wide/2):1-Math.ceil(wide/2)
+    if(nx)x=i+back(nx)
+    if(ny)y=j+back(ny)
+   }
+   value=sizeTag(wide,value)
   }
   const n=m.digVolume(x,y,value,op)
   // A neighbouring column can be cut even when the actual target is
@@ -608,10 +620,10 @@ const forge=(()=>{
  // starts there and stays until a size is chosen in any tool.
  let radius=3,single=true,shovelCamera
  // Bores and trenches are whole metres wide, so they also take halves.
- const halves={dig:[.5,1.5],trench:[.5,1.5,2.5]}
+ const halves={dig:[.5,1.5],drill:[.5,1.5,2.5],trench:[.5,1.5,2.5]}
  function sizes(kind){
   if(kind==='clear')return [0,...shared?fineSteps:radii]
-  const top=!shared?12000:kind==='trench'?5:10
+  const top=kind==='drill'?5:!shared?12000:kind==='trench'?5:10
   return [...halves[kind]||[],...radii].filter(r=>r<=top).sort((a,b)=>a-b)
  }
  function sizeOf(kind){
@@ -648,11 +660,11 @@ const forge=(()=>{
   choose(){this.index=(this.index+1)%this.depths.length;this.cm=null},
   reset(){this.cm=null}
  }
- const boreWidth=()=>Math.min(10,2*sizeOf('dig'))
- function surfaceBeam(at,x,y,fill){
+ const boreWidth=kind=>Math.min(10,2*sizeOf(kind))
+ function surfaceBeam(at,x,y,kind){
   // Ground moves in whole metre nodes.
-  const r=Math.max(1,Math.min(10,Math.round(sizeOf(fill?'fill':'dig'))))
-  return {...at,x,y,z:m.terrainLevel(x,y),...brushOp(fill?'fill':'dig',r),wide:true,radius:r,distance:at.d}
+  const r=Math.max(1,Math.min(10,Math.round(sizeOf(kind))))
+  return {...at,x,y,z:m.terrainLevel(x,y),...brushOp(kind==='fill'?'fill':'dig',r),wide:true,radius:r,distance:at.d}
  }
  function airPoint(){
   return soilHit()
@@ -877,11 +889,11 @@ const forge=(()=>{
  const beamEdits=new Set()
  // A continuous height field can locate the hillside cheaply, but it
  // cannot tell whether the ray passes through an existing tunnel.
- function beamDig(feet,inside,reach){
+ function beamDig(feet,inside,reach,kind){
   const {ox,oy,oz,u,v,w}=shovelRay()
   const face=rockProbe(ox,oy,oz,u,v,w,reach)
   const at=!inside&&soilHit({reach:face?face[8]:reach})
-  const rock=hit=>rockStamp(hit,feet,true,false,w,true)
+  const rock=hit=>rockStamp(hit,feet,true,false,w,kind)
   if(face&&(!at||face[8]<=at.d+.75))return rock(face)
   if(!inside&&!at)return null
   if(at){
@@ -891,7 +903,7 @@ const forge=(()=>{
    const level=w>=-.14
    const bank=w>-.85&&at.height(a+u,b+v)-at.height(a-u,b-v)>1.45
    if(!level&&!bank&&!m.shaftAt(a,b)&&!m.shaftAt(x,y))
-    return surfaceBeam(at,x,y,false)
+    return surfaceBeam(at,x,y,kind)
   }
   // Start just short of the first surface so a distant target does
   // not require sampling every metre of empty sky. Traverse the solid
@@ -911,7 +923,7 @@ const forge=(()=>{
   const inside=m.ceiling(u,v,feet)<9999||m.shaftAt(u,v)||m.rockCover(u,v)<=0||swimmingBelow()
   const reach=sightReach()
   // A trench is measured across, like the cut it leaves in the ground.
-  const cut=mode==='Trench',size=sizeOf(mode==='Dig'?'dig':cut?'trench':'fill')*(cut?2:1)
+  const digs=mode==='Dig'||mode==='Drill',cut=mode==='Trench',size=sizeOf(digs?mode.toLowerCase():cut?'trench':'fill')*(cut?2:1)
   // Oversized landscape settings must never turn a forward bore
   // into a surface crater or disable the tool inside the tunnel.
   if(size>10&&!(mode==='Dig'&&(inside||shovelRay().w>=-.14))){
@@ -923,8 +935,8 @@ const forge=(()=>{
    return {...at,x,y,z,cm,cut,regional:true,wide:true,radius:size,
     op:cut?46:mode==='Dig'?44:45,distance:at.d}
   }
-  if(mode==='Dig'){
-   const t=beamDig(feet,inside,reach)
+  if(digs){
+   const t=beamDig(feet,inside,reach,mode.toLowerCase())
    if(t?.error){feedback?.(t.error);return null}
    if(t)t.exterior=!inside
    return t
@@ -939,12 +951,13 @@ const forge=(()=>{
    if(cm< -1500000||cm>=1500000)return null
    return {...at,x,y,z:m.elevation(x,y),cm,value:sizeTag(size,cm),op:43,wide:true,radius:size,distance:at.d}
   }
-  return surfaceBeam(at,x,y,true)
+  return surfaceBeam(at,x,y,'fill')
  }
  function beamGround(p,mode,feedback,t=beamTrace(mode,feedback)){
   if(!p||!t)return t
   globalThis.instruments?.preview(p,mode,t,m,t.error?null:brushFrame(t))
   if(mode==='Dig'||mode==='Trench')drawScoop(p,t)
+  else if(mode==='Drill'){if(!trail.firing)footprint(p,t,'#ff9d7a')}
   else footprint(p,t,'#83f6dc')
   return t
  }
@@ -974,6 +987,86 @@ const forge=(()=>{
   fieldcraft.wakeGround?.(x,y,t.wide?t.radius+1:3)
   burst([op[0],x-.5,y-.5,z-.55,32],impact,voice)
   if(!memoryOK)notify('Ground changed · Storage full, session only')
+  return true
+ }
+ // Drill is the same laser held down. Open ground sinks a few centimetres at
+ // a time in three nested rings, each cut to a height of its own. Cuts to a
+ // height leave the lowest one, so many small steps are saved as the last of
+ // each ring and lay the same ground again. Rock goes a metre at a time.
+ // Everything one press takes shares the first 28 characters of its identity,
+ // and one undo brings it all back.
+ const drilled='d2111ed0',sink=4.5
+ let drill=null
+ const drillStart=()=>drill??={stroke:drilled+uuid().slice(12),n:0,rings:null,bored:-1,dust:-1}
+ function drillId(){
+  drillStart()
+  if(drill.n>65535){drill.stroke=drilled+uuid().slice(12);drill.n=0}
+  return drill.stroke+(drill.n++).toString(16).padStart(4,'0')
+ }
+ function drillSave(){
+  const at=drill?.rings,ops=at?at.list.filter(ring=>ring.fresh).map(ring=>[drillId(),at.x,at.y,sizeTag(ring.wide,ring.cm),43]):[]
+  if(!ops.length)return
+  for(const ring of at.list)ring.fresh=false
+  at.since=s.time
+  for(const op of ops)beamEdits.add(op[0])
+  // The ground already has these cuts. Laying them again would only cost time.
+  rendered.push(...ops);enter(ops)
+  if(!memoryOK)notify('Ground changed · Storage full, session only')
+ }
+ function drillEnd(){drillSave();drill=null}
+ function drillRings(x,y,r){
+  if(drill.rings?.x===x&&drill.rings.y===y&&drill.rings.r===r)return drill.rings
+  drillSave()
+  const list=[]
+  for(const [part,pace] of [[1,.7],[.65,.88],[.3,1]]){
+   const wide=Math.max(1,2*Math.round(r*part)-1)
+   if(list.at(-1)?.wide===wide){list.at(-1).pace=pace;continue}
+   let top=-Infinity
+   const n=(wide-1)/2
+   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if(Math.hypot(i,j)<wide/2)top=Math.max(top,m.regionBed(x+i,y+j))
+   list.push({wide,pace,top,cm:null,fresh:false})
+  }
+  return drill.rings={x,y,r,list,since:s.time}
+ }
+ function drillStroke(t,dt){
+  if(!s.walk||s.body!==(globalThis.groundId||0)||s.trip||s.climb)return false
+  drillStart()
+  const {x,y,z}=t,before=m.worldRevision(),impact=brushFrame(t),feet=s.feet??m.elevation(...alpine.local(s))
+  const sooty=s.time<drill.dust||s.time-drill.dust>.09,voice=sooty&&groundVoice(x,y,z,impact)
+  let bore=!t.wide&&t,reach=5,cut=false
+  if(t.wide){
+   const at=drillRings(x,y,t.radius)
+   for(const ring of at.list){
+    ring.top-=sink*ring.pace*dt
+    const cm=Math.round(ring.top*100)
+    if(cm===ring.cm||Math.abs(cm)>=1500000)continue
+    if(m.edit(x,y,sizeTag(ring.wide,cm),43)){ring.cm=cm;ring.fresh=cut=true}
+    // Open ground sinks 60 m at most. Below that a shaft goes on.
+    else if(ring.wide===1)bore={op:33,value:sizeTag(boreWidth('drill'),Math.round((z-.5)*100))}
+   }
+   reach=t.radius+2
+   if(cut)bore=null
+   if(s.time<at.since||s.time-at.since>1)drillSave()
+  }
+  if(bore){
+   if(s.time>=drill.bored&&s.time-drill.bored<.12)return true
+   drillSave()
+   if(!m.edit(x,y,bore.value,bore.op))return false
+   drill.bored=s.time;cut=true
+   const op=[drillId(),x,y,bore.value,bore.op]
+   beamEdits.add(op[0]);rendered.push(op);enter([op])
+  }
+  if(!cut)return false
+  alpine.surfaceEdit?.(before,x,y,reach)
+  if(s.feet==null&&!s.swim)s.feet=feet
+  settleChanges()
+  if(sooty){
+   drill.dust=s.time
+   globalThis.instruments?.hit(impact.center,m.surfaceMaterial(x,y,z-.2)||6)
+   globalThis.lessons?.mark('shape')
+   fieldcraft.wakeGround?.(x,y,reach)
+   burst([drill.stroke,x-.5,y-.5,z-.55,32],impact,bore?voice:'')
+  }
   return true
  }
  function finishShovel(op,z,wake,impact,voice){
@@ -1212,14 +1305,16 @@ const forge=(()=>{
   return item[0]
  }
  function undo(impactOnly=false){
+  drillEnd()
   const beam=impactOnly==='beam',removing=impactOnly==='remove'||beam
-  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===238||clearedOn(e)>=0||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&beamEdits.has(e[0]):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
+  const op=rendered.findLast(e=>(removing?e[4]===235||e[4]===238||clearedOn(e)>=0||e[4]===236||e[4]===237&&!e[0].startsWith(drivenOff)||beam&&(beamEdits.has(e[0])||e[0].startsWith(drilled)):e[4]<50||e[4]>=64&&e[4]<232)&&(!shared||owned.has(e[0])))
   if(!op&&removing)return notify('Nothing removed yet')
   if(!op||impactOnly===true&&!(op[4]>=40&&op[4]<=42))return notify('No recent impacts to undo')
   // The leveler shares one identity per pass in the same way.
-  if(op[4]===235||op[4]===30||clearedOn(op)>=0||slipOn(op)>=0){
+  const press=op[0].startsWith(drilled)
+  if(press||op[4]===235||op[4]===30||clearedOn(op)>=0||slipOn(op)>=0){
    const stroke=op[0].slice(0,28)
-   const ops=rendered.filter(e=>(e[4]===op[4]||slipOn(op)>=0)&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
+   const ops=rendered.filter(e=>(press||e[4]===op[4]||slipOn(op)>=0)&&e[0].slice(0,28)===stroke&&(!shared||owned.has(e[0])))
    if(slipOn(op)>=0)globalThis.slides?.stop()
    if(ops.length>1){
     dust=[];flash=null
@@ -1228,7 +1323,9 @@ const forge=(()=>{
      const ids=new Set(ops.map(e=>e[0]))
      drop(ids);save('solo',log);update()
     }
-    return notify(op[4]===30?'Leveling undone':op[4]===47?'Plants restored':slipOn(op)>=0?'Hillside restored':ops.length+' objects restored')
+    for(const e of ops)beamEdits.delete(e[0])
+    if(press)globalThis.lessons?.mark('undo')
+    return notify(press?'Drilling undone':op[4]===30?'Leveling undone':op[4]===47?'Plants restored':slipOn(op)>=0?'Hillside restored':ops.length+' objects restored')
    }
   }
   beamEdits.delete(op[0])
@@ -1610,8 +1707,9 @@ const forge=(()=>{
  function burst(op,impact,voice='dig'){
   const [,x,y,z,k]=op,[a,b]=alpine.local(s),boom=k===8||k>=40
   const distance=Math.hypot(x-a,y-b,impact?impact.center[2]-(s.feet??0)-(s.jump||0):0)
-  if(distance>52){if(impact)sound(false,distance,voice);return}
-  sound(boom,distance,voice)
+  // A drill hums by itself and only throws up dust.
+  if(voice&&(distance<=52||impact))sound(boom,distance,voice)
+  if(distance>52)return
   if(boom)flash={x:x+.5,y:y+.5,z:z+.8,t:s.time}
   for(let i=0;i<(boom?92:10);i++){
    const angle=TAU*Math.random(),v=(boom?11:2.8)*Math.random()
@@ -1894,5 +1992,5 @@ const forge=(()=>{
    }
   }
  }
- return {journal:()=>log,get shared(){return !!shared},raze,put,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,relay,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
+ return {journal:()=>log,get shared(){return !!shared},raze,put,smash,headroom,get activityRevision(){return activityRevision},get cursor(){return cursor},resetExperiment,history,redate,relay,grade,mapGrade,godEdit,earthSlip,slipOn,godRiver,shovelRay,rockProbe,sightReach,trench,beamTrace,beamGround,finder,rockWidth,beamStroke,drilled:op=>op[0].startsWith(drilled),drillStroke,drillId,drillEnd,mineTarget,mineGuide,mineFace,strokeId,eraseMany,clearLand,clearedOn,levelSite,levelStroke,till,soilTiles,aerial,airPoint,sizes,sizeOf,resize,strokeSize,sizeSteps,soar,workShovel,scoop:(fill,crafted)=>workShovel(fill?'Fill':'Dig',crafted),campEdit,putAll(ops){if(!m||!ops.length)return false;fieldcraft.prepareImpact?.();submitAll(ops);return true},takeBack,attach,shipImpact,breakThrough,padClear,landingClear,landingSite,revision:()=>m?.worldRevision(),undo,joinFloor,fragments,world,payload,refuse,receive,draw,move,settle,offset,cavity,active:activeTerrain,queued:()=>more||pending.length,brushSpot}
 })()

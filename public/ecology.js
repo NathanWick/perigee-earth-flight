@@ -21,7 +21,11 @@ const habitat=(()=>{
   announce=fn
   fn?.(4-shoreFiles.size,[...shoreFiles.values()])
  }
- const load=Promise.all([...shoreFiles.keys()].map(async file=>{
+ const built=globalThis.builtWorld?.maps
+ const load=built?Promise.resolve().then(()=>{
+  land=built.coast.subarray(0,2048*1024);region=built.coast.subarray(2048*1024);islands=built.islands;waterways=new Uint8Array(2048*1536)
+  shoreFiles.clear()
+ }):Promise.all([...shoreFiles.keys()].map(async file=>{
   const data=await read(file)
   shoreFiles.delete(file)
   announce?.(4-shoreFiles.size,[...shoreFiles.values()])
@@ -191,7 +195,7 @@ const habitat=(()=>{
   out.set(land);out.set(region,2048*1024)
   return true
  }
- return {draw,load,watchCoast,background,copyCoast,area:()=>read('coast-area.png'),waterways:()=>waterways,islands:()=>islands,valley:()=>false}
+ return {draw,load,watchCoast,background,copyCoast,area:()=>built?built.area:read('coast-area.png'),waterways:()=>waterways,islands:()=>islands,valley:()=>false}
 })()
 // Local side-on rig measured in metres. Gait, ears, head and antlers share
 // the neck pivot so that grazing and alert poses use the same skeleton.

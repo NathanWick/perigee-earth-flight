@@ -11,6 +11,7 @@ int treeKind(float x,float y,float ht,U id,float soil){
  int planted=woodland::grounds::species(x,y,id);
  if(planted>=0)return planted;
  if(coastReady&&!planet::id&&atoll::near(x,y))return id%5?9:id%2?7:12;
+ if(recipe::kind>=0)return recipe::kind;
  if(grove::redwood(ht))return 0;
  Habitat b=habitat(x,y);
  // Patches share the same dominant species. Occasional neighbours
