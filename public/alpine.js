@@ -1532,6 +1532,8 @@ const alpine=(()=>{
      }
     }
     outColor=vec4(col,opacity)*visibility;
+    // Drops and flakes, for upscale.js: see rain-chip.js.
+    if(pass==0&&terrain==0&&abs(receiveSun*255.-63.)<.4&&outColor.a==1.)outColor.a=254./255.;
    }`)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
@@ -2238,6 +2240,7 @@ const alpine=(()=>{
   globalThis.rainTrial?.attach(gl,!!rainChip)
   gl.useProgram(program)
   function drawRain(p,w,h){
+   if(sight&&m.falling?.())sight.rain=true
    if(!rainChip?.draw({axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],more:rainTrial.more}))return
    if(sight)sight.rain=true
    gl.useProgram(program);gl.bindVertexArray(vao)

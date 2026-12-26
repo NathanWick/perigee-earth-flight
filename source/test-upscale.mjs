@@ -95,6 +95,7 @@ console.warn=warn
 // Every pass that comes back to the visible picture goes through `stage`.
 assert(read('public/rain-chip.js','utf8').includes('254./255.')&&read('public/upscale.js','utf8').includes('255.-254.'),'both know a drop by the same mark')
 const alpine=read('public/alpine.js','utf8')
+assert(read('source/storms.h','utf8').includes('|0x3f000000')&&alpine.includes('receiveSun*255.-63.'),'so do the engine and the page')
 assert(!/page\.live\.fb:null/.test(alpine))
 assert.equal(alpine.match(/conclude\(\)/g).length,3)
 console.log('Upscaling: choice, gathered frames, memory, fallback and targets hold')
