@@ -467,7 +467,7 @@ globalThis.things=(()=>{
  // the city's buildings and street things from collapse.js.
  const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
  define('timber',{...camp('timber'),loose:(...line)=>typeof fieldcraft==='undefined'?[]:fieldcraft.looseWood?.(...line)||[],impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
- define('crop',{impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
+ define('crop',{loose:(...line)=>typeof farmland==='undefined'?[]:farmland.loose?.(...line)||[],impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
  define('brush',camp('brush'))
  define('city',{loose:(...line)=>globalThis.collapse?.loose(...line)||[],meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a),fuel:(x,y,half)=>globalThis.collapse?.fuel(x,y,half)||[],burn:o=>collapse.burn(o)})
  define('tree',{...camp('tree'),seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){

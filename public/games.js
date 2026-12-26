@@ -628,7 +628,9 @@ const games=globalThis.games=(()=>{
  // A kind with a `plant` grows the real one, leaf by leaf, on the graphics
  // card (plants.js). It swells to its next size instead of jumping.
  let sprigs=[],sprigAt=-1
- function sprouts(){
+ // What a beam pulled out of a farm's field is drawn the same way.
+ const sprouts=()=>{const fallen=typeof farmland==='undefined'?[]:farmland.uprooted?.()||[],grown=planted();return fallen.length?[...grown,...fallen]:grown}
+ function planted(){
   const list=typeof plants==='undefined'?null:plants.kinds
   if(!list||!troupe.length&&!cast)return []
   const dt=s.time-sprigAt;if(dt>=0&&dt<.05)return sprigs
