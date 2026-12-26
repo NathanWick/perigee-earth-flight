@@ -209,3 +209,7 @@ The 2 mile survey samples one 30 Hz tick on request. Gross movement counts
 each lateral transfer, so it can exceed net change in storage. The arrows
 show the strongest inlet and outlet on the north-up compass. The CPU
 percentage compares smoothed global flow time with 16.67 ms at 60 FPS.
+
+## How water looks
+
+After a change to water, terrain colours or `public/waves.js`, look at the same sea from 4, 25, 400 and 2,500 m, straight down, at night, in a storm and under water, plus a river mouth, a beach, a tsunami on the open sea and a ship under way (`waves.stir`). There must be no soil pattern or bank lines on water, no rectangle around a tsunami, no visible tile, and no jump in colour where the near surface ends. `node source/test-waves.mjs` checks what the engine tells the shaders.
