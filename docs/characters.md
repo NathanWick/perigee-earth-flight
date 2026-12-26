@@ -59,6 +59,18 @@ Every look in the list can be worn by a player, from **Character › People**. N
 
 The choice stays on the device (`perigee.pilotLook`), never in a save. In a room it travels as the fraction of the tool number in `trail.kit()`, a 14-bit `characters.sign(id)`, so the server and older pages need no change. Do not rename a released `id`.
 
+## Make a toon
+
+**Character › Create a toon** (`public/toon-maker.js`, `toon-maker.css`) lets a player put a look together with a live picture. A toon is a name and a `look`, the same record that `characters.add` takes, so any person, cast or game can wear one: copy the `look` over.
+
+- `characters.make(id,look,name)` keeps a look that belongs to nobody in the world, and `characters.wear(slot,what)` takes its id, a look, or a look packed into 29 numbers.
+- What can be chosen is the list `pages` in `toon-maker.js`. A new haircut, hat or item needs a line there too.
+- Up to twelve toons are kept on the device (`perigee.toons`, worn as `toon.N` in `perigee.pilotLook`), never in a save.
+- In a room the look travels as `toon` in the crew packet (place 28 of the snapshot): numbers only, never the name. The server checks them. Older pages show the person made from the player's name.
+- `portraitLens(below,zoom)` in `source/portrait.h` moves the picture closer. Put it back to `.77,1` afterwards. `forgetBodies()` lets go of the many bodies that were only tried on.
+
+Run `node source/test-characters.mjs`, `test-crew-motion.mjs`, and `node source/test-toon-play.mjs` against a local game.
+
 ## Still separate
 
 - Co-op players are drawn from `crew` in `people.h`, from an explorer outfit, or from a worn look. They share models with everyone here, but are moved by a person.

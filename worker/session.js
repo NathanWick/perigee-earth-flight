@@ -96,7 +96,12 @@ export async function sync(req,db,now=Date.now(),preview=false){
     !Number.isInteger(r[0])||r[0]<1||r[0]>60000||!Number.isSafeInteger(r[1])||r[1]<0||
     r.slice(2,5).some(v=>!Number.isFinite(v)||Math.abs(v)>3e7)||typeof r[5]!=='string'||!/^[a-z]{2,12}$/.test(r[5])||
     !Number.isInteger(r[6])||r[6]<-1||r[6]>143)))return response({},400)
- const more=kit?[motion,rover,cars.length?cars:undefined,stance,path,load,marks]:[]
+ // What a character made in the creator looks like: ten colours, then sizes and
+ // the numbers of haircuts, hats and so on (`pack` in public/characters.js).
+ const toon=msg.toon
+ if(toon!==undefined&&(!Array.isArray(toon)||toon.length!==29||
+    toon.some((v,i)=>i<10?!Number.isInteger(v)||v<0||v>0xffffff:!Number.isFinite(v)||v<0||v>20)))return response({},400)
+ const more=kit?[motion,rover,cars.length?cars:undefined,stance,path,load,marks,toon]:[]
  while(more.length&&more.at(-1)===undefined)more.pop()
  snapshot.push(...more.map(v=>v??null))
  const seen=Number(msg.seen)&0x7ffffff
@@ -252,7 +257,7 @@ export async function sync(req,db,now=Date.now(),preview=false){
    if(a[0]===7&&(!Number.isSafeInteger(a[1])||a[1]<0||a[1]>110000000))return response({},400)
    if(a[0]===6&&(!Number.isInteger(a[1])||a[1]<0||a[1]>5||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000))return response({},400)
    if(a[0]===5&&(!Number.isInteger(a[1])||a[1]<-1||a[1]>143||Math.max(Math.abs(a[2]),Math.abs(a[3]))>30000000||Math.abs(a[4])>20000||Math.abs(a[5])>7||!Number.isInteger(a[6])||a[6]<1))return response({},400)
-   if(a[0]===1&&(a[3]<1||a[3]>64||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.abs(a[1])>30000000||Math.abs(a[2])>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>3.6))return response({},400)
+   if(a[0]===1&&(a[3]<1||a[3]>99||a[4]<0||a[4]>65535||a[5]<0||a[5]>65535||Math.abs(a[1])>30000000||Math.abs(a[2])>16000000||Math.hypot(a[1]-a[8],a[2]-a[9])>(a[3]>21?9:3.6)))return response({},400)
    if(a[0]===2&&(![0,3,4,5,6].includes(a[1])||!Number.isInteger(a[2])||a[2]<0||a[3]<0||a[3]>143))return response({},400)
    if(a[0]===3&&![0,1,2,3,4,5,6,7,8].includes(a[1]))return response({},400)
    actions.push(sql('INSERT OR IGNORE INTO terrain(room,author,token,op,cost,stamp) VALUES(?,?,?,?,0,?)',stream,pilot,id,JSON.stringify(a),now))

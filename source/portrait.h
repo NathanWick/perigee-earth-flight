@@ -3,9 +3,12 @@
 namespace portrait {
 constexpr int w=480,h=600;
 U rgba[w*h];float z[w*h],co,si,scale;
+// The part of the body in the middle, in metres below the eyes, and how close.
+float middle=.77f,near=1;
+API(portraitLens) void portraitLens(float below,float zoom){middle=mx(-.3f,mn(1.6f,below));near=mx(.5f,mn(6,zoom));}
 V project(V p){
  float depth=p.x*si+p.z*co;
- return {w*.5f+scale*(p.z*si-p.x*co),h*.5f-scale*(p.y+.77f-depth*.096f),depth+p.y*.096f};
+ return {w*.5f+scale*(p.z*si-p.x*co),h*.5f-scale*(p.y+middle-depth*.096f),depth+p.y*.096f};
 }
 void sample(V a,V b,V c,U x,U y,U t){
  a=project(a);b=project(b);c=project(c);
@@ -57,7 +60,7 @@ API(gearPortrait) U* portraitImage(float style,int hand,float time,float angle){
  pilot[29]=pilot[32]=-1.61f;
  params[248]=hand;params[182]=hand==1;params[180]=hand==4;
  params[181]=params[249]=1;
- scale=hand==5?175:hand==2?222:247;
+ scale=(hand==5?175:hand==2?222:247)*near;
  completeRig=active=true;
  grove::handGeometry();
  // Tall hair and hats step back until they fit under the top edge.

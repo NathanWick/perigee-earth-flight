@@ -95,7 +95,8 @@ template<class F> bool trunks(double x,double y,float w,F see){
  });
 }
 template<class F> bool stumps(double x,double y,float w,F see){
- if(grove::total)for(int i=fl(x-w-.6f);i<=fl(x+w+.6f);i++)for(int j=fl(y-w-.6f);j<=fl(y+w+.6f);j++){
+ const float wide=w+mx(.6f,grove::broadest);
+ if(grove::total)for(int i=fl(x-wide);i<=fl(x+wide);i++)for(int j=fl(y-wide);j<=fl(y+wide);j++){
   auto &c=grove::cell(i,j);
   if(!c.used||c.removed)continue;
   const float a=c.radius?c.cx:i+.5f,b=c.radius?c.cy:j+.5f;

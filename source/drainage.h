@@ -82,7 +82,7 @@ int footprint(int x,int y,bool add=false){
 API(flowLimited) int hydraulicLimit(){return limited;}
 void reset(){
  interrupt();routing=false;waited=0;
- surge::active=false;boil::stop();passage::reset();reach::reset();river::lake::clear();
+ surge::reset();boil::stop();passage::reset();reach::reset();river::lake::clear();
  river::halo=0;limited=false;
  if(recorded)memset(buckets,0,sizeof buckets);
  recorded=0;
@@ -451,6 +451,7 @@ PriorWater prior[N];
 API(snapshotFlow) int snapshotFlow(){
  if(!live)return 0;
  whole();
+ surge::kept=true;
  int count=0;
  for(int t=0;t<tiles;t++){
   auto &p=prior[count];bool wet=false;
@@ -775,7 +776,7 @@ U stamp(float x,float y,U &excluded,Bed *bed=nullptr){
  // without creating a single metre tile. All mesh passes track it.
  U basin=basinStamp(x,y,bed);
  if(swell::near(x,y))basin^=swell::mark(x,y);
- if(surge::near(x,y))basin^=surge::stamp;
+ basin^=surge::mark(x,y);
  if(boil::count)basin^=boil::mark(x,y);
  if(!flood::used){
   if(excluded==layout)return basin;
@@ -1015,9 +1016,7 @@ Sample columnSample(float x,float y,Bed *bed=nullptr,bool *poured=nullptr){
   float d=mx(-a.depth,surge::displacement(x,y));
   if(d>0&&a.depth<=0){
    // Avoid splashing over a bank between coarse nodes.
-   int i=fl((x-surge::cx)/surge::spacing+.5f)+surge::half,j=fl((y-surge::cy)/surge::spacing+.5f)+surge::half;
-   const auto &p=surge::grid[i+j*surge::side];
-   d=mn(d,mx(0,p.level+p.eta-terrainZ(x,y)-a.lift));
+   d=mn(d,mx(0,surge::surface(x,y)-terrainZ(x,y)-a.lift));
    // The last film sinks in instead of leaving flecks on the slope.
    d*=sm(.01f,.09f,d);
   }
