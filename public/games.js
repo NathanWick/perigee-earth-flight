@@ -226,7 +226,7 @@ const games=globalThis.games=(()=>{
  }
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
-  const k=a.def.size*(a.grown||1),here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
+  const k=a.def.size*(a.grown||1)*(a.picked>clock?1.16+.09*Math.sin(9*clock):1),here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
@@ -394,7 +394,7 @@ const games=globalThis.games=(()=>{
   const view=held()?.view,o=view?.follows&&view.on&&cast?.whereIs(view.on,true);if(!o?.axes)return
   const f=o.axes[0],k=1-Math.exp(-3.2*dt)
   s.yaw=bend(s.yaw+bend(Math.atan2(f[0],f[1])-s.yaw)*k)
-  s.tilt+=(-(view.tilt||0)*Math.PI/180-.85*Math.asin(near(f[2],[-1,1]))-s.tilt)*k
+  s.tilt+=(-(view.tilt||0)*Math.PI/180-(view.follows==='turn'?0:.85*Math.asin(near(f[2],[-1,1])))-s.tilt)*k
  }
  const afar=view=>!!view&&(view.from==='seat'||!!view.on),lensOf=view=>view?.from==='seat'?seatOn(view.on,view.at):view?.on?chase(view):null
  // The camera goes round the seats of its game, and then flies free again.
@@ -559,6 +559,8 @@ const games=globalThis.games=(()=>{
   for(const a of controls()){
    const q=a.def.screen
    if(a.down&&q.again)touchOn(a)
+   // Letting go is news too, so a button can mean as long as it is held.
+   if(!a.down&&a.pressed){a.pressed=false;heard('release',cast.about(a,{value:a.kind,seconds:+(cast.clock-a.since).toFixed(2)}));cast?.settle();if(!run||run.over)return}
    if(q.form!=='stick'&&q.form!=='slider')continue
    // One that stays begins where its number does.
    const [lo,hi]=q.range||[-1,1],rest=q.form!=='slider'?0:q.stays&&q.sets&&q.rest==null?unit(2*(run.vars[q.sets]-lo)/(hi-lo||1)-1):q.rest||0,home=q.way==='up'?[0,rest]:[rest,0],was=a.set
@@ -584,6 +586,7 @@ const games=globalThis.games=(()=>{
  function touchOn(a){
   const now=cast.clock,q=a.def.screen;if(!run||run.over||run.asking||resting()||a.gone||now<(a.wait??-1))return false
   a.wait=now+(q.again??.12);globalThis.gameDisplay?.flash(a.id)
+  if(!a.pressed){a.pressed=true;a.since=now}
   const {ray,p}=reachOut();heard('act',cast.about(a,{value:a.kind,ray,at:p}));cast?.settle();return true
  }
  const hands={
@@ -825,7 +828,8 @@ const games=globalThis.games=(()=>{
   if(run.mode?.camera&&!globalThis.vantage?.opening&&(code===keyList()[0]||code==='KeyV')){if(!again)reseat();return true}
   if(h.view&&code==='KeyV')return true
   if(!penned()||!run.acts.length&&!controls().some(pressable)&&!offers.length)return false
-  const i=keyList().indexOf(code)
+  // Nobody jumps there, so the space bar is the first button.
+  const i=code==='Space'&&h.controls&&!allows('jump')?0:keyList().indexOf(code)
   // Held down, a button that may repeat does.
   if(offers[i]?.thing){if(!again){perform(i);down(offers[i]?.thing,()=>keyed.has(code));keyed.add(code)}return true}
   return i>=0&&i<Math.max(1,offers.length)&&(again||perform(i),true)
@@ -840,12 +844,19 @@ const games=globalThis.games=(()=>{
   }
   if(globalThis.vantage?.opening){if(pressed[0]||pressed[1])vantage.skip();return true}
   if(run.mode?.camera&&(pressed[2]||pressed[3])){reseat();return true}
-  const i=buttons().findIndex(b=>pressed[b])
+  const i=pressed[7]&&offers[0]?.thing?0:buttons().findIndex(b=>pressed[b])
   for(const a of cast?.actors||[])if(a.padKey!=null&&!btn[a.padKey]){a.down=false;a.padKey=null}
-  if(i>=0&&offers[i]){const a=offers[i].thing;perform(i);if(a&&!a.gone){a.down=true;a.padKey=buttons()[i]}pressed[buttons()[i]]=false}
+  if(i>=0&&offers[i]){const a=offers[i].thing;perform(i);const b=pressed[7]&&!i?7:buttons()[i];if(a&&!a.gone){a.down=true;a.padKey=b}pressed[b]=false}
   return false
  }
- const primary=()=>held()&&!run.asking&&offers.length?perform(0):false
+ // The mouse holds the first button down as long as it is pressed.
+ let clicked=false
+ globalThis.addEventListener?.('pointerup',()=>{clicked=false;for(const a of cast?.actors||[])if(a.still&&!a.still())a.down=a.still=null})
+ const primary=()=>{
+  if(!held()||run.asking||!offers.length)return false
+  const a=offers[0].thing,done=perform(0);if(a&&!a.gone){clicked=true;down(a,()=>clicked)}
+  return done
+ }
  // An open slope that climbs away from the player, looked for close by, so
  // that a field with ranks in it can be seen from its foot. `back` is how far
  // behind the start a camera hangs: a tree there would hide the whole game.
@@ -1075,10 +1086,10 @@ const games=globalThis.games=(()=>{
  }
  const outdoors=()=>run&&!run.over?[]:troupe.map(o=>o.cast),casts=()=>cast?[cast,...outdoors()]:outdoors()
  // Lightning and rays, from one middle to the other, turned as they run.
- const beamRows=()=>casts().flatMap(c=>(c.beams||[]).map(b=>{
+ const beamRows=()=>casts().flatMap(c=>(c.beams||[]).concat(c.ropes||[]).map(b=>{
   const from=b.a.gone?b.from:(b.a.shown||b.a).p,to=b.o.gone?b.to:(b.o.shown||b.o).p,d=to.map((q,i)=>q-from[i]),l=Math.hypot(...d)||1,f=d.map(q=>q/l)
   const side=Math.hypot(f[0],f[1])>.01?[f[1],-f[0],0]:[1,0,0],k=Math.hypot(...side)
-  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed+Math.floor((c.clock-b.born)*14)]}
+  return {kind:{id:20},p:from.map((q,i)=>q+d[i]/2),axes:[f,side.map(q=>q/k)],size:l/2+1,paint:b.color,style:1,more:[l/2,b.jagged?.05:.035,b.jagged?Math.min(.9,.05*l+.12):0,b.seed?b.seed+Math.floor((c.clock-b.born)*14):0]}
  }))
  // Moves the actors in step with the physics, so a pause stops them too.
  // A game that breaks is closed. It never takes the world down with it.
@@ -1271,7 +1282,7 @@ const games=globalThis.games=(()=>{
   const now=performance.now(),real=Math.min(1,(now-then)/1000),dt=cast&&!run.over?cast.clock-ticked:real;then=now;ticked=cast?.clock??0
   veil()
   if(world()!==home)return stop()
-  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy()))){hold.left=true;stop();return notify('You left the game')}
+  if(!run.over&&hold&&(hold.left||penned()&&!afoot()&&!aloft()&&!aboard()&&!(s.swim&&seaworthy())&&!held()?.view?.on)){hold.left=true;stop();return notify('You left the game')}
   if(run.over){
    told+=dt
    // Time spent behind a menu doesn't count as shown.

@@ -125,7 +125,7 @@ const createNarrator=(plan,cast)=>{
   }
   for(let i=0;i<Math.min(n,40);i++){
    const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
-   const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
+   const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,(q.level?centre[2]:world.floor(x,y,centre[2]+50))+u+dz+(cast.kinds[q.kind].hover||0)]
    if(q.name&&!i)cast.places.set(q.name,p)
    const o=piece(q,p,null,u+dz)
    if(o)out.push(actor(o))
@@ -152,6 +152,7 @@ const createNarrator=(plan,cast)=>{
   const o=piece(row,p);if(!o)return false
   aim.list.push(actor(o));announce(o,{again});return true
  }
+ const passed=(p,centre,row)=>{const d=[p[0]-centre[0],p[1]-centre[1]],l=Math.hypot(...d);if(l<Math.max(12,span(row)[0]*.6))return false;const [e,n]=frame.a,on=Math.atan2(d[0]*n-d[1]*e,d[0]*e+d[1]*n)*180/Math.PI,mid=(row.arc[0]+row.arc[1])/2,half=Math.abs(row.arc[1]-row.arc[0])/2;return Math.abs(((on-mid+540)%360+360)%360-180)>Math.min(170,half+60)}
  // Opportunity: whoever is lost is replaced after a while. Whoever was left
  // far behind is let go, and somebody new turns up nearer by.
  function mind(){
@@ -169,6 +170,8 @@ const createNarrator=(plan,cast)=>{
    aim.list=aim.list.filter(o=>{
     if(!o.here()){aim.due.push(now+value(row.after??10));o.leave();return false}
     const p=o.at()
+    // Of an arc only that side counts: what was passed makes room.
+    if(row.arc&&passed(p,centre,row)&&!world.seen?.(p[0],p[1])){aim.due.push(now);o.leave();return false}
     if(Math.hypot(p[0]-centre[0],p[1]-centre[1])<far||world.seen?.(p[0],p[1]))return true
     o.leave();return false
    })
@@ -184,6 +187,8 @@ const createNarrator=(plan,cast)=>{
   for(const q of posts)if(q.row.at||q.row.near){const [e,n]=frame.way(...q.row.at||[0,0]),o=middle(q.row,frame.o),x=o[0]+e,y=o[1]+n;q.p=[x,y,world.floor(x,y,1e4)];cast.places.set(q.row.name,q.p)}
   self.p=[...you.p]
   if(plan.setup?.start)lay('start')
+  // Whoever plays as something is there now.
+  cast.follow?.()
   const turn=roll()*Math.PI*2
   aims.forEach((aim,k)=>{const n=amount(aim.row);for(let i=0;i<n;i++)fill(aim,turn+k*.7+2*Math.PI*i/n,false)})
  }
@@ -309,7 +314,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   p:[0,0,0],v:[0,0,0],w:[0,0,0],axes:[[0,1,0],[1,0,0],[0,0,1]],r:scene.player?.r??.9,kg:75,age:0,ends:Infinity,depth:0,held:[],holder:null,gone:false,guest:true,purse:makings.holder({...scene.player?.has},scene.player?.room)}
  // Somebody who only watches has no body: nothing meets, sees or harms them.
  if(plan.unseen)you.holder={def:{}}
- const steerable=Object.values(kinds).some(d=>d.mind?.some(r=>r.steer==='player')),body=()=>actors.find(a=>!a.gone&&a.def.mind?.some(r=>r.steer==='player'))
+ const steerable=Object.values(kinds).some(d=>d.mind?.some(r=>r.steer==='player')),body=()=>actors.find(a=>!a.gone&&a.def.mind?.some(r=>r.steer==='player')),bounded=steerable&&!Object.values(kinds).some(d=>d.coasts||d.hangs)
  function follow(){
   const q=world.player();if(!q)return
   // Who comes down from a jump or a ledge lands with a thump.
@@ -522,10 +527,11 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(let i=0;i<(o.steep?40:12);i++){
    // `arc` is part of the ring, in degrees to the right of ahead.
    const a=o.arc?bearing(between(o.arc)):Math.PI*2*roll(),d=between(o.ring),x=centre[0]+d*Math.cos(a),y=centre[1]+d*Math.sin(a),z=world.floor(x,y,centre[2]+50)
-   p=[x,y,z+between(o.up)]
+   p=[x,y,(o.level?centre[2]:z)+between(o.up)]
+   if(o.level&&p[2]<z+4)p[2]=z+4+roll()*8
    if(!o.up&&world.fits&&!world.fits(x,y,z,def.r??.5))continue
    // Whoever plays as a thing can't leave the field, so nothing is put outside.
-   if(steerable&&field?.radius&&Math.hypot(...frame.of([x,y]))>field.radius)continue
+   if(bounded&&field?.radius&&Math.hypot(...frame.of([x,y]))>field.radius)continue
    // `steep` asks for a way there that can be walked: so much up or down a metre.
    const lean=o.steep?Math.abs(z-world.floor(centre[0],centre[1],centre[2]+.5))/(d||1):0
    if(!best||lean<flat){best=p;flat=lean}
@@ -572,6 +578,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Something is heard from here, however it came about: a bone that cracks.
   noise(o,f,value){const {who,what}=f.actors||{},at=spot(o.noise,f,who,what),by=o.noise==='what'?what:o.noise==='player'?you:who;if(at)din(at,value(o.loud??20),by||you)},
   // Larger or smaller than its kind: `to` a size, or `by` so many times.
+  hook(o,f){for(const a of o.hook==='who'?[f.actors?.who]:actors.filter(a=>!a.gone&&a.tags.includes(o.hook)))if(a?.def.hangs)hook(a,o.to)},
+  unhook(o,f){for(const a of o.unhook==='who'?[f.actors?.who]:actors.filter(a=>!a.gone&&a.tags.includes(o.unhook)))if(a?.rope)castOff(a)},
   grow(o,f,value){const {who,what}=f.actors||{};for(const a of o.grow==='who'?[who]:o.grow==='what'?[what]:actors.filter(a=>a.tags.includes(o.grow)))if(a&&!a.gone&&!a.guest&&!a.def.screen&&!a.force)a.growing=Math.max(.02,Math.min(60,o.to!==undefined?value(o.to):(a.growing||a.grown||1)*value(o.by??1)))},
   setup(o,f,value){const name=o.setup;o.after?later.push({time:clock+value(o.after),name}):narrator.lay(name)},
   spawn:(o,f,value)=>spawn(o,f,value),
@@ -923,6 +931,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // What a game wants to know all the time: how fast a thing is, or how far it
  // is from another, edge to edge. An avalanche begins where its snow does.
  function measure(what){
+  if(what[1]==='ground'){const a=what[0]==='player'?you:actors.find(a=>!a.gone&&a.tags.includes(what[0]));return a?Math.max(0,a.p[2]-a.r-world.floor(a.p[0],a.p[1],a.p[2])):9999}
   const [one,other]=[what].flat().map(k=>k==='player'?you:actors.find(a=>!a.gone&&a.tags.includes(k)))
   if(!Array.isArray(what))return one?size(one.v):0
   if(!one||!other)return 9999
@@ -980,7 +989,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function steered(a,row,dt){
   const own=row.steer==='player'&&world.hand?.(),c=own?{set:own}:control(row.steer);if(!c)return false
   // What coasts is only steered: the slope moves it.
-  if(a.def.coasts){a.hand=c.set;a.want='steer';return true}
+  if(a.def.coasts||a.def.hangs){a.hand=c.set;a.want='steer';return true}
   const most=value(row.speed??a.def.speed??3)*(own?Math.sqrt(a.grown||1):1),[right,ahead]=frame.of(a.p),w=field?.width?field.width/2-a.r:Infinity
   let x=c.set[0]*most,y=c.set[1]*most
   // The player's own stick goes by where they look, and not by the field.
@@ -1245,6 +1254,58 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*Math.min(20,a.body.draft)).toFixed(2)}))
   if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
  }
+ // Something that can hang from a rope. In the air only its weight, the wind
+ // and a little push of the hand move it. A taut rope takes away whatever leads
+ // out of its reach and leaves the rest, which is all that a swing is. Pulling
+ // the rope in shortens it, and like any swing it gets faster by that.
+ function hang(a,dt){
+  const c=a.def.hangs,q=a.rope,[side,ahead,yaw=0]=a.hand||[0,0,0],push=(c.push??4)*(q?1:.45)*dt
+  a.v[0]+=(Math.cos(yaw)*side+Math.sin(yaw)*ahead)*push;a.v[1]+=(Math.cos(yaw)*ahead-Math.sin(yaw)*side)*push
+  const slow=Math.max(0,1-(c.drag??.004)*size(a.v)*dt);a.v=a.v.map(n=>n*slow)
+  let up=[0,0,1]
+  if(q){
+   if(q.to.gone||q.to.holder||!q.to.tags.includes(q.tag))castOff(a)
+   else{
+    q.length=Math.max(q.least,q.length-(c.reel??0)*dt)
+    const d=a.p.map((n,i)=>n-q.to.p[i]),l=size(d)||1,n=d.map(k=>k/l)
+    if(l>=q.length){const out=dot(a.v,n)+Math.min(9,(l-q.length)*8);if(out>0)a.v=a.v.map((k,i)=>k-out*n[i])}
+    up=n.map(k=>-k)
+   }
+  }
+  const go=Math.hypot(a.v[0],a.v[1]),soft=1-Math.exp(-6*dt),was=a.axes[2]
+  // It faces the way it flies. On the way back of a swing it doesn't turn round.
+  a.course3??=Math.atan2(frame.a[0],frame.a[1])
+  const way=Math.atan2(a.v[0],a.v[1])-a.course3,off=Math.atan2(Math.sin(way),Math.cos(way))
+  if(go>3&&(!q||Math.abs(off)<1.4))a.course3+=off*(1-Math.exp(-(q?1.1:1.8)*dt))
+  // `steady` takes the sideways sway out, for whoever wants to get somewhere.
+  if(c.steady){const to=a.hand?.[2]??a.course3,r=[Math.cos(to),-Math.sin(to)],aside=(a.v[0]*r[0]+a.v[1]*r[1])*(1-Math.exp(-c.steady*dt));a.v[0]-=aside*r[0];a.v[1]-=aside*r[1]}
+  // The one it would catch now stands out.
+  if(c.marks&&clock>=(a.sought||0)){a.sought=clock+.1;const o=anchor(a,c.marks,q?.to);if(o)o.picked=clock+.15}
+  const w0=was.map((k,i)=>k+(up[i]-k)*soft),wl=size(w0)||1,w=w0.map(k=>k/wl),f=[Math.sin(a.course3),Math.cos(a.course3),0],k=dot(f,w),g=f.map((m,i)=>m-k*w[i]),gl=size(g)||1,fore=g.map(m=>m/gl)
+  a.axes=[fore,cross(fore,w),w]
+ }
+ // What a rope would catch: something of that sort within reach that is not far
+ // below, rather ahead and above than behind. Ahead is where the player looks.
+ function anchor(a,tag,not){
+  const reach=a.def.hangs?.reach??40,yaw=a.hand?.[2]??a.course3??Math.atan2(frame.a[0],frame.a[1])
+  let best=null,most=-1e9
+  for(const o of actors){
+   if(o===a||o===not||o.gone||o.holder||!o.tags.includes(tag))continue
+   const d=o.p.map((n,i)=>n-a.p[i]),l=size(d);if(l>reach||l<1||d[2]<-.15*l)continue
+   const worth=1.2*(d[0]*Math.sin(yaw)+d[1]*Math.cos(yaw))/l+.5*d[2]/l-.6*l/reach
+   if(worth>most){most=worth;best=o}
+  }
+  return best
+ }
+ const hung=()=>actors.filter(a=>a.rope&&!a.gone)
+ function castOff(a){const q=a.rope;if(!q)return;a.rope=null;tell('unhooked',fact(a,q.to,{speed:+size(a.v).toFixed(1),up:+a.v[2].toFixed(1),seconds:+(clock-q.since).toFixed(1)}))}
+ function hook(a,tag){
+  const o=a&&!a.gone&&anchor(a,tag,a.rope?.to);if(!o)return refuse('nothing to hook')
+  if(a.rope)castOff(a)
+  const l=size(a.p.map((n,i)=>n-o.p[i]))
+  a.rope={to:o,tag,length:l,least:Math.min(l,a.def.hangs?.short??5),since:clock};a.asleep=false
+  tell('hooked',fact(a,o,{metres:Math.round(l)}))
+ }
  // Something on runners, skis or a smooth belly. Gravity draws it down the real
  // slope, the ground takes back what goes into it, and it leaves the ground
  // where the land falls away faster than it does. The hand turns it, leans it
@@ -1306,6 +1367,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(laws?.drag){const k=Math.exp(-laws.drag*dt);a.v=a.v.map(q=>q*k)}
   if(laws?.wind){const w=frame.way(...laws.wind);a.v[0]+=w[0]*dt;a.v[1]+=w[1]*dt}
   if(a.def.coasts)coast(a,dt)
+  if(a.def.hangs)hang(a,dt)
   const to=a.p.map((q,i)=>q+a.v[i]*dt),raised=q=>a.def.coasts?[q[0],q[1],q[2]+a.r+.25]:q
   // Runners go over what is low.
   const hit=a.def.ghost||a.free>clock&&a.def.coasts?null:world.sweep?.(raised(a.p),raised(to),a.r)
@@ -1340,6 +1402,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    return
   }
   const rest=floor+low
+  if(a.def.hangs&&a.p[2]<rest&&!a.down){a.down=true;tell('landed',fact(a,null,{speed:+Math.max(0,-a.v[2]).toFixed(1),value:'ground'}))}else if(a.down&&a.p[2]>rest+1)a.down=false
   // What coasts has settled this with the slope itself.
   if(a.def.coasts){if(a.p[2]<rest){if(a.p[2]<rest-.6)a.v[2]=Math.max(a.v[2],0);a.p[2]=rest}return}
   if(a.rest&&(!deck||a.p[2]>rest+.35))frames.free(a),deck=null
@@ -1580,7 +1643,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // The narrator is one more actor. It has no body, so nothing meets it.
  const narrator=createNarrator(plan,{frame,you,world,roll,between,refuse,tell,fact,places,widths,kinds,make,ring,board,clock:()=>clock,full:()=>actors.length>=most,actors:()=>actors.filter(a=>!a.force),
   // Put away, not beaten: nothing is told and nothing is scored.
-  dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
+  follow,dismiss(a){release(a);if(a.holder){a.holder.held.splice(a.holder.held.indexOf(a),1);a.holder=null}a.gone=true}})
  function begin(read){follow();you.old=[...you.p];centre=[...you.p];frame.o=[...you.p];frame.a=[Math.sin(you.yaw||0),Math.cos(you.yaw||0)];value=read?.value||value;hears=new Set(read?.signals);if(plan.open){frame.o=[0,0,0];frame.a=[0,1]}narrator.begin(read)}
  // The nearest thing the player could do something with: in reach, and those
  // in front of them first. `look` is the way they face, `fits` tests the fact.
@@ -1657,6 +1720,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {legs,begin,measure,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,measure,anchor,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,get noise(){return {loud:own(),audible}},owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},get ropes(){return hung().map(a=>({a,o:a.rope.to,color:parseInt((a.def.hangs.color||'#e8dcc0').slice(1),16)}))},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }
