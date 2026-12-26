@@ -2,6 +2,40 @@
 // steering and suspension, then meet here: the same shapes, the same contact
 // test and the same exchange of momentum, whichever of them moved first.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
+// ---- What floats, and how deep ----------------------------------------------
+// One calculation for a raft, a car, a ship, a tyre and a crate: a thing sinks
+// until the water it pushes aside weighs as much as it does. A body is a list
+// of parts: {size, low, half, round}, how much water one keeps out in cubic
+// metres, the height of its middle and half its height. Kilograms and metres.
+globalThis.buoyancy=(()=>{
+ const WATER=1000
+ // A box that keeps out `sealed` of its room, from its lowest point up.
+ const box=(length,width,tall,sealed=1)=>[{size:length*width*tall*sealed,mid:tall/2,half:tall/2}]
+ const room=parts=>{let n=0;for(const p of parts)n+=p.size;return n}
+ // Cubic metres under a waterline.
+ function displaced(parts,line){
+  let total=0
+  for(const p of parts){
+   const d=Math.max(-1,Math.min(1,(line-p.mid)/p.half))
+   total+=p.size*(p.round?.5+(Math.asin(d)+d*Math.sqrt(1-d*d))/Math.PI:.5+.5*d)
+  }
+  return total
+ }
+ // The height of the waterline on it, or null for what goes under.
+ function line(parts,kg,rho=WATER){
+  const need=kg/rho
+  if(!(room(parts)>need))return null
+  let lo=Infinity,hi=-Infinity
+  for(const p of parts){lo=Math.min(lo,p.mid-p.half);hi=Math.max(hi,p.mid+p.half)}
+  if(parts.length===1&&!parts[0].round)return lo+(hi-lo)*need/parts[0].size
+  for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(displaced(parts,mid)<need)lo=mid;else hi=mid}
+  return hi
+ }
+ // How hard water lifts what is wholly under, against its weight. Above 1 it
+ // floats. Something solid only needs its density.
+ const lift=(kg,parts,rho=WATER)=>rho*room(parts)/kg,solid=(density,rho=WATER)=>rho/density
+ return {WATER,box,room,displaced,line,lift,solid}
+})()
 const physicalBodies=(()=>{
  // Weight in this world. A game can set `physicalBodies.pull` to make the Earth
  // feel like the Moon (.165), Mars (.38) or Jupiter (2.5). 1 is real.

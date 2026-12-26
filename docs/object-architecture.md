@@ -115,7 +115,7 @@ Which way each effect goes today, and the words that already do it:
 | Gravity | Planets only, by mass (`localGravity`). Everything asks `gravityHere()`, which also holds what a game made of it | `weight` of a game's kind, -2 to 5, times `effects.gravity.gets`, -5 to 5, which one of them can change. Neither touches `kg` and collisions | Live for actors, vehicles, felled and thrown animals, trees, timber, Titans in the air, floats, rounds and bombs |
 | Contact | Always told | `solid`, `fixed`, `passes`, `ghost` | Live for actors |
 | Wind and currents | `flow::at`, `forces` | `grip`, weight | Live ([things.md](things.md), "Flows") |
-| Water carrying it | Any water | `floats`, or `immerse` for vehicles and loose parts | Partly: two solvers |
+| Water carrying it | Any water | `floats`, `keel`, `sail`, `motor`; `sealed` in the specs of vehicles and loose parts | Live. `buoyancy` in `public/bodies.js` works out from mass and volume how deep a raft, a car, a jet ski, a ship or a tyre lies. Moving in water is still two loops, `afloat.step` for hulls and `immerse` for what tumbles |
 | Heat and fire | `fuel` of a kind | `burns` of its material | Partly. Fire spreads, warmth is not a quantity |
 | Goods | `has`, `makes` | `room` | Live, through `makings.deal` |
 | Being noticed | `sight` | What a mind may `seek` or `flee` | Partly |
@@ -209,7 +209,7 @@ A better mind later replaces the choice between the same options. It gets the ne
 
 ## Roadmap
 
-In this order, one release each. Every step must leave old saves, games and speeds as they were.
+Every step must leave old saves, games and speeds as they were. Steps 1 to 7 are built; what 6 has left is under "Relations and frames".
 
 | # | Step | Why now | Risk |
 | --- | --- | --- | --- |

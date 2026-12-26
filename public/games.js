@@ -931,6 +931,8 @@ const games=globalThis.games=(()=>{
   },
   // The wind that raises the waves under a hull.
   weather:(x,y,z)=>laws?.world==='none'?null:globalThis.breeze?.at(s,x,y,z),
+  // The player's weight on whatever they stand on or steer.
+  rider:a=>globalThis.decks?.on===a||steered()===a?80:0,
   // What a hull touches. Whatever is far lighter gives way.
   bumps(box,a){
    if(laws?.world&&laws.world!=='all')return []

@@ -49,7 +49,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
 | `effects` | How strongly it gives an effect and how strongly it gets one, below |
-| `floats`, `aboard`, `steer`, `holds`, `berths` | It floats with that draft in metres, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
+| `floats`, `keel`, `sail`, `motor`, `aboard`, `steer`, `holds`, `berths` | It floats as deep as its weight makes it, has parts that drive and hold it, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
 | `feels`, `wants` | Shares and wishes of its own making, below |

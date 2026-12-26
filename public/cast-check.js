@@ -8,7 +8,7 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds','effects','with','feels','wants']
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','keel','sail','motor','aboard','steer','berths','holds','effects','with','feels','wants']
  // What a package may bring. It is laid over whoever has it, so it says nothing
  // about their shape, their size or what they are called.
  const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects','feels','wants']

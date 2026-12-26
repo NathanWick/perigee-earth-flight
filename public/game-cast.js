@@ -776,7 +776,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function soak(){
   for(const a of [you,...actors]){
    if(a.gone||a.force||a.holder)continue
-   if(a.body&&sails(a)){const wet=a.body.wet>(a.wet?.01:.04);if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+(a.body.wet*(a.def.floats||1)).toFixed(2)}));a.wet=wet;continue}
+   if(a.body&&sails(a)){const wet=a.body.wet>(a.wet?.01:.04);if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+(a.body.wet*Math.min(20,a.body.draft||1)).toFixed(2)}));a.wet=wet;continue}
    const depth=world.depth(a.p[0],a.p[1])||0,over=a.p[2]-(a.guest?.95:a.def.hover||a.r)>world.floor(a.p[0],a.p[1],a.p[2])+depth+.3,wet=!over&&(a.wet?depth>.04:depth>.12)
    if(a.wet!==undefined&&wet!==a.wet)tell(wet?'wet':'dry',fact(a,null,{depth:+depth.toFixed(2)}))
    a.wet=wet
@@ -1014,10 +1014,18 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(speed>holds&&!you.aloft)tell('lifted',fact(you,null,{speed:Math.round(speed)}))
   you.aloft=speed>holds
  }
+ // What it carries, and what that carries in its turn.
+ function burden(a,deep=0){
+  let kg=world.rider?.(a)||0
+  for(const o of a.held)kg+=o.kg+(o.held.length&&deep<4?burden(o,deep+1):0)
+  if(a.def.aboard)for(const o of actors)if(o.rest?.of===a&&!o.holder&&!o.gone&&o!==you)kg+=o.kg+(deep<4?burden(o,deep+1):0)
+  return kg
+ }
  function sail(a,dt){
   const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null
+  if(!(clock<a.loadAt)){a.loadAt=clock+.5;a.load=burden(a)}
   const {news,knock}=afloat.step(a,dt,world,helm)
-  if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*a.def.floats).toFixed(2)}))
+  if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*Math.min(20,a.body.draft)).toFixed(2)}))
   if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
  }
  function move(a,dt){
@@ -1029,7 +1037,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(a.asleep)return
   if(field)outlook(a)
   if(a.def.floats!==undefined&&legs(a)&&world.sea&&clock>(a.sound||0)){
-   a.sound=clock+.2;const deep=(world.depth?.(a.p[0],a.p[1])||0)>a.def.floats*(a.adrift?.9:1)
+   a.sound=clock+.2;const deep=(world.depth?.(a.p[0],a.p[1])||0)>Math.min(20,afloat.draft(a.def))*(a.adrift?.9:1)
    if(deep!==!!a.adrift){a.adrift=deep;a.body=undefined;a.v[2]=0}
   }
   if(a.mind||a.urges?.length)think(a,dt)

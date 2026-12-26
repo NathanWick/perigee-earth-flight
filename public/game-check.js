@@ -65,11 +65,13 @@ globalThis.gameCheck=(()=>{
  // kinds and the things of a cast say it in the same words (afloat.js, decks.js).
  const vessel=bad=>{
   const {num,flag,list,shape}=values(bad),spot=list(num(-250,250),3,3)
-  return {floats:num(.02,12),aboard:flag,steer:shape({speed:num(.5,40),turn:num(2,180),at:spot}),berths:list(list(num(-360,360),4,2),60,1),holds:num(0,60),berth:num(1,60)}
+  const own=shape({full:num(.02,1),tall:num(.05,60)}),floats=(v,at)=>v===true||(typeof v==='number'?num(.02,12)(v,at):plain(v)?own(v,at):bad(at,'must be true, or {full, tall}'))
+  return {floats,keel:shape({deep:num(.05,20)},['deep']),sail:shape({area:num(.1,5000)},['area']),motor:shape({power:num(.01,1e5)},['power']),aboard:flag,steer:shape({speed:num(.5,40),turn:num(2,180),at:spot}),berths:list(list(num(-360,360),4,2),60,1),holds:num(0,60),berth:num(1,60)}
  }
  const vesselFits=(d,solid,bad,at)=>{
   if(d.aboard&&!solid)bad(at,'aboard needs a model, because its solids are the floors and walls')
   if(d.fixed&&(d.floats!==undefined||d.steer))bad(at,'something fixed neither floats nor is steered')
+  for(const k of ['keel','sail','motor'])if(d[k]&&d.floats===undefined)bad(at,k+' is a part of something that floats, so it needs floats')
   if(d.berths&&!d.holds)bad(at,'berths are for what it holds, so it needs holds')
  }
  // One simple solid of a model. Casts (cast-check.js) are held to it too.

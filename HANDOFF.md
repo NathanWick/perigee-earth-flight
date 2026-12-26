@@ -1851,6 +1851,17 @@ Test the browser from an isolated profile. Run `node source/test-cabin.mjs`, `no
 
 Regenerate the catchments only from the original 262,067-segment survey in `a4f8957:public/drainage.bin`. Follow the header in `source/mountain-runoff.py` and rebuild the surface module. Use `source/junctions.py` with the 2024 Census TIGER/Line Maricopa County roads ZIP for the signs. Keep the drainage table, direction bits, chart texture layout and saved reach mapping in sync.
 
+## One contract for objects
+
+[docs/object-architecture.md](docs/object-architecture.md) is the contract, with what is live. Where the code is:
+
+- `public/effects.js`: what a thing gives and gets, resolved once a kind. Damage goes through `harm(a, points, by, from)` in `game-cast.js` and `things.passes` for the engine's own objects (`things.alter` changes them for one game).
+- `gravityHere()` in `physics.js`: the only source of gravity. Nothing has 9.81 of its own; `source/test-one-offs.mjs` watches that.
+- Packages: records of `kind:'package'`, laid over a type by `with` and learnt at run time by `pack` in `game-cast.js`.
+- `public/weighing.js`: how pressing a need is and which wish wins. `lift` is steep near the limit. `drives.h` has the same rule for the engine's animals, so change both.
+- `public/frames.js`: the one rule for whatever sits on or in something else.
+- `buoyancy` in `bodies.js`: how deep anything lies in water, from mass and volume.
+
 ## Boats in games
 
 - The words and an example are in `docs/games.md`, "Boats, and whatever else floats". `floats`, `aboard`, `steer`, `holds` and `berths` are checked in one place, `vessel` in `public/game-check.js`, for games and casts.
@@ -1942,8 +1953,8 @@ bed, and `immerse` applies lift and drag to any velocity by the share that is
 under. Use these for anything heavy that enters water: vehicles, tumbling
 bodies and loose pieces already do.
 
-`wade()` in buggy.js floats a vehicle (`float` in its spec, against its own
-weight) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
+`wade()` in buggy.js floats a vehicle (`sealed` in its spec, the share of its
+box that keeps water out; `buoyancy` makes lift and draft from it and its mass) while it fills (`rover.flood`), then it sinks. A drowned motor stops,
 drains on land and starts again, so nothing in the truck bed is lost: Grapple
 suspension crawls out along the bed. None of it is in the save format; only
 where the vehicle stands is, as before. `rover.sink` takes the chase camera

@@ -44,7 +44,7 @@ gameCheck.blanks.forEach((name,i)=>{
 m.blankLand(0);assert.deepEqual(survey(),earth,'the Earth is as it was')
 
 // ---- A boat measures what it touches ----------------------------------------
-await import('../public/afloat.js')
+await import('../public/bodies.js');await import('../public/afloat.js')
 {const def={size:4,floats:.5},a={def,p:[0,0,0],v:[2,0,0],kg:4000,axes:[[1,0,0],[0,-1,0],[0,0,1]]};let asked=0
  const world={gravity:()=>9.81,sea:()=>[2,2,1,0,0],bumps(h){asked++;assert(Number.isFinite(h.reach)&&h.reach>=Math.max(h.length,h.width));return []}}
  for(let i=0;i<60;i++)afloat.step(a,.05,world);assert(asked>0)}

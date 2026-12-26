@@ -264,7 +264,7 @@ const buggy=(()=>{
  // What the tyres still hold: all of it on dry ground, nothing once it floats.
  const treads=(b,spec,top)=>{
   const under=limit((top-b.z-(spec.keel??.4))/(spec.tall??1.15),0,1)
-  return (b.grapple?3.5:1)*Math.max(.05,1-1.3*under*((spec.float||1)*(1-(b.flood||0))+.16))
+  return (b.grapple?3.5:1)*Math.max(.05,1-1.3*under*(swims(spec).lift*(1-(b.flood||0))+.16))
  }
  function carried(q,b,dt){
   const spec=specs[b.kind],[x,y]=alpine.local(q),size={tall:spec.tall?spec.tall+(spec.keel??.4):1.5,mass:spec.mass}
@@ -683,15 +683,15 @@ const buggy=(()=>{
  const wheelsAt=[1,-1].flatMap(f=>[-1,1].map(r=>[f*wide.base/2,r*1.28,-centre]))
  const sides=list=>list.flatMap(([f,r,u])=>[[f,-r,u-centre],[f,r,u-centre]])
  const specs={
-  buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,float:1.5,profile:cyber,
+  buggy:{length:2.8,width:1.36,low:.55,high:2.3,mass:3100,sealed:.266,profile:cyber,
    grip:1,power:630e3,cruise:46,top:58,ease:5.6,land:7,
    points:wheelsAt.concat(sides([[2.7,1,.75],[-2.7,1,.75],[2.7,1,1.4],[-2.7,1,1.56],[.27,.77,2.3],[1.56,.97,1.65]]))},
-  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770,float:1.6,keel:.15,tall:.95,
+  roadster:{length:2.74,width:1.36,low:.45,high:1.86,mass:1770,sealed:.2,keel:.15,tall:.95,
    grip:1.18,power:760e3,cruise:64,top:94,ease:8,land:13},
-  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:7200,float:.8,
+  tractor:{length:2.52,width:1.4,low:.6,high:2.78,mass:7200,sealed:.355,
    grip:.95,power:190e3,cruise:14,top:14,ease:4,land:6,stiff:44,fells:8,
    points:wheelsAt.concat(sides([[2.4,.6,1.5],[2.4,.6,.75],[-2.4,1.1,1.7],[-1.6,.9,2.78],[.45,.9,2.78]]))},
-  ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360,stiff:30}
+  ski:{length:1.77,width:.73,low:-.1,high:1.2,mass:360,sealed:.303,stiff:30}
  }
  specs.front=specs.leveler=specs.tractor
  // Ordinary cars: about 70 watts a kilo, road tyres and short springs. The body
@@ -699,7 +699,7 @@ const buggy=(()=>{
  street.forEach((name,i)=>{
   const {half,wide:side,high,front,rear,tyre,sill,mass}=motorcar.bodies[i],heart=.36*high,base=front-rear,track=2*side-.24
   const corners=[[half,side*.8,sill],[-half,side*.8,sill],[half,side*.8,high*.56],[-half,side*.8,high*.66],[front*.2,side*.66,high],[rear*.6,side*.66,high]]
-  specs[name]={car:true,style:i,length:half,width:side,low:sill,high,mass,float:1.5,keel:.2,tall:high*.7,
+  specs[name]={car:true,style:i,length:half,width:side,low:sill,high,mass,sealed:.265,keel:.2,tall:high*.7,
    grip:.95,power:70*mass,cruise:39,top:50,ease:3.6,land:5.5,
    chassis:{base,track,radius:tyre,droop:.14,bump:.09,centre:heart,step:.45},
    points:[1,-1].flatMap(f=>[-1,1].map(r=>[f*base/2,r*side,-heart])).concat(corners.flatMap(([f,r,u])=>[[f,-r,u-heart],[f,r,u-heart]]))}
@@ -710,6 +710,15 @@ const buggy=(()=>{
   spec.k=[((2*spec.width)**2+h*h)/12,((2*spec.length)**2+h*h)/12,((2*spec.length)**2+(2*spec.width)**2)/12]
  }
  const contacts=typeof physicalBodies==='undefined'?null:physicalBodies
+ // What follows from its weight and from how much of its box keeps water out
+ // (`sealed`): how hard water lifts it when it is under, and how deep it lies.
+ function swims(spec){
+  if(!spec.lift){
+   const room=buoyancy.box(2*spec.length,2*spec.width,spec.tall??1.15,spec.sealed)
+   spec.lift=buoyancy.lift(spec.mass,room);spec.draft=buoyancy.line(room,spec.mass)
+  }
+  return spec
+ }
  function hullOf(q,b=q.rover,low){
   let spec=specs[b.kind]
   if(!spec)return
@@ -1247,7 +1256,7 @@ const buggy=(()=>{
   if(drowned&&!b.drowned&&q===s)notify('Flooded · Exit to swim out'+(b.kind==='buggy'?', or use Grapple suspension to crawl ashore':''))
   if(drowned&&!b.drowned)report(q,b,'flooded')
   b.drowned=drowned
-  contacts.immerse(v,dt,under,(spec.float||1)*(1-b.flood)+.16,.22,undefined,contacts.stream(m,x,y))
+  contacts.immerse(v,dt,under,swims(spec).lift*(1-b.flood)+.16,.22,undefined,contacts.stream(m,x,y))
   return under
  }
  // Speeds of a fall count as they would without the extra weight: a drop from
@@ -1715,15 +1724,15 @@ const buggy=(()=>{
   b.vz-=weight()*dt
   if(water){
    // The hull pushes water aside: the deeper it goes, the harder it is lifted.
-   const sink=support-b.z
-   if(sink>-.2){
+   const sink=support-b.z,{draft}=swims(specs.ski)
+   if(sink>-draft){
     const hit=-b.vz
     if(!grounded&&hit>2){
      if(typeof trailSound==='function')trailSound('splash',.55+.2*Math.random(),1)
      const keep=1-Math.min(.35,.035*hit)
      q.east*=keep;q.north*=keep
     }
-    b.vz+=dt*(weight()*limit(1+sink/.2,0,5)-(4+6*limit(sink*3,0,1))*(b.vz-limit(grade*q.v,-4,8)))
+    b.vz+=dt*(weight()*limit(1+sink/draft,0,5)-(4+6*limit(sink*3,0,1))*(b.vz-limit(grade*q.v,-4,8)))
    }
   }
   const roof=m.ceiling(x+a,y+c,Math.max(line,b.z))-1.95
