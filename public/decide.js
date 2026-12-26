@@ -1,6 +1,6 @@
 // The one decision model, for every mind on the page: people, pets, exhibits,
 // cars and Titans. source/drives.h has the same rule for the wild animals.
-// Facts go in as needs from 0 to 1, each option gets a weight,
+// (weighing.js). Facts go in as needs from 0 to 1, each option gets a weight,
 //  weight = base + (1 - base) * need^rise, scaled by the individual's nature,
 // and the strongest option that finds something to do wins. What a kind is
 // like is a row in source/natures.mjs. No kind has code of its own.
@@ -9,7 +9,7 @@
 //    n-th spell. It follows from the clock, so all players see the same.
 //  decide.penned(r,seed,time,place)         stands it there, doing that
 globalThis.decide=(()=>{
- const {weigh}=natures,TAU=Math.PI*2,clamp=v=>Math.max(0,Math.min(1,v))
+ const TAU=Math.PI*2,clamp=v=>Math.max(0,Math.min(1,v))
  const smooth=(a,b,v)=>{v=clamp((v-a)/(b-a));return v*v*(3-2*v)}
  // A number from 0 to 1 that only depends on what goes in.
  const dice=(a,b,c=0)=>{let h=Math.imul(a|0,0x9e3779b1)^Math.imul(b|0,0x85ebca6b)^Math.imul(c|0,0xc2b2ae35);h=Math.imul(h^h>>>15,0x2c1b3c6d);h=Math.imul(h^h>>>12,0x297a2d39);return ((h^h>>>15)>>>0)/4294967296}
@@ -18,10 +18,9 @@ globalThis.decide=(()=>{
  const forget=()=>rows.clear()
  // Its own place in the range of its kind, for life.
  const nature=(type,seed,key)=>{const [lo,hi]=row(type).nature[key];return lo+(hi-lo)*dice(seed,natures.natures.indexOf(key),1601)}
- const lean={safety:['bold',1.4,-.8],defend:['fierce',.7,.6],company:['social',.6,.8],look:['curious',.5,1],play:['playful',.5,1]}
  function weight(type,seed,drive,need){
-  const [base,rise]=row(type).drives[drive],q=lean[drive]
-  return weigh(Math.min(.97,base*(q?q[1]+q[2]*nature(type,seed,q[0]):.88+.24*dice(seed,natures.drives.indexOf(drive),7))),rise,need)
+  const [base,rise]=row(type).drives[drive]
+  return weighing.weigh(weighing.leaned(base,weighing.leans[drive]?weighing.lean(drive,k=>nature(type,seed,k)):.88+.24*dice(seed,natures.drives.indexOf(drive),7)),rise,need)
  }
  // Options from the strongest down, until one of them acts. `act` returns null
  // when there is nothing to do about it here. `weight` stands in for a need

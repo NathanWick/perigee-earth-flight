@@ -4,10 +4,13 @@
 // carry code. The rows and their indexes come from drizzle/0009_casts.sql, and
 // docs/casts.md explains the format. Limits, keys and reports work as they do
 // for games (public-games.js).
+import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-body.js'
 import '../public/cast-skills.js'
 import '../public/cast-check.js'
+import '../public/built-world.js'
 import {everybody,standing} from './everybody.js'
 import {cors,reply,no,token,plain,hash,newId,line,wordsIn,visitor} from './public-games.js'
 const hour=3600000,page=24,code=/^[a-z0-9]{2,24}$/
@@ -43,7 +46,7 @@ export async function casts(req,env,schema,own={},now=Date.now(),animals=[],rehe
  const [id='',act='',...rest]=url.pathname.replace(/^\/api\/casts\/?/,'').replace(/\/$/,'').split('/')
  const help={guide:origin+'/casts/guide.md'}
  if(rest.length)return no(404,'There is nothing at this address.',help)
- if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,screen:gameCheck.display,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,lore:castCheck.lore,life:castCheck.life,steady:castCheck.steady,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
+ if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,screen:gameCheck.display,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,effects:effects.list,packages:castCheck.packed,fixtures:castCheck.fixtures,worlds:planetMaker.dials,trees:Object.keys(planetMaker.kinds),lore:castCheck.lore,life:castCheck.life,steady:castCheck.steady,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
  if(method==='GET'&&id==='examples'&&!act)return reply({casts:Object.values(own).map(t=>JSON.parse(t))})
  let msg={}
  if(method!=='GET'){
@@ -61,8 +64,8 @@ export async function casts(req,env,schema,own={},now=Date.now(),animals=[],rehe
   const {id:_,...cast}=msg.cast,problems=castCheck.check(cast)
   if(!problems.length)problems.push(...castCheck.missing(cast))
   // A change must name one of the game's own animals, spelled as they are.
-  if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind==='change'&&!animals.includes(t.wild))problems.push('cast.things['+i+'].wild: there is no animal "'+t.wild+'". See /api/casts/mammals, birds, sealife, reptiles and insects')
-  if(!problems.length&&cast.things.some(t=>t.kind==='change'))problems.push(...rehearse(cast.things.filter(t=>t.kind==='change')))
+  if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind==='change'&&t.wild&&!animals.includes(t.wild))problems.push('cast.things['+i+'].wild: there is no animal "'+t.wild+'". See /api/casts/mammals, birds, sealife, reptiles and insects')
+  if(!problems.length&&cast.things.some(t=>t.kind==='change'&&t.wild))problems.push(...rehearse(cast.things.filter(t=>t.kind==='change'&&t.wild)))
   if(msg.author!==undefined&&(typeof msg.author!=='string'||msg.author.length>40))problems.push('author: must be text of at most 40 characters')
   wordsIn({cast,author:msg.author},'',problems)
   return {cast,author:line(msg.author,40)||'Anonymous',about:line(cast.about,400),problems:problems.map(p=>p.replace(/^\./,''))}

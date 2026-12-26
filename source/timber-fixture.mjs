@@ -8,7 +8,7 @@ const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k
 const stub=()=>({children:[],style:{},dataset:{},classList:{add(){},remove(){}},append(b){this.children.push(b)},firstChild:{},setAttribute(){},addEventListener(){},showModal(){this.open=true},close(){this.open=false}})
 const code=['physics','universe','alpine','forge','bodies','pieces','crumple','buggy','parkour','rafts','kinds','makings','tool-care','things','aiming','joinery','timber-physics','builder','village-doors','camp'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('stumpLog,goods,market','stumpLog,goods,trade,coins,market')
- .replace('return {prepareImpact:','return {dynamics,shop,beams,address,prepareImpact:')
+ .replace('return {prepareImpact:','return {dynamics,rafts,shop,beams,address,prepareImpact:')
  .replace('exitBlocked,get indoors','pilotPose,suitPose,exitBlocked,get indoors')
 const run=()=>{
  const events={},el={},$=id=>el[id]??=stub()
@@ -30,7 +30,7 @@ const run=()=>{
  }
  function at(x,y){setGeo(s,HOME_LAT+y/R,HOME_LON+x/(R*Math.cos(HOME_LAT)),0,0);s.tilt=.38;return frame()}
  return {bootsDown,document,canvas,get tools(){return $('toolRack').children.find(el=>el.id==='joinTools')},
-  walkStep,walkingView,alpine,buggy,joinery:createJoinery(),depart,travel,view,board,setGeo,enu,unit,fromBasis,canSkydive,startSkydive,deployChute,surfaceDelta,wingTransfer,pose(p=view(s)){const pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
+  walkStep,walkingView,alpine,buggy,joinery:createJoinery(),depart,travel,view,board,setGeo,enu,unit,fromBasis,canSkydive,startSkydive,shipLoose,deployChute,surfaceDelta,wingTransfer,pose(p=view(s)){const pose=alpine.pilotPose(p);if(pose)alpine.suitPose(pose,pose.off);return new Float32Array(wasm.memory.buffer,wasm.playerPose(),40).slice()},trials,pad,jumpSpeed,setTool:tool=>{trail=tool},local:()=>alpine.local(s),leave:()=>window.events.pagehide(),s,kit:fieldcraft,forge,at,frame,$,step:(ctrl={})=>run(s,1/120,ctrl),get notice(){return notice}}
  `)(wasm,c,$,{...stub(),body:stub(),createElement:stub},{events,addEventListener:(k,f)=>events[k]=f},stub(),storage,{})
 }
 let game=run()

@@ -23,7 +23,6 @@ const waterLab=(()=>{
  let show=true,guideText='',hotkeys=''
  try{show=localStorage.getItem('nmc.controlGuide')!=='0'}catch{}
  function preference(){
-  guide.textContent='Control guide · '+(show?'On':'Off')
   guide.setAttribute('aria-pressed',String(show))
   box.classList.toggle('simple',!show)
   if(!show)card.hidden=true

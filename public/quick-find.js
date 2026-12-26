@@ -8,9 +8,10 @@ globalThis.quickFind=(()=>{
   left:'companion friend',marker:'waypoint pin ping flag mark place compass point here',fieldGuide:'animals wildlife rolodex animal picker spawn eggs adopt track plants quests wildlife log',up:'teleport fast travel planets map places towns zoo',time:'clock sky date calendar speed',giants:'titans summon worm sandworm dragon pterodactyl bird flying',wings:'fly jetpack suit',ride:'ride animal climb on dragon roof shoulders tree vantage',right:'multiplayer online join invite',view:'camera first third person',character:'skin outfit avatar toon create creator custom',
   sound:'volume audio mute',musicVolume:'soundtrack song quiet sound off',god:'map disasters asteroid meteor',garden:'hoe plant farm crops seeds soil wetness',
   options:'preferences',websiteButton:'homepage web page guide how to play games simulations builds site',pickGame:'play minigame simulation event choose select',restartGame:'restart reset replay again simulation',fps:'performance frames',craft:'build workbench crafting',down:'spaceship',sprint:'run speed',
+  controlGuide:'control guide hints help',targetTint:'target outline highlight',clearHands:'clear view empty hands immersion',questFilms:'quest cinematics',villageFolk:'village trolls people',gameFlight:'flying in games',steady:'reduce shake comfort motion sickness',pictureChoice:'graphics quality fps slow fast lag performance preset',detailDistance:'graphics high detail distance',treeDetailDistance:'graphics tree distance',vehicleGravity:'vehicle gravity car moon mars',truckGrapple:'grapple suspension cybertruck',sprintSpeed:'walk sprint run speed super',airSprint:'flight sprint fly speed',powerLayout:'god mode layout',divineHands:'god mode hands',loadGuide:'timber balance supports wood',restart:'return to earth home reset',menuSound:'volume audio mute',
   refreshGame:'reload restart tab update new version latest build',
   cragLines:'graphics mountain peak ridge cliff crag rock outline jagged rugged',grassSetting:'graphics grass meadow prairie field lawn flowers blades density',enhancedLook:'graphics quality pretty beautiful realistic lighting clouds grass shaders',lookCompare:'graphics fps speed benchmark performance enhanced',
-  autoGraphics:'slow fps lag performance quality weak computer',upscaleMode:'fps performance sharp blurry resolution fsr dlss pixels graphics',renderDistance:'graphics view distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'companions zone',pilotPage:'character creator create toon avatar custom skins skin tone color hands hair face',
+  autoGraphics:'slow fps lag performance quality weak computer',upscaleMode:'fps performance sharp blurry resolution fsr dlss pixels graphics',renderDistance:'graphics render distance',detailHeight:'graphics zoom altitude far god view flying zoo textures',petZoc:'pet zoc companions zone follow distance',pilotPage:'character creator create toon avatar custom skins skin tone color hands hair face',
   fieldPage:'experiments playground',waterPage:'water physics',gearPage:'tools',weatherPage:'sky climate'
  }
  let entries=[],visible=[],index=0,held=0,again=0,pad,labels,recalled=false
@@ -19,6 +20,7 @@ globalThis.quickFind=(()=>{
  function focus(el){
   if(!el||el.disabled)return false
   for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true
+  globalThis.settingsPage?.reveal(el)
   if(!el.getClientRects().length)return false
   el.classList.add('foundControl')
   el.addEventListener('blur',()=>el.classList.remove('foundControl'),{once:true})
@@ -35,7 +37,7 @@ globalThis.quickFind=(()=>{
   const drawers={hangar:'Ship setup',party:'Co-op',bonds:'Companions',reserves:'Travel'}
   const selector='#menu button,#menu label,#menu summary,#hangar button,#hangar label,#party button,#petActions button,#petExtras button,#zooFeature button,#civicTrips button'
   for(const b of document.querySelectorAll(selector)){
-   if(b.closest('#changesPage,#worldShelf,#grades')||b.dataset.page===''||b.id==='menuBack'||b.hidden)continue
+   if(b.closest('#changesPage,#worldShelf,#grades')||b.dataset.page===''||b.role==='tab'||b.id==='menuBack'||b.hidden)continue
    const el=b.tagName==='LABEL'?b.control:b
    if(!el)continue
    const root=b.closest('.menuPage'),id=root?.id||'',drawer=b.closest('#hangar,#party,#bonds,#reserves')?.id
@@ -43,7 +45,7 @@ globalThis.quickFind=(()=>{
    for(const extra of text.querySelectorAll('kbd,output,small,em,svg,i'))extra.remove()
    const name=(text.querySelector('strong')?.textContent||text.textContent.trim()||b.getAttribute('aria-label')||b.title||'').replace(/\s+/g,' ').trim()
    if(!name||name.length<2||name==='Back'||name.length>96)continue
-   const section=drawers[drawer]||playMenu.pages[id]||'Menu'
+   const section=drawers[drawer]||(id==='optionsPage'?settingsPage.title(b):playMenu.pages[id])||'Menu'
    const reason=el.disabled?'Unavailable here':b.closest('[data-foot][hidden]')?'On foot only':b.closest('[data-fly][hidden]')?'Board the ship first':
     id==='giantsPage'&&$('browseGiants').disabled?'Near Earth only':id==='waterPage'&&(s.body||0)!==(globalThis.groundId||0)?'Land first':''
    items.push({name,section,tags:[aliases[id],aliases[el.id],b.title,b.querySelector('small')?.textContent].join(' '),art:()=>picture(b),reason,

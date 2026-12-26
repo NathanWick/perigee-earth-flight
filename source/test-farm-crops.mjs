@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {m} from './earth-fixture.mjs'
-const source=['makings','wild','lives','natures','decide','habitat','joinery','metro','aiming','crops','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const source=['makings','wild','lives','weighing','natures','decide','habitat','joinery','metro','aiming','crops','farmland','commons'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
 const events={};globalThis.addEventListener=(k,f)=>events[k]=f
 const store={},said=[],eaten=[]
 const s={walk:true,time:0,yaw:0,tilt:.62,jump:0,crouch:0,x:0,y:0}
@@ -95,5 +95,21 @@ for(const p of farmland.pens){
   })
  }
  assert(bites>=p.n*8,p.id+' eats '+bites);assert(near/bites>.9,p.id+' is there to eat it '+near+'/'+bites)
+}
+
+// A beam pulls a plant out from far away. It leaves the same gap, falls down
+// and goes into the backpack of whoever walks up to it.
+{
+ Object.assign(globalThis,{things:{beside:()=>true},physicalBodies:{gravity:()=>9.8}})
+ const [x,y]=at(59,24),z=m.terrainLevel(x,y);[s.x,s.y]=at(59,10)
+ const line={x:s.x,y:s.y,z:m.terrainLevel(s.x,s.y)+1.7},d=Math.hypot(x-line.x,y-line.y,z+.2-line.z);Object.assign(line,{u:(x-line.x)/d,v:(y-line.y)/d,w:(z+.2-line.z)/d})
+ const rows=farmland.loose(line,26),n=farmland.gaps,had=farmland.basket.carrot||0
+ assert(rows.length,'a crop in reach');assert(rows.every(r=>r.kg>0&&r.bone.every(Number.isFinite)))
+ const c=rows.find(r=>r.name==='Carrot');assert(c);const body=c.hold();assert(body.alive());assert.equal(farmland.gaps,n+1)
+ const from=body.at();for(let i=0;i<30;i++){const v=body.velocity();body.push([-v[0],-v[1],3-v[2]]);tick(1/30)}
+ assert(body.at()[2]>from[2]+2);for(let i=0;i<60;i++)tick(1/30)
+ assert(Math.abs(body.at()[2]-from[2])<.5&&body.alive(),'lies on the ground')
+ ;[s.x,s.y]=body.at();tick(1/30);assert(!body.alive());assert.equal(farmland.basket.carrot||0,had+1,'picked up')
+ room='x';assert.equal(farmland.loose(line,26).length,0);room=''
 }
 console.log('farm crops: ok')

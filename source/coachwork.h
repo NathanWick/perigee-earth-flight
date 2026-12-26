@@ -130,18 +130,37 @@ void plate(V a,V b,V c,V d,V out,const Finish &m,int strips=1){
 void sheet(V a,V b,V c,V d,V out,const Finish &m){
  plate(a,b,c,d,out,m);plate(a,b,c,d,out*(-1),m);
 }
+// How many pieces a side of this length is cut into. A long face that runs past
+// the eye ends in the near plane, where a hundredth of a pixel is metres of
+// depth. Its thin far edge then came out in front of nearer things, a dotted
+// line that flashed with every move. In pieces of 6 m only the one beside the
+// eye reaches that far. `gap` is how close the eye comes to the solid.
+int cuts(float length,float gap){
+ return length<=6||gap>70||shadowPass||crumple::active?1:int(mn(24,length/6+.999f));
+}
 void brick(V p,V a,V b,V c,const Finish &m){
- V axis[3]={a,b,c};
+ V axis[3]={a,b,c};int n[3]={1,1,1};
+ if(mx(dot(a,a),mx(dot(b,b),dot(c,c)))>9){
+  const V d=lens-p;float half[3],gap=0;
+  for(int i=0;i<3;i++){half[i]=root(dot(axis[i],axis[i]));gap+=sq(mx(0,ab(dot(d,axis[i]))/mx(1e-6f,half[i])-half[i]));}
+  for(int i=0;i<3;i++)n[i]=cuts(2*half[i],root(gap));
+ }
  for(int i=0;i<3;i++){
-  V n=axis[i],s=axis[(i+1)%3],t=axis[(i+2)%3];
-  for(int j=-1;j<=1;j+=2){V q=p+n*float(j);flat(q-s-t,q+s-t,q+s+t,q-s+t,n*float(j),m);}
+  V o=axis[i],s=axis[(i+1)%3],t=axis[(i+2)%3];const int k=n[(i+1)%3],l=n[(i+2)%3];
+  for(int j=-1;j<=1;j+=2){
+   V q=p+o*float(j);
+   for(int y=0;y<l;y++)for(int x=0;x<k;x++){
+    const V s0=s*(2.f*x/k-1),s1=s*(2.f*(x+1)/k-1),t0=t*(2.f*y/l-1),t1=t*(2.f*(y+1)/l-1);
+    flat(q+s0+t0,q+s1+t0,q+s1+t1,q+s0+t1,o*float(j),m);
+   }
+  }
  }
 }
 // Revolve a profile of {along, radius} pairs, listed from one end to the
 // other. Smooth around the axis, crisp between bands.
 void lathe(V p,V axis,V a,const float (*q)[2],int rows,int n,const Finish *m,bool each=false){
  V b=cross(axis,a),old=a;
- float slope[8][2];
+ float slope[27][2];
  for(int j=1;j<rows;j++){
   float ds=q[j][0]-q[j-1][0],dr=q[j][1]-q[j-1][1],k=1/root(mx(1e-9f,ds*ds+dr*dr));
   slope[j][0]=ds*k;slope[j][1]=dr*k;
@@ -163,6 +182,16 @@ void lathe(V p,V axis,V a,const float (*q)[2],int rows,int n,const Finish *m,boo
 V across(V f){return norm(cross(f,ab(f.z)>.92f?V{0,1,0}:V{0,0,1}));}
 void tube(V a,V b,float r,float end,const Finish &m,int n=8,bool caps=true){
  V d=b-a;float l=root(dot(d,d));V f=d*(1/l);
+ if(l>6){
+  const V e=lens-a;const float t=mx(0,mn(l,dot(e,f)));const V o=e-f*t;const int k=cuts(l,root(dot(o,o)));
+  if(k>1){
+   float q[27][2];int rows=0;
+   if(caps)q[rows][0]=0,q[rows++][1]=0;
+   for(int i=0;i<=k;i++)q[rows][0]=l*i/k,q[rows++][1]=mix(r,end,float(i)/k);
+   if(caps)q[rows][0]=l,q[rows++][1]=0;
+   lathe(a,f,across(f),q,rows,sides(n),&m);return;
+  }
+ }
  const float q[4][2]={{0,0},{0,r},{l,end},{l,0}};
  lathe(a,f,across(f),caps?q:q+1,caps?4:2,sides(n),&m);
 }

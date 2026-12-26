@@ -42,7 +42,7 @@ A game is one object. In this repository it is an entry in `gameList`, and it ap
 A rule waits `on` one signal. Rules are tried from the top and the first that fits answers. `more:true` lets the rules below look as well.
 
 - `when` tests the reported fact, `if` tests the game's own numbers. A test is a value, a list of allowed values, or limits: `{min,max}` include the limit, `{above,below}` do not.
-- `add`, `set` and `max` change numbers. An amount is a number, the name of a field in the fact (`'points'`), or so much per unit (`{points:10,mass:.2}`).
+- `add`, `set` and `max` change numbers. An amount is a number, the name of a field in the fact (`'points'`), so much per unit (`{points:10,mass:.2}`), or `[low, high]` for anything between.
 - `every:{metres:100}` collects a field and applies the rule once for each full 100. The rest carries over.
 - `say` is shown on the card. `{name}` is a field or a number of the game, `{gain}` is the change in score and `{left}` the time left.
 - `'$name'` reads one of the game's numbers wherever a number is expected.
@@ -95,7 +95,7 @@ scene:{
   {on:'ended',when:{who:'big'},do:[{spawn:'mid',count:2,at:'who',spread:1.9,speed:3,keep:['motion']}]}]}
 ```
 
-**Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone`, `camp`, or one of three small aliens, `bell`, `walker` and `lantern` (shapes in `source/pieces.h`), a model of the game's own, or the exact name of any land animal or bird in `public/wild.js`, such as `Grey wolf`. An animal gets its own size, weight and gait, walks round trees, rocks and houses, and lies down for a while when it loses its last `hp`. It belongs to the game: it is not one of the wild ones and never joins them. `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `passes` lists tags it never meets. `mark` shows a name and distance over it.
+**Kinds.** `r` is the radius it touches with, `size` the size it is drawn at. `look` is `rock`, `crate`, `bolt`, `drone`, `camp`, or one of three small aliens, `bell`, `walker` and `lantern` (shapes in `source/pieces.h`), a model of the game's own, or the exact name of any land animal or bird in `public/wild.js`, such as `Grey wolf`. An animal gets its own size, weight and gait, walks round trees, rocks and houses, and lies down for a while when it loses its last `hp`. It belongs to the game: it is not one of the wild ones and never joins them. `tags` are groups that rules can name. `hp`, `damage`, `worth`, `kg`, `bounce`, `spin` and `life` (seconds) are what they say. `weight:1` falls, 0 drifts. `hover` floats that high above the ground. `fixed` never moves. `solid:false` notices others without blocking them. `carried:true` can be picked up and `holds` says how many it can carry. `team` is its side. `effects:{damage:{gives:2,gets:0}}` says how much of the harm it does and gets arrives, 0 to 100, 1 if left out: at 0 it still collides and is pushed. `effects:{gravity:{gets:.2}}` multiplies its `weight`, and a rule can change it for one of them, from -5 to 5. `scene.player` may have it too. `passes` lists tags it never meets. `mark` shows a name and distance over it.
 
 **Elbow room.** People and animals of a game never stand inside each other, also with `solid:false`, which only says that they don't bump into things. Several that are laid out on one spot, or that all follow the player, take places side by side. Use `passes:['tag']` or `ghost:true` for those who should overlap. Two that are `fixed` stay exactly where you put them.
 
@@ -142,8 +142,11 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `dealt`, `refused` | A `deal` went through, or not. `value` is its name. `gave` and `got` say in words what `who` gave and got, `coins` what `who` gained. `why` is `short`, `full` or `nothing`, and `good` names what was missing or did not fit |
 | `edge` | One reached the edge of the narrator's field |
 | `grown` | A kind with `grows` turned into the next |
+| `turned` | A kind with `turns` got warm or cold enough to become another: `degrees` |
+| `cold`, `hot`, `mild` | Somebody alive, the player too, left the degrees they like (`mild` on a kind, 8 to 32 if left out) or is back in them: `degrees` |
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
+| `heard` | `who`, a kind with `hears`, makes out a noise of `what`. See "Being heard" |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
 | `struck` | `who`, a character of a cast, hit `what` with lightning or a ray |
 | `act` | The player pressed one of the game's buttons. `value` is its `id`, `what` the thing it was meant for. For a thing of the screen `value` is its kind |
@@ -161,9 +164,9 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,learn,forget}}`, `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{noise:'what',loud}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
-**Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. How to write a cast: [casts.md](casts.md).
+**Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. `{change:'who',to:{learn:'medicine'}}` gives one of them an ability or a whole package of the cast. How to write a cast: [casts.md](casts.md).
 
 **States.** `{change:'what',to:{kind:'sprout'}}` turns a thing into its next kind, in place: soil to bed, seed to flower, shut to open. `grows:{into:'ripe',after:20}` on a kind does it by itself after so many seconds and reports `grown`. `{all:'wet',to:{kind:'sprout'}}` changes everything of one sort in one moment, such as a night on a farm.
 
@@ -191,15 +194,19 @@ scene:{
  kinds:{
   ark:{name:'Ark',look:'ark',tags:['boat'],floats:1.2,aboard:true,steer:{speed:6,turn:15},holds:40},
   deer:{name:'Deer',look:'Red deer',carried:true},
-  crate:{name:'Crate',look:'crate',r:.5,weight:1,floats:.4}},
+  crate:{name:'Crate',look:'crate',r:.5,weight:1,floats:true}},
  rules:[{on:'afloat',when:{who:'ark'},say:'The water has us'}]},
 narrator:{setup:{start:[
  {kind:'ark',name:'ark',at:[0,14]},
  {kind:'deer',aboard:'ark',count:2}]}}
 ```
 
-- `floats` is its draft: how many metres of it are under water when it swims. In water shallower than that it stands on the ground and holds on, so a boat at the edge of a river stays where it was put. When a flood comes it lifts, goes as fast as the stream, turns with it, bumps along the banks, and stays where the water leaves it. `kg` is worked out from the size and the draft if left out. It leans with the ground and the water.
-- `aboard:true` makes its solids floors, walls and ceilings. The player walks up a ramp and through a door, goes along with it, and looks out. Build the rooms from boxes: a floor, walls with a gap for the door, a roof. A door wants 1.9 m of height, and a step up may be .5 m. Its floor must lie higher above the lowest solid than `floats`, or the room stands in water. The lowest solid is the keel.
+- `floats:true` keeps water out. How deep it lies follows from its weight and its size: it sinks until the water it pushes aside weighs as much as it does (`buoyancy` in `public/bodies.js`, one calculation for rafts, cars, ships and loose parts). `kg` is its weight; left out, that of its solids in wood. What it holds, what lies on its floors and the player count too, so a loaded boat lies deeper, and one with too much on it goes down until it is unloaded. A hull fills six tenths of its box: `floats:{full:.4,tall:1.5}` says otherwise, `tall` being how high its sides reach above its lowest solid. Set `tall` for a boat with a mast or a cabin.
+- An older record names the draft in metres, `floats:1.2`. That still works and lies as before. It says how heavy the thing is if `kg` is left out, and such a boat never goes down under its load.
+- In water shallower than its draft it stands on the ground and holds on, so a boat at the edge of a river stays where it was put. When a flood comes it lifts, goes as fast as the stream, turns with it, bumps along the banks, and stays where the water leaves it. It leans with the ground and the water.
+- `motor:{power:30}` in kilowatts, `sail:{area:20}` in square metres and `keel:{deep:1.2}` in metres are parts with numbers of their own, for something that `floats`. Speed follows from them and from the hull: a longer, slimmer and lighter boat is faster, and eight times the power gives about twice the speed. Forward sets the sail, which draws from about 40 degrees off the wind and heels the boat. The keel keeps it from drifting sideways and holds it upright. With `steer.speed` as well, the motor stops pushing at that speed. Without a motor or a sail, `steer.speed` is what it does, as if it were rowed.
+- `aboard:true` makes its solids floors, walls and ceilings. The player walks up a ramp and through a door, goes along with it, and looks out. Build the rooms from boxes: a floor, walls with a gap for the door, a roof. A door wants 1.9 m of height, and a step up may be .5 m. Its floor must lie higher above the lowest solid than it lies deep, or the room stands in water. The lowest solid is the keel. It needs neither water nor a rudder: a lift, a cart or a beast with a tower on its back carries people the same way.
+- Whatever comes to lie on such a floor goes along (`public/frames.js`): a crate that falls onto a cart, an animal that walks on. It turns with the floor, slides when it leans more than about 17 degrees, keeps its way when it goes over the edge or the carrier is gone, and may carry things itself. It needs no field and nothing has to `take` it.
 - `steer:{speed:6,turn:15}` lets the player take the helm with Y and drive with the stick or WASD: metres a second through the water, degrees a second. The stream still carries it, so nobody goes up a flood that is faster than the boat. `at:[forward, right, up]` is where whoever steers stands, the highest deck if left out. In a game that lists its `controls`, the buttons "Steer" and "Let go" appear by themselves, and only what the list allows works: leave `forward` and `side` in. `steer` also works on land, for a cart without `floats`.
 - `holds` with `aboard` gives whatever it carries a place on a floor, apart from the others and away from the door. A row `{kind:'deer',aboard:'ark',count:2}` starts them there. `{take:'what'}` and `{deliver:'who'}` bring them on during the game. `berths:[[forward, right, up, degrees], …]` names the places yourself in metres from the middle of the model, up to 60. `berth:3` asks for the third place, on a kind (`lion:{…,berth:3}`), on a row with `aboard`, or in a rule: `{take:'what',for:'who',berth:'$pen'}`. If somebody stands there, it is the next free one, so a pair can both ask for the first of two places. Everybody keeps their place when others leave.
 - A boat rocks by itself, with everything on it: more wave, more rock. Wind, a fast stream and the front of a flood raise the waves, and a turn or a blow tips the hull too. A small boat rocks harder and quicker than a large one, and one that lies on the ground does not. A rule makes rough water by calling a storm, a hurricane or a tsunami near the boat.
@@ -226,6 +233,23 @@ scene:{courses:{
 - **`hums`** is a sound that goes on as long as the thing is there and moves along with it: `propeller`, `rotor`, `jet`, `rocket`, `motor` or `steam`, `loud` 0.1 to 5 times. It is fainter and duller far away, comes from its side, and its pitch falls as it goes by. Whoever sits in the thing hears it from inside. Without air nobody else hears it. A `rocket` is quiet once its course is over.
 
 A new sound of this sort goes into `made` in `public/hums.js` and into `hums` in `public/game-check.js`, for every game at once.
+
+## Warmth
+
+Any thing of a game can give warmth and get it, and change by it. Nothing is worked out for a game that uses none of these words, and next to nothing for what is as warm as its surroundings.
+
+```js
+kinds:{fire:{name:'Fire',look:'camp',fixed:true,heat:{power:40}},
+ ice:{name:'Ice',look:'crate',kg:30,degrees:-10,turns:[{above:0,into:'puddle',takes:334}]},
+ puddle:{name:'Puddle',look:'crate',kg:30,turns:[{below:0,into:'ice',takes:334}]}}
+```
+
+- `heat:{power:40}` is what it gives off, in kilowatts. A campfire has about 40, a burning house thousands. Below 0 it cools what is near. Twice as far away is a quarter as warm.
+- `degrees` is how warm it is when it appears, in degrees Celsius. A stone of 900 warms what lies near it until it has cooled. Left out, it is as warm as the air.
+- `turns` changes it into another kind `above` or `below` some degrees. `takes` is what that needs in kilojoules a kilogram: 334 for ice, so it stands at 0 degrees until all of it has melted. Left out, it turns at once.
+- How fast it warms follows from `kg` and `r`: a cup is quick, a boulder slow, and water takes heat thirty times as fast as air. An hour of the world passes in a minute of the game. `effects:{heat:{gives,gets}}` turns either way up or down: with `gets:0` it keeps its warmth for good.
+- The air has the degrees of the place and the season, 6.5 less for each kilometre up. `physics.degrees` says it for the whole game. Burning trees and houses of the real world warm the things of a game too.
+- `mild:[8,32]` is where somebody is comfortable. Outside it they feel `cold` or `hot`, shares their `wants` can weigh ([casts.md](casts.md)): `wants:{warm:{for:{cold:1},go:{seek:'fire',stop:2}}}`. `{warm:'who',by:20}` in a rule adds degrees at once.
 
 ## Sections, buttons and a screen of its own
 
@@ -337,6 +361,8 @@ world:{weather:false,animals:false}
 
 `world:{grass:{tall:.5,thick:.6}}` says how tall and how thick the grass stands, as shares of the usual. These two numbers are the default, so in a game the grass is short and thin and nothing hides in it. `tall` goes up to 2 and `thick` up to 1. `{tall:1,thick:1}` keeps the wild grass and `{thick:0}` takes it away.
 
+`world:{planet:'isles'}` plays on another planet: the record of kind `world` called `isles` in the cast the game names ([worlds.md](worlds.md)). Its size, pull, air, sea, climate and woods hold for everything in the game. The game begins at the landing place of that planet, or at its `place`. It opens in a world of its own that is never saved and cannot have `blank` or `event`.
+
 `world:{blank:'grass'}` starts the game on an empty land in place of the Earth: level ground as far as anyone can see, with no rivers, roads, houses, trees, ore, wild animals or Titans, and calm weather until the game calls some. Everything that is there is what the game puts there.
 
 | `blank` | The land |
@@ -387,7 +413,32 @@ rules:[
 - **`arc:[80,100]`** beside a `ring` keeps a row to a part of the ring, in degrees to the right of ahead. Eight rows with an arc of their own are eight places all around, and never two together.
 - **`field.face:'woods'`** looks for dense, walkable forest within 900 m and starts the game there.
 
-The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate`, `paper`, `shatter` (breaking glass), `crash` (falling timber), `propeller` (distant high-altitude engines), `siren`, `tram` (rails and streetcar bell), `cicada`, `simmer` (boiling pot), `clink` (bowl and cup), `tick` (wall clock), `fire` (crackling flames), `ring` (stunned ear-ringing) and `steps` (footsteps passing by). A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate`, `paper`, `shatter` (breaking glass), `crash` (falling timber), `propeller` (distant high-altitude engines), `siren`, `tram` (rails and streetcar bell), `cicada`, `simmer` (boiling pot), `clink` (bowl and cup), `tick` (wall clock), `fire` (crackling flames), `ring` (stunned ear-ringing), `steps` (footsteps passing by), `snore` and `roar` (something very large). A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+
+## Being heard
+
+Noise works like sight, for any game, and is optional. The built-in `hush`, a blind dragon on its gold, uses all of it.
+
+```js
+physics:{top:'$top'},
+scene:{player:{loud:'noise',audible:'near'},kinds:{
+ dragon:{name:'Dragon',look:'Dragon',size:6,hears:'$ear',mind:[{go:'noise',speed:6,if:'heard'},{go:'rest'}]},
+ bones:{name:'Old bones',look:'bonesM',fixed:true,solid:false}}},
+rules:[
+ {on:'heard',when:{who:'dragon',outcome:['began','holds']},add:{alarm:{value:22}}},
+ {on:'touch',when:{who:'player',what:'bones'},wait:.8,sound:'snap',do:[{noise:'what',loud:15}]}]
+```
+
+- **Everybody who moves is heard**, the player and the game's own things, by one rule: faster, heavier and loaded is louder. How loud is said in metres, as far as an ordinary ear makes it out: 2 for a slow walk, 6 at 3 m/s, 13 at 5 m/s, 40 at a sprint. Crouching takes away more than half, rain up to half, and coming down from a jump thumps. Who stands still makes none.
+- **`hears`** on a kind is how good its ears are. 1 is ordinary, 3 hears three times as far, 0 is deaf. `'$ear'` makes it one of the game's numbers, so a sleeper's ears can change. Four times a second it listens, and `heard` tells what it made out: `outcome` is `began`, `holds` or `ended`, `value` how clearly, from 0 at the edge of its hearing to 1 right beside it, `metres` how far away it was, and `here` is where the noise came from.
+- **`{noise:'what',loud:15}`** in a rule makes a noise at `who`, `what`, `here`, `player` or a named place: a branch that cracks, a stone that lands.
+- **`{go:'noise'}`** in a `mind` goes to where it last heard something, which need not be where the player is. **`if:'heard'`** and **`if:'unheard'`** choose a wish by whether it hears anything now, and **`{go:'rest'}`** lies down.
+- **`scene.player.loud`** and **`audible`** each name one of the game's numbers. The first is how loud the player is now, in metres. The second is how close the loudest step is to being heard, and 100 means somebody hears it. Show it as a bar.
+- An amount in `set` or `add` can be a range: `set:{quiet:[3,6]}` takes a whole number from 3 to 6, so nobody learns the rhythm by heart. `pace`, `jump` and `top` in `physics` can be one of the game's numbers, so a load slows the player down.
+
+A `Dragon` or a `Unicorn` can be the `look` of a kind in any game, whether or not the player has turned on the mystical animals.
+
+## What made them work
 
 What made Mister Withy work, for the next one of its kind:
 
@@ -464,7 +515,7 @@ controls:{side:true,run:true,tilt:[-30,50],use:true}
 
 `side` and `forward` are the left stick. `turn` and `tilt` are the right stick, `true` for free or `[from, to]` in degrees, from the heading at the start and from level. `run`, `jump`, `use` (the tool in hand) and `tools` (changing it) are `true` or left out. `roam:true` keeps vehicles, building and travel. The quick wheel stays, so a game can always be left. When the game is over, the controls, the place and the tool come back. Someone who gets away all the same, such as by a menu, has left the game.
 
-**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games, on the Games dial or in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
+**`fly:true`** on the game itself keeps the suit's flight. Without it nobody flies in a game or a simulation: a second jump does nothing, and whoever is in the air when it starts glides down. The player can turn flight on for all of them with Flying in games on the Games dial, or Fly in games in Settings. Where `controls` are given, flying also needs `jump`. Flying animals and the free camera of a simulation are not affected.
 
 A mode may have a `narrator` of its own. Its rows are added to those of the game. In a shared world wild animals are not placed, because friends would not see them.
 

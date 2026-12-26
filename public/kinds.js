@@ -66,7 +66,7 @@ globalThis.kinds=(()=>{
  const list={
   tree:{name:'Tree',material:'wood',tool:'axe'},
   stump:{name:'Stump',material:'wood',thick:5,tool:'axe'},
-  bush:{name:'Bush',heft:40,material:'leaf',tool:'axe',street:9,thick:4,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
+  bush:{name:'Bush',heft:40,material:'leaf',tool:'axe',street:9,loose:15,high:1,thick:4,breaks:'flatten',crash:'chop',clears:true,drag:8,lasts:true},
   rock:{name:'Rock',material:'stone',thick:5,tool:'pick'},
   ore:{name:'Ore',material:'stone',tool:'pick'},
   lampPost:{name:'Street lamp',heft:180,material:'steel',tool:'pick',street:1,thick:1.2,breaks:'over',crash:'spark',post:[.09,2e5,22e3]},

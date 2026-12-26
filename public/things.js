@@ -356,14 +356,23 @@ globalThis.things=(()=>{
  // The one rule for damage. A blow has an edge and a force in points, and the
  // material says how much of that gets through (kinds.js). Whatever is struck
  // holds for its thickness, a body for its health.
- const hit=(tool,scale=1)=>({tool,edge:tools[tool].edge,force:tools[tool].force*scale})
+ // How strongly a kind gives and gets an effect (effects.js): vehicles, Titans,
+ // buildings and what stands on a street. A kind's row may say it for good
+ // (`effects` in kinds.js), a record of kind `change` for as long as it holds.
+ let changed=null
+ const given=kind=>changed?.[kind]||list[kind]?.effects
+ const passes=(effect,from,to)=>changed||from&&list[from]?.effects||to&&list[to]?.effects?effects.passes(effect,given(from),given(to)):1
+ // Changes in place of the last ones, or null for none.
+ function alter(changes){changed=null;for(const t of changes||[])(changed||={})[t.thing]=effects.of(effects.laid(changed?.[t.thing]||list[t.thing]?.effects,t.effects))}
+ // `from` is the kind that strikes, where one does.
+ const hit=(tool,scale=1,from)=>({tool,edge:tools[tool].edge,force:tools[tool].force*scale*passes('damage',from)})
  const through=(by,material)=>by.force*(materials[material].gives?.[by.edge]??1)
  const holds=(material,thick)=>materials[material].tough*thick
  // How worn a thing is that keeps no record of its own, by any key. Gone on
  // reload, so it is in no save.
  const worn=new Map()
- function wear(key,by,material,thick){
-  const part=through(by,material)/holds(material,thick),share=(worn.get(key)||0)+part,broke=share>1-1e-6
+ function wear(key,by,material,thick,kind){
+  const part=through(by,material)/holds(material,thick)*passes('damage',null,kind),share=(worn.get(key)||0)+part,broke=share>1-1e-6
   if(broke)worn.delete(key);else worn.set(key,share)
   return {broke,share:Math.min(1,share),more:broke?0:Math.ceil((1-share)/part-1e-6)}
  }
@@ -412,10 +421,12 @@ globalThis.things=(()=>{
  const whole=plan=>bodies[plan].filter(p=>p.tough||!p.ends).map(()=>1)
  // A blow lands on one part. Changes `condition` and returns what the whole
  // feels, whether this ruined the part, and whether that ends the whole.
- function harm(plan,condition,part,by,max){
+ function harm(plan,condition,part,by,max,kind=plan){
   const p=bodies[plan][part]
   if(!p)throw new Error('No part '+part+' in '+plan)
-  const points=through(by,p.material||'flesh')
+  const gets=passes('damage',null,kind)
+  if(!gets)return {name:'Not hurt',lost:0,broke:false,ends:false}
+  const points=through(by,p.material||'flesh')*gets
   const before=condition[part]??1
   if(p.tough)condition[part]=Math.max(0,before-points/(max*p.tough))
   const broke=p.tough?before>0&&!condition[part]:!!p.ends
@@ -437,7 +448,7 @@ globalThis.things=(()=>{
 
  const living=(person,...line)=>typeof trail==='undefined'?undefined:trail.meets?.(person,...line)
  const struck=(o,by)=>trail.take(o,by)
- define('animal',{loose:(...line)=>typeof trail==='undefined'?[]:trail.loose?.(...line)||[],meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
+ define('animal',{loose:(...line)=>[...typeof trail==='undefined'?[]:trail.loose?.(...line)||[],...typeof companions==='undefined'?[]:companions.lofted?.(...line)||[]],meets:(...line)=>living(false,...line),take:struck,impact:(x,y,r,token,live)=>{if(live&&typeof trail!=='undefined')trail.impact?.(x,y,r)},near:(x,y,r)=>typeof companions==='undefined'?[]:companions.timberBodies?.(x,y,r)||[],
   home(o){
    const r=o.ref||o,i=r.house??r.journey?.house
    if(i!=null&&typeof park!=='undefined'){const [x,y]=park.center(i);return {x,y}}
@@ -467,7 +478,7 @@ globalThis.things=(()=>{
  // the city's buildings and street things from collapse.js.
  const camp=kind=>({meets:(...line)=>typeof fieldcraft==='undefined'?undefined:fieldcraft.meets?.[kind](...line),take:(...a)=>fieldcraft.take[kind](...a)})
  define('timber',{...camp('timber'),loose:(...line)=>typeof fieldcraft==='undefined'?[]:fieldcraft.looseWood?.(...line)||[],impact:(...a)=>{if(typeof fieldcraft!=='undefined')fieldcraft.destroyArea?.(...a)}})
- define('crop',{impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
+ define('crop',{loose:(...line)=>typeof farmland==='undefined'?[]:farmland.loose?.(...line)||[],impact:(x,y,r,token,live)=>{if(live)globalThis.garden?.impact?.(x,y,r,token)}})
  define('brush',camp('brush'))
  define('city',{loose:(...line)=>globalThis.collapse?.loose(...line)||[],meets:(...line)=>globalThis.collapse?.aim(...line),take:(...a)=>collapse.strike(...a),fuel:(x,y,half)=>globalThis.collapse?.fuel(x,y,half)||[],burn:o=>collapse.burn(o)})
  define('tree',{...camp('tree'),seats:o=>alpine.hydro().treeNear?.(o.x,o.y,.6)?[{name:'Treetop',at:[o.x,o.y,o.z+o.h*.97]}]:[],read(o){
@@ -505,7 +516,7 @@ globalThis.things=(()=>{
  }})
  // The player's own ship where it is parked. People walk below it and meet its
  // legs. It is boarded with its own button, so it is nothing to climb on.
- define('ship',{solid:true,hosts:()=>[],near(x,y,r){
+ define('ship',{solid:true,loose:(...line)=>typeof shipLoose==='undefined'||typeof s==='undefined'||typeof alpine==='undefined'?[]:shipLoose(...line),hosts:()=>[],near(x,y,r){
   const q=typeof s==='undefined'?null:s,p=q?.ship,m=typeof alpine==='undefined'?null:alpine.hydro?.()
   if(!p||!q.walk||p.altitude>0||(p.body??q.body??0)!==(globalThis.groundId||0)||!m?.parkedHeight)return []
   const [u,v]=alpine.local({...p,body:globalThis.groundId||0})
@@ -529,5 +540,5 @@ globalThis.things=(()=>{
   hosts:any=>globalThis.games?.hosts?.(any)||[],seats:o=>games.seats(o),reins:o=>games.reins(o),
   read:o=>o.def&&{name:o.def.name||'Thing',kg:o.kg,material:games.madeOf(o.def)}})
  define('item',{solid:true,loose:(...line)=>[...globalThis.fieldItems?.loose?.(...line)||[],...globalThis.cargo?.loose?.(...line)||[]],near:(x,y,r)=>(globalThis.fieldItems?.solids||[]).filter(o=>Math.hypot(o.x-x,o.y-y)<r).map(o=>({...o,kind:'item'})),read:o=>globalThis.fieldItems?.facts?.(o)})
- return {materials,define,card,met,around,who,number,again,roof,standing,sweep,clear,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
+ return {materials,passes,alter,define,card,met,around,who,number,again,roof,standing,sweep,clear,clearance,outlook,place,home,hosts,seats,beast,reins,steered,solid,strike,knockdown,injury,parts,mind,split,rockScale,mass,heave,swingTime,ease,drag,gear,blow,weight,age,growing,lines,bodies,hit,through,holds,wear,worn,mend:()=>worn.clear(),fuel,burn,light,impact,gust,loose,beside,reach,land,whole,harm,able,hurt,kinds:()=>[...kinds.keys()]}
 })()

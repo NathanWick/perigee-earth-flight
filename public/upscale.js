@@ -27,7 +27,7 @@ globalThis.upscale=(()=>{
  // floor: how far slow frames may still shrink it. A picture that starts
  // from half the pixels has less to give away.
  const modes=[
-  {id:'off',name:'Off',share:1,floor:0,note:'The browser stretches the picture.'},
+  {id:'off',name:'Off',share:1,floor:0,note:'Can make the picture sharper, or the game faster.'},
   {id:'fast',name:'Faster',share:.5,floor:.82,sharp:.87,crisp:.72,note:'Half the pixels, rebuilt from the last frames and sharpened.'},
   {id:'sharp',name:'Sharper',share:1,floor:0,sharp:.8,crisp:.62,note:'The usual pixels, rebuilt from the last frames and sharpened.'}
  ]
@@ -349,8 +349,7 @@ globalThis.upscale=(()=>{
  const now=()=>trial??picked()
  function label(){
   const b=globalThis.document?.getElementById('upscaleMode');if(!b)return
-  b.textContent='Smart upscaling · '+modes[picked()].name
-  b.setAttribute('aria-pressed',String(picked()>0))
+  b.value=modes[picked()].id
   const test=document.getElementById('upscaleCompare');if(test)test.disabled=!ready
   document.getElementById('upscaleTip').textContent=modes[picked()].note+(mode===null&&auto?.on?' On by itself, because this computer keeps up.':'')+(ready?'':' Needs the 3D graphics of this computer.')
  }
@@ -359,7 +358,9 @@ globalThis.upscale=(()=>{
   try{localStorage.setItem(KEY,modes[mode].id)}catch{}
   label()
  }
- return {attach,modes,set,label,
+ // Back to letting the computer decide.
+ function leave(){mode=null;try{localStorage.removeItem(KEY)}catch{}label()}
+ return {attach,modes,set,leave,label,get automatic(){return mode===null},
   // A test can show another mode for a moment without changing the setting.
   preview(id){trial=id==null?null:Math.max(0,modes.findIndex(v=>v.id===id))},
   lost(){ready=false;label()},

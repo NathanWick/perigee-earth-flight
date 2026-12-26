@@ -278,7 +278,7 @@ globalThis.questFilm=(()=>{
  function button(){
   const b=$('questFilms')
   if(!b)return
-  const show=()=>{b.textContent='Quest cinematics · '+(enabled?'On':'Off');b.setAttribute('aria-pressed',String(enabled))}
+  const show=()=>b.setAttribute('aria-pressed',String(enabled))
   b.onclick=()=>{
    enabled=!enabled;show()
    try{localStorage.setItem(key,enabled?'1':'0')}catch{}

@@ -10,7 +10,7 @@ const marksman=globalThis.marksman=(()=>{
  let kick=null,aim=1,sight={range:0},sightAt=-1
  try{aim=Math.max(.5,Math.min(2.5,Number(localStorage.getItem('nmc.rifleAim'))/100||1))}catch{}
  const calm=[0,0,0]
- const gravity=()=>typeof localGravity==='function'?localGravity(typeof s==='object'&&s?.body||0,0):9.81
+ const gravity=()=>gravityHere()
  // Air slows the round toward its own motion, so a wind across the shot
  // carries it sideways, more the longer it flies.
  function advance(o,dt,g,air){

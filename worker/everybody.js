@@ -3,8 +3,11 @@
 // key writes it, the secret ANIMALS_KEY in Cloudflare (docs/cloudflare.md). Every
 // version is kept for a while, so one step back is always possible. Saves are
 // never touched. docs/casts.md explains how to use it.
+import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-check.js'
+import '../public/built-world.js'
 import '../public/animal-kinds.js'
 import {reply,no,hash} from './public-games.js'
 const {castCheck,animalKinds}=globalThis
@@ -61,7 +64,7 @@ export async function everybody({req,env,act,read,refused,now,all,who,within}){
  if(method==='DELETE'&&!act)return write('As they ship',0,'')
  if(method!=='PUT'||act)return no(404,'Use GET, PUT or DELETE here, POST on /undo, or GET on /versions.')
  const {cast,problems}=read()
- if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind!=='change')problems.push('cast.things['+i+'].kind: only "change" can stand here')
+ if(!problems.length)for(const [i,t] of cast.things.entries())if(t.kind!=='change'||!t.wild)problems.push('cast.things['+i+']: only "change" to a built-in animal can stand here')
  if(problems.length)return refused(problems)
  return write(cast.name,cast.things.length,JSON.stringify(cast))
 }

@@ -56,7 +56,9 @@ globalThis.gameSounds=(()=>{
   tick(k){spread(4,i=>{const t=i*.85,hi=i%2===0;k.hiss(hi?1950:1520,3.2,t,.028,.12,{rise:.002});k.tone(hi?520:430,hi?220:180,t,.028,.055,{rise:.002})})},
   fire(k){k.hiss(250,.8,0,3.4,.12,{rise:.55,to:190});spread(14,i=>{const t=.08+i*.22+between(0,.12);k.hiss(between(2800,5400),2.6,t,between(.018,.045),between(.05,.13),{rise:.003})})},
   ring(k){k.tone(2460,2445,0,4.2,.032,{rise:.35});k.tone(2464,2449,.05,3.8,.018,{rise:.4})},
-  steps(k){spread(6,i=>{const t=i*.48+between(0,.03),w=Math.sin(Math.PI*(i+.5)/6);k.tone(between(640,760),260,t,.045,.09*w,{rise:.003});k.hiss(between(1400,2100),2,t+.01,.055,.07*w,{rise:.005})})}
+  steps(k){spread(6,i=>{const t=i*.48+between(0,.03),w=Math.sin(Math.PI*(i+.5)/6);k.tone(between(640,760),260,t,.045,.09*w,{rise:.003});k.hiss(between(1400,2100),2,t+.01,.055,.07*w,{rise:.005})})},
+  snore(k){k.hiss(210,1.1,0,1.7,.3,{rise:1,to:420});spread(15,i=>k.tone(between(52,58),44,.15+i*.1,.1,.05+.13*Math.sin(Math.PI*i/14),{type:'sawtooth',filter:['lowpass',260,2]}));k.hiss(520,.8,2.1,1.7,.16,{rise:.5,to:170})},
+  roar(k){for(const [hz,l] of [[58,.2],[61.5,.17],[87,.14],[131,.08]]){k.tone(hz*.8,hz*1.7,0,.5,l,{type:'sawtooth',rise:.2,filter:['lowpass',700,2],shake:[29,9]});k.tone(hz*1.7,hz*.6,.45,2.4,l,{type:'sawtooth',rise:.06,filter:['lowpass',560,2],shake:[24,11]})}k.hiss(480,.8,.1,2.6,.28,{rise:.35,to:180})}
  }
  // The faint ones, a little closer to the rest.
  const nearer={creak:2.4,whisper:2,breath:1.8,rustle:1.4,simmer:1.5,tick:1.5,clink:1.4,steps:1.5,cicada:1.3,fire:1.3}

@@ -79,12 +79,13 @@ void settleRig(int firstSpawn,float x,float y,float k,float bottom,bool flat=fal
  });
 }
 // Whoever stands on a deck leans with it, about the feet. Slot 14 says how far,
-// in 1/64 rad: below -2, bow up and right side up packed as 3 + 64a + b.
-struct Slope{float pitch=0,roll=0;explicit operator bool()const{return pitch||roll;}};
+// in 1/2048 rad, so no step shows while the deck rocks: below -2, bow up and
+// right side up packed as 3 + 2048a + b.
+struct Slope{float pitch=0,roll=0;bool aboard=false;};
 Slope slope(float code){
  if(code>-3)return {};
  const int n=int(-code)-3;
- return {(n/64-32)/64.f,(n%64-32)/64.f};
+ return {(n/2048-1024)/2048.f,(n%2048-1024)/2048.f,true};
 }
 void leanRig(int firstSpawn,float x,float y,float bottom,float a,Slope q){
  const V up=projectRay({0,0,1}),ahead=projectRay({cos1(a),sin1(a),0}),side=projectRay({sin1(a),-cos1(a),0});
@@ -173,8 +174,10 @@ void draw(int begin=0,int end=nPets){
   const float limbs=fallen?mx(.05f*k,3*ab(p[8])):mx(.3f*k,mx(4*p[8],wildlifeView::wing(type)?k*17*sm(.04f,.86f,p[8]):0));
   // A body someone turns over or lays down is seen at once.
   const Slope deck=p[10]==-3?slope(p[14]):Slope{};
-  const U lying=fallen?hash(U(int(32*p[12])))&~7u:deck?hash(U(int(-p[14])))&~7u:0;
-  notice::Skin skin(self^0x2b900000u,(U(type)*8+crowdLOD+4096u*care::cursor)^lying,toCam({x,y,p[13]})+projectRay(geographic(modelTail)),a,
+  const U lying=fallen?hash(U(int(32*p[12])))&~7u:deck.aboard?64u:0;
+  // What is kept stands upright. The deck of this very frame leans it below,
+  // so between two builds it still moves with the ship.
+  {notice::Skin skin(self^0x2b900000u,(U(type)*8+crowdLOD+4096u*care::cursor)^lying,toCam({x,y,p[13]})+projectRay(geographic(modelTail)),a,
    plain?notice::wait(limbs,gone):0);
   if(skin.held)skin.place();
   else{
@@ -187,7 +190,7 @@ void draw(int begin=0,int end=nPets){
    if(fallen){
     encounter::fatigue=p[9]<0?sat(-1-p[9]):p[9]<=1?p[9]:0;
     completeRig=true;T=0;flail=p[8];strideWeight=p[8]=0;foldBody=mx(.001f,p[11]);rollBody=p[12];feeding=headTurn=0;crowdLOD=sq(X-x)+sq(Y-y)>sq(35*detailScale)?2:0;}
-   if(deck)completeRig=true;
+   if(deck.aboard)completeRig=true;
    if(params[254]&&count-dynamicBase<515000){
     float lod2=(sq(X-x)+sq(Y-y))/sq(detail());
     crowdLOD=lod2>33*33?2:lod2>17*17?1:0;
@@ -221,7 +224,7 @@ void draw(int begin=0,int end=nPets){
    loft=oldLoft;resting=oldRest;
    if(!fallen&&p[9]>=16777216)dye(firstSpawn,U(p[9])&0xffffff);
    if(count>firstSpawn)coat(firstSpawn,type,x,y,coatGround,a,k,identity(p),fallen?0:sat(-p[11]),care::pets[i]);
-   if(deck){completeRig=false;leanRig(firstSpawn,x,y,p[13],a,deck);}
+   if(deck.aboard)completeRig=false;
    if(fallen){
     completeRig=false;p[8]=flail;
     settleRig(firstSpawn,x,y,k,p[13],p[14]==-2);
@@ -229,7 +232,8 @@ void draw(int begin=0,int end=nPets){
     encounter::fatigue=0;
     T=time;rollBody=foldBody=flail=0;
    }
-  }
+  }}
+  if(deck.aboard)leanRig(firstSpawn,x,y,p[13],a,deck);
   if(spawned&&count>firstSpawn&&nItems<4096){
    itemOffsets[nItems][0]=tails[i][0];itemOffsets[nItems][1]=tails[i][1];
    items[nItems++]={identity(p),type,x,y,k,a,firstSpawn,count};
