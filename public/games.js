@@ -186,7 +186,41 @@ const games=globalThis.games=(()=>{
    return {id:16+gameCheck.solids.indexOf(q.shape),at:q.at||[0,0,0],f,r,u,half,end,spin:(q.spin||0)*Math.PI/180,paint:parseInt(q.color.slice(1),16),style:q.glow?1:0,shine:q.shine??.25,metal:q.metal||0,thick,
     reach:q.shape==='ring'?l/2+thick:q.shape==='tube'?Math.hypot(l/2*Math.max(1,end),h/2):q.shape==='ball'?Math.max(...half):Math.hypot(...half)}
   })
+  flush(parts)
   return {parts,reach:Math.max(...parts.map(p=>Math.hypot(...p.at)+p.reach))}
+ }
+ // Two solids of a model may end in the same plane, such as a stripe that is
+ // flush with its board. Neither lies in front there, so the picture took now
+ // one and now the other. The smaller side is meant to be seen: it gets a
+ // `lift`, which the engine turns into a hair of depth (source/coachwork.h).
+ function flush(parts){
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sides=[]
+  for(const [i,p] of parts.entries()){
+   p.lift=0;if(p.spin||p.id!==16&&p.id!==18)continue
+   const own=[p.f,p.r,p.u],round=p.id===18
+   for(let k=round?2:0;k<3;k++)for(const e of [-1,1]){
+    const n=own[k].map(v=>v*e),wide=round?p.half[0]*(e>0?p.end:1):0,a=round?wide:p.half[(k+1)%3],b=round?wide:p.half[(k+2)%3]
+    if(a*b>0)sides.push({i,p,n,mid:p.at.map((v,j)=>v+n[j]*p.half[k]),far:dot(n,p.at)+p.half[k],a,b,x:own[(k+1)%3],y:own[(k+2)%3],round,area:a*b*(round?Math.PI/4:1)})
+   }
+  }
+  const meet=(q,o)=>{
+   for(let u=-.9;u<1;u+=.2)for(let v=-.9;v<1;v+=.2){
+    if(q.round&&u*u+v*v>1)continue
+    const d=q.mid.map((w,j)=>w+q.x[j]*q.a*u+q.y[j]*q.b*v-o.mid[j]),s=dot(d,o.x)/o.a,t=dot(d,o.y)/o.b
+    if(o.round?s*s+t*t<1:Math.abs(s)<1&&Math.abs(t)<1)return true
+   }
+   return false
+  }
+  const over=[]
+  for(const [i,q] of sides.entries())for(const o of sides.slice(i+1)){
+   if(q.i===o.i||Math.abs(q.far-o.far)>.001||dot(q.n,o.n)<.99999)continue
+   if(Math.hypot(...q.mid.map((v,j)=>v-o.mid[j]))>Math.hypot(q.a,q.b)+Math.hypot(o.a,o.b))continue
+   if(['paint','style','shine','metal'].every(k=>q.p[k]===o.p[k]))continue
+   const [top,low]=q.area<o.area*.999?[q,o]:[o,q]
+   if(meet(top,low))over.push([top.p,low.p])
+  }
+  // One may lie on another that itself lies on a third.
+  for(let i=0;i<6;i++)for(const [top,low] of over)if(top.lift<=low.lift)top.lift=Math.min(6,low.lift+1)
  }
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
@@ -195,7 +229,7 @@ const games=globalThis.games=(()=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
    return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
-    more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal]}
+    more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal],lift:p.lift}
   })
  }
  const lookOf=q=>Object.fromEntries(Object.entries(q).map(([k,v])=>[k,typeof v==='string'&&v[0]==='#'?parseInt(v.slice(1),16):v]))
@@ -617,8 +651,8 @@ const games=globalThis.games=(()=>{
  let rooted=0
  function plantOut(m){
   const list=sprouts(),n=Math.min(320,list.length);if(!m.guestPlants||!n&&!rooted)return
-  const row=new Float32Array(m.memory.buffer,m.guestPlants(),1+n*8);rooted=row[0]=n
-  for(let i=0;i<n;i++){const g=list[i];row.set([g.x,g.y,g.z,g.size,g.turn,g.grown,g.kind,g.droop||0],1+i*8)}
+  const row=new Float32Array(m.memory.buffer,m.guestPlants(),1+n*10);rooted=row[0]=n
+  for(let i=0;i<n;i++){const g=list[i];row.set([g.x,g.y,g.z,g.size,g.turn,g.grown,g.kind,g.droop||0,g.x-Math.fround(g.x),g.y-Math.fround(g.y)],1+i*10)}
  }
  // ---- The hands ------------------------------------------------------------
  // An act may show the real tool at work. It only looks like it: what comes of

@@ -200,7 +200,7 @@ for(const kind of ['buggy','tractor']){
  assert.equal(new Float32Array(memory.buffer,dentCage(),1)[0],1);
  // Places are in the chart. Measured from the player they swung round with the
  // camera, which moves after they are written.
- const rows=new Float32Array(memory.buffer,pieceRows(),21),first=[...rows];assert(rows[0]>=5)
+ const rows=new Float32Array(memory.buffer,pieceRows(),22),first=[...rows];assert(rows[0]>=5)
  f.pieces.draw(engine,3,-2);const p=f.pieces.list.find(p=>Math.abs(p.p[0]-rows[2])<1e-3&&Math.abs(p.p[1]-rows[3])<1e-3)
  assert(p&&read('source/earth.cpp','utf8').includes('V center={q[1],q[2],q[3]};'),'parts stay where they lie')
  // The race track's posts, from the engine itself.

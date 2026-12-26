@@ -2294,7 +2294,7 @@ const giants=(()=>{
  // the last of it is gone.
  const speck=.011,distinct=.022,farthest=fov=>Math.min(150000,1300/(speck*fov))
  // The same coast that the globe shows, a point every 20 km.
- let coast
+ let coast,effort=0
  const dry=(x,y)=>{const u=Math.floor((HOME_LON+x/(R*Math.cos(HOME_LAT))+Math.PI)/TAU*2048)&2047,v=Math.max(0,Math.min(1023,Math.floor((.5-(HOME_LAT+y/R)/Math.PI)*1024)));return coast[v*2048+u]>128}
  // The Titan that lives in this cell of the map, if any does. undefined while
  // there are too many cells to look at in one go.

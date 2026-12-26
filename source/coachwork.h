@@ -9,6 +9,12 @@ struct Frame {
  V at(float x,float y,float z)const{return o+f*x+r*y+u*z;}
  V turn(V n)const{return f*n.x+r*n.y+u*n.z;}
 };
+// Where two solids share a plane, the one that is meant to be seen comes a hair
+// nearer along the line of sight. That doesn't move it on the screen, and the
+// step stays the same number of depth values at any distance: 6 cm at 100 m.
+float lift=0;
+struct Lifted {float old=lift;Lifted(float n){lift=n*6e-6f;}~Lifted(){lift=old;}};
+V seen(V v){V p=modelCam(v);return lift?p*(1/(1+lift*p.z)):p;}
 // Small fittings and round sections follow the size on screen. The shadow
 // map resolves 17 cm, so it never needs them.
 bool fine=true,open=false,near=false; // near: curved skins in full
@@ -59,7 +65,7 @@ void facet(V a,V b,V c,V na,V nb,V nc,const Finish &m){
  if(dot(g,n)<0){V t=b;b=c;c=t;t=nb;nb=nc;nc=t;g=g*(-1);}
  if(shadowPass){castFace(a,b,c,modelTile);return;}
  if(!open&&dot(g,a-lens)>=0)return;
- tri(modelCam(a),modelCam(b),modelCam(c),shine(a,na,m),shine(b,nb,m),shine(c,nc,m));
+ tri(seen(a),seen(b),seen(c),shine(a,na,m),shine(b,nb,m),shine(c,nc,m));
 }
 // Two triangles that share a diagonal. Each corner is lit once.
 void quad(V a,V b,V c,V d,V na,V nb,V nc,V nd,const Finish &m){
@@ -96,9 +102,9 @@ void quad(V a,V b,V c,V d,V na,V nb,V nc,V nd,const Finish &m){
  bool first=open||dot(g,a-lens)<0,second=open||dot(h,a-lens)<0;
  if(!first&&!second)return;
  U x=shine(a,na,m),z=shine(c,nc,m);
- V p=modelCam(a),q=modelCam(c);
- if(first)tri(p,modelCam(b),q,x,shine(b,nb,m),z);
- if(second)tri(p,q,modelCam(d),x,z,shine(d,nd,m));
+ V p=seen(a),q=seen(c);
+ if(first)tri(p,seen(b),q,x,shine(b,nb,m),z);
+ if(second)tri(p,q,seen(d),x,z,shine(d,nd,m));
 }
 // One face with a known outward direction. Matte faces need one shade.
 void flat(V a,V b,V c,V d,V out,const Finish &m,int strips=1){
@@ -113,8 +119,8 @@ void flat(V a,V b,V c,V d,V out,const Finish &m,int strips=1){
   }
   return;
  }
- U x=shine(a,n,m);V p=modelCam(a),q=modelCam(c);
- tri(p,modelCam(b),q,x,x,x);tri(p,q,modelCam(d),x,x,x);
+ U x=shine(a,n,m);V p=seen(a),q=seen(c);
+ tri(p,seen(b),q,x,x,x);tri(p,q,seen(d),x,x,x);
 }
 // A flat panel facing out. Strips let a long one shade along its length.
 void plate(V a,V b,V c,V d,V out,const Finish &m,int strips=1){

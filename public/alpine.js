@@ -704,7 +704,7 @@ const alpine=(()=>{
    uniform vec3 shipCenter;
    uniform float eastRatio;
    uniform vec2 focal;
-   uniform mat3 axes,prior;
+   uniform mat3 axes,back,prior;
    uniform vec3 translation;
    uniform vec4 craft[4];
    uniform int pass;
@@ -770,7 +770,7 @@ const alpine=(()=>{
      int who=v.a-66,joint=(v.r&3)+4*(v.g&3)+16*(v.b&3);
      vec4 frame=titan[who];
      float family=floor(frame.w/16.),a=frame.w-16.*family;
-     vec3 d=axes*pos-frame.xyz;
+     vec3 d=back*pos-frame.xyz;
      // A limb that came off lies any way it fell.
      vec4 turn=titanTurn[who];d-=2.*cross(turn.xyz,turn.w*d-cross(turn.xyz,d));
      vec3 q=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*d.xy,d.z);
@@ -779,7 +779,7 @@ const alpine=(()=>{
      // color itself: part, along, around and light (titan-kinds.js).
      if(family>3.5)q=vec3(v.rgb);
      else if(who<4){
-      int at=4*(who*22+min(joint,21));vec4 g=vec4(axes*pos,1.);
+      int at=4*(who*22+min(joint,21));vec4 g=vec4(back*pos,1.);
       q=vec3(dot(titanBone[at],g),dot(titanBone[at+1],g),dot(titanBone[at+2],g));
       flank.x=titanBone[at+3].x+q.z;
       q.z+=float(joint)*317.;
@@ -853,7 +853,7 @@ const alpine=(()=>{
        n.yz=swivel*n.yz;
       }
       mat3 basis=mat3(craft[0].xyz,craft[1].xyz,craft[2].xyz);
-      delta=axes*shipCenter+basis*q;
+      delta=back*shipCenter+basis*q;
       n=basis*n;
       lightDir=craft[3].xyz;
       col=color.rgb*255.;
@@ -892,7 +892,7 @@ const alpine=(()=>{
    uniform vec4 titanShade[8];
    uniform int titanShades;
    uniform vec3 camera;
-   uniform mat3 axes;
+   uniform mat3 back;
    uniform int terrain;
    uniform vec2 cutOrigin,fieldPhase;
    uniform float wet,chartEast;
@@ -1011,15 +1011,15 @@ const alpine=(()=>{
     if(immersion.x<0.){outColor=vec4(paint,1.);return;}
     if(rimInk.a>0.){outColor=rimInk;return;}
     vec3 col=paint;
-    if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,axes*point);
+    if(pelage.z>9.5)col=titanPaint(int(pelage.z-5.5),titanHide,back*point);
     vec3 streetGlow=vec3(0.);
     vec4 pool=vec4(0.); // open water here: how much of it, metres to the shore, inland, haze
     if(pelage.z<-66.&&pelage.z>-70.){
-     vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+     vec3 rel=back*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
      if(boleCount>=0)col=stoneCoat(col,rel,n,${globalThis.rocks?.first??7}.,1.6,1.-smoothstep(25.,60.,length(rel)));
     }else if(pelage.z<-49.){
      if(boleCount>=0){
-      vec3 rel=axes*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
+      vec3 rel=back*point,n=normalize(cross(dFdx(rel),dFdy(rel)));if(dot(n,rel)>0.)n=-n;
       if(pelage.z<-70.){
        // Along the log is where its second coordinate grows.
        vec3 a=dFdx(rel),b=dFdy(rel);vec2 g=vec2(dFdx(pelage.y),dFdy(pelage.y)),h=vec2(dFdx(pelage.x),dFdy(pelage.x));
@@ -1052,7 +1052,7 @@ const alpine=(()=>{
     }
     bool spring=terrain!=1&&receiveSun>.821&&receiveSun<.843;
     if(terrain!=0||spring){
-     vec3 delta=axes*point;
+     vec3 delta=back*point;
      vec3 world=camera+vec3(delta.x/chartEast,delta.yz);
      float dist=length(point);
      if(terrain==1){
@@ -1342,10 +1342,10 @@ const alpine=(()=>{
       col*=1.-vec3(.59,.49,.32)*shade*openSky*(terrain==2?.68:1.);
      }
     }
-    if(titanShades>0&&pelage.z<5.5&&(receiveSun>.6||terrain!=0)&&caveLight.w<=0.)col*=1.-vec3(.50,.43,.30)*titanEclipse(axes*point);
+    if(titanShades>0&&pelage.z<5.5&&(receiveSun>.6||terrain!=0)&&caveLight.w<=0.)col*=1.-vec3(.50,.43,.30)*titanEclipse(back*point);
     if(point.z<25000.){
      float energy=0.;
-     vec3 rel=axes*point;
+     vec3 rel=back*point;
      if(point.z<128.&&(emitters[3].w>0.||fireCount>0)){
       if(emitters[3].w>0.){
        vec3 delta=rel-emitters[3].xyz;
@@ -1377,7 +1377,7 @@ const alpine=(()=>{
      }
     }
     if(pelage.z>5.5){
-     col=mix(titanSkin(col,titanHide,flank.x,int(pelage.z-5.5),axes*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
+     col=mix(titanSkin(col,titanHide,flank.x,int(pelage.z-5.5),back*point),surfaceHorizon.rgb,min(1.,pelage.x*1.06));
     }else if(pelage.z>.5){
      // Fur follows the spine, feather barbs lean, scales interlock.
      vec2 uv=pelage.xy;
@@ -1411,7 +1411,7 @@ const alpine=(()=>{
     }
     // Storm triangles carry optical density in a reserved vertex range.
     if(terrain==0&&receiveSun>.202&&receiveSun<.245){
-     vec3 w=axes*point;
+     vec3 w=back*point;
      vec2 cell=(w.xy+fieldPhase)*.015625+vec2(.021,-.013)*w.z;
      float curl=texture(rock,cell+vec2(-.063,.029)*immersion.y).g;
      float density=(receiveSun*255.-52.)*.065+.13;
@@ -1421,7 +1421,7 @@ const alpine=(()=>{
     }
     // Dust and cloud around a guardian. The rim of each puff is alpha 1.
     if(terrain==0&&pass==0&&receiveSun<=.036&&receiveSun>.003){
-     vec3 w=axes*point;
+     vec3 w=back*point;
      vec3 cell=vec3(w.xy+fieldPhase-immersion.y*vec2(5.,2.),w.z+camera.z);
      // Close by the billows are finer, or a small puff is a smooth ball.
      float close=1.-smoothstep(250.,1100.,length(point)),mid=titanNoise(cell/31.),fine=titanNoise(cell/12.);
@@ -1432,7 +1432,7 @@ const alpine=(()=>{
      col*=.86+.24*curl;
     }
     ${!globalThis.waves?'':`if(pool.x>.004&&immersion.x<=0.){
-     vec3 path=axes*point;float mirror;
+     vec3 path=back*point;float mirror;
      vec2 rel=vec2(path.x/chartEast,path.y);
      float pixel=sqrt(length(dFdx(path.xy))*length(dFdy(path.xy)));
      Sea w=seaAt(fieldPhase+rel,rel,pixel,pool.y,pool.z,0.,immersion.y);
@@ -1441,7 +1441,7 @@ const alpine=(()=>{
     // Low mist has its own wind drift. Keep the near field crisp and
     // suppress it indoors, in caves, underwater and above the valleys.
     if(airLayer>0.&&terrain==1&&immersion.x<=0.&&camera.z<1850.&&length(point)>46.){
-     vec3 delta=axes*point;
+     vec3 delta=back*point;
      float d=length(delta);
      vec2 site=(fieldPhase+delta.xy)/1024.;
      float drift=texture(grass,site*2.+vec2(.002,.0008)*immersion.y).g;
@@ -1452,7 +1452,7 @@ const alpine=(()=>{
     }
     bool sea=receiveSun>.036&&receiveSun<.201&&terrain==0;
     if(sea||immersion.x>0.){
-     vec3 path=axes*point;
+     vec3 path=back*point;
      float d=length(path);
      vec3 ray=path/max(.01,d);
      vec2 uv=fieldPhase+path.xy;
@@ -1520,7 +1520,7 @@ const alpine=(()=>{
     // and urban detail. Keep even the smallest chart inside its mesh.
     float veil=0.,edge=1.,under=handoff.z;
     if(terrain==1){
-     vec2 p=(axes*point).xy;
+     vec2 p=(back*point).xy;
      vec2 chart=p/vec2(chartEast,1.);
      float reach=9000.*(1.+clarity);
      float r=max(dot(p,p)/(reach*reach),dot(chart,chart)*surfaceHorizon.w*surfaceHorizon.w);
@@ -1530,7 +1530,7 @@ const alpine=(()=>{
      // With the globe behind it the edge of the ground thins out instead.
      // A summit above the horizon has only sky behind it, so it stays.
      if(handoff.z>0.){
-      float up=(axes*point).z/length(point)+sqrt(handoff.x/3185500.);
+      float up=(back*point).z/length(point)+sqrt(handoff.x/3185500.);
       under*=1.-smoothstep(-.002,.006,up);
      }
      col=mix(col,surfaceHorizon.rgb,veil*(1.-under));
@@ -1545,7 +1545,7 @@ const alpine=(()=>{
      else if(far>30000.){
       // The sky. Below the horizon there is only the globe. The edge is drawn
       // here, a little inside the globe's own, which has fewer pixels.
-      float up=(axes*point).z/far+sqrt(handoff.x/3185500.),pixel=fwidth(up);
+      float up=(back*point).z/far+sqrt(handoff.x/3185500.),pixel=fwidth(up);
       visibility=min(visibility,(1.-handoff.w)*mix(1.,smoothstep(-6.*pixel,-2.5*pixel,up),handoff.z));
      }else visibility=min(visibility,1.-handoff.y*smoothstep(1.04,3.65,far/max(1.,handoff.x)));
     }
@@ -1574,7 +1574,7 @@ const alpine=(()=>{
   function cityScene(p,x,y,w,h){
    const z=config[123],clear=clearAir(p),wet=p.weather[1],air=p.godSurvey?0:1
    const sun=config.subarray(171,174)
-   return {camera:[x,y,z],axes:config.subarray(7,16),focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
+   return {camera:[x,y,z],axes:config.subarray(7,16),back:outward,focal:[2*h/(p.fov*w),2/p.fov],east:chartScale(p),
     sun,ambient:skylight,night:1-smooth(.1,.55,config[174]+.42*config[245]),clock:typeof daylight==='function'&&typeof s!=='undefined'?daylight(s).hour*Math.PI/6:0,
     haze:[.7569,.851,.918].map((v,i)=>lerp(v,[.475,.545,.608][i],wet)),
     air:[air*(lerp(.000115,.000067,smooth(120,1650,z))*(1-.68*clear)+.00058*wet*(1-.75*clear)),air*.000041*(1-.75*clear)*(1-smooth(180,3100,z)),wet,air?clear:1e6],
@@ -1692,7 +1692,7 @@ const alpine=(()=>{
   // Slot 3 belongs to rocks.js.
   gl.bindBuffer(gl.UNIFORM_BUFFER,boneRoom);gl.bufferData(gl.UNIFORM_BUFFER,bones.byteLength,gl.DYNAMIC_DRAW)
   gl.uniformBlockBinding(program,gl.getUniformBlockIndex(program,'TitanBones'),4);gl.bindBufferBase(gl.UNIFORM_BUFFER,4,boneRoom)
-  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
+  const chartScaleLoc=loc('chartEast'),terrain=loc('terrain'),focal=loc('focal'),camera=loc('camera'),axes=loc('axes'),back=loc('back'),rain=loc('wet'),airLayer=loc('airLayer'),offworld=loc('offworld'),lunarChart=loc('lunarChart'),pitGrid=loc('pitGrid[0]'),pits=globalThis.groundId===1&&typeof regolith!=='undefined'?regolith.maps(gl,[1,4,16,64,256],5,mobile?512:1024):null,clarity=loc('clarity')
   const truckFrame=loc('truckFrame'),truckOffset=loc('truckOffset')
   const slope=loc('sunSlope'),ambient=loc('ambient'),lightVectors=loc('emitters[0]'),hearth=loc('hearth[0]'),nFire=loc('fireCount'),lights=new Float32Array(64)
   const vao=gl.createVertexArray();gl.bindVertexArray(vao)
@@ -1771,19 +1771,29 @@ const alpine=(()=>{
   // Where the scene is drawn: the canvas, or upscale.js's smaller picture.
   const upscaler=globalThis.upscale?.attach(gl)
   let stage=null,sight=null
+  // From the view back to the land, for whatever finds a place again from what
+  // was projected: the paving, dust, shadows, and every kept mesh. Turning the
+  // axes over would do while they stand square, but a tilted pair doesn't. That
+  // put the ground 300 m away 20 cm off, to another side in every frame, and the
+  // streets of the city came and went.
+  const outward=new Float32Array(9)
   // Every frame looks past the last one by less than a pixel, and upscale.js
   // gathers them: that is what keeps thin stems and twigs whole. Tilting the
   // two flat axes a little toward the view moves the picture, and nothing else.
   // Pictures, maps, and the view from above, which is kept, stand for themselves.
   function lookAside(p,w,h){
-   sight=null
+   sight=null;outward.set(config.subarray(7,16))
    if(!stage)return
    const own=!!p.mirror||!!p.tune||!!p.mapPose||!!p.depthLens||p.h>=90&&config[15]<=-.975
    const by=upscaler.nudge(!own);if(!by)return
    // How far in front of the lens the one it follows may be, in metres.
    const far=p.shoulder&&!p.ownEye?2*Math.hypot(...p.shoulder)+1:0
    sight={near:far,axes:config.slice(7,16),lens:[p.fov*w/(2*h),p.fov/2],east:chartScale(p),place:globalThis.groundId||0}
-   for(let i=0;i<3;i++){config[7+i]+=by[0]*p.fov/h*config[13+i];config[10+i]+=by[1]*p.fov/h*config[13+i]}
+   const [a,b]=by.map(v=>v*p.fov/h)
+   for(let i=0;i<3;i++){
+    outward[6+i]-=a*outward[i]+b*outward[3+i]
+    config[7+i]+=a*config[13+i];config[10+i]+=b*config[13+i]
+   }
   }
   // The last step of a frame. Later effects belong right before it.
   function conclude(){
@@ -2044,7 +2054,7 @@ const alpine=(()=>{
    const obj=layers[i],start=range[offset]
    if(start<0)return
    if(i!==5)received=true
-   obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(config.subarray(7,16))
+   obj.x=x;obj.y=y;obj.east=scale;obj.z=config[123];obj.basis.set(outward)
    upload(obj,start,range[offset+1])
   }
   function drawGround(x,y,count,w,h,air,scale,soil,p){
@@ -2267,7 +2277,7 @@ const alpine=(()=>{
   function lookNow(p,w,h){
    const clouds=!openSky(p)&&!globalThis.groundId&&!p.godSurvey&&p.weather[0]>=-.95&&!overhead.active
    const high=smooth(900,3000,p.h),whole=weight(p),under=eyeDepth(p)>0||m.caveStrength()>0,wet=config[4]
-   return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
+   return {target:overhead.active?null:stage,lens:[p.fov*w/(2*h),p.fov/2],axes:config.subarray(7,16),back:outward,sun:config.subarray(171,174),strength:smooth(-.03,.1,config[173])*(1-.68*wet)*(1-high),
     wet,near:under||openSky(p)?0:(1-high)*whole,solid:overhead.active?0:(1-high)*whole,clock:p.time,whole,
     clouds,cover:config[5],ambient:[...skylight],height:p.h,home:[config[0]/.835711526-.31040612*40030173.6-16*config[23],config[1]+.0925278*40030173.6-5*config[23],1/Math.max(.12,Math.cos(config[1]/6371000+.5813692))]}
   }
@@ -2338,7 +2348,7 @@ const alpine=(()=>{
    for(const q of list){q.at=[(q.x-x)*east,q.y-y,q.z-config[123]];q.airless=airless}
    const {dust,haze,air}=blastEarth(list[0])
    const echoes=globalThis.shockwave?.echoes.length?shockwave.rings(m).map(w=>({...w,at:[(w.x-x)*east,w.y-y,w.z-config[123]]})):[]
-   const drawn=blast.draw(list,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
+   const drawn=blast.draw(list,{axes:config.subarray(7,16),back:outward,lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level,soft:worldEvents.soft,above:!!p.godSurvey,clock:p.time,
     dust,haze,air,east,echoes,casters:L=>casters&&!p.godSurvey&&L[2]>1?shadows.flash({...casters,slope:[L[0]/L[2],L[1]/L[2]]}):null})
    if(!drawn&&blast.failed)m.blastVolume(0)
@@ -2360,7 +2370,7 @@ const alpine=(()=>{
    const storm=[[hurricane,cycloneView],[twister,funnelView],[haboob,frontView]].filter(([,view])=>view?.[0])
    if(!storm.length)return
    const id=s.eventStorm?'strikes':'storm'
-   cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
+   cost(id,()=>{for(const [pass,view] of storm){const seen=pass.draw(view,{axes:config.subarray(7,16),back:outward,lens:[p.fov*w/(2*h),p.fov/2],sun:config.subarray(171,174),
     ambient:dayLight(),
     w,h,target:overhead.active?page.live.fb:stage,level:earthBoot.state.level});if(seen)globalThis.eventAtlas?.drew(id,seen)}})
    gl.useProgram(program);gl.bindVertexArray(vao)
@@ -2451,7 +2461,7 @@ const alpine=(()=>{
     swimmers(p,x,y)
     swell.draw({x,y,h:p.h,time:config[3],wind:globalThis.breeze?.leaves(p.weather[1],0,config[3])||[.83,.56,.4],rain:p.weather[1]})
    }
-   gl.uniformMatrix3fv(axes,false,config.subarray(7,16))
+   gl.uniformMatrix3fv(axes,false,config.subarray(7,16));gl.uniformMatrix3fv(back,false,outward)
    gl.uniform3f(camera,x,y,config[123])
    if(p.walk&&avatar[0]===2){
     gl.uniform4f(truckFrame,Math.sin(avatar[5]),Math.cos(avatar[5]),avatar[6],avatar[7])

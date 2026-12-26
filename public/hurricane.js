@@ -16,7 +16,7 @@ globalThis.hurricanePass=(gl,small)=>{
   layout(location=0) out vec4 ink;
   layout(location=1) out vec4 place;
   uniform sampler3D noise;
-  uniform mat3 axes;
+  uniform mat3 back; // from the view to the land
   uniform vec2 lens;
   uniform vec3 base,sun,ambient,haze;
   uniform vec4 shape;  // strength, force, turn, which way it spins
@@ -48,7 +48,7 @@ globalThis.hurricanePass=(gl,small)=>{
    return deck*.020+tower*.021+rain*(.0006+.0009*shape.y);
   }
   void main(){
-   vec3 look=vec3(uv*lens,1.),ray=normalize(axes*look),eye=-base;
+   vec3 look=vec3(uv*lens,1.),ray=normalize(back*look),eye=-base;
    ink=vec4(0.);place=vec4(1.);
    // The flat round box around all of it.
    float reach=rim.z+120.,a=max(dot(ray.xy,ray.xy),1e-6),b=dot(eye.xy,ray.xy),c=dot(eye.xy,eye.xy)-reach*reach,d=b*b-a*c;
@@ -115,7 +115,7 @@ globalThis.hurricanePass=(gl,small)=>{
   gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1])
  }
  // [strength, base x, y, z, force, time, spin, eye, wall, reach, haze r, g, b, fog]
- function draw(v,{axes,lens,sun,ambient,w,h,target,level}){
+ function draw(v,{axes,back=axes,lens,sun,ambient,w,h,target,level}){
   noise??=makeNoise(NOISE)
   const low=small||level===2,most=Math.min(low?.25:.4,Math.sqrt((low?12000:46000)/(w*h))),steps=low?20:34
   resize(Math.max(8,Math.round(w*most)),Math.max(8,Math.round(h*most)))
@@ -130,7 +130,7 @@ globalThis.hurricanePass=(gl,small)=>{
   let {p,at}=march
   gl.useProgram(p)
   gl.uniform1i(at.noise,NOISE)
-  gl.uniformMatrix3fv(at.axes,false,axes);gl.uniform2fv(at.lens,lens)
+  gl.uniformMatrix3fv(at.back,false,back);gl.uniform2fv(at.lens,lens)
   gl.uniform3f(at.base,v[1],v[2],v[3]);gl.uniform3f(at.sun,sun[0],sun[1],sun[2]);gl.uniform3fv(at.ambient,ambient)
   gl.uniform3f(at.haze,v[10],v[11],v[12])
   gl.uniform4f(at.shape,v[0],v[4],v[5]*.011*(.7+.6*v[4])%1000,v[6]);gl.uniform3f(at.rim,v[7],v[8],v[9])

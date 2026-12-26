@@ -317,16 +317,17 @@ void draw(){
  }
  modelTail=old;
 }
-// Plants that a game brought (games.plants), eight numbers each: place, size,
-// turn, growth, kind as in greens.h and how far it droops.
+// Plants that a game brought (games.plants), ten numbers each: place, size,
+// turn, growth, kind as in greens.h, how far it droops and what a float leaves
+// out of the place, east and north.
 constexpr int guestMost=320;
-float guestRows[1+guestMost*8];
+float guestRows[1+guestMost*10];
 API(guestPlants) float* guestPlants(){return guestRows;}
 void guests(){
  if(guestRows[0]<1||(greens::live&&gpu))return;
  LocalRig tile;V old=modelTail;modelTail={};
  for(int i=0;i<guestMost&&i<guestRows[0]&&count<vertexLimit-35000;i++){
-  const float *a=guestRows+1+8*i;
+  const float *a=guestRows+1+10*i;modelTail={a[8],a[9],0};
   // These shapes are broader than the real plants in public/plants.js.
   const V at={a[0],a[1],a[2]};const int kind=int(a[6]);const float size=a[3]*(kind<24?.7f:1),g=a[5];
   if(size<=0||g<=0||!visible(at,2))continue;

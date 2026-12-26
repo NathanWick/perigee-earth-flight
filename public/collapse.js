@@ -511,18 +511,18 @@ globalThis.collapse=(()=>{
   const program=gl.createProgram()
   compile(gl.VERTEX_SHADER,`
    layout(location=0) in vec4 place;layout(location=1) in vec4 look;layout(location=2) in float foot; // radius; alpha, seed, tone, age; the ground it lies on
-   uniform mat3 axes;uniform vec2 focal;uniform vec3 camera;uniform float eastRatio;
+   uniform mat3 axes,back;uniform vec2 focal;uniform vec3 camera;uniform float eastRatio;
    out vec2 q;out vec3 world;flat out vec4 info;flat out float grade;out float dist;
    void main(){
     grade=foot;q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;info=look;
     vec3 d=place.xyz-camera;d.x*=eastRatio;
     vec3 v=transpose(axes)*d;v.xy+=q*place.w;
-    world=camera+axes*v;dist=length(v);
+    world=camera+back*v;dist=length(v);
     gl_Position=vec4(v.xy*focal,.1-v.z,v.z);
    }`,program)
   compile(gl.FRAGMENT_SHADER,`
    in vec2 q;in vec3 world;flat in vec4 info;flat in float grade;in float dist;
-   uniform mat3 axes;uniform vec3 sun,ambient,haze;uniform vec4 air;uniform float night;
+   uniform mat3 back;uniform vec3 sun,ambient,haze;uniform vec4 air;uniform float night;
    out vec4 pixel;
    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -532,7 +532,7 @@ globalThis.collapse=(()=>{
     float cloud=.6*n(p)+.28*n(p*2.3+7.)+.12*n(p*5.1);
     float a=info.x*smoothstep(1.,.25,r+.62*(.5-cloud))*smoothstep(-.1,.7,world.z-grade);
     if(a<.004)discard;
-    vec3 face=axes*vec3(q+.9*(cloud-.5),-sqrt(max(0.,1.-r*r)));
+    vec3 face=back*vec3(q+.9*(cloud-.5),-sqrt(max(0.,1.-r*r)));
     float lit=.62+.38*clamp(dot(face,sun)*.6+.45,0.,1.)*(1.-.6*night);
     vec3 col=vec3(.71,.665,.60)*(1.+info.z)*(.72+.5*cloud)*lit*ambient;
     col=mix(haze*ambient,col,exp(-dist*air.x));
@@ -540,7 +540,7 @@ globalThis.collapse=(()=>{
    }`,program)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
-  const at={};for(const k of ['axes','focal','camera','eastRatio','sun','ambient','haze','air','night'])at[k]=gl.getUniformLocation(program,k)
+  const at={};for(const k of ['axes','back','focal','camera','eastRatio','sun','ambient','haze','air','night'])at[k]=gl.getUniformLocation(program,k)
   const array=gl.createVertexArray(),buffer=gl.createBuffer(),data=new Float32Array(320*9)
   gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW)
   for(const k of [0,1,2]){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,k<2?4:1,gl.FLOAT,false,36,k*16);gl.vertexAttribDivisor(k,1)}
@@ -566,7 +566,7 @@ globalThis.collapse=(()=>{
    list.forEach((p,i)=>data.set(p.slice(1),i*9))
    gl.useProgram(program);gl.bindVertexArray(array);gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
    gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,list.length*9)
-   gl.uniformMatrix3fv(at.axes,false,u.axes);gl.uniform2fv(at.focal,u.focal);gl.uniform3fv(at.camera,u.camera);gl.uniform1f(at.eastRatio,u.east)
+   gl.uniformMatrix3fv(at.axes,false,u.axes);gl.uniformMatrix3fv(at.back,false,u.back||u.axes);gl.uniform2fv(at.focal,u.focal);gl.uniform3fv(at.camera,u.camera);gl.uniform1f(at.eastRatio,u.east)
    gl.uniform3fv(at.sun,u.sun);gl.uniform3fv(at.ambient,u.ambient);gl.uniform3fv(at.haze,u.haze);gl.uniform4fv(at.air,u.air)
    gl.uniform1f(at.night,u.night)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
