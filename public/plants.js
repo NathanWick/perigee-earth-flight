@@ -324,12 +324,14 @@ globalThis.plants=(()=>{
   float line(float x,float w){float f=fwidth(x)+1e-5;return (1.-smoothstep(w,w+f*1.4,abs(x)))*min(1.,w*1.5/f+.12);}
   void main(){
    vec3 col=ink_,n=normalize(normal_);float through=.75,shine=0.,u=uv_.x,v=uv_.y,a=abs(u),fine=1.-smoothstep(.08,.35,fwidth(v)+fwidth(u)*.4);
-   float d=length(ray_);if(d<.16)discard;
+   // One discard at the very end: after one, an Apple chip has no neighbours
+   // left to compare with, and every fwidth below would be noise.
+   float d=length(ray_),keep=d-.16;
    if(mat_==6){ // lobed and toothed outline
-    float f=fwidth(u)+.004,edge=.62+.38*abs(cos(v*11.+.4))-.10*fract(v*23.)*fine;if(a>edge)discard;
+    float f=fwidth(u)+.004,edge=.62+.38*abs(cos(v*11.+.4))-.10*fract(v*23.)*fine;keep=min(keep,edge-a);
    }else if(mat_==7){ // leaflets like feathers
     float x=v*9.-a*1.5,g=abs(fract(x)-.5)*2.,sub=abs(fract(a*7.+step(0.,u)*.5)-.5)*2.;
-    if(fine>.12&&a>.07&&(g>.80-.35*sub*fine))discard;
+    if(fine>.12&&a>.07&&(g>.80-.35*sub*fine))keep=-1.;
    }
    if(mat_==0||mat_==6||mat_==8){
     float veins=line(fract(v*(mat_==6?6.:8.)-a*1.3+.5)-.5,.045)*smoothstep(1.,.55,a),rib=line(u,.05*(1.2-v));
@@ -374,6 +376,7 @@ globalThis.plants=(()=>{
     if(ill_==4)col=mix(col,vec3(.72,.46,.20),smoothstep(.35,1.,max(v,a))*.8);
    }
    col=mix(col,vec3(.90,.93,.97),snow_*.75*smoothstep(.2,.9,abs(n.z)+.2*luck_-.1));
+   if(keep<0.)discard;
    vec3 eye=ray_/max(d,.01);
    if(diving){
     // The light of dive::illuminate (source/submarine.h).
