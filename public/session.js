@@ -143,7 +143,7 @@ const liveWorld=(()=>{
   }
   if(bodies){const way=crewMotion.pose(peer).body;if(way)bodies.set(way,120*k);else bodies[120*k+4]=0}
   if(kit)kit.set(peer.a[19]?.slice(0,5)||[0,0,0,0,0],5*k)
-  if(typeof characters!=='undefined')characters.wear(k+1,characters.signed(Math.round((peer.a[19]?.[0]||0)%1*16384)))
+  if(typeof characters!=='undefined')characters.wear(k+1,peer.a[28]||characters.signed(Math.round((peer.a[19]?.[0]||0)%1*16384)))
  }
  // Deterministic authority per animal. The lowest nearby pilot ID supplies
  // its transform. Blend successive snapshots across the network interval.

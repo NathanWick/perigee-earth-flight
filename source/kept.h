@@ -26,6 +26,9 @@ API(bodyChipFaces) unsigned short* chipFaces(){return faces[0];}
 API(bodyChipModels) int* chipModels(){return made[0];}
 API(bodyChipModelCount) int chipModelCount(){return modelsUsed;}
 API(bodyChipModelsSent) int chipModelsSent(int now){const int was=sent;if(now>=0)sent=now;return was;}
+// Work the bodies out again from the next frame on, because many were only
+// tried on in a menu.
+API(forgetBodies) void tidy(){full=true;age=301;}
 // A crowd too large for the lists must not have them worked out again each frame.
 void begin(){worn=0;age++;if(full&&age>300)forget();}
 // Where a model is, or belongs. When there is no room left it is the loose one,

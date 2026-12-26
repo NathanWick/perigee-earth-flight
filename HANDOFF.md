@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## Create your own toon
+
+- Character › Create a toon (`public/toon-maker.js`, `toon-maker.css`): body, face, hair, hat, clothes and extras with a live picture. A toon is an ordinary `look` of `public/characters.js`. Read "Make a toon" in `docs/characters.md`.
+- Toons stay on the device (`perigee.toons`), Nathan's choice. Saves and accounts don't hold them. Friends in a room get the 29 numbers of the look with the live position, not the name.
+- Test: `node source/test-toon-play.mjs [url] [picture folder]` against a local game, with mouse, a simulated controller and touch. Not tried: a real controller or phone.
+
 ## The live page is packed
 
 - Since build 473 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
