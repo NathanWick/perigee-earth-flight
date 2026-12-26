@@ -369,8 +369,9 @@ globalThis.garden=(()=>{
   if(!m.cropData)return
   // Always day shows a high sun over any hour. Animals get the physical
   // sun, plus the one on screen, so a herd in daylight is not asleep.
-  // A shared clock can advance without stepping the solo garden.
-  if(room)globalThis.worldClimate?.publish?.(m)
+  // A shared clock can advance without stepping the solo garden, and a
+  // simulation has the season of its own day.
+  if(room||globalThis.simWorld)globalThis.worldClimate?.publish?.(m)
   if(m.habitatLight&&globalThis.worldClimate&&p.solar&&Number.isFinite(p.lat)){
    m.habitatLight(globalThis.worldClimate.solarHeight(p.lat,p.solar.hour))
    m.shownLight?.((skyRules.dayLock||(skyRules.hour??null)!==null)&&Number.isFinite(p.sun?.[2])?p.sun[2]:2)

@@ -16,7 +16,9 @@ globalThis.castBook=(()=>{
   }
   if(!/^[a-z0-9]{2,24}$/i.test(id))throw Error('No cast has this name')
   // The ones that ship with the game work without the server.
-  const res=await fetch(starters.includes(id)?'./casts/'+id+'.json':'/api/casts/'+id,{signal:AbortSignal.timeout(12000)}),data=await res.json().catch(()=>null)
+  // A slow computer can be busy for longer than that while a game opens, so it asks twice.
+  const ask=async()=>{const res=await fetch(starters.includes(id)?'./casts/'+id+'.json':'/api/casts/'+id,{signal:AbortSignal.timeout(12000)});return [res,await res.json().catch(e=>{if(e?.name==='TimeoutError')throw e;return null})]}
+  const [res,data]=await ask().catch(e=>{if(e?.name==='TimeoutError')return ask();throw e})
   if(!res.ok||!data)throw Error(data?.error||'These characters can’t be reached right now')
   return id==='everybody'?data:data.cast||data
  }

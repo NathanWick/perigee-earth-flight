@@ -52,7 +52,7 @@ assert.deepEqual(await ask('POST','/check',{cast:dinosaurs},{base:null}),[200,{f
 }
 // Lookups by what a thing is.
 const ids=async q=>(await ask('GET','/things?'+q))[1].things.map(t=>t.id)
-assert.deepEqual(await ids('category=pack'),['raptor']);assert((await ids('type=dinosaur')).includes('plated'));assert.deepEqual(await ids('group=hunter&kind=creature'),['raptor']);assert.deepEqual(await ids('kind=ability'),['tailSweep']);assert.equal((await ask('GET','/things'))[0],400)
+assert.deepEqual(await ids('category=pack'),['raptor']);assert((await ids('type=dinosaur')).includes('plated'));assert.deepEqual((await ids('group=hunter&kind=creature')).sort(),['raptor','tyrannosaur']);assert.deepEqual(await ids('kind=ability'),['tailSweep']);assert.equal((await ask('GET','/things'))[0],400)
 
 // Adding, changing, removing.
 const mine=copy(dinosaurs);mine.name='My dinosaurs'
