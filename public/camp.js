@@ -1415,35 +1415,43 @@ const fieldcraft=(()=>{
   // A sloping deck lifts the nose before it lifts the wheels.
   return !!p[12]&&Math.abs(axes[2][2])>.72&&Math.abs(axes[2][2])<.997&&top<=line+1.15
  }
- // Pieces joined to each other but to nothing else, such as a chest or a
- // table. What stands on a footing, holds something up or leans on another
- // piece is part of a building.
- const lone=new WeakMap()
- function unjoined(t){
-  const was=lone.get(t.group)
-  if(was?.count===beams.size&&was.pose===t.pose&&was.until>s.time)return was.free
-  const list=shop.parts(t)
-  let free=list.length<=40&&dynamics.stirs(t)
-  if(free)for(const o of beams.values()){
-   if(o.stage!==3||!o.placed||o.group===t.group)continue
-   const q=o.pose,near=(p,a,b)=>{const r=p[6]+(p[12]||0)+q[6]+(q[12]||0)+.05;return Math.min(p[a],p[b])<Math.max(q[a],q[b])+r&&Math.max(p[a],p[b])>Math.min(q[a],q[b])-r}
-   if(list.some(({pose:p})=>near(p,0,3)&&near(p,1,4)&&near(p,2,5)&&geo.touching(p,q,.035))){free=false;break}
+ // Everything that is joined to a piece or touches it, and so on: a chest, a
+ // bridge or a whole house of many joined walls. Its first piece speaks for it.
+ const clusters=new WeakMap(),MOST=600
+ function cluster(t){
+  const was=clusters.get(t)
+  if(was?.count===beams.size&&was.pose===t.pose&&(was.until>s.time||dynamics.awake(t)))return was
+  const all=[],seen=new Set(),list=[],fits=o=>o.stage===3&&o.placed&&!o.loose&&!o.stock&&!o.board&&!o.rig&&!lifted(o)
+  for(const o of beams.values())if(fits(o)){
+   const p=o.pose,r=p[6]+(p[12]||0)+.03
+   all.push([o,Math.min(p[0],p[3])-r,Math.max(p[0],p[3])+r,Math.min(p[1],p[4])-r,Math.max(p[1],p[4])+r,Math.min(p[2],p[5])-r,Math.max(p[2],p[5])+r])
   }
-  lone.set(t.group,{count:beams.size,pose:t.pose,until:s.time+.5,free})
-  return free
+  const box=new Map(all.map(q=>[q[0],q])),take=o=>{for(const u of shop.parts(o))if(!seen.has(u)&&box.has(u)){seen.add(u);list.push(u)}}
+  take(t)
+  for(let i=0;i<list.length&&list.length<=MOST;i++){
+   const [o,x0,x1,y0,y1,z0,z1]=box.get(list[i])
+   for(const [u,a0,a1,b0,b1,c0,c1] of all)if(a0<x1&&a1>x0&&b0<y1&&b1>y0&&c0<z1&&c1>z0&&!seen.has(u)&&geo.touching(o.pose,u.pose,.035))take(u)
+  }
+  let foot=Infinity,top=-Infinity,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const u of list){const [,a,b,c,d,e,f]=box.get(u);x0=Math.min(x0,a);x1=Math.max(x1,b);y0=Math.min(y0,c);y1=Math.max(y1,d);foot=Math.min(foot,e);top=Math.max(top,f)}
+  const it={count:beams.size,until:s.time+1,list,heads:[],foot,key:list[0]?.group||list[0],mid:[(x0+x1)/2,(y0+y1)/2,(foot+top)/2,Math.hypot(x1-x0,y1-y0,top-foot)/2],fits:list.length<=MOST}
+  const groups=new Set();for(const u of list)if(!groups.has(u.group||u)){groups.add(u.group||u);it.heads.push(u)}
+  it.kg=dynamics.weigh(t,list)
+  for(const u of list)clusters.set(u,{...it,pose:u.pose})
+  return clusters.get(t)
  }
- // Wood that a beam can take, for things.js: a log or a small build that
- // stands free, and a felled tree with its branches still on.
+ // Wood that a beam can take, for things.js: a log, whatever somebody built,
+ // and a felled tree with its branches still on.
  function looseWood(line,far){
   if(!m||!dynamics||(s.body||0)!==(globalThis.groundId||0)||carrying()||haul)return []
   const list=[]
   const near=p=>{const c=geo.mid(p);return things.beside(line,far,...c,Math.hypot(...geo.span(p))/2+p[6]+(p[12]||0))}
   if(!scope())for(const t of beams.values()){
    if(t.stage!==3||!t.placed||t.loose||t.stock||t.board||t.rig||lifted(t)||!t.pose||!near(t.pose))continue
-   if(!dynamics.awake(t)&&!(t.group?unjoined(t):looseTimber(t)))continue
-   const p=shop.pose(t),r=Math.max(p[6],p[12]||0)
-   list.push({key:t.group||t,name:t.item?.name||(t.group?'Timber':p[12]?'Plank':'Log'),kg:dynamics.weigh(t),bone:[...p.slice(0,6),r,r],foot:Math.min(p[2],p[5])-r,
-    hold:()=>dynamics.hold(t)})
+   const it=cluster(t);if(!it?.fits)continue
+   const p=shop.pose(t),r=Math.max(p[6],p[12]||0),many=it.list.length>12
+   list.push({key:it.key,name:many?'Timber build':t.item?.name||(t.group||it.list.length>1?'Timber':p[12]?'Plank':'Log'),kg:it.kg,bone:[...p.slice(0,6),r,r],foot:it.foot,
+    ...many&&{open:true,mid:it.mid,low:it.mid[2]-it.foot},hold:()=>dynamics.hold(it.heads[0],it.heads)})
   }
   for(const t of fallen.values()){
    if(!haulable(t)&&!aloft.has(t.key)||guestHolds(t))continue
@@ -1451,6 +1459,7 @@ const fieldcraft=(()=>{
    if(near(p))list.push({key:t,name:'Felled tree',kg:treeWeight(t),bone:[...p.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(p[2],p[5])-t.r,hold:()=>loft(t)})
   }
   if(scope())return list
+  if(rafts)list.push(...rafts.loose(line,far))
   const mid=far/2
   for(const t of strewn(line.x+line.u*mid,line.y+line.v*mid,mid+22))
    if(near(t.pose))list.push({key:'strewn/'+t.key,name:'Fallen tree',kg:treeWeight(t),bone:[...t.pose.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(t.pose[2],t.pose[5])-t.r,hold:()=>loft(claim(t))})
@@ -1468,7 +1477,7 @@ const fieldcraft=(()=>{
   }
   return [...seen.values()].map(o=>{
    const {tree:t,bone:b}=o,k=t.h*.9/Math.max(.3,b[5]-b[2]),low=t.h/2
-   return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
+   return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h,t.x,t.y)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
     mid:[t.x,t.y,o.foot+low,low],low,hold:()=>uproot(t)}
   })
  }
@@ -1488,7 +1497,7 @@ const fieldcraft=(()=>{
    if(fallen.has(key))continue
    let t=wild.get(key)
    if(!t||t.h!==h){
-    t={wild:true,key,x:a,y:b,rootX:a,rootY:b,h,cut:ROOT,lo,hi,angle:Math.atan2(dy,dx),bark:m.logBark(a,b,h,lo,hi),r:trunkRadius(h),stage:0}
+    t={wild:true,key,x:a,y:b,rootX:a,rootY:b,h,cut:ROOT,lo,hi,angle:Math.atan2(dy,dx),bark:m.logBark(a,b,h,lo,hi),r:trunkRadius(h,a,b),stage:0}
     wild.set(key,t)
    }
    const len=h-ROOT,run=len/Math.hypot(1,slope),low=z+.7*t.r
@@ -1510,7 +1519,13 @@ const fieldcraft=(()=>{
   dirty=true
   return log
  }
- const trunkRadius=h=>h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
+ // Giant redwoods are 22 to 99 m tall in whole metres, every other tree is
+ // shorter. The 11 bits that the journal has for a height in centimetres can't
+ // hold that, but no tree is under a metre: there they count the metres.
+ const giant=h=>h>21
+ const heightCode=h=>giant(h)?Math.min(99,Math.round(h)):Math.min(2047,Math.round(100*h))
+ const heightOf=code=>code>21&&code<100?code:code/100
+ const trunkRadius=(h,x,y)=>m.giantRadius?.(x,y,h)||(h===20.46?.62:Math.min(.31,Math.max(.08,h*.019)))
  let pulling=false
  function uproot(t){
   const [x,y]=alpine.local(s)
@@ -1600,7 +1615,7 @@ const fieldcraft=(()=>{
   const cm=Math.floor(t.x*100),north=Math.floor(t.y*100)
   const mark=Math.max(18,Math.min(400,Math.round(contact*100)))
   const bearing=Math.round(t.angle*1024/tau)&1023
-  const data=((t.hi*65536+t.lo)*2048+Math.min(2047,Math.round(100*t.h)))*1024+bearing
+  const data=((t.hi*65536+t.lo)*2048+heightCode(t.h))*1024+bearing
   if(!forge.campEdit(cm*512+mark,north,data,61,token))return false
   landing.set(t.key,time+fallTime(t.h))
   t.n=0
@@ -1625,7 +1640,7 @@ const fieldcraft=(()=>{
   // break or fold under the weight. Find a rigid angle
   // above the shoulder of the slope, keeping the true length throughout.
   if(t.stage<3){
-   const crown=t.h*.045*(1-t.stage*.31)
+   const crown=t.h*(giant(t.h)?.018:.045)*(1-t.stage*.31)
    const support=(d,f)=>{
     const w=crown*smooth(.14,.62,f)*smooth(1.12,.78,f)
     const x=t.x+dx*d,y=t.y+dy*d
@@ -1634,7 +1649,18 @@ const fieldcraft=(()=>{
    }
    let angle=Math.atan2(dz,span)
    const steps=Math.max(24,Math.ceil(len/.22))
-   for(let i=0;i<4;i++){
+   if(giant(t.h)){
+    // So long and heavy a trunk settles until its weight is as low as the
+    // ground lets it, on two humps or bridging a hollow, foot in the air or not.
+    const beds=Array.from({length:49},(_,j)=>[len*j/48,support(len*j/48,j/48)])
+    const height=slope=>beds.reduce((v,[d,h])=>Math.max(v,h-slope*(d-len*.38)),-1e9)
+    let low=-1.5,high=1.5
+    for(let i=0;i<40;i++){
+     const a=low+(high-low)/3,b=high-(high-low)/3
+     if(height(a)<height(b))high=b;else low=a
+    }
+    angle=Math.atan((low+high)/2)
+   }else for(let i=0;i<4;i++){
     span=len*Math.cos(angle)
     let slope=-2
     for(let j=1;j<=steps;j++){
@@ -1645,8 +1671,8 @@ const fieldcraft=(()=>{
    }
    span=len*Math.cos(angle)
    const rise=len*Math.sin(angle)
-   lift=0
-   for(let j=1;j<=steps;j++){
+   lift=giant(t.h)?-1e9:0
+   for(let j=giant(t.h)?0:1;j<=steps;j++){
     const f=j/steps
     lift=Math.max(lift,support(f*span,f)-z-rise*f)
    }
@@ -1659,13 +1685,13 @@ const fieldcraft=(()=>{
   dirty=true
   if(op===61){
    const a=Math.floor(x/512),cut=(x-a*512)/100,angle=(z%1024)*tau/1024
-   const h=(Math.floor(z/1024)%2048)/100,id=Math.floor(z/2097152),lo=id&65535,hi=id>>>16
+   const h=heightOf(Math.floor(z/1024)%2048),id=Math.floor(z/2097152),lo=id&65535,hi=id>>>16
    x=a/100;y/=100
    const key=point(x,y)
    if(h<1||cut>=h||fallen.has(key))return
    m.fell(Math.floor(x),Math.floor(y));m.setCut(x,y,cut);scars.delete(key)
    if(action?.key===key&&action.mode===1)action=null
-   const bark=m.logBark(x,y,h,lo,hi),r=h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
+   const bark=m.logBark(x,y,h,lo,hi),r=trunkRadius(h,x,y)
    // The root identifies the tree and seeds its shape. x and y are where
    // the trunk lies now, which changes when somebody carries it.
    fallen.set(key,{key,x,y,rootX:x,rootY:y,h,cut,lo,hi,angle,bark,r,stage:0,cm:Math.round((h-cut)*100),ids:address(token),born:buildDay})
@@ -4553,12 +4579,18 @@ const fieldcraft=(()=>{
   }
   return result
  }
- // Rocks on a line of sight that only sit in the ground. One with ore holds fast.
- function looseRocks(line,far){
+ // Rocks and bushes on a line of sight that come out of the ground. A rock
+ // with ore holds fast.
+ function looseSites(line,far){
   if(!m?.brushNear||scope())return []
-  let d=2
-  while(d<far&&line.z+line.w*d>m.terrainLevel(line.x+line.u*d,line.y+line.v*d)+.3)d+=.6
-  return sitesNear(line.x+line.u*d,line.y+line.v*d).filter(o=>o.rock&&!o.ore)
+  // Leaves can be met well before the line comes down to the soil behind them.
+  const seen=new Map()
+  for(let d=2,end=false;d<far+4&&!end;d+=4){
+   const x=line.x+line.u*d,y=line.y+line.v*d,up=line.z+line.w*d-m.terrainLevel(x,y)
+   end=up<-1.5
+   if(up<4)for(const o of sitesNear(x,y))if(!o.ore&&things.beside(line,far,...o.ball))seen.set(o.key,o)
+  }
+  return [...seen.values()]
  }
  function gatherLoose(hit,far=false){
   if(!hit||hit.ore||!far&&hit!==siteHint||!forge.campEdit(hit.i,hit.j,[8,hit.layer,hit.rock?0:1],234))return false
@@ -5697,20 +5729,22 @@ const fieldcraft=(()=>{
   function reachTree(t,p,row){
    // The bare butt first, then the leafy volume with the branches resting
    // below a tall trunk. It shrinks with each pruning pass. Only the part in
-   // reach counts, never the upright stump's cell.
-   if(Math.min(p[0],p[3])>x+axeReach||Math.max(p[0],p[3])<x-axeReach||
-      Math.min(p[1],p[4])>y+axeReach||Math.max(p[1],p[4])<y-axeReach)return
+   // reach counts, never the upright stump's cell. A giant's bark lies metres
+   // from its middle, so its reach starts there.
+   const thick=giant(t.h)?t.r:0,reach=axeReach+thick
+   if(Math.min(p[0],p[3])>x+reach||Math.max(p[0],p[3])<x-reach||
+      Math.min(p[1],p[4])>y+reach||Math.max(p[1],p[4])<y-reach)return
    for(const [from,to,size] of [[0,8,t.r],[8,24,Math.max(t.r,t.h*.12*(1-t.stage*.31))]]){
     let first,last,at,f=-2
     for(let i=from;i<=to;i++){
      const v=[0,1,2].map(k=>p[k]+(p[k+3]-p[k])*i/24),dx=v[0]-x,dy=v[1]-y,d=Math.hypot(dx,dy)
-     if(d>axeReach||Math.abs(v[2]-c[21])>axeReach+.75)continue
+     if(d>reach||Math.abs(v[2]-c[21])>reach+.75)continue
      first??=v;last=v
      const facing=(dx*q.sy+dy*q.cy)/Math.max(.3,d)
      if(facing>f){f=facing;at=v}
     }
     if(!first)continue
-    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.hypot(at[0]-x,at[1]-y),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
+    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.max(.3,Math.hypot(at[0]-x,at[1]-y)-thick),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
     if(!aim||aim.cost>=best)continue
     best=aim.cost;focus=t;crown=row
     tree={wood:t,key,x:at[0],y:at[1],d:aim.range,f:1,aim,stage:t.stage,hits:t.stage,need:3}
@@ -5811,7 +5845,7 @@ const fieldcraft=(()=>{
   for(const t of fallen.values()){
    const air=aloft.get(t.key)
    if(air){air.pose[8]=t.stage;dirty=true;draw(air.pose);continue}
-   if(t.stage>=4||lifted(t)||guestHolds(t)||t===haul?.t||Math.abs(t.x-x)>woodRange||Math.abs(t.y-y)>woodRange)continue
+   if(t.stage>=4||lifted(t)||guestHolds(t)||t===haul?.t||Math.abs(t.x-x)>woodRange*(giant(t.h)?5:1)||Math.abs(t.y-y)>woodRange*(giant(t.h)?5:1))continue
    const end=landing.get(t.key)
    if(end!=null&&s.time<end)continue
    const p=trunkPose(t)
@@ -5856,7 +5890,7 @@ const fieldcraft=(()=>{
   }
   // The same for trees that lie where something knocked them over. They are
   // drawn with the forest.
-  if((use||passive)&&!b&&!marked)for(const t of strewn(x,y,axeReach+22))reachTree(t,t.pose,-1)
+  if((use||passive)&&!b&&!marked)for(const t of strewn(x,y,axeReach+(m.giantsWithin?.(x,y,0)?88:22)))reachTree(t,t.pose,-1)
   if((use||picking||passive)&&!b&&m.stockNearby&&n<stemLimit){
    const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72-(s.crouch||0),+(removing()||lighting())),384)
    for(let j=1;j<=list[0];j++){
@@ -6214,13 +6248,14 @@ const fieldcraft=(()=>{
   const v=new Float32Array(m.memory.buffer,m.woodNear(x,y,floor),769),list=[]
   for(let k=0;k<v[0];k++){
    const [stump,a,b,z,h,lo,hi,ax,ay,ar,bx,by,br,top,need,hits]=v.subarray(1+16*k,17+16*k)
-   const d=Math.hypot(a-Math.fround(x),b-Math.fround(y)),key=point(a,b)
+   // To the middle of a trunk, or as far from the bark of a thick one.
+   const d=Math.hypot(a-Math.fround(x),b-Math.fround(y))-(ar>1?ar-.4:0),key=point(a,b)
    if(stump){
     // Until it is drawn once, only its square metre is known.
     if(d<=axeReach)list.push({x:a,y:b,z,h,r:ar||.6,key,foot:z,range:d,facing:d>.9?.63:-1,open:true,
      tree:{x:a,y:b,key,stump:true,radius:ar,h:1,need,hits,d}})
    }else list.push({bone:[a+ax,b+ay,z+.1,a+bx,b+by,z+top,ar,br],key,foot:z,range:d,facing:-1,extra:+(d>axeReach),open:true,
-    tree:{key,x:a,y:b,h,lo,hi,d}})
+    tree:{key,x:a,y:b,h,lo,hi,d,thick:ar>1?ar-.4:0}})
   }
   return list
  }
@@ -6335,7 +6370,7 @@ const fieldcraft=(()=>{
  // A trunk that is cut through goes over, whatever cut it.
  function fell(t,contact,dir,angle=clearWay(t,dir,m.terrainLevel(t.x,t.y))){
   releaseAxe()
-  const long=whole()||Math.round(t.h*100)===2046
+  const long=whole()||giant(t.h)||Math.round(t.h*100)===2046
   if(!(long?fellWhole({...t,angle},contact,undefined,s.time):forge.campEdit(t.x,t.y,contact*100,50)))return
   continueFall()
   action={...t,start:s.time,mode:2,angle,n:long?0:logsIn(t.h)}
@@ -6358,7 +6393,7 @@ const fieldcraft=(()=>{
    const o=woodNear(x,y).find(o=>o.key===t.key&&!!o.tree.stump===!!t.stump)
    return o&&(o.aim=aiming.judge(aiming.line(c[21],m),o,true))?o:null
   }
-  if(Math.hypot(target.x-x,target.y-y)>axeReach+.25||!eligible()){
+  if(Math.hypot(target.x-x,target.y-y)-(target.thick||0)>axeReach+.25||!eligible()){
    return miss('Swing missed · Move within '+axeReach+' m')
   }
   if(target.saw)return sawStroke(target)
@@ -6412,7 +6447,7 @@ const fieldcraft=(()=>{
   if(fall||online){
    const best=clearWay(tree,dir,c[21])
    if(online){
-    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||Math.round(tree.h*100)===2046?[0,1]:[])])
+    liveWorld.post([1,tree.x,tree.y,tree.h,tree.lo,tree.hi,dir,best,x,y,c[21],contact,...(whole()||giant(tree.h)||Math.round(tree.h*100)===2046?[0,1]:[])])
     return
    }
    fell(tree,contact,dir,best)
@@ -8061,7 +8096,8 @@ const fieldcraft=(()=>{
    else if(tree?.wood&&focus?.stage<3)hint='RT  Strip branches · '+focus.stage+'/3 · Y  Pick up'
    hint=pad.legend(hint.replaceAll('△','Y'))
   }
-  if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
+  if(tree&&!tree.wood&&giant(tree.h))hint='Giant redwood · '+tree.h+' m · '+hint
+  else if(tree&&!tree.wood&&Math.round(tree.h*100)===2046)hint='Redwood · '+hint
   if(tree?.crossings>1&&axeOut())hint='Cut all '+tree.crossings+' · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
   if(tree?.cm&&tree.single&&axeOut())hint='Cut one · '+cutLabel(focus,tree)+(pad.using?pad.legend(' · RT'):' · Click')
   if(sawActive()){
@@ -8320,7 +8356,7 @@ const fieldcraft=(()=>{
  }
  // A short reach toward something picked by hand.
  const reachTo=point=>{if(!gesture&&!carrying())gesture={start:s.time,actor:{stage:3},grip:{at:()=>point},end:.2}}
- return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},looseWood,looseRocks,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
+ return {prepareImpact:()=>dynamics?.flush(true),earn(k,n=1){gain(k,n);save()},looseWood,looseSites,get holdsBuild(){return moving?.project?.project==='build'},readBuild,holdBuild,takeBack,canTakeBack,meets,take,reachTo,destroyArea,wellPose,windWell,timberNear,searchRecipes,guideGem,guideGems:()=>gems.map(g=>({name:g[0],sources:g[2],art:gemBadge(g),owned:goods[g[0]]||0})),checkMaterial,signPlaces:()=>shop?.signPlaces()||[],inspect,harvestTarget,pinning,counterNear,counterRay,counterNear,counterAnchor,counterSpot,counterTop,sameCounter,gatherLoose,surveyPen,rackAck,get siteHint(){return siteHint},get hoverSite(){
   if(!eligible()||focus||carrying()||paused||panel||typeof earthBoot!=='undefined'&&earthBoot.state.highlight===false)return
   if(tree&&!tree.wood&&tree.d<=axeReach&&tree.aim.sure&&(!siteHint||tree.aim.cost<siteHint.aim.cost))return tree
   return siteHint

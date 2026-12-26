@@ -28,6 +28,12 @@ function basin(o={}){
  b.w.depth=.2;b.go(8);near(a.p[2],-keel,.03,'aground');near(a.v[0],0,.001,'at rest');assert.deepEqual([b.told('afloat'),b.told('aground')],[1,1])
  assert.equal(b.heard.filter(h=>h[0]==='wet'&&h[1].name==='Ark').length,1)
 }
+// Lifted out of the stream it goes where it is pushed, falls back and floats on.
+{
+ const b=basin({depth:4,u:2}),a=b.cast.make('ark',{p:[0,0,5]});b.go(20);const z=a.p[2],x=a.p[0]
+ for(let i=0;i<180;i++){a.v=[0,1,5];b.go(1/60)}
+ assert(a.p[2]>z+10,'up in the air');near(a.p[0],x,1.5,'the stream has no hold on it');b.go(20);near(a.p[2],z,.5,'afloat again');near(a.v[0],2,.2,'and on its way')
+}
 // Half on the bank, half in the river, it stays. That is where a game puts it.
 {
  const b=basin({depth:0,u:1.5,bed:(x,y)=>-.12*y}),a=b.cast.make('ark',{p:[0,2,5]});b.w.depth=-.2;b.go(20)

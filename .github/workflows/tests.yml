@@ -3,10 +3,13 @@
 # can deploy the game or read a secret, so it is safe on a pull request from
 # anybody.
 name: Tests
+# GitHub lends five computers in all, which is one run at a time. So a draft is
+# not tested: keep a pull request a draft until it is about to be merged. A
+# newer push, or going back to draft, stops the older run and frees its place.
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -14,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   tests:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

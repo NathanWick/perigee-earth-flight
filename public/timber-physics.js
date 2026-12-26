@@ -14,6 +14,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  const {add,sub,scale,dot,cross,unit,mid,span,bounds}=g
  const up=[0,0,1],zero=[0,0,0],active=new Map()
  const step=1/60
+ // A beam can lift a whole building of several joined groups. They are one
+ // body until it lies still: `along` tells whose body each of them is in.
+ const along=new Map(),keyOf=t=>t.group||t
+ const busy=key=>active.get(key)||active.get(along.get(key))
+ const drop=(key,b)=>{active.delete(key);for(const k of b.keys)if(along.get(k)===key)along.delete(k)}
  let stormCheck=-Infinity
  let last,lag=0
  const valid=t=>t?.stage===3&&t.placed&&!t.board&&!t.rig&&!t.stock
@@ -67,11 +72,16 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const [x,y,z]=g.at(p,v[2]>0?0:1),depth=ground(x,y,z+1.2)-z
   return depth>=.22*steep?depth:0
  }
- function wake(t,delay=0,force=false){
+ function wake(t,delay=0,force=false,whole){
   if(!valid(t))return
-  const key=t.group||t,prior=active.get(key)
-  if(prior&&current(key,prior))return
-  const list=shop.parts(t)
+  const key=keyOf(t),lead=along.get(key),prior=busy(key)
+  if(prior&&current(lead||key,prior)){
+   // It may still be settling by itself when somebody takes the whole of it.
+   if(!whole?.some(u=>busy(keyOf(u))!==prior))return
+   finish(lead||key,prior)
+  }else if(prior)drop(lead||key,prior)
+  const parts=[t,...whole||[]].filter((u,i,all)=>valid(u)&&all.findIndex(v=>keyOf(v)===keyOf(u))===i)
+  const sections=parts.map(u=>({t:u,list:shop.parts(u)})),list=sections.flatMap(q=>q.list)
   if(!list.every(valid))return
   // A plumb post driven into the bed is a foundation until dug free.
   // Re-evaluate on each terrain wake, including after moving the post.
@@ -90,9 +100,19 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    if(u.hinge)hinges.set(u.hinge,u.hinge.ends)
    if(u.control&&u===u.item.list[u.control.ids[0]])controls.set(u.control,u.control.axis)
   }
-  const pins=(shop.links?.(t)||[]).filter(e=>e.offset).map(e=>[e,e.offset])
+  const pins=parts.flatMap(u=>shop.links?.(u)||[]).filter(e=>e.offset).map(e=>[e,e.offset])
+  for(const u of parts.slice(1)){
+   const k=keyOf(u),b=active.get(k)
+   if(b)finish(k,b)
+   along.set(k,key)
+  }
+  for(const q of sections)q.start=q.list.map(u=>u.pose)
+  start.splice(0,start.length,...list.map(u=>u.pose))
   const radius=Math.max(...start.flatMap(p=>[0,1].map(i=>Math.hypot(...sub(g.at(p,i),center))+p[6]+(p[12]||0))))
-  active.set(key,{radius,mass:mass*kinds.materials.wood.density,yawRate:0,t,list,start,poses:start,hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
+  // Whoever pulls a build out of the ground may push it in again: its posts
+  // go as deep where it comes down as they stood before.
+  const roots=whole?list.map(u=>driven(u.pose)):null
+  active.set(key,{roots:roots?.some(d=>d)?roots:null,radius,mass:mass*kinds.materials.wood.density,yawRate:0,t,list,start,poses:start,sections,keys:new Set(parts.map(keyOf)),hinges,controls,pins,center,inertia,age:-delay,vel:[0,0,0],omega:0,spin:0,
    axes:[[1,0,0],[0,1,0],up],changed:false,quiet:0})
  }
  function nearby(x,y,r=2,force=false){
@@ -355,8 +375,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const solids=scenery(b,m),rails=b.region?.stock.slice()||[]
   if(b.sampled!==poses){
    b.sampled=poses;b.feet=footprint(poses)
+   b.sunk=b.roots&&new Map(poses.map((p,i)=>[p,b.roots[i]]))
    b.bottom=g.bottom(b.feet)
    b.ceiling=Math.max(...b.feet.map(p=>mid(p)[2]+bounds(p).extent(up)))
+   // A whole house stands on its lowest courses, not on its roof.
+   if(b.feet.length>40)b.feet=b.feet.filter(p=>mid(p)[2]-bounds(p).extent(up)<b.bottom+1.2)
   }
   const obstacles=[],bases=new Map(),bottom=b.bottom,decks=animals?.filter(o=>o.hull)||[]
   let deck
@@ -365,7 +388,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   // never individual rows. This makes the contact graph acyclic even
   // when several interleaved walls wake up on the same simulation step.
   for(const other of beams.values()){
-   if(!valid(other)||other===t||t.group&&t.group===other.group||other===held||held?.group&&held.group===other.group)continue
+   if(!valid(other)||(b.keys?b.keys.has(keyOf(other)):other===t||t.group&&t.group===other.group)||other===held||held?.group&&held.group===other.group)continue
    const q=other.pose
    if(Math.abs(q[0]-b.center[0])>25+Math.sqrt(b.inertia)||Math.abs(q[1]-b.center[1])>25+Math.sqrt(b.inertia))continue
    rails.push(q)
@@ -376,7 +399,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    if(!bases.has(key))bases.set(key,g.bottom(shop.parts(other).map(v=>v.pose)))
    if(bases.get(key)<bottom-.001){
     obstacles.push(q)
-    if(active.has(key))activeSupport=true
+    if(busy(key))activeSupport=true
    }
   }
   // An interior seam cannot act as a foot. At an actual contact check
@@ -428,7 +451,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    gap=Math.min(gap,d)
    if(d<=gap+.025)contacts.push({p,d,supported})
   }
-  for(const p of b.feet)samples(p,v=>test(v,p))
+  for(const p of b.feet){const d=b.sunk?.get(p)||0;samples(p,d?v=>test([v[0],v[1],v[2]+d],p):v=>test(v,p))}
   if(inspect){
    const feet=contacts.filter(a=>a.d<=gap+patch).map(a=>a.p)
    if(!feet.length)return
@@ -534,7 +557,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   // Follow lost contacts up a stack. A deck can move off a post which
   // was itself resting on a different piece. Test the entire former span.
   if(!b.changed)for(const other of beams.values()){
-   if(!valid(other)||active.has(other.group||other))continue
+   if(!valid(other)||busy(keyOf(other)))continue
    const q=other.pose
    if(poses.some(p=>{
     const r=p[6]+(p[12]||0)+q[6]+(q[12]||0)+.035
@@ -544,7 +567,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   const dest=add(pivot,delta)
   b.axes=b.axes.map(rotation)
   b.center=add(dest,rotation(sub(b.center,pivot)))
-  shop.change(list,pivot,dest,rotation)
+  for(const q of b.sections)shop.change(q.list,pivot,dest,rotation)
   b.poses=list.map(u=>u.pose);b.changed=true
   if(round)t.spin=b.spin
  }
@@ -552,18 +575,19 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   return (b.t.group||b.t)===key&&b.list.every((t,i)=>valid(t)&&t.pose===b.poses[i])
  }
  function finish(key,b){
-  active.delete(key)
+  drop(key,b)
   if(!b.changed||!current(key,b))return
   const rot=v=>b.axes.reduce((sum,a,i)=>add(sum,scale(a,v[i])),zero)
-  const data=[6,...mid(b.t.pose).map(n=>Math.round(n*1000)),...g.angles(rot).map(n=>Math.round(n*1000))]
+  const row=t=>[6,...mid(t.pose).map(n=>Math.round(n*1000)),...g.angles(rot).map(n=>Math.round(n*1000))]
+  const rows=b.sections.map(q=>[q,row(q.t),q.list.map(u=>u.pose)])
   // Replay applies the transform once, from the unmodified source pose.
   b.list.forEach((t,i)=>t.pose=b.start[i])
   for(const [hinge,ends] of b.hinges)hinge.ends=ends
   for(const [control,axis] of b.controls)control.axis=axis
   for(const [joint,offset] of b.pins)joint.offset=offset
-  if(commit(b.t,data)===false){
-   b.list.forEach((t,i)=>t.pose=b.start[i])
-   shop.change(b.list,mid(b.start[0]),mid(b.poses[0]),rot)
+  for(const [q,data,poses] of rows)if(commit(q.t,data)===false){
+   q.list.forEach((t,i)=>t.pose=q.start[i])
+   shop.change(q.list,mid(q.start[0]),mid(poses[0]),rot)
   }
  }
  function tick(now,hold){
@@ -593,7 +617,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
   while(lag>=step){
    lag-=step
    for(const [key,b] of active){
-    if(!current(key,b)){active.delete(key);continue}
+    if(!current(key,b)){drop(key,b);continue}
     if(hold&&b.list.includes(hold))continue
     advance(b)
     if(b.quiet>.22){
@@ -610,17 +634,17 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
    if(resume&&!b.changed)continue
    finish(key,b)
    if(resume&&valid(b.t)){
-    wake(b.t,0,true)
-    const next=active.get(b.t.group||b.t)
-    if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded})
+    wake(b.t,0,true,b.sections.map(q=>q.t))
+    const next=busy(keyOf(b.t))
+    if(next)Object.assign(next,{vel:b.vel,yawRate:b.yawRate,omega:b.omega,tipAxis:b.tipAxis,spin:b.spin,quiet:b.quiet,grounded:b.grounded,thrown:b.thrown,held:b.held})
    }
   }
  }
  function saveMotion(){
-  return [...active].filter(([key,b])=>current(key,b)).map(([,b])=>{
+  return [...active].filter(([key,b])=>current(key,b)).flatMap(([,b])=>{
    // A row over 20 m/s is refused on reload and would hang in the air.
    const slow=Math.min(1,19.9/Math.hypot(...b.vel))
-   return [...b.t.ids,...b.vel.map(v=>v*slow),b.omega,b.spin]
+   return b.sections.map(q=>[...q.t.ids,...b.vel.map(v=>v*slow),b.omega,b.spin])
   })
  }
  function restoreMotion(rows){
@@ -638,7 +662,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  // out of the way as far as the trees, walls and animals behind it allow.
  function strike(t,nx,ny,distance,speed,mass,x,y){
   wake(t,0,true)
-  const b=active.get(t.group||t),m=mesh()
+  const b=busy(keyOf(t)),m=mesh()
   if(!b||held&&b.list.includes(held))return null
   const arm=(x-b.center[0])*ny-(y-b.center[1])*nx,I=b.inertia+.004,resistance=1+arm*arm/I
   const j=physicalBodies.impulse(speed,resistance/b.mass,1/mass),dv=j/b.mass
@@ -670,7 +694,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  function unseat(hull){
   const {x,y,reach}=hull
   for(const t of beams.values()){
-   if(!valid(t)||active.has(t.group||t))continue
+   if(!valid(t)||busy(keyOf(t)))continue
    const p=t.pose,r=reach+p[6]+(p[12]||0)
    if(Math.min(p[0],p[3])>x+r||Math.max(p[0],p[3])<x-r||Math.min(p[1],p[4])>y+r||Math.max(p[1],p[4])<y-r)continue
    const box=bounds(p),low=box.extent(up)-Math.abs(p[5]-p[2])/2
@@ -682,34 +706,32 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  }
  function launch(t,velocity){
   wake(t,0,true)
-  const body=active.get(t.group||t)
+  const body=busy(keyOf(t))
   if(!body)return
   body.vel=velocity(body.mass)
   body.grounded=false;body.age=body.quiet=0;body.thrown=true
  }
  // For a beam (things.js): the piece, or everything joined to it, as one body.
  // It stays this body when it comes to rest and is woken again.
- function hold(t){
-  const body=()=>{const b=active.get(t.group||t);return b&&current(t.group||t,b)?b:null}
-  wake(t,0,true)
+ function hold(t,whole=[t]){
+  const body=()=>{const k=keyOf(t),b=busy(k);return b&&current(along.get(k)||k,b)?b:null}
+  wake(t,0,true,whole)
   if(!body())return
   return {kind:'timber',meets:true,alive:()=>valid(t)&&t!==held&&(!!body()||beams.get(t.key)===t),at:()=>[...body()?.center||mid(t.pose)],velocity:()=>[...body()?.vel||zero],
    pull(){const b=body();return thrownGravity(b?.vel[2]||0)},
    push(d){
-    if(!body())wake(t,0,true)
+    if(!body())wake(t,0,true,whole)
     const b=body()
     if(!b)return
     b.vel=add(b.vel,d);b.thrown=true;b.age=Math.max(0,b.age);b.quiet=0
     if(d[2]>0)b.grounded=false
    }}
  }
- const weigh=t=>active.get(t.group||t)?.mass??kinds.materials.wood.density*shop.parts(t).reduce((n,{pose:p})=>n+Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
- // Whether a joined build could be tipped over by hand.
- const stirs=t=>{const list=shop.parts(t);return list.every(valid)&&!list.some(u=>driven(u.pose))&&!footed(list)}
+ const weigh=(t,list)=>!list&&busy(keyOf(t))?.mass||kinds.materials.wood.density*(list||shop.parts(t)).reduce((n,{pose:p})=>n+Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
  // Really under way, as opposed to settling by a hair where it lies.
  function rolling(t){
-  const b=active.get(t.group||t)
+  const b=busy(keyOf(t))
   return !!b&&b.changed&&(Math.hypot(...b.vel)>.12||Math.abs(b.omega)>.12)
  }
- return {strike,unseat,columns,balance,tick,flush,wake,launch,hold,weigh,stirs,nearby,awake:t=>active.has(t.group||t),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();cells.clear();last=undefined;lag=0}}
+ return {strike,unseat,columns,balance,tick,flush,wake,launch,hold,weigh,nearby,awake:t=>!!busy(keyOf(t)),rolling,driven,saveMotion,restoreMotion,get moving(){return active.size>0},clear(){active.clear();along.clear();cells.clear();last=undefined;lag=0}}
 }

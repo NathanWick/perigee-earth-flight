@@ -115,14 +115,35 @@ const characters=(()=>{
  // the others in a room. A look from a town that is still loading, or from a
  // newer build, is put on when its owner turns up.
  const worn=new Map()
+ // Looks made in the character creator (toon-maker.js). They are plain looks
+ // like everyone else's, and belong to nobody who stands in the world.
+ const made=new Map(),own=new Map()
+ function make(id,look,name=''){
+  if(byId.has(id))throw new Error('Two characters share '+id)
+  if(look){pack(look);made.set(id,{who:id,name,made:look})}else made.delete(id)
+ }
+ // A slot that wears such a look keeps one place in the wardrobe for it.
+ function tailor(slot,look){
+  let at=own.get(slot)
+  if(!at){
+   if(wardrobe.length>=room&&!spare.length)return 0
+   at=spare.pop()||wardrobe.push(look);own.set(slot,at)
+  }else if(wardrobe[at-1].every((v,i)=>v===look[i]))return at
+  wardrobe[at-1]=look
+  if(mesh?.castLooks)new Float32Array(mesh.memory.buffer,mesh.castLooks(),room*row).set(look,(at-1)*row)
+  return at
+ }
  // What a game dresses the player in, over their own choice and never kept.
  let costume=0
  const dressUp=slot=>{if(costume===slot)return;costume=slot;if(mesh?.wearLook)put(0,worn.get(0))}
  function put(slot,id){
   const p=byId.get(id)
-  mesh.wearLook(slot,!slot&&costume||(p?p.look||-p.kind:0))
+  mesh.wearLook(slot,!slot&&costume||(typeof id==='number'?id:p?p.look||-p.kind:0))
  }
+ // id is somebody's id, a look, or a look packed into numbers by a friend's page.
  function wear(slot,id){
+  if(made.has(id))id=made.get(id).made
+  if(id&&typeof id==='object')id=tailor(slot,Array.isArray(id)?id:pack(id))
   if(!id&&!worn.has(slot))return
   if(id)worn.set(slot,id);else worn.delete(slot)
   if(mesh?.wearLook)put(slot,id)
@@ -147,8 +168,8 @@ const characters=(()=>{
   add({id:'sentinel.'+(i+1),name:'Sentinel',kind:3,x,y,role:'sentinel'})
  // Call this when the land changes under people whose place may be missing.
  const refresh=()=>{version++}
- const find=id=>byWire.get(id)||byId.get(id)||globalThis.routines?.find(id)
- return {add,outfit,lend,giveBack,dressUp,get costume(){return costume},role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
+ const find=id=>byWire.get(id)||byId.get(id)||made.get(id)||globalThis.routines?.find(id)
+ return {add,outfit,make,pack,lend,giveBack,dressUp,get costume(){return costume},role,attach,refresh,wear,sign,looks,signed:n=>signs.get(n)||'',redress:dress,list,cuts,hats,gears,visages,bodies,ordinary,plain,get version(){return version},
   // By saved id, for anyone, also a person this build no longer knows.
   find,name:(id,kind)=>find(id)?.name||(kind===3?'Sentinel':'Visitor')}
 })()

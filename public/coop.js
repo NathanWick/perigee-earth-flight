@@ -206,6 +206,8 @@ function crewPacket(bits){
  if(load)msg.load=load
  const marks=globalThis.waymarks?.packet()
  if(marks)msg.marks=marks
+ const toon=globalThis.toonMaker?.packet()
+ if(toon)msg.toon=toon
  Object.assign(msg,{motion:flightMotion(s),pets:companions.packet().slice(0,256),herd:herd.packet(),...live})
  if(JSON.stringify(msg).length>65000)msg.poses=[]
  if(typeof crewWater!=='undefined')msg.flow=crewWater.packet(msg)

@@ -2,6 +2,9 @@
 namespace portable {
 float rows[128][10],task[5];
 int used;
+// Number 15 is a whole bush, see `Pulled` in stand.h.
+constexpr int Shrub=15;
+void shrub(const float *row);
 API(portableData) float* portableRows(){return rows[0];}
 API(portableCount) float* setPortableCount(int n){used=mn(128,n);return task;}
 // Both the hand rig and the table use this geometry and the same materials.
@@ -91,8 +94,9 @@ void shape(int kind,bool bird,bool horns,float rock=1,U look=0,bool round=false)
 void draw(){
  for(int i=0;i<used&&count<vertexLimit-7000;i++){
   auto p=rows[i];int kind=p[3];
-  if(!visible({p[0],p[1],p[2]+.25f},kind==2?1+.2f*ab(p[5]):1))continue;
+  if(!visible({p[0],p[1],p[2]+.25f},kind==2?1+.2f*ab(p[5]):kind==Shrub?1+p[5]:1))continue;
   int start=count;
+  if(kind==Shrub){shrub(p);if(int(p[6])&2)interaction::add(start,count);continue;}
   LocalRig tile;modelTail={p[7],p[8],0};
   space({p[0],p[1],p[2]},p[4],1,0);
   boulders::chosen=p[6]>=2;

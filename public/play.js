@@ -28,11 +28,11 @@ const playMenu=(()=>{
   function likeness(who){
    const m=alpine.hydro?.()
    if(!m?.gearPortrait||!m.wearLook)return null
-   const key=who.who+(who.look?'':$('villageFolk')?.textContent)
+   const key=who.made?who.who+JSON.stringify(who.made):who.who+(who.look?'':$('villageFolk')?.textContent)
    if(shots.has(key))return shots.get(key)
    const mine=globalThis.pilotLook
    characters.wear(0,who.who)
-   const at=m.gearPortrait(11,-1,1.3,-.3)
+   const at=m.gearPortrait(11,-1,2.2,-.3)
    const canvas=document.createElement('canvas'),full=document.createElement('canvas')
    full.width=480;full.height=600;canvas.width=220;canvas.height=288
    full.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.memory.buffer,at,480*600*4).slice(),480,600),0,0)
@@ -42,12 +42,20 @@ const playMenu=(()=>{
    return url
   }
   const portraitOf=who=>{const url=likeness(who);if(!url)return null;const i=document.createElement('img');i.className='lookPortrait';i.alt='';i.src=url;return i}
+  globalThis.toonPortrait=portraitOf
+  // A toon has a skin of its own. The chosen tone waits for the other looks.
+  let tone=0
+  function skin(){
+   const own=!!characters.find(globalThis.pilotLook)?.made
+   globalThis.pilotSkin=own?0:tone
+   const row=$('skinTones');if(row)row.hidden=own
+  }
   globalThis.characterLooks=()=>characters.looks().map(who=>({id:who.who,name:who.name,note:who.place||who.title,art:portraitOf(who),worn:globalThis.pilotLook===who.who}))
   const names=['Pioneer','Foxfire','Diver','Prism','Bramble','Mochi','Comet','Ranger','Frost','Cinder','Sprout']
   const key='perigee.pilotStyle'
   const lookKey='perigee.pilotLook'
   function equip(i){
-   globalThis.pilotStyle=i;globalThis.pilotLook=''
+   globalThis.pilotStyle=i;globalThis.pilotLook='';skin()
    characters.wear(0,'')
    $('pilotName').textContent=names[i]
    $('wheelPilot').style.backgroundPosition=roster.children[i].firstElementChild.style.backgroundPosition
@@ -58,7 +66,7 @@ const playMenu=(()=>{
    const who=characters.find(id)
    if(!who)return false
    Array.from(roster.children).forEach(b=>b.setAttribute('aria-pressed','false'))
-   globalThis.pilotStyle=11;globalThis.pilotLook=who.who
+   globalThis.pilotStyle=11;globalThis.pilotLook=who.who;skin()
    characters.wear(0,who.who)
    $('pilotName').textContent=who.name
    try{localStorage.setItem(lookKey,who.who)}catch{}
@@ -78,7 +86,7 @@ const playMenu=(()=>{
   const tones=[['Original'],['Fair','#f8d6c4'],['Light','#f2bda2'],['Tan','#d9a077'],['Olive','#b97f55'],['Brown','#8a5238'],['Deep','#5f3a29']]
   const toneKey='perigee.pilotSkin',swatches=$('skinTones')
   function wear(i){
-   globalThis.pilotSkin=i
+   tone=i;skin()
    $('skinName').textContent='· '+tones[i][0]
    swatches.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
   }
@@ -89,9 +97,9 @@ const playMenu=(()=>{
    b.onclick=()=>{wear(i);try{localStorage.setItem(toneKey,String(i))}catch{}}
    swatches.append(b)
   }
-  let tone=0
-  try{tone=Number(localStorage.getItem(toneKey))}catch{}
-  wear(Number.isInteger(tone)&&tones[tone]?tone:0)
+  let kept=0
+  try{kept=Number(localStorage.getItem(toneKey))}catch{}
+  wear(Number.isInteger(kept)&&tones[kept]?kept:0)
  }
  const grades=['Light','Moderate','Strong','Severe','Extreme']
  const pages={kitsPage:'Content',pilotPage:'Pilot',fieldPage:'Sandbox',editPage:'World edits',changesPage:'What’s new',worldFiles:'Saved worlds',accountPage:'Your save',waterPage:'Earthworks',labPage:'Dev lab',builderPage:'World builder',eventPage:'Running events',worldTools:'World',gearPage:'Actions',weatherPage:'Weather',giantsPage:'Giants',controlsPage:'Controls',optionsPage:'Settings'}
@@ -505,6 +513,15 @@ const playMenu=(()=>{
  function lookList(){
   const grid=$('lookGrid')
   if(!grid||!globalThis.characterLooks)return
+  const card=(name,art,run,worn)=>{
+   const b=document.createElement('button')
+   if(art)b.append(art)
+   b.append(name);if(worn!=null)b.setAttribute('aria-pressed',String(worn))
+   b.onclick=run;return b
+  }
+  $('toonGrid')?.replaceChildren(...toonMaker.list().map(t=>card(t.name,toonPortrait(t),()=>{wearCharacter(t.who);lookList()},globalThis.pilotLook===t.who)),
+   ...toonMaker.find(globalThis.pilotLook)?[card('Edit '+toonMaker.find(globalThis.pilotLook).name,null,()=>toonMaker.open(globalThis.pilotLook))]:[],
+   ...toonMaker.full?[]:[card('＋ New toon',null,()=>toonMaker.open())])
   grid.replaceChildren(...characterLooks().map(l=>{
    const b=document.createElement('button')
    if(l.art)b.append(l.art)
@@ -516,6 +533,14 @@ const playMenu=(()=>{
  function chooseCharacter(inSettings=false){
   if(!inSettings)menu(true)
   const at=globalThis.pilotStyle
+  const mine=toonMaker.list(),wearing=toonMaker.find(globalThis.pilotLook)
+  const fresh={name:mine.length?'New toon':'Create a toon',icon:'crew',note:'Face, hair, hats, clothes and colors',choose:()=>toonMaker.open()}
+  const toons=!mine.length?fresh:{name:'My toons',art:toonPortrait(wearing||mine[0]),note:wearing?.name||'Wear, change or make one',at:Math.max(0,mine.indexOf(wearing)),children:[
+   ...mine.map(t=>({name:t.name,art:toonPortrait(t),note:'Your toon',readState:()=>globalThis.pilotLook===t.who?'Worn':null,
+    mark:{name:()=>'Edit',toggle:()=>{itemDial.suspend();toonMaker.open(t.who)}},
+    choose:()=>{wearCharacter(t.who);menu(false);notify('You are '+t.name)}})),
+   ...wearing?[{name:'Edit '+wearing.name,icon:'crew',note:'Change how it looks',choose:()=>toonMaker.open(wearing.who)}]:[],
+   ...toonMaker.full?[]:[fresh]]}
   const items=Array.from(roster.children,(b,i)=>({
    name:b.textContent,art:b.firstElementChild,note:i===at?'Equipped':'Equip',
    choose:()=>{b.click();menu(false);notify(b.textContent+' equipped')}
@@ -523,7 +548,7 @@ const playMenu=(()=>{
   // The first swatch shows the plain suit's light default.
   const swatch=b=>{const i=document.createElement('i');i.className='skinSwatch';i.style.background=b.style.getPropertyValue('--tone')||'linear-gradient(135deg,#f2bda2 50%,#8a5238 50%)';return i}
   const worn=$('skinTones').querySelector('[aria-pressed=true]')
-  items.push({name:'Skin',art:worn&&swatch(worn),note:$('skinName').textContent.slice(2),children:Array.from($('skinTones').querySelectorAll('button'),b=>({
+  if(!wearing)items.push({name:'Skin',art:worn&&swatch(worn),note:$('skinName').textContent.slice(2),children:Array.from($('skinTones').querySelectorAll('button'),b=>({
    name:b.title,art:swatch(b),readState:()=>b.getAttribute('aria-pressed')==='true'?'Active':null,note:'Skin',
    choose:()=>{b.click();menu(false);notify(b.title+' skin')}
   }))})
@@ -531,7 +556,8 @@ const playMenu=(()=>{
   if(looks.length)items.push({name:'People',art:(looks.find(l=>l.worn)||looks[0]).art,note:looks.find(l=>l.worn)?.name||'Look like someone you meet',
    children:dialPages(looks.map(l=>({name:l.name,art:l.art,note:l.note,readState:()=>globalThis.pilotLook===l.id?'Worn':null,
     choose:()=>{wearCharacter(l.id);menu(false);notify('You look like '+l.name)}})),'people')})
-  itemDial.show({title:'Character',items,at:globalThis.pilotLook?items.length-1:at,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
+  items.unshift(toons)
+  itemDial.show({title:'Character',items,at:wearing?0:globalThis.pilotLook?items.length-1:at+1,exit:inSettings?back:()=>menu(false),list:()=>page('pilotPage',null,true)})
  }
  return {show,hud,page,pages,get current(){return activePage},back,characters:chooseCharacter}
 })()
