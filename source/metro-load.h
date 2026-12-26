@@ -3,7 +3,7 @@
 namespace metro {
 void changed(const Load &o,V shift){
  ++revision;bedCache::brush(fl((o.x0+o.x1)*.5f+shift.x),fl((o.y0+o.y1)*.5f+shift.y),int(mx(o.x1-o.x0,o.y1-o.y0)*.5f)+2);
- loadsMoved=true;++loadSerial;++regions::happened;
+ loadPlaces.change();++regions::happened;
  ++impactRevision;++brokenVersion;for(auto &n:stamps)++n;stored=false;
 }
 void bound(Load &o){
@@ -107,7 +107,7 @@ void landed(){
   if(o.lot>=0){lots[o.lot].moved=false;lots[o.lot].shift={};}
   changed(o,o.shift);changed(o,{});
  }
- loadCount=left;loadsMoved=true;++loadSerial;
+ loadCount=left;loadPlaces.change();
 }
 // The building or thing whose home is this square metre, off the ground if it
 // was still there.

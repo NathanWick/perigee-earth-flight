@@ -39,16 +39,16 @@ for(const [k,list] of Object.entries({cut:gameCheck.person.cut,hat:gameCheck.per
 // when the record says that it does.
 const steps=5
 function play(as,{storm=true,help,after,game=tristate,wind}={}){
- const mode=game.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],voiced=[],plan=narration(game,mode),scene=copy(game.scene)
+ const mode=game.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],voiced=[],skies=[],plan=narration(game,mode),scene=copy(game.scene)
  plan.unseen=!!mode.camera
  // What games.js makes of a person or an animal: legs that carry it.
- for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people,d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags.includes('stock')?400:15})
+ for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people||{},d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags?.includes('stock')?400:15})
  const blow=()=>storm&&run.vars.t>=108&&run.vars.t<128?[60,20,14]:null
- const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,sound:(name,p)=>voiced.push(name),strike(o,p){struck.push({...o});return {at:p,r:300,begun:true,over:false,stop(){}}},wind:wind||blow,cut:(o,p)=>{struck.push(o);if(p)player.p=[...p,1];return true}}
+ const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,sound:(name,p)=>voiced.push(name),strike(o,p){struck.push({...o});return {at:p,r:300,begun:true,over:false,stop(){}}},sky:(...o)=>skies.push(o),wind:wind||blow,cut:(o,p)=>{struck.push(o);if(p)player.p=[...p,1];return true}}
  let run;const cast=createCast(scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},7,plan)
  run=gameRun(game,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
  const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});after?.(steps/60);help?.({run,cast,player})}}
- return {run,cast,player,heard,struck,voiced,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
+ return {run,cast,player,heard,struck,voiced,skies,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
 }
 const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
 // Without the player it still goes the way it went: Walter fetches Ada.
@@ -90,6 +90,24 @@ Function(file('courses'))()
  walk.until(1030);assert(walk.one('rising').p[2]>50&&walk.one('lower').p[2]===0,'the upper half leaves, the lower half stays');assert(walk.one('fallen'),'the flag falls');walk.until(1040);assert.equal(walk.run.over.title,'Splashdown')
  const seen=play('watch',{game:moon,storm:false});seen.until(275);for(const k of ['flag','seis','mirror','armstrong','aldrin'])assert(seen.one(k),k+' is there without the player');seen.until(1040);assert.equal(seen.run.over.title,'Splashdown')
  assert.deepEqual(seen.struck.filter(q=>q.cut).map(q=>q.cut),['1969-07-21T02:56Z','1969-07-21T17:54Z'])
+}
+
+// The asteroid: whoever is below ground when the sky glows lives through it, in
+// the open nobody does, and a camera sees all of it. Long ago needs an age.
+{
+ const old={...JSON.parse(own.kpgtanis),id:'kpgtanis'},wrong=change=>{const g=copy(old);change(g);return gameCheck.check(g,species).join('\n')}
+ assert.match(wrong(g=>{delete g.event.when}),/when/);assert.match(wrong(g=>{g.event.ago=5}),/ago/);assert.match(wrong(g=>{g.modes[0].physics.eye=9}),/eye/)
+ assert.match(wrong(g=>{g.rules.find(r=>r.do?.some(o=>o.sky)).do.find(o=>o.sky).sky='red'}),/c8401a/)
+ const one=(o,k)=>o.cast.actors.find(a=>a.kind===k&&!a.gone),act=(o,id)=>{const a=one(o,'den');o.player.p=[a.p[0],a.p[1]+1,1];o.run.hear('act',o.cast.about(a,{value:id}));o.cast.settle()}
+ const seed=o=>{const a=one(o,'seed');o.player.p=[a.p[0],a.p[1]+.5,1];o.run.hear('act',o.cast.about(a,{value:'pick'}));o.cast.settle()}
+ let step=0;const hide=play('hide',{game:old,storm:false,help(o){const t=o.run.vars.t;if(step===0&&t>8){step=1;seed(o)}else if(step===1&&t>10){step=2;act(o,'store')}else if(step===2&&t>70){step=3;act(o,'in')}else if(step===3&&t>230){step=4;act(o,'leave')}}})
+ hide.until(100);assert.deepEqual([hide.run.vars.seeds,hide.run.vars.held,hide.run.vars.inside],[1,0,1])
+ assert.deepEqual(hide.struck.filter(q=>q.strike).map(q=>q.strike),['earthquake','earthquake']);assert(hide.skies[0][4],'the light comes from one side')
+ hide.until(150);assert.equal(hide.skies.at(-1)[4],null,'and then from everywhere');assert(hide.struck.some(q=>q.strike==='tsunami'));hide.until(200);for(const k of ['rex','bill','horned'])assert(!hide.one(k),'no large dinosaur is left: '+k);assert(hide.one('burnt'))
+ hide.until(235);assert(hide.one('brake')&&hide.one('duck'),'ferns and birds come back');hide.until(400);assert.equal(hide.run.over.title,'A new world')
+ assert.deepEqual(hide.struck.filter(q=>q.cut).map(q=>q.cut),['2001-01-20T18:00Z','2004-05-12T15:00Z']);assert(hide.skies.at(-1)[1]<.5,'the sky clears')
+ const open=play('hide',{game:old,storm:false});open.until(400);assert.equal(open.run.over.title,'The heat came too soon')
+ const film=play('watch',{game:old,storm:false});film.until(400);assert.equal(film.run.over.title,'A new world')
 }
 
 // The bomb of 1953: the real wave reaches each thing when and as hard as it
@@ -187,6 +205,7 @@ const ask=async(path='',{method='GET',files=own,base=DB}={})=>{const r=await sim
 {
  const [status,all]=await ask();assert.equal(status,200);assert.equal(all.simulations.length,Object.keys(own).length)
  for(const e of all.simulations)assert.deepEqual(e.roles.map(r=>r.id),JSON.parse(own[e.id]).modes.map(m=>m.id),'the roles, in the order of the file')
+ const first=all.simulations[0];assert.deepEqual([first.id,first.date],['kpgtanis',null]);assert(first.year<-65e6,'the oldest comes first')
  const [,one]=await ask('/tristate');assert.deepEqual(one.game,JSON.parse(own.tristate));assert.equal(one.open,'https://test.local/simulations/tristate')
  const rows=(await ask('/tristate/parts'))[1].parts;assert.equal(rows.length,parts(tristate).length)
  for(const kind of ['actor','moment','role','fact'])assert(rows.some(r=>r.kind===kind),kind)
@@ -206,7 +225,7 @@ const ask=async(path='',{method='GET',files=own,base=DB}={})=>{const r=await sim
 // The page has every one with its roles, facts and sources, as text.
 {
  const evil=JSON.parse(own.tristate);evil.event.name='<script>"x"';const shell=read('source/simulations-page.html','utf8')
- const page=simulationsPage(shell,own);for(const part of ['simulations/tristate?as=walk','simulations/tristate?as=watch','weather.gov','18 March 1925','6 August 1945 ·','17 March 1953'])assert(page.includes(part),part)
+ const page=simulationsPage(shell,own);for(const part of ['simulations/tristate?as=walk','simulations/tristate?as=watch','weather.gov','18 March 1925','6 August 1945 ·','17 March 1953','66 million years ago'])assert(page.includes(part),part)
  assert(!simulationsPage(shell,{tristate:JSON.stringify(evil)}).includes('<script>"'))
 }
 console.log('Simulations: records, playing with and without the player, a camera nobody notices, tables, API and page passed')

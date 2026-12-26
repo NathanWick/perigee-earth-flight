@@ -638,6 +638,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    const go=()=>world.dim?.(value(o.dim),value(o.over??.5),o.tint)
    o.after?later.push({time:clock+value(o.after),go}):go()
   },
+  // A colour over the whole sky, and how much light comes through.
+  sky(o,f,value){
+   const go=()=>{
+    const a=o.from*Math.PI/180,side=o.from===undefined?null:frame.way(Math.sin(a),Math.cos(a)).slice(0,2)
+    world.sky?.(o.sky,value(o.share??1),value(o.light??1),value(o.over??2),side)
+   }
+   o.after?later.push({time:clock+value(o.after),go}):go()
+  },
   // Fire goes through the fallen houses of the scene's town.
   burn(o,f,value){world.burn?.(o.burn,value(o.over??60))},
   // Something that is already there turns up somewhere else. `hidden` never
@@ -1006,7 +1014,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    // It lies down where it is, until another wish comes first.
    if(row.go==='rest'){a.want='rest';a.v[0]*=Math.exp(-6*dt);a.v[1]*=Math.exp(-6*dt);return}
    // `about`: whatever its own drives say.
-   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
+   const own=row.go==='about'&&a.wits?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:row.go==='noise'?a.noise:null
    if(!to)continue
@@ -1102,7 +1110,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  function footing(a,x,y,z,ground){
   deck=null
   for(const c of carriers)if(c!==a&&c.body&&afloat.near(c,x,y,0)&&!frames.on(c,a)){
-   const at=frames.local(c,[x,y,z]),top=aboveDeck(c,at)?decks.floor(c.def,...at):null
+   const at=frames.local(c,[x,y,z]),top=!aboveDeck(c,at)?null:c.top?(q=>q<=at[2]+.55?q:null)(c.top(at[0],at[1])):decks.floor(c.def,...at)
    if(top!==null){const h=frames.world(c,[at[0],at[1],top])[2];if(h>ground){ground=h;deck=c}}
   }
   return ground
@@ -1124,7 +1132,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // After it has moved: does it lie on a floor of something, and stay inside?
  function settleOn(a,low){
   if(!deck){if(a.rest)frames.free(a);return}
-  if(a.rest?.of===deck&&!a.def.ghost){
+  if(a.rest?.of===deck&&!a.def.ghost&&!deck.top){
    const at=frames.local(deck,a.p),[f,r]=decks.clear(deck.def,at[0],at[1],at[2]-low,Math.min(.5,a.r),Math.max(.8,2*a.r))
    if(f!==at[0]||r!==at[1]){a.p=frames.world(deck,[f,r,at[2]]);a.v[0]*=.3;a.v[1]*=.3}
   }
@@ -1507,6 +1515,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
   for(const a of carriers)if(!sails(a))stand(a)
+  if(world.carriers)carriers.push(...world.carriers())
   heats()
   for(const a of actors){
    if(a.gone)continue
@@ -1553,6 +1562,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   // Whoever stands on a ship sees every jerk of it, so ships are shown where
   // they are at this very moment.
   const part=lag/STEP
+  world.carriers?.()
   for(const a of actors)if(!a.gone&&!a.holder&&!a.rest){
    a.shown=a.body?afloat.ahead(a,lag):glide(a,part)
    if(a.body&&a.def.aboard)settled(a,part)

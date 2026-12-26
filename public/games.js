@@ -338,7 +338,8 @@ const games=globalThis.games=(()=>{
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
   setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
-  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+  // The land is only known exactly a moment later, so the first step finds the ground.
+  Object.assign(s,{feet:undefined,tilt:0,v:0,east:0,north:0,jump:0,jv:0})
  }
  // The game goes along to the temporary world, whoever made it.
  function moveOut(game,mode,planet){
@@ -351,10 +352,12 @@ const games=globalThis.games=(()=>{
  }
  // A simulation takes the player to where and when it happened.
  function travelTo(q,town){
-  setGeo(s,q.at[0]*Math.PI/180,q.at[1]*Math.PI/180,s.yaw,0)
+  // Long ago the land was another. `land` is where it looks like that today.
+  const at=q.land||q.at
+  setGeo(s,at[0]*Math.PI/180,at[1]*Math.PI/180,s.yaw,0)
   // A town of the scene stands before anybody looks at the place.
   if(town&&globalThis.simWorld)globalThis.townsite?.open(town,alpine.local(s))
-  goTo(q.at,s.yaw)
+  goTo(at,s.yaw)
   Object.assign(s,{storm:null,climate:gameCheck.skies[q.weather]||0,time:s.time})
   if(skyRules.calm)skyRules.set(s,'calm',false,true)
   // The sun stands where it stood, also for somebody who plays in endless day.
@@ -914,6 +917,8 @@ const games=globalThis.games=(()=>{
  const voices=new Map(),sea=[0,0,0,0,0]
  let motion=null
  const around={
+  // What carries besides the things of the game itself: cars and trucks.
+  carriers:()=>typeof buggy==='undefined'?[]:buggy.carriers?.()||[],
   // Some time later: the picture goes dark, and when it opens the sun stands
   // where it stood then and what the disaster left in the air is gone.
   cut(o,p,way){
@@ -923,6 +928,8 @@ const games=globalThis.games=(()=>{
   },
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
+  // A sky that burns, or goes dark (sky-mood.js).
+  sky:(...o)=>globalThis.skyMood?.to(...o),
   dim:(share,over,tint)=>globalThis.vantage?.dim(share,over,tint),
   // Fire in the town of the scene.
   burn:(share,over)=>globalThis.townsite?.burn(share,over),
@@ -1153,7 +1160,7 @@ const games=globalThis.games=(()=>{
  // Outlines for things.js: each actor is a ball, as a short upright column.
  // One that floats or is steered has the box of its hull instead.
  const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
-  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
+  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,rides:a.rest?.of,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
  const hullOf=a=>{const h=physicalBodies.hull(afloat.outline(a)),low=a.p[2]+a.body.box.keel;return {x:h.x,y:h.y,z:low,h:a.body.box.top-a.body.box.keel,r:a.def.aboard?a.body.W:Math.max(a.body.L,a.body.W),hull:h}}
  // ---- On board and at the helm ------------------------------------------------
  // Everything with floors of its own, for decks.js.
@@ -1242,7 +1249,7 @@ const games=globalThis.games=(()=>{
  function unset(over=false){
   // The picture stays as it is under the words at the end.
   if(over){globalThis.vantage?.say('')}
-  else{globalThis.vantage?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
+  else{globalThis.vantage?.clear();globalThis.skyMood?.clear();globalThis.townsite?.close();globalThis.townsite?.clear([],[0,0]);globalThis.forces?.calm()}
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)

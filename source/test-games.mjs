@@ -37,7 +37,7 @@ for(const g of gameList)for(const mode of g.modes){
  const run=gameRun(g,mode)
  assert(run.left>0&&g.results.at(-1).if===undefined,'a game ends and always has a result')
  // Text only names things that exist.
- const known=new Set([...Object.keys(g.vars),'left','gain','time','gave','got','good','label','mass','points','species','other','otherWorth','worth']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
+ const known=new Set([...Object.keys(g.vars),...Object.keys(g.scene?.measures||{}),'left','gain','time','gave','got','good','label','mass','points','species','other','otherWorth','worth']),both=k=>[...g[k]||[],...mode[k]||[],...g.scene?.[k]||[]]
  assert(both('show').length)
  for(const t of [...both('show').map(r=>r[1]),...both('rules').map(r=>r.say||''),...both('results').map(r=>r.text)])for(const [,k] of t.matchAll(/\{(\w+)\}/g))assert(known.has(k),g.id+' names '+k)
 }
