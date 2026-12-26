@@ -110,7 +110,7 @@ Row reservoir(const river::lake::Pool &p){
 API(waterNews) Row *waterRows(){
  auto *e=saves::waterEvents();
  gather();
- int region=0,source=0,pool=0;
+ int region=0,source=0,pool=0,wave=0;
  for(int n=0;e[n].kind;n++){
   auto &r=rows[n];
   r={0,0,0,unknown,0,0,unknown,0};
@@ -129,8 +129,12 @@ API(waterNews) Row *waterRows(){
    break;
   }
   case 7:
-   r.reach=surge::spacing*surge::half;r.age=surge::age/mx(.01f,surge::scale);
-   r.left=mx(0,surge::ends()-surge::age)/mx(.01f,surge::scale);r.todo=mx(0,surge::ends()-surge::age);
+   while(wave<surge::most&&!surge::waves[wave].on)wave++;
+   if(wave<surge::most){
+    auto &w=surge::waves[wave++];
+    r.reach=w.spacing*surge::half;r.age=w.age/mx(.01f,w.scale);
+    r.todo=mx(0,w.ends()-w.age);r.left=r.todo/mx(.01f,w.scale);
+   }
    break;
   case 8:case 9:
    if(region<regions::active)r=basin(regions::list[regions::moving[region++]]);
