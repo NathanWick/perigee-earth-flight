@@ -1,6 +1,7 @@
 // 0 structure, 1 rails, 2 furniture, 3 foliage, 4 facade trim, 5 skyline.
 // Static geometry shares the village batch. No work per distant resident.
 namespace boulders {void filling(V middle,V size,V col,U id,int level);}
+namespace adrift {void draw(bool flying);}
 namespace commons {
 // From high above, walls and roofs are all in view at about the same
 // distance. Keep the ones that make up a building together to the top.
@@ -22,7 +23,7 @@ V aged(const framewood::Timber &q,int i){
  if(!ages::shown()||q.style>=Glass||q.style==Foliage||q.style==Furniture||q.style==Inside||q.style==Hidden)return c;
  return ages::worn(c,ages::Painted,ages::since(0),damp,rand1(i*9871+1331));
 }
-void drawMember(const framewood::Timber &q){
+void drawMember(const framewood::Timber &q,int id){
   if(q.lost()||q.style==Hidden)return;
   float r=radius(q);
   float d2=dot(eye-q.center,eye-q.center);
@@ -30,7 +31,7 @@ void drawMember(const framewood::Timber &q){
   if(d2>sq(limit+r)||(!shadowPass&&!visible(q.center,r)))return;
   float d=root(d2);
   space(q.center,0,1,d);
-  V col=aged(q,int(&q-parts));
+  V col=aged(q,id);
   const bool lamp=lit(q);const int first=count;
   if(lamp)col=mix(col,rgb(0xffc561),.72f);
   if(q.style==Dome||q.style==Cone){
@@ -53,7 +54,7 @@ void drawMember(const framewood::Timber &q){
    const float left=!shadowPass&&greens::live&&gpu&&h<90&&greens::cushion(q)?sm(58,84,d):1;
    // Grey ones are stones. They get the breaks and grain of every other rock.
    const float bright=mx(col.x,mx(col.y,col.z)),dull=mn(col.x,mn(col.y,col.z));
-   if(q.style==Foliage&&gpu&&!shadowPass&&d<90&&bright-dull<.14f*bright)boulders::filling(q.center,{q.w,q.t,q.length*.5f},col,hash(U(&q-parts)*2654435761u),d<16?3:d<40?2:1);
+   if(q.style==Foliage&&gpu&&!shadowPass&&d<90&&bright-dull<.14f*bright)boulders::filling(q.center,{q.w,q.t,q.length*.5f},col,hash(U(id)*2654435761u),d<16?3:d<40?2:1);
    else if(left>0)oval(q.center,V{q.w,q.t,q.length*.5f}*left,col,d<40?7:5);
   }else if(!q.t){
    // Close the circular dials and the ends of the rail posts.
@@ -91,7 +92,7 @@ void moving(){
  float saved=fade;
  for(int i=0;i<nMovable;i++){
   auto &q=parts[movable[i]];
-  if(dot(q.center-eye,q.center-eye)<sq(45))drawMember(q);
+  if(dot(q.center-eye,q.center-eye)<sq(45))drawMember(q,movable[i]);
  }
  fade=saved;
 }
@@ -115,6 +116,7 @@ void ruins(){
 }
 void draw(){
  if(heaps::count)ruins();
+ adrift::draw(false);
  const float top=gpu?detailTop:2000;
  if(!ready||h>1.1f*top)return;
  bool inRange=false;
@@ -145,7 +147,7 @@ void draw(){
     // lintels and wall colours survive to the wall's own range.
     if(q.style==Proxy&&dot(delta,delta)<sq(114))continue;
    }
-   drawMember(q);
+   drawMember(q,i);
   }
  }
  fade=saved;

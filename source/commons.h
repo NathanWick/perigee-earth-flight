@@ -3,6 +3,7 @@
 #include "farmland.h"
 #include "townland.h"
 extern U revision;
+#include "adrift.h"
 #include "heaps.h"
 namespace commons {
 constexpr int cells=12,grid=96,capacity=98304,maxLinks=393216,maxSites=16;
@@ -171,7 +172,7 @@ V landscape(float x,float y,V base){
  return mix(base,tint*(.89f+.19f*noise(x*.36f,y*.36f)),sm(174,162,d));
 }
 API(groundsStart) B* start(float x,float y,float z,float u,float v,float w){
- size=links=buildings=nMovable=0;ready=false;
+ heaps::unsettle();size=links=buildings=nMovable=0;ready=false;
  nSites=nRoads=0;farmland::clear();townland::clear();framewood::closeLots(framewood::firstCivic,framewood::assemblyLimit);nextLot=framewood::firstCivic;activeLot=0;
  for(int i=0;i<framewood::doors::grounds;i++)framewood::doors::list[framewood::doors::village+i]={};
  framewood::doors::grounds=0;dragonPlaced=false;
@@ -263,7 +264,7 @@ int local(float x,float y){
  return link;
 }
 float floor(float x,float y,float below,float ground){
- ground=heaps::floor(x,y,below,quarter::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground))));
+ ground=adrift::floor(x,y,below,heaps::floor(x,y,below,quarter::floor(x,y,below,fleet::floor(x,y,below,metro::floor(x,y,below,ground)))));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b<=below+.0001f)ground=mx(ground,b);
@@ -271,7 +272,7 @@ float floor(float x,float y,float below,float ground){
  return ground;
 }
 float ceiling(float x,float y,float feet,float sky){
- sky=heaps::ceiling(x,y,feet,quarter::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky))));
+ sky=adrift::ceiling(x,y,feet,heaps::ceiling(x,y,feet,quarter::ceiling(x,y,feet,fleet::ceiling(x,y,feet,metro::ceiling(x,y,feet,sky)))));
  for(int i=local(x,y);i;i=next[i]){
   float a,b;
   if(parts[piece[i]].interval(x,y,a,b)&&b>feet+.001f)sky=mn(sky,a);
@@ -280,6 +281,7 @@ float ceiling(float x,float y,float feet,float sky){
 }
 // A floor lies on the ground here, so nothing grows.
 bool floored(float x,float y,float z){
+ if(adrift::floored(x,y,z))return true;
  for(int i=local(x,y);i;i=next[i]){
   float a,b;auto &q=parts[piece[i]];
   if(q.t&&q.style!=Leaf&&q.interval(x,y,a,b)&&a<z+.12f&&b>z+.04f)return true;
@@ -320,6 +322,7 @@ void hang(){
 }
 // The building whose own wall, floor or roof fills this point.
 API(houseAt) int houseAt(float x,float y,float z){
+ if(int moved=adrift::at(x,y,z))return moved;
  auto fills=[&](const framewood::Timber &q){
   float a,b;return q.lot&&framewood::lots[q.lot].kind&&q.interval(x,y,a,b)&&a<=z&&b>=z;
  };
