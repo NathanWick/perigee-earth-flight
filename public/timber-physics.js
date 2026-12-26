@@ -75,8 +75,11 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
  function wake(t,delay=0,force=false,whole){
   if(!valid(t))return
   const key=keyOf(t),lead=along.get(key),prior=busy(key)
-  if(prior&&current(lead||key,prior))return
-  if(prior)drop(lead||key,prior)
+  if(prior&&current(lead||key,prior)){
+   // It may still be settling by itself when somebody takes the whole of it.
+   if(!whole?.some(u=>busy(keyOf(u))!==prior))return
+   finish(lead||key,prior)
+  }else if(prior)drop(lead||key,prior)
   const parts=[t,...whole||[]].filter((u,i,all)=>valid(u)&&all.findIndex(v=>keyOf(v)===keyOf(u))===i)
   const sections=parts.map(u=>({t:u,list:shop.parts(u)})),list=sections.flatMap(q=>q.list)
   if(!list.every(valid))return
@@ -724,7 +727,7 @@ function timberPhysics(g,shop,beams,mesh,commit,settled,getAnimals,standing){
     if(d[2]>0)b.grounded=false
    }}
  }
- const weigh=(t,list=shop.parts(t))=>busy(keyOf(t))?.mass??kinds.materials.wood.density*list.reduce((n,{pose:p})=>n+Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
+ const weigh=(t,list)=>!list&&busy(keyOf(t))?.mass||kinds.materials.wood.density*(list||shop.parts(t)).reduce((n,{pose:p})=>n+Math.hypot(...span(p))*p[6]*(p[12]?4*p[12]:Math.PI*p[6]),0)
  // Really under way, as opposed to settling by a hair where it lies.
  function rolling(t){
   const b=busy(keyOf(t))

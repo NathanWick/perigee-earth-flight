@@ -21,7 +21,13 @@ game.at(0,Y-9)
 const walls=[]
 for(const x of [0,3.4]){let last;for(let i=0;i<6;i++){const a=log(x,Y,.18+i*.36);if(last)join(last,a);last=a}walls.push(last)}
 log(1.7,Y,.18+6*.36,0,640)
-advance(1)
+// Taken while its logs still settle, it is one thing already.
+{
+ frame(1/30);const row=loose()[0],still=poses(),b=row.hold();assert(row.kg>2000,'all of its weight '+row.kg)
+ for(let i=0;i<20;i++){const v=b.velocity();b.push([-v[0],-v[1],2-v[2]+b.pull()/30]);frame(1/30)}
+ assert(poses().every((p,i)=>p[2]-still[i][2]>.8),'all of it comes along')
+}
+advance(3)
 const before=poses(),rows=loose();assert.equal(before.length,13)
 assert(rows.length>=6);assert.equal(new Set(rows.map(r=>r.key)).size,1,'one thing');assert.equal(rows[0].name,'Timber build')
 const edits=journal().length,body=rows[0].hold(),t0=performance.now()
