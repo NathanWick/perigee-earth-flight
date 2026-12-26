@@ -45,7 +45,7 @@ globalThis.enhanced=(()=>{
    vec3 place(vec2 q,float z){return vec3((q*2.-1.)*lens*z,z);}
    float weave(vec2 q){return fract(52.9829189*fract(dot(floor(q),vec2(.06711056,.00583715))));}`
   const gather=()=>make(`${space}${field}
-   uniform mat3 axes;uniform vec3 key;uniform vec3 sun;uniform vec2 size;uniform float contact;
+   uniform mat3 back;uniform vec3 key;uniform vec3 sun;uniform vec2 size;uniform float contact;
    layout(location=0) out vec4 light;layout(location=1) out vec4 mark;
    void main(){
     float raw=textureLod(depth,uv,0.).r;
@@ -60,7 +60,7 @@ globalThis.enhanced=(()=>{
     vec3 n=normalize(cross(dy,dx));if(dot(n,at)>0.)n=-n;
     // The shade of the clouds drifts over the land.
     if(air.x>-.95&&home.w+at.z<4000.){
-     vec3 way=vec3(dot(vec3(axes[0].x,axes[1].x,axes[2].x),at),dot(vec3(axes[0].y,axes[1].y,axes[2].y),at),dot(vec3(axes[0].z,axes[1].z,axes[2].z),at));
+     vec3 way=vec3(dot(vec3(back[0].x,back[1].x,back[2].x),at),dot(vec3(back[0].y,back[1].y,back[2].y),at),dot(vec3(back[0].z,back[1].z,back[2].z),at));
      float rise=(2300.-home.w-way.z)/max(key.z,.16);vec2 g=way.xy+key.xy*rise;
      float have=clamp(.17+.95*(cover(home.xy+g*vec2(home.z,1.))-.22),0.,1.);
      vec3 p=vec3(mod(home.xy,98400.)+g,2300.);
@@ -128,7 +128,7 @@ globalThis.enhanced=(()=>{
     return .69*mass+.31*bank.x+.31*(billow.x-.5)+.56*air.x+.28*air.y;
    }`
   const heaven=make(`${field}
-   uniform mat3 axes;uniform vec2 lens;uniform vec3 sun,day,ambient;uniform float flash;
+   uniform mat3 back;uniform vec2 lens;uniform vec3 sun,day,ambient;uniform float flash;
    out vec4 pixel;
    // Sixteen steps in every four by four square, so that square averages evenly.
    float weave(vec2 q){ivec2 i=ivec2(q)&3;int a=(i.x^i.y)&1,b=((i.x^i.y)>>1)&1;return (float(a*8+(i.y&1)*4+b*2+(i.y>>1))+.5)/16.;}
@@ -143,7 +143,7 @@ globalThis.enhanced=(()=>{
     return clamp(d*5.,0.,1.)*round_;
    }
    void main(){
-    vec3 ray=normalize(vec3(dot(vec3(axes[0].x,axes[1].x,axes[2].x),vec3((uv*2.-1.)*lens,1.)),dot(vec3(axes[0].y,axes[1].y,axes[2].y),vec3((uv*2.-1.)*lens,1.)),dot(vec3(axes[0].z,axes[1].z,axes[2].z),vec3((uv*2.-1.)*lens,1.))));
+    vec3 ray=normalize(vec3(dot(vec3(back[0].x,back[1].x,back[2].x),vec3((uv*2.-1.)*lens,1.)),dot(vec3(back[0].y,back[1].y,back[2].y),vec3((uv*2.-1.)*lens,1.)),dot(vec3(back[0].z,back[1].z,back[2].z),vec3((uv*2.-1.)*lens,1.))));
     pixel=vec4(0.);
     if(ray.z<-.02||air.x<-.95)return;
     const float R=6371000.;float h=home.w,b=(R+h)*ray.z;
@@ -366,7 +366,7 @@ globalThis.enhanced=(()=>{
    resize(a,b)
    const {day,lens,weather}=outside(u)
    gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.depthMask(false)
-   step(heaven,f.rough,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('axes'),false,u.axes)
+   step(heaven,f.rough,w,h);lens(heaven);weather(heaven);gl.uniformMatrix3fv(heaven.at('back'),false,u.back||u.axes)
    gl.uniform3fv(heaven.at('sun'),u.sun);gl.uniform3f(heaven.at('day'),day[0]*1.05,day[1]*1.1,day[2]*1.25);gl.uniform3fv(heaven.at('ambient'),u.ambient.map(v=>v*v));gl.uniform1f(heaven.at('flash'),u.flash||0);run()
    hold(UNITS.sky,t.rough);step(soften,f.sky,w,h);run()
    hold(UNITS.sky,t.sky);step(hang,u.target||null,a,b);gl.uniform1f(hang.at('whole'),u.whole)
@@ -380,7 +380,7 @@ globalThis.enhanced=(()=>{
    hold(UNITS.photo,t.photo);hold(UNITS.depth,t.depth)
    const x=u.axes,s=u.sun,view=[0,3,6].map(k=>x[k]*s[0]+x[k+1]*s[1]+x[k+2]*s[2]),{lens,day,weather}=outside(u)
    if(u.solid>0){
-    step(search,f.raw,w,h);lens(search);weather(search);gl.uniformMatrix3fv(search.at('axes'),false,x);gl.uniform3fv(search.at('key'),s);gl.uniform3fv(search.at('sun'),view);gl.uniform2f(search.at('size'),w,h);gl.uniform1f(search.at('contact'),u.strength);run()
+    step(search,f.raw,w,h);lens(search);weather(search);gl.uniformMatrix3fv(search.at('back'),false,u.back||x);gl.uniform3fv(search.at('key'),s);gl.uniform3fv(search.at('sun'),view);gl.uniform2f(search.at('size'),w,h);gl.uniform1f(search.at('contact'),u.strength);run()
     hold(UNITS.light,t.raw);hold(UNITS.mark,t.rawMark)
     step(smoothing,f.light,w,h);lens(smoothing);run()
    }

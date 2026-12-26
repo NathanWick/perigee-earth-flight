@@ -8,7 +8,7 @@ const file=n=>read('public/'+n+'.js','utf8'),near=(a,b,e,why)=>assert(Math.abs(a
 Object.assign(globalThis,{s:{body:0},localGravity:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
 ;(0,eval)(['makings','elbow-room','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
 const createCast=(0,eval)(file('game-cast')+';createCast'),source=file('games')
-const carve=(0,eval)('('+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid')).trim()+')')
+const carve=(0,eval)('(()=>{'+source.slice(source.indexOf(' function carve'),source.indexOf(' // One row for each solid'))+';return carve})()')
 const ship={...arkKind,model:carve(ark),size:1,r:8}
 // Water of depth d(x,y,t) over a flat bed, running at u,v.
 function basin(o={}){
