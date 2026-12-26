@@ -167,6 +167,15 @@ A player shares a house as a link and somebody else places it in another world. 
 - The row of running events that always stood under the minimap (`#worldActivity`) is gone. `#severe` still warns of storms and quakes, the bar with Cancel still belongs to an event the player set off, and Always on for the Running events box still works; that box steps aside while the viewer is out.
 - Run `node source/test-event-atlas.mjs` and `node source/test-event-viewer-play.mjs [address] [folder]`.
 
+## Effects Studio
+
+- Start, Dev lab, Effects Studio: `public/effect-studio.js` and its css. It opens a temporary world, `/?world=own&studio=1`, with `&blank=grass` (sand, snow, rock, sea) for empty land, and is `{active:false}` in every other page. It draws nothing itself. The effects are `gameCheck.strikes`, called through `forces.call`, so a new force of nature appears by itself; give it a size in `spanOf`.
+- Time is a list of ticks (`studioTicks`). `tick()` in flight.js asks `effectStudio.takes(t)` first, and the studio calls `tick` back once for each one, with `seconds` as its length. Only the last is drawn. Going back restores the world (`clean`, `begin`) and plays the same ticks again, so whatever an effect leaves behind must be undone in `clean`. `Math.random` is a fixed series during a tick and the real one while drawing.
+- Several effects: `others` beside the chosen one, eight at most as in forces.js. Those that fall are let go first, so that all strike at once.
+- Costs. The bars are the main thread's time while it plays. Measure this moment plays the last 12 ticks again with every effect, with none, and without each in turn, and reads one pixel back after each picture, so the graphics card's work counts too. Then it draws the frozen frame with one pass left out at a time. That also holds on cards that draw in tiles, where timing one pass does not. A pass takes part once alpine.js draws it through `part('name',…)` and it has a name in `passes`; work between pictures is counted by `eventAtlas.charge`. Copy puts the numbers on the clipboard.
+- Without `perigee.surface=gpu` the whole picture is one piece of processor work, so only whole effects can be told apart there. In a cloud browser the graphics card is imitated: compare its numbers with each other, not with a real computer.
+- Run `node source/test-effect-studio.mjs` and `node source/test-effect-studio-play.mjs [address] [folder]`.
+
 ## Markers
 
 - `public/waymarks.js` marks whatever is under the crosshair and shows it in the world, on both compasses, the minimap, the chart panel, the Earth Map of `god.js`, “Take me to” and for friends. Controls: Shift + M, X + D-pad left, and Markers on the quick wheel. The name `markers` is taken in `expedition.js`.

@@ -36,7 +36,7 @@
 <link rel="stylesheet" href="./phone-screen.css?v=404">
 <link rel="stylesheet" href="./tool-wheel.css?v=417">
 <link rel="stylesheet" href="./clear-hands.css?v=417">
-<link rel="stylesheet" href="./pilot-hud.css?v=377">
+<link rel="stylesheet" href="./pilot-hud.css?v=377"><link rel="stylesheet" href="./effect-studio.css?v=460">
 </head>
 <body class="parked walking">
 <script src="./voyage.js?v=408"></script>
@@ -637,6 +637,11 @@
 <div id="changesPage" class="menuPage" hidden>
  <div class="sectionTitle"><button data-page="">‹ Back</button>Changelog</div>
  <div class="changes">
+  <article data-release="460">
+   <h3>Effects Studio</h3>
+   <p>New in the Dev lab: pick a blast, a volcano, a tornado or any other force of nature, stop on any frame, and step forward or back through it while you move the camera freely. Change the strength at the same moment, or see all five side by side.</p>
+   <p>Up to eight effects can run together. The Cost panel shows how long each frame takes, which effect and which part of the picture takes the most, and can rank every effect. It all happens in a world that is never saved.</p>
+  </article>
   <article data-release="459">
    <h3>Bomb smoke that stays put</h3>
    <p>The low smoke around a bomb or an asteroid impact no longer comes and goes on one side as you fly up and down. It lies all around the blast, from the ground, from the air and from God mode.</p>
@@ -3392,6 +3397,7 @@
  <div class="galleryBar"><button data-page="">‹ Back</button><button id="runTrial">Herd test</button><button id="endTrial">Reset</button></div>
  <button id="openEdits" data-icon="layers" data-page="editPage">World edits <span>Compare &amp; visit</span></button>
  <button id="studioLaunch" data-icon="layers">Earth Studio <span>Surface ↔ Orbit</span></button>
+ <button id="effectStudioLaunch" data-icon="flame">Effects Studio <span>Frame by frame</span></button>
  <button id="fixSetup" data-icon="crew">Fix requests to Claude <span>Owner only</span></button>
  <p class="galleryHelp" id="trialTip">Local experiments · Animal reactions, impact physics and distance haze start on. Pet chase is optional. Herd test adds eight temporary deer on foot. Reset clears test bodies and restores followers.</p>
  <div id="labCards"></div>
@@ -3637,7 +3643,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./climate.js?v=438"></script>
 <script src="./matter.js?v=417"></script>
 <script src="./layers.js?v=339"></script>
-<script src="./atmosphere.js?v=455"></script>
+<script src="./atmosphere.js?v=460"></script>
 <script src="./living-clock.js?v=417"></script><script src="./physics.js?v=455"></script>
 <script src="./ocean.js?v=171"></script>
 <script src="./content-registry.js?v=171"></script>
@@ -3665,12 +3671,12 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./collapse.js?v=403"></script>
 <script src="./enhanced.js?v=430"></script><script src="./sward.js?v=444"></script>
 <script src="./boot-dust.js?v=403"></script><script src="./breeze.js?v=417"></script><script src="./footprints.js?v=335"></script>
- <script src="./upscale.js?v=458"></script><script src="./alpine.js?v=458"></script>
+ <script src="./upscale.js?v=458"></script><script src="./alpine.js?v=460"></script>
 <script src="./ecology.js?v=282"></script>
 <script src="./signals.js?v=412"></script><script src="./moment.js?v=432"></script>
 <script src="./audio/clips.js?v=142"></script><script src="./audio/foley.js?v=341"></script><script src="./field-audio.js?v=338"></script><script src="./blast-audio.js?v=348"></script><script src="./weather-audio.js?v=423"></script><script src="./wild-voices.js?v=335"></script><script src="./wild-calls.js?v=335"></script><script src="./audio/score.js?v=411"></script><script src="./music.js?v=411"></script>
 <script src="./instruments.js?v=414"></script>
-<script src="./flight.js?v=456"></script>
+<script src="./flight.js?v=460"></script>
 <script src="./scene-veil.js?v=285"></script>
 <script src="./divine.js?v=424"></script>
 <script src="./lives.js?v=420"></script><script src="./natures.js?v=422"></script><script src="./decide.js?v=422"></script>
@@ -3708,16 +3714,16 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
  <script src="./commons.js?v=419"></script>
 <script src="./village-doors.js?v=351"></script>
 <script src="./camp.js?v=457"></script>
-<script src="./controller.js?v=456"></script>
+<script src="./controller.js?v=460"></script>
 <script src="./admin.js?v=179"></script><script src="./sky-map.js"></script>
-<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=452"></script><script src="./characters.js?v=438"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=457"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=457"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=456"></script><script src="./phone-screen.js?v=456"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=439"></script><script src="./flood.js?v=456"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=435"></script>
+<script src="./sunset.js?v=74"></script><script src="./sky-display.js?v=417"></script><script src="./traffic.js?v=351"></script><script src="./gear-packs.js?v=171"></script><script src="./gear.js?v=333"></script><script src="./routines.js?v=452"></script><script src="./characters.js?v=438"></script><script src="./townsfolk.js?v=350"></script><script src="./tamarack.js?v=372"></script><script src="./wayside.js?v=384"></script><script src="./marksman.js?v=417"></script><script src="./jobs.js?v=354"></script><script src="./holidays.js?v=354"></script><script src="./trail.js?v=457"></script><script src="./titan-air.js?v=411"></script><script src="./titan-moves.js?v=417"></script><script src="./giants.js?v=457"></script><script src="./pacing.js?v=234"></script><script src="./fps-counter.js?v=271"></script><script src="./speedometer.js?v=391"></script><script src="./tool-wheel.js?v=456"></script><script src="./phone-screen.js?v=456"></script><script src="./clear-hands.js?v=369"></script><script src="./spawn.js?v=417"></script><script src="./profiler.js?v=272"></script><script src="./inertia.js?v=417"></script><script src="./workbench.js?v=417"></script><script src="./play.js?v=460"></script><script src="./flood.js?v=456"></script><script src="./earth-studio.js?v=177"></script><script src="./worlds.js?v=435"></script>
 <script src="./rest-shapes.js?v=380"></script><script src="./field-items.js?v=456"></script>
 <script src="./submarine.js?v=377"></script>
 <script src="./bodies.js?v=334"></script><script src="./pieces.js?v=440"></script><script src="./crumple.js?v=351"></script><script src="./buggy.js?v=414"></script><script src="./parkour.js?v=433"></script><script src="./journeys.js?v=351"></script>
 <script src="./sandbox.js?v=456"></script>
 <script src="./survey.js?v=279"></script>
 <script src="./happenings.js?v=417"></script><script src="./event-watch.js?v=417"></script>
-<script src="./event-atlas.js?v=417"></script>
+<script src="./event-atlas.js?v=460"></script>
 <script src="./animal-map.js?v=417"></script>
 <script src="./wild-rules.js?v=422"></script>
 <script src="./wildlife-clock.js?v=421"></script>
@@ -3735,7 +3741,7 @@ In the ship, RT rises and LT descends. Push forward and click R3 to lock course 
 <script src="./god.js?v=417"></script><script src="./creature-speeds.js?v=417"></script>
 <script src="./quest-film.js?v=417"></script>
 <script src="./lessons.js?v=457"></script>
-<script src="./game-check.js?v=446"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=435"></script><script src="./cast-check.js?v=436"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=456"></script><script src="./game-display.js?v=429"></script><script src="./game-blasts.js?v=437"></script><script src="./game-sounds.js?v=432"></script><script src="./game-list.js?v=438"></script><script src="./game-icons.js?v=439"></script><script src="./forces.js?v=435"></script><script src="./afloat.js?v=449"></script><script src="./decks.js?v=449"></script><script src="./game-cast.js?v=452"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=440"></script><script src="./townsite.js?v=440"></script><script src="./games.js?v=456"></script><script src="./cast-book.js?v=436"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=450"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
+<script src="./game-check.js?v=446"></script><script src="./cast-body.js?v=411"></script><script src="./cast-skills.js?v=435"></script><script src="./cast-check.js?v=436"></script><script src="./cast-mind.js?v=419"></script><script src="./game-screen.js?v=456"></script><script src="./game-display.js?v=429"></script><script src="./game-blasts.js?v=437"></script><script src="./game-sounds.js?v=432"></script><script src="./game-list.js?v=438"></script><script src="./game-icons.js?v=439"></script><script src="./forces.js?v=435"></script><script src="./afloat.js?v=449"></script><script src="./decks.js?v=449"></script><script src="./game-cast.js?v=452"></script><script src="./way-arrow.js?v=406"></script><script src="./waymarks.js?v=408"></script><script src="./vantage.js?v=460"></script><script src="./townsite.js?v=440"></script><script src="./games.js?v=460"></script><script src="./cast-book.js?v=436"></script><script src="./lore.js?v=417"></script><script src="./colony.js?v=419"></script><script src="./scenes.js?v=419"></script><script src="./game-portal.js?v=450"></script><script src="./effect-studio.js?v=460"></script><script src="./director-list.js?v=417"></script><script src="./directors.js?v=412"></script>
 <script src="./builds.js?v=450"></script>
 <script src="./marine-life.js?v=171"></script>
 <script src="./field-guide.js?v=456"></script><script src="./recipe-pin.js?v=407"></script>
