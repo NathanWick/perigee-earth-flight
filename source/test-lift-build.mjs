@@ -69,4 +69,15 @@ console.log(n+' pieces: '+slow.toFixed(1)+' ms a frame in the air, '+look.toFixe
  assert(t<90,'back in');for(let i=0;i<60;i++)step()
  assert(Math.abs(plank().pose[2]-at)<.4&&raft.alive(),'afloat again')
 }
+// The parked ship goes up and away, and lands by itself when let go.
+{
+ wasm.resetWorld();restore(new Map());game.at(0,Y-9);const {s}=game,R=6371000
+ s.ship={lat:s.lat+20/R,lon:s.lon,yaw:.4};const from={...s.ship},step=()=>{for(let k=0;k<4;k++){s.time+=1/120;game.step({})}}
+ const l={x:0,y:Y-9,z:2,u:0,v:1,w:0},row=game.shipLoose(l,26)[0];assert(row?.name==='Ship','in reach')
+ const ship=row.hold();for(let i=0;i<90;i++){const v=ship.velocity();ship.push([4-v[0],-v[1],6-v[2]+ship.pull()/30]);step()}
+ assert(s.ship.altitude>14&&s.ship.altitude<22,'up '+s.ship.altitude);assert(Math.abs(ship.at()[0]-12)<2,'and to the side '+ship.at())
+ ship.push([14,0,0]);let t=0;for(;t<900&&s.ship.altitude>0;t++)step()
+ assert(t<600&&s.ship.altitude===0,'landed');for(let i=0;i<10;i++)step();assert(ship.velocity().every(v=>!v));assert.equal(s.ship.yaw,from.yaw)
+ assert(ship.at()[0]>18,'where it was sent '+ship.at())
+}
 console.log('Thirteen logs in three groups lift, land and stay as one, '+cost.toFixed(1)+' ms a frame')

@@ -505,7 +505,7 @@ globalThis.things=(()=>{
  }})
  // The player's own ship where it is parked. People walk below it and meet its
  // legs. It is boarded with its own button, so it is nothing to climb on.
- define('ship',{solid:true,hosts:()=>[],near(x,y,r){
+ define('ship',{solid:true,loose:(...line)=>typeof shipLoose==='undefined'||typeof s==='undefined'||typeof alpine==='undefined'?[]:shipLoose(...line),hosts:()=>[],near(x,y,r){
   const q=typeof s==='undefined'?null:s,p=q?.ship,m=typeof alpine==='undefined'?null:alpine.hydro?.()
   if(!p||!q.walk||p.altitude>0||(p.body??q.body??0)!==(globalThis.groundId||0)||!m?.parkedHeight)return []
   const [u,v]=alpine.local({...p,body:globalThis.groundId||0})

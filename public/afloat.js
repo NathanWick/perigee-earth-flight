@@ -137,7 +137,8 @@ globalThis.afloat=(()=>{
   const size=Math.cbrt(Math.max(1e-3,a.kg)),c=Math.cos(b.yaw),s=Math.sin(b.yaw),free=1-b.held
   let u=a.v[0],v=a.v[1]
   const most=steer.speed??def.speed??3,grip=floats?free:b.held
-  if(b.wet>0){
+  // Held up in the air, the water below has no hold on it.
+  if(b.wet>0&&a.p[2]<height(b)+.5+(b.box.top-b.box.keel)/4){
    // Under power it keeps its own speed through the water, up to what is asked.
    const ask=floats&&helm?(helm.forward||0)*most:0,way=(u-b.stream[0])*c+(v-b.stream[1])*s,own=ask>0?near(way,0,ask):near(way,ask,0)
    const du=b.stream[0]+own*c-u,dv=b.stream[1]+own*s-v,d=Math.hypot(du,dv),r=b.wet*(22/size*d+.12)*dt,k=r/(1+r)
