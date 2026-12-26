@@ -59,9 +59,34 @@ for(let i=0;i<count;i++)forge.undo('remove')
 assert.equal(edits().length,0);assert(!m.metroGone(tower.lot)&&!m.metroGone(home.lot));assert.equal(tree(spots[3][0],spots[3][1]),0)
 assert(houses.every(b=>Math.hypot(...collapse.house(b.house).shift)===0));assert(things.every(t=>m.thingLift(t.x,t.y)));m.housesHome()
 
-// A page that only reads them takes the last one back too.
-carry(houses[0].house,900,-700);globalThis.keepsMoves=false;forge.relay();assert(collapse.house(houses[0].house).shift[0]===900)
-forge.undo('remove');assert.equal(collapse.house(houses[0].house).shift[0],0);assert(!forge.put(houses[0].house,[1,1,1]))
+// The beam: whatever it lets go of is one edit, a hurled house two, and undo sets it up again.
+{
+ let b,line
+ // From the first side with nothing in the way.
+ for(const q of all().filter(b=>b.w<12&&b.height>3&&Math.hypot(b.x,b.y)<110))for(let k=0;k<16&&!line;k++){
+  const a=k*Math.PI/8,r=Math.hypot(q.w,q.d)/2+7,x=q.x+Math.cos(a)*r,y=q.y+Math.sin(a)*r,z=m.terrainLevel(x,y);at(x,y,0,z)
+  const l={x,y,z:z+1.7,u:-Math.cos(a),v:-Math.sin(a),w:0};if(collapse.loose(l,26)[0]?.key==='house/'+q.house)b=q,line=l
+ }
+ at(line.x,line.y,0,line.z-1.7);s.feet=line.z-1.7
+ const run=(t,v,o)=>{for(let i=0;i<t*30;i++){s.time+=1/30;if(v){const w=o.velocity();o.push(v.map((n,k)=>n-w[k]))}collapse.frame()}}
+ let body=collapse.loose(line,26).find(o=>o.key==='house/'+b.house).hold();collapse.frame();run(2,[0,0,3],body);run(3)
+ assert(!body.alive());assert.equal(edits().length,1);assert.equal(collapse.house(b.house).lost,false)
+ body=collapse.loose(line,26).find(o=>o.key==='house/'+b.house).hold();run(4,[0,0,14],body);run(8)
+ assert(collapse.house(b.house).lost);assert.equal(edits().length,2);const last=JSON.stringify(collapse.house(b.house));forge.relay();assert.equal(JSON.stringify(collapse.house(b.house)),last)
+ for(let i=0;i<3;i++)forge.undo('remove');assert.equal(edits().length,0);assert.deepEqual(collapse.house(b.house).shift,[0,0,0])
+}
+
+// Hurled at the wall of a taller tower it breaks up there, and its rubble comes down to the street.
+{
+ const q=home,id=m.cityHouse(q.lot),gap=b=>[2,6,12].every(d=>[-q.d/2,0,q.d/2].every(v=>m.metroLotAt(b.x-b.w/2-d,b.y+v)<0)),high=lots.find(b=>b.height>60&&gap(b));assert(high)
+ const dx=high.x-high.w/2-q.w/2-6-q.x,dy=high.y-q.y;at(high.x-90,high.y,0,city.grade)
+ assert(m.houseLift(id));m.houseMove(id,dx,dy,35);m.houseSet(id)
+ const b=collapse.house(id),far=[[-1,0],[0,-1],[0,1],[1,0]].map(([u,v])=>({x:b.x-u*(b.w/2+8),y:b.y-v*(b.d/2+8),z:b.low+b.height/2,u,v,w:0})).map(l=>collapse.loose(l,26).find(o=>o.key==='house/'+id)).find(Boolean),body=far.hold()
+ collapse.frame();for(let i=0;i<8;i++){s.time+=1/30;const w=body.velocity();body.push([60-w[0],-w[1],2-w[2]]);collapse.frame()}
+ for(let i=0;i<30*9;i++){s.time+=1/30;collapse.frame()}
+ const h=collapse.house(id);assert(h.lost&&!m.metroLost(high.lot),'it broke');assert(Math.abs(h.shift[2])<8,'on the street, not in the wall '+h.shift);assert.equal(edits().length,1)
+ forge.undo('remove');forge.undo('remove');assert(!m.metroGone(q.lot))
+}
 
 // Saves take the edit in its own shape only, and farms and ponds keep clear.
 const vault=readFileSync('public/world-vault.js','utf8'),valid=Function(vault.slice(vault.indexOf(' function validEdit'),vault.indexOf(' function unpack(str)'))+';return validEdit')()

@@ -195,11 +195,12 @@ void bush(float x,float y,float z,float h,float width,U id,int kind,float reach,
  s.pick=.66f*rand1(id+583);
 }
 // Lists the bush of a patch, seen from the corner of its square.
+float breadth(U id,int kind){return variation::spread(id)*(kind==Juniper?1.35f:kind==Fern?1.15f:1);}
 int grow(const woodland::Patch &p,int layer,double west,double south){
  const int kind=shrubKind(p.id,p.x,p.y,p.z,layer);
  const bool fern=kind==Fern,low=kind==Juniper;
  const float h=p.size*(fern?.82f:low?.72f:1.05f)*variation::depth(p.id);
- bush(p.x,p.y,p.z-.03f*h,h,variation::spread(p.id)*(low?1.35f:fern?1.15f:1),p.id,kind,(layer?150:95)+90*rand1(p.id+2209),west,south,false,-1,succession::shrubDead(p.id,p.x,p.y)>=0);
+ bush(p.x,p.y,p.z-.03f*h,h,breadth(p.id,kind),p.id,kind,(layer?150:95)+90*rand1(p.id+2209),west,south,false,-1,succession::shrubDead(p.id,p.x,p.y)>=0);
  return kind;
 }
 void brush(int i,int j){
@@ -242,13 +243,21 @@ API(standBush) float* aboutBush(int i,int j,int layer){
 // Garden plants of Pinecrest and the zoo houses. Fire leaves their bare stems.
 constexpr float beds[]={-80,-90,440,180}; // west, south, width, depth
 API(standBeds) const float* bedArea(){return beds;}
+// What grows from plant `n` of the gardens: its kind, how wide it is and what it bears.
+struct Tended {U id;int kind;float width,bloom;};
+Tended tended(int n){
+ const U id=hash(U(n)*7919u+17);
+ if(n>=garden::manor)return {id,id%3?Hazel:Fern,1.2f,0};
+ const bool front=n%garden::perSide<20;
+ return {id,front?Blossom:garden::bed(n).k%2?Box:Hazel,.98f,front?float(n%2?0xffae44:0xe76858):0};
+}
 void bedding(){
  if(planet::id||!framewood::townEnd)return;
  for(int n=0;n<garden::manor;n++){
   const auto t=garden::bed(n);
   if(garden::gone(n)||impactArea(t.p.x,t.p.y,.75f))continue;
-  const bool front=n%garden::perSide<20;const U id=hash(U(n)*7919u+17);
-  bush(t.p.x,t.p.y,t.p.z-.86f*t.r,1.72f*t.r,.98f,id,front?Blossom:t.k%2?Box:Hazel,240,beds[0],beds[1],garden::burnt(t),front?float(n%2?0xffae44:0xe76858):0);
+  const auto g=tended(n);
+  bush(t.p.x,t.p.y,t.p.z-.86f*t.r,1.72f*t.r,g.width,g.id,g.kind,240,beds[0],beds[1],garden::burnt(t),g.bloom);
  }
  if(sanctuary::open())for(int h=0;h<sanctuary::houses;h++){
   if(framewood::habitatDestroyed(h))continue;
@@ -256,10 +265,49 @@ void bedding(){
    garden::Plant t;
    // The fourth on each side is the crown of a small tree.
    if(q%4==3||!sanctuary::planting(h,q,t)||garden::gone(t.n)||impactArea(t.p.x,t.p.y,.75f))continue;
-   const U id=hash(U(t.n)*7919u+17);
-   bush(t.p.x,t.p.y,t.p.z,1.15f*t.r,1.2f,id,id%3?Hazel:Fern,90,beds[0],beds[1],garden::burnt(t),0);
+   const auto g=tended(t.n);
+   bush(t.p.x,t.p.y,t.p.z,1.15f*t.r,g.width,g.id,g.kind,90,beds[0],beds[1],garden::burnt(t),g.bloom);
   }
  }
+}
+// A bush that came out of the ground with its roots, as a loose thing of
+// public/field-items.js. `code` holds its kind, 8 for a plant of a garden,
+// whose id is its number there, and 16 for a dead one.
+struct Pulled {float code,height,low,high,foot;};
+API(pullBush) Pulled* pulled(int i,int j,int layer){
+ static Pulled out;garden::Plant t;const int n=layer?-1:garden::number(i,j);
+ if(n>=0){
+  if(n>=garden::manor+8*sanctuary::houses||garden::gone(n))return nullptr;
+  if(n<garden::manor){t=garden::bed(n);out={float(tended(n).kind-Fern+8),1.72f*t.r,float(n),0,t.p.z-.86f*t.r};}
+  else if(sanctuary::planting((n-garden::manor)/8,(n-garden::manor)%8,t))out={float(tended(n).kind-Fern+8),1.15f*t.r,float(n),0,t.p.z};
+  else return nullptr;
+  return &out;
+ }
+ woodland::Patch p;const float step=layer?9:3;
+ if(!woodland::patchAt(i,j,layer,p,20,(i+.5f)*step,(j+.5f)*step,false)||p.rock)return nullptr;
+ Site kept=sites[most-1];const int before=filled;
+ filled=most-1;const int kind=grow(p,layer,0,0);filled=before;
+ out={float(kind-Fern+(succession::shrubDead(p.id,p.x,p.y)>=0?16:0)),sites[most-1].h,float(p.id&65535),float(p.id>>16),sites[most-1].z};
+ sites[most-1]=kept;
+ return &out;
+}
+// Those near the player, for public/trees.js, in the frame's own rows.
+Site pulls[128];int pullCount;
+Site pulledSite(const float *p){
+ const int code=int((p[3]-portable::Shrub)*64+.5f);U id=__builtin_bit_cast(U,p[9]);
+ int kind=Fern+code%8;float width=breadth(id,kind),bloom=-1;
+ if(code&8){const auto g=tended(int(id));id=g.id;width=g.width;bloom=g.bloom;}
+ Site kept=sites[most-1];const int before=filled;
+ filled=most-1;bush(p[0],p[1],p[2],p[5],width,id,kind,200,0,0,false,bloom,code&16);filled=before;
+ Site s=sites[most-1];sites[most-1]=kept;
+ s.x+=p[7];s.y+=p[8];s.turn+=p[4];
+ return s;
+}
+API(standPulls) Site* pullData(){return pulls;}
+API(standPullCount) int gatherPulls(){
+ pullCount=0;
+ for(int i=0;i<portable::used;i++)if(int(portable::rows[i][3])==portable::Shrub)pulls[pullCount++]=pulledSite(portable::rows[i]);
+ return pullCount;
 }
 // The bushes along the houses of one block, and what grows in its planters.
 void shrubbery(int i,int j){
@@ -492,4 +540,15 @@ bool shade(Fir t,U id,float z){
  rod(a,a+V{0,0,.6f*t.h},.024f*t.h,.013f*t.h,rgb(0x604030),5);
  return true;
 }
+}
+
+// Without a graphics card for the models it is drawn like the wild ones there.
+void portable::shrub(const float *p){
+ if(stand::live&&gpu)return;
+ const auto s=stand::pulledSite(p);const U id=__builtin_bit_cast(U,p[9]);
+ const float d=root(sq(p[0]-X)+sq(p[1]-Y));
+ LocalRig tile;modelTail={p[7],p[8],0};
+ space({p[0],p[1],p[2]},p[4],1,d);
+ if(int(s.kind)==stand::Fern)woodland::fern(origin,s.h/.82f,id,s.leaf);
+ else woodland::leafy(s.h/1.05f,id,d,s.leaf,s.snow);
 }

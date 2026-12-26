@@ -609,7 +609,8 @@ const freeGrade=1.5
 const hillStride=(length,rise)=>Math.min(length,Math.sqrt(Math.max(0,length*length*(1+freeGrade*freeGrade)-rise*rise)))
 function run(q,dt,c){
  footingStep(q)
- if(q.ship?.altitude>0){
+ if(shipTow&&shipTow.ship===q.ship&&shipTow.body===(q.body||0))towShip(q,dt)
+ else if(q.ship?.altitude>0){
   const h=q.ship.altitude
   q.ship.altitude=Math.max(0,h-dt*Math.min(28,1.5+Math.sqrt(h*6)))
  }
@@ -887,6 +888,33 @@ function globeLens(h,aspect){
 }
 function shipHeight(q){
  return q.h+(q.body===(globalThis.groundId||0)&&q.h<16&&typeof alpine!=='undefined'&&alpine.ride?alpine.ride(q):mix(3.25,1.81,smooth(4,16,q.h)))
+}
+// The parked ship in somebody's beam (things.js). Its height above its parking
+// place is the `altitude` it also has while it comes down by itself, so nothing
+// new is saved. Let go, it brakes on its own engines and lands.
+let shipTow=null
+function shipPlace(q){
+ const m=alpine.hydro(),[x,y]=alpine.local({...q.ship,body:q.body||0})
+ return {m,x,y,z:m.parkedHeight(x,y,q.ship.yaw)+(q.ship.altitude||0)}
+}
+function towShip(q,dt){
+ const w=shipTow,p=q.ship,at=shipPlace(q),v=w.v,free=(w.free+=dt)>.25
+ if(free){for(const i of [0,1])v[i]*=Math.exp(-1.4*dt);v[2]=Math.max(v[2]-9.8*dt,-Math.min(28,1.5+Math.sqrt((p.altitude||0)*6)))}
+ else v[2]-=9.8*dt
+ p.lat+=v[1]*dt/R;p.lon+=v[0]*dt/(R*Math.cos(p.lat))
+ const [x,y]=alpine.local({...p,body:q.body||0})
+ p.altitude=Math.max(0,at.z+v[2]*dt-at.m.parkedHeight(x,y,p.yaw))
+ if(!p.altitude&&v[2]<=0){v[0]=v[1]=v[2]=0;if(free)shipTow=null}
+}
+function shipLoose(line,far){
+ const q=s,p=q.ship
+ if(!p||!q.walk||(p.body??q.body??0)!==(globalThis.groundId||0)||typeof room!=='undefined'&&room||!alpine.hydro?.()?.parkedHeight)return []
+ const {x,y,z}=shipPlace(q)
+ if(!things.beside(line,far+8,x,y,z,8))return []
+ const own=()=>shipTow?.ship===p?shipTow:null
+ return [{key:p,name:globalThis.dropPod?.out()?'Drop pod':'Ship',kg:18000,ball:[x,y,z,3],mid:[x,y,z,7],low:3.2,limit:far+8,open:true,foot:z-3,hold:()=>({kind:'ship',alive:()=>s.ship===p&&s.walk,
+  at:()=>{const o=shipPlace(s);return [o.x,o.y,o.z]},velocity:()=>[...own()?.v||[0,0,0]],pull:()=>9.8,
+  push(d){const w=own()||(shipTow={ship:p,body:s.body||0,v:[0,0,0]});w.free=0;for(let i=0;i<3;i++)w.v[i]+=d[i]}})}]
 }
 // What a parked ship is made of, for anything that could bump into it. Boxes
 // are forward and right of the middle, half length and half width, floor and

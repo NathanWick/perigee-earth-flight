@@ -628,7 +628,9 @@ const games=globalThis.games=(()=>{
  // A kind with a `plant` grows the real one, leaf by leaf, on the graphics
  // card (plants.js). It swells to its next size instead of jumping.
  let sprigs=[],sprigAt=-1
- function sprouts(){
+ // What a beam pulled out of a farm's field is drawn the same way.
+ const sprouts=()=>{const fallen=typeof farmland==='undefined'?[]:farmland.uprooted?.()||[],grown=planted();return fallen.length?[...grown,...fallen]:grown}
+ function planted(){
   const list=typeof plants==='undefined'?null:plants.kinds
   if(!list||!troupe.length&&!cast)return []
   const dt=s.time-sprigAt;if(dt>=0&&dt<.05)return sprigs
@@ -1128,10 +1130,11 @@ const games=globalThis.games=(()=>{
    }
   }
  }
- // What a beam can hold of them: whatever has weight and no will of its own.
- const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&!a.mind&&a.def.weight&&a.def.beast===undefined&&things.beside(line,far,...a.p,a.r)).map(a=>(
+ // What a beam can hold of them: whatever has weight, somebody or something.
+ // Nobody walks while they are off their feet (`tossed` in game-cast.js).
+ const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&(a.def.weight||a.def.floats!==undefined||a.def.steer||a.def.beast!==undefined||a.def.person!==undefined)&&things.beside(line,far,...a.p,a.r)).map(a=>(
   {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
-   at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*a.def.weight,push(d){a.asleep=false;a.v=a.v.map((n,i)=>n+d[i])}})}))
+   at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*(a.def.weight||1),push(d){a.asleep=false;if(cast.legs(a))a.tossed=true;a.v=a.v.map((n,i)=>n+d[i])}})}))
  function tell(text,tone='',ms=5000){
   const hold=run?.game.cinema&&text?Math.max(ms,Math.min(9000,2800+text.length*52)):ms
   if(run?.game.cinema)globalThis.vantage?.say(text,tone,hold)
