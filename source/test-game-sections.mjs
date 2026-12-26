@@ -130,16 +130,16 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
  s.north=2;for(let i=0;i<40;i++)step(s);assert(Math.abs(s.walkOrbit)<.01);s.north=0;s.east=2;for(let i=0;i<40;i++)step(s);assert(Math.abs(s.walkOrbit+Math.PI/2)<.01,'the body turns to where it walks');s.east=0
  // Up to the plots: till, sow, water and sleep twice.
  const plot=games.cast.actors.find(a=>a.kind==='soil');at[0]=plot.p[0];at[1]=plot.p[1];beat()
- assert.equal(shown.acts[0],'Till');key('KeyE');assert.equal(plot.kind,'bed');{const c=new Float32Array(256);games.wield(c,{});assert.deepEqual([c[248],c[250]],[15,-1],'a hoe in the hands')}
- assert.equal(shown.acts[0],'Sow turnips · 6');key('KeyE');assert.equal(plot.kind,'turnip0');{const c=new Float32Array(256);games.wield(c,{});assert.equal(c[250],1,'turnip seeds in the hand')}beat(2);key('KeyE');assert.equal(plot.kind,'turnip0wet')
+ assert.equal(shown.acts[0],'Till');key('KeyY');assert.equal(plot.kind,'bed');{const c=new Float32Array(256);games.wield(c,{});assert.deepEqual([c[248],c[250]],[15,-1],'a hoe in the hands')}
+ assert.equal(shown.acts[0],'Sow turnips · 6');key('KeyY');assert.equal(plot.kind,'turnip0');{const c=new Float32Array(256);games.wield(c,{});assert.equal(c[250],1,'turnip seeds in the hand')}beat(2);key('KeyY');assert.equal(plot.kind,'turnip0wet')
  const engine={memory:{buffer:new ArrayBuffer(12000)},guestPlants:()=>0},rows=new Float32Array(engine.memory.buffer);games.plantOut(engine);assert.deepEqual([rows[0],rows[7]],[games.plants().length,games.plants()[0].kind],'the engine hears of the plants, too')
  s.time+=1;for(let i=0;i<30;i++){s.time+=.1;games.plants()}const small=games.plants().find(q=>q.kind===gameCheck.greens.indexOf('Turnip'));assert(small.grown>.05&&small.grown<.08)
  assert.equal(games.active.vars.energy,21)
  const house=games.cast.actors.find(a=>a.kind==='cottage'),wagon=games.cast.actors.find(a=>a.kind==='wagon'),to=o=>{at[0]=o.p[0];at[1]=o.p[1];beat(12)}
- to(house);assert.deepEqual(shown.acts,['Sleep until morning']);key('KeyE');assert.equal(plot.kind,'turnip1');assert.deepEqual([games.active.vars.day,games.active.vars.energy],[2,24])
- to(plot);assert(games.primary(),'a click is the first button');beat();assert.equal(plot.kind,'turnip1wet');to(house);key('KeyE');assert.equal(plot.kind,'turnip')
+ to(house);assert.deepEqual(shown.acts,['Sleep until morning']);key('KeyY');assert.equal(plot.kind,'turnip1');assert.deepEqual([games.active.vars.day,games.active.vars.energy],[2,24])
+ to(plot);assert(games.primary(),'a click is the first button');beat();assert.equal(plot.kind,'turnip1wet');to(house);key('KeyY');assert.equal(plot.kind,'turnip')
  to(plot);const pressed=Array(16).fill(false);pressed[0]=true;assert.equal(games.pad(pressed),false);assert.equal(pressed[0],false,'the button is used up');beat();assert.equal(games.active.vars.load,16);for(let i=0;i<9;i++){s.time+=2;const c=new Float32Array(256);games.wield(c,{});if(i)assert.equal(c[248],0,'the hands are free again')}
- to(wagon);key('KeyE');assert.equal(games.active.section,'wagon');answer('sell');assert.equal(games.active.vars.score,16);assert(shown.ask);answer('bye');assert.equal(games.active.section,'fields')
+ to(wagon);key('KeyY');assert.equal(games.active.section,'wagon');answer('sell');assert.equal(games.active.vars.score,16);assert(shown.ask);answer('bye');assert.equal(games.active.section,'fields')
  // Left alone, every day still passes and the week ends.
  for(let i=0;i<5000&&!games.active.over;i++)beat()
  assert.equal(games.active.over.title,'The season is over');assert.deepEqual([env.skyRules.calm,shown.cleared],[false,true])
@@ -147,7 +147,7 @@ const step=q=>{games.pen(q)},answer=v=>shown.done(shown.ask.choices.findIndex(c=
 }
 {
  assert(games.start('siege','moon'));assert.equal(games.laws.gravity,.35);assert.equal(env.physicalBodies.pull,.35);assert.equal(s.third,false)
- beat(30);assert(games.active.vars.enemies>=9);games.key('KeyE');beat(12);assert.equal(shown.blasts,1,'a grenade goes off');games.key('KeyR');beat(60);assert(shown.blasts>2,'and so do the bombs, until the wave is beaten')
+ beat(30);assert(games.active.vars.enemies>=9);games.key('KeyY');beat(12);assert.equal(shown.blasts,1,'a grenade goes off');games.key('KeyR');beat(60);assert(shown.blasts>2,'and so do the bombs, until the wave is beaten')
  for(let i=0;i<400&&!shown.ask&&!games.active.over;i++){for(const a of games.cast.actors)if(a.tags.includes('enemy'))a.hp=0;games.cast.act([{all:'enemy',to:{hp:1}}],{});for(const a of games.cast.actors.filter(a=>a.tags.includes('enemy')))games.shot(a,[0,1,0],800);beat()}
  assert.match(shown.ask.text,/wave 2/);const left=games.active.vars.grenades;answer('grenades');assert.equal(games.active.vars.grenades,left+8)
  beat(5);assert.equal(games.active.vars.wave,2);assert(games.active.vars.enemies>8)

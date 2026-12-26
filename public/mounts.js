@@ -50,7 +50,7 @@ globalThis.mounts=(()=>{
  // is called. A kind that has no fists brings `words` of its own.
  const plain={move:'walk',hammer:'fist',sweep:'sweep',stomp:'stomp',both:'both fists'}
  const words=()=>({...plain,...mount()?.reins?.words})
- const strikes={Space:'stomp',KeyF:'sweep',KeyQ:'both'}
+ const strikes={Space:'stomp',KeyF:'sweep',Backquote:'both'}
  const strike=kind=>{const r=mount()?.reins;if(r&&words()[kind])r.strike(kind);return !!r}
  let at0=[0,0,0]
  // Leave from where the body is now and arrive wherever the place has got to.
@@ -62,13 +62,13 @@ globalThis.mounts=(()=>{
  function tell(m,list){
   const pads=typeof pad!=='undefined'&&pad.using,more=list.length>1
   const keys=pads?pad.legend('Y off · A jump · ← camera'+(more?' · RT next spot':'')):
-   typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'E off · Space jump · V camera'+(more?' · Q next spot':'')
+   typeof mobileDisplay!=='undefined'&&mobileDisplay?'Jump to get off':'Y off · Space jump · V camera'+(more?' · ` next spot':'')
   if(m.reins){
-   const w=words(),off=globalThis.games?.offKey?.()||(pads?'Y':'E')
+   const w=words(),off=globalThis.games?.offKey?.()||'Y'
    // A kind without fists only names what it has.
    if(!w.hammer)return notify(m.name+' · '+(pads?pad.legend(`L ${w.move}`)+' · '+(off==='Y'?pad.legend('Y'):off)+' off':typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move}`:`WASD ${w.move} · V camera · ${off} off`))
    return notify('You are '+m.name+' · '+(pads?pad.legend(`L ${w.move} · RT ${w.hammer} · LT ${w.sweep} · A ${w.stomp} · Y off`):
-    typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · E off`))
+    typeof mobileDisplay!=='undefined'&&mobileDisplay?`Stick to ${w.move} · Tap to ${w.hammer==='fist'?'strike':w.hammer} · Jump to ${w.stomp}`:`WASD ${w.move} · Click ${w.hammer} · Space ${w.stomp} · ${off} off`))
   }
   notify(m.name+(more?' · '+list[m.seat%list.length].name:'')+' · '+keys)
  }
@@ -152,16 +152,16 @@ globalThis.mounts=(()=>{
  }
  function key(k){
   if(!mount()){
-   if(k==='KeyE'&&!(typeof facingShip==='function'&&facingShip(s)))return press()
+   if(k==='KeyY'&&!(typeof facingShip==='function'&&facingShip(s)))return press()
    return false
   }
-  if(k==='KeyE')off()
+  if(k==='KeyY')off()
   // One that flies climbs and sinks for as long as the key is down.
   else if(mount().reins?.flies&&(k==='Space'||k==='KeyC'))keys[k]=true
   else if(mount().reins&&words()[strikes[k]])strike(strikes[k])
   else if(mount().reins&&k==='KeyR')mount().reins.call()
   else if(k==='Space')off(true)
-  else if(k==='KeyQ')next()
+  else if(k==='Backquote')next()
   else return false
   return true
  }

@@ -1230,14 +1230,14 @@ const trail=(()=>{
   if(globalThis.garden?.walking){
    const packet=garden.sowing
    return [packet?garden.packet.name+' seeds':'Hoe',
-    packet?'Plant / tend':'Till / tend','RT','Click','Seed dial','LT + R','Q',
+    packet?'Plant / tend':'Till / tend','RT','Click','Seed dial','LT + R','`',
     'Select','LT + A','Enter','Check','R3','Shift + I','Back',s.wings?'LT + B':'B','Esc']
   }
   if(state.hand===0){
    // Keep the core shortcuts anchored while scanning. The live timber
    // buttons already carry their own nudge, stack and scope bindings.
    const rows=saw&&!fieldcraft.placing?
-    ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','Q','Angle / size','← →','[ / ]']:
+    ['Saw','Saw through','Hold RT','Hold click','Cut type','R3','`','Angle / size','← →','[ / ]']:
     [titled('axe','Axe'),'Chop / cut','RT',use]
    rows.push('Lift','Y','F')
    if(!saw)rows.push('Bind / Build','← / →','B / Z')
@@ -2829,7 +2829,7 @@ const trail=(()=>{
     if(!animal&&focus.slot!=null)slot=focus.slot+1
     name=focus.name
     if(focus.animal)actions.push([gamepad?pad.legend('R3'):'Shift + I','Check'])
-    if(focus.ride)actions.push([gamepad?pad.legend('Y'):'E','Ride'])
+    if(focus.ride)actions.push([gamepad?pad.legend('Y'):'Y','Ride'])
     if(focus.select&&(!gamepad||!fieldcraft.joining&&!aerial()&&!fieldcraft.removing))
      actions.push([gamepad?'↑':mobileDisplay?'Tap':'L + click',focus.select])
    }else if(resource){
@@ -2856,7 +2856,7 @@ const trail=(()=>{
   if(loose?.label&&enabled()&&!hidden&&!panel&&!paused){
    name=loose.title;animal=slot=0
    actions=[[gamepad?pad.legend('A'):mobileDisplay?'Tap':'Enter',loose.label]]
-   if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E','Pick up'])
+   if(loose.canTake)actions.push([gamepad?pad.legend('Y'):mobileDisplay?'Tap':'Y','Pick up'])
   }
   // A crop answers only when nothing else is in reach.
   const crop=(!actions.length||sign)&&enabled()&&!hidden&&!panel&&!paused&&talk.hidden&&!fieldcraft.placing&&!fieldcraft.binding&&!fieldcraft.seated&&
@@ -2873,7 +2873,7 @@ const trail=(()=>{
   const rideable=enabled()&&!hidden&&!paused&&!panel&&typeof buggy!=='undefined'&&buggy.nearby?.()
   if(rideable&&!loose?.canTake){
    name=buggy.label(rideable)
-   actions=[[gamepad?pad.legend('Y'):'E','Get in']]
+   actions=[[gamepad?pad.legend('Y'):'Y','Get in']]
   }
   // The last claim on the button: something big enough to climb on.
   // A game with buttons of its own offers its boats there (games.js).
@@ -2881,7 +2881,7 @@ const trail=(()=>{
   const host=!actions.length&&!name&&(enabled()||s.climb&&!s.climb.mount)&&!hidden&&!panel&&!paused&&talk.hidden&&!facingShip(s)&&!byGame&&globalThis.mounts?.target()
   if(host){
    name=host.name
-   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'E',host.steers?'Steer':things.steered(host.kind)&&host.kind!=='actor'?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
+   actions=host.far?[]:[[gamepad?pad.legend('Y'):mobileDisplay?'Tap':'Y',host.steers?'Steer':things.steered(host.kind)&&host.kind!=='actor'?'Drive':things.beast(host.kind,host)?'Ride':'Climb on']]
   }
   if(host?.ask)actions.push([gamepad?'↑':mobileDisplay?'Tap':'F',host.ask.label])
   globalThis.mounts?.show?.(host)

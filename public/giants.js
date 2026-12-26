@@ -1868,7 +1868,7 @@ const giants=(()=>{
   place(o.x+o.k*(at[0]*cs-at[1]*sn),o.y+o.k*(at[0]*sn+at[1]*cs));s.feet=o.z+o.k*at[2]+.05
   s.v=dt>0?Math.min(pace*o.k,moved/dt):0;s.stride+=footCadence(s)*dt
   r.plane=[...alpine.local(s),s.feet,(D[0]*cs-D[1]*sn)/Math.max(.35,D[2]),(D[0]*sn+D[1]*cs)/Math.max(.35,D[2])]
-  if(r.u>7.2&&!r.crowned){r.crowned=true;notify(o.name+"'s head · "+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Tap Drive':'E')+' to be '+o.name)}
+  if(r.u>7.2&&!r.crowned){r.crowned=true;notify(o.name+"'s head · "+(typeof pad!=='undefined'&&pad.using?pad.legend('Y'):typeof mobileDisplay!=='undefined'&&mobileDisplay?'Tap Drive':'Y')+' to be '+o.name)}
   return true
  }
  function unboard(o,r,t,spot){
