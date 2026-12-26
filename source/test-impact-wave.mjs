@@ -54,4 +54,16 @@ for(const [x,y] of [[907,-2932],[3600,-140],[2200,0]]){
  const [none,slow]=far(0),[high,fast]=far(800);assert.equal(none,0);assert(high>.02&&fast>slow,'with reach it gets farther and faster: '+[high,slow,fast])
  go(120);assert.equal(top(420),0,'and comes to rest')
 }
+// A tsunami on the open sea has to be seen: the water rises, runs out as a
+// ring that is still high after ten seconds, and is gone in the end. A push
+// alone (a meteor) and a wave that is fed stay as they were.
+{
+ const peak=d=>{let high=0;for(let a=0;a<6.28;a+=.52)high=Math.max(high,m.terrainLevel(x+d*Math.cos(a),y+d*Math.sin(a)));return high}
+ const wave=(power,heaves)=>{m.resetWorld();m.liveFlow(1);assert.equal(m.startSurge(x,y,power,1,0,heaves),1);let top=0,late=0
+  for(let t=0;t<100;t++){m.flowStep(.1);top=Math.max(top,peak(0));if(t===99)for(let d=60;d<240;d+=10)late=Math.max(late,peak(d))}
+  for(let t=0;t<250;t++)m.flowStep(.1);assert(Math.abs(peak(0))<.01&&!m.waterWork(),'the sea comes to rest');return [top,late]}
+ const small=wave(1,1),big=wave(5,1),push=wave(5,0)
+ assert(big[0]>8&&big[1]>1.2&&big[1]>2*push[1],'the ring stands out of the sea: '+[big,push])
+ assert(small[0]>2&&small[0]<big[0]*.6&&small[1]<big[1],'and goes by its strength: '+[small,big])
+}
 console.log('Wet impact, finite-speed surge, volume balance, dry high ground, accelerated playback and rest passed')

@@ -74,6 +74,7 @@
 - In game-cast.js a force is an actor without a body (`a.force`). It is left out of what minds, skills and watched places notice, except by its tags.
 - `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
 - `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
+- On the open sea a push alone leaves a ripple. A tsunami without `life` therefore passes `heaves`, the sixth argument of `startSurge`: the water wells up and runs out as a ring. A meteor's push, rivers, land and fed waves don't use it. `breaking` in earth.cpp gives any wave at sea its light and white water, for the far ground and, through `ink`, for the near water.
 - A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it takes over. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
 - Test: `node source/test-forces.mjs`.
 

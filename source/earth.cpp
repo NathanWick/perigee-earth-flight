@@ -461,11 +461,13 @@ API(pile) int pile(int x,int y,int top){
 // Displace existing water with a radial momentum impulse. A dry point
 // cannot create a wave. Peak velocity scales with local wave celerity.
 // `far` is how many metres it may run, for one that is fed. The columns get
-// wider with it. Answers 2 if it joined a wave that was already on its way.
-API(startSurge) int startSurge(int x,int y,int strength,int rate,int far){
+// wider with it. On the open sea a push alone leaves a ripple nobody sees, so one
+// that `heaves` lifts the sea floor there: the water wells up as it does on dry
+// land and runs out as a ring. Answers 2 if it joined a wave already on its way.
+API(startSurge) int startSurge(int x,int y,int strength,int rate,int far,int heaves){
  using namespace runoff::surge;
  if(strength<1||strength>5||rate<1||rate>4)return 0;
- const bool dry=waterDepth(x,y)<.3f;
+ const bool open=heaves&&land(x,y)<.12f,wells=open||waterDepth(x,y)<.3f;
  const float wide=mx(2+strength,mn(900,far)/float(half));
  const bool joins=active&&last==revision&&sprung<springs&&rate==scale&&wide<=spacing+.01f&&mx(ab(x-cx),ab(y-cy))<spacing*(half-mound);
  if(!joins){
@@ -473,10 +475,10 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate,int far){
   cx=x;cy=y;scale=rate;spacing=wide;age=remaining=hold=rest=0;sprung=0;
   // The front keeps its size on wider columns.
   mound=mx(3,11*(2+strength)/spacing);
-  drag=.21f*sq((2+strength)/spacing);
+  drag=(open?.05f:.21f)*sq((2+strength)/spacing);
  }
  const float a=(x-cx)/spacing+half,b=(y-cy)/spacing+half;
- spring[sprung++]={a,b,age,dry?(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
+ spring[sprung++]={a,b,age,wells?(open?1.5f:1.f)*(2.6f+1.5f*strength)/welling:0,0,2.6f+1.5f*strength};
  rest=mx(rest,age);
  const float core=6*(2+strength)/spacing,inner=core/6;
  for(int j=0;j<n;j++){
@@ -486,7 +488,7 @@ API(startSurge) int startSurge(int x,int y,int strength,int rate,int far){
    const float u=cx+(j%side-half)*spacing,v=cy+(j/side-half)*spacing;
    c={freeSurface(u,v),waterDepth(u,v),0,0,0,0};
   }
-  const float d=root(sq(dx)+sq(dy)),k=dry||d>=core?0:sm(core,inner,d)*(1.1f+.42f*strength)*root(mn(c.depth,20))*mn(c.depth,18)/mx(d,inner);
+  const float d=root(sq(dx)+sq(dy)),k=wells||d>=core?0:sm(core,inner,d)*(1.1f+.42f*strength)*root(mn(c.depth,20))*mn(c.depth,18)/mx(d,inner);
   c.u+=k*(dx+.5f);c.v+=k*(dy+.5f);
  }
  last=revision;stamp=++runoff::epoch;active=true;++runoff::layout;
@@ -1271,6 +1273,24 @@ float chartWater(float x,float y,runoff::Sample flow){
  if(flow.lift>.1f&&regions::near(x,y))coverage*=1-sm(.1f,12.f,flow.lift);
  return coverage;
 }
+// A swell in transit over the open sea: the flank that faces the sun is
+// lighter, and white water runs along the front where it is steep. Without
+// this a wave of ten metres looks as flat as the sea around it.
+V breaking(float x,float y,V water){
+ namespace wave=runoff::surge;
+ if(runoff::busy||!wave::near(x,y))return water;
+ const float reach=wave::spacing,high=wave::displacement(x,y);
+ auto at=[&](float u,float v){return wave::near(u,v)?wave::displacement(u,v):0;};
+ const float east=(at(x+reach,y)-at(x-reach,y))/(2*reach),north=(at(x,y+reach)-at(x,y-reach))/(2*reach),steep=root(sq(east)+sq(north));
+ if(steep<.002f&&ab(high)<.02f)return water;
+ water=water*mx(.55f,mn(1.5f,1-4.5f*(sun.x*east+sun.y*north)));
+ const float grain=.3f*noise(.61f*x,.61f*y)+.35f*noise(.19f*x,.19f*y)+.35f*noise(.053f*x-.031f*y,.053f*y+.031f*x);
+ // It breaks on the side it runs towards. Behind the crest only streaks are left.
+ const V run=wave::stream(x,y);
+ const float ahead=steep>0?sm(-.1f,.7f,-(run.x*east+run.y*north)/(steep*root(dot(run,run)+.01f))):0;
+ const float front=ahead*sm(.012f,.085f,steep)*sm(.1f,.8f,high),streaks=.5f*sm(.2f,2.5f,ab(high));
+ return mix(water,rgb(0xe4f4f1),.9f*sat(front*sm(.3f,.72f,grain+.2f*front)+streaks*sm(.52f,.74f,grain)));
+}
 int siltBand(runoff::Sample flow){
  return flow.lift<-.05f&&flow.depth>=0&&flow.depth<.28f?1+int(mn(1.7f,-flow.lift)*100):0;
 }
@@ -1383,6 +1403,8 @@ void groundFace(const Grid &a,const Grid &b,const Grid &c){
   U rgb=pack(ink*shade);
   // Codes 209..239 mean the same as 255 and carry the broad slope, for the
   // detail that mountainside.js paints on it. The triangles alone would show their edges.
+  // The steep front of a wave is water. It must not get the rock of a cliff.
+  if(p.cover>=1&&p.edge<0&&sloped&&runoff::surge::active)return (rgb&0xffffffu)|(209u<<24);
   if(p.cover>=1)return p.steep>=1&&sloped?(rgb&0xffffffu)|(U(209.5f+20*mn(1.5f,p.steep-1))<<24):rgb;
   return (rgb&0xffffffu)|(U(240.5f+15*p.cover)<<24);
  };
@@ -1559,7 +1581,8 @@ TerrainNode terrainNode(int level,int i,int j,float step,bool paint,bool walking
  auto get=[&](int a,int b){
   const auto &s=fetch(level,a,b,step,paint);
   float z=walking?s.bed+mn(0,s.water.lift):s.z;
-  return TerrainNode{z,s.depth,s.cover,paint?s.material.lit():haze,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1,
+  const V tone=paint?s.material.lit():haze;
+  return TerrainNode{z,s.depth,s.cover,paint&&!regolith::active&&s.ground.soil<.12f?breaking(a*step,b*step,tone):tone,paint&&!regolith::active?wetEdgeOf(s.ground,s.water):1,
    paint&&s.crest>=0?s.steep:0,
    paint&&s.crest>0&&!walking&&cragLand::active()&&!cragLand::isSettled(a*step,b*step)?mx(0,1.8f*s.crest*cragLand::outline(*cragLand::from,double(a)*step,double(b)*step,z,s.gx,s.gy)-.8f):0};
  };
