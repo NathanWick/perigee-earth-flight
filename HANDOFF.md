@@ -1,5 +1,11 @@
 # No Man’s Craft
 
+## The live page is packed
+
+- Since build 473 `npm run build` joins and minifies the scripts and styles of `source/shell.html` into `/build/`, named by content. The files in `public/` stay as written. Rules for adding files, and what the packing does: [docs/scripts.md](docs/scripts.md).
+- `?v=` numbers no longer matter for the game's page. That includes the two for `earth3d.wasm`. Older sections below that ask to raise one are out of date, except for the films.
+- The build still needs `app/` and React: vinext, which builds the Worker, asks for them. The unused interface kit (`components/`, `hooks/`, `lib/`, Tailwind and about 20 packages) is gone.
+
 ## Q and E step sideways
 
 - Nathan asked for Q and E to strafe as in World of Warcraft (build 456). `walkInput` in `public/expedition.js` adds them to A and D, so everything that moves sideways or steers takes them: feet, suit, ship, cabin, boats, vehicles, a Titan's reins and the free camera. Never give plain Q or E another job in the world. Menus and God mode's map, where nobody walks, may use them.
@@ -75,7 +81,8 @@
 - `gameCheck.ownWorld(game,book)` says whether a game needs a world that is never saved. `games.start` then moves to `/?world=own&game=ID` with the game in sessionStorage. `globalThis.ownWorld` is true there and in simulations. `forces.call` refuses anything not in `gameCheck.brief` everywhere else, so no record can mark a saved world.
 - `feedSurge(seconds)` (source/surge.h) keeps a wave coming. Then more of the river's own fall drives it, and it leaves at the edge of its grid. Without it a wave is what it always was.
 - On the open sea a push alone leaves a ripple. A tsunami without `life` therefore passes `heaves`, the sixth argument of `startSurge`: the water wells up and runs out as a ring. A meteor's push, rivers, land and fed waves don't use it. `breaking` in earth.cpp gives any wave at sea its light and white water, for the far ground and, through `ink`, for the near water.
-- A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it takes over. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
+- A wave that starts well inside one that is on its way joins it (`startSurge` answers 2) and brings its own `Spring`, up to four. Otherwise it gets a grid of its own (`waves` in surge.h, six at once, about 0.15 ms a frame each), and where grids overlap they add up. A seventh takes the place of the calmest. Never let one wave end another: until build 473 there was one grid, and the first wave at sea wiped out the flood behind the player.
+- An edit to the ground re-surveys only the columns it touches (`follow`, `settle`), and undo keeps the waves (`kept`). When a wave is over its water sinks at 0.3 m/s at most (`sinking`), so a deep flood takes some ten seconds to go. `reach` on a tsunami is the fifth argument: wider columns for the same work, and less `drag`, so games without it keep the wave they had.
 - Test: `node source/test-forces.mjs`.
 
 ## Looking around the Earth outside the game
@@ -1979,7 +1986,7 @@ Run the tests above plus `node source/test-boot.mjs`, `node source/test-camp.mjs
 ## Code map
 
 - `source/earth.cpp`, adjacent headers and `source/forge.sh` implement and build the terrain, rendering and gameplay engine.
-- `source/shell.html` defines the game UI, script loading order and cache versions. `public/` contains the browser modules, shaders, maps, sounds and other assets.
+- `source/shell.html` defines the game UI and script loading order. `public/` contains the browser modules, shaders, maps, sounds and other assets.
 - `public/camp.js`, `public/joinery.js`, `public/forge.js`, `public/rafts.js`, and the draft's `source/joinery.h` and `source/timber-town.h` cover timber, building and tools.
 - `public/flood.js`, `source/flood.h`, `source/watersave.h` and `public/world-vault.js` cover simulation and saved worlds.
 - `worker/index.ts` serves the shell and dispatches co-op to `worker/session.js`. `public/coop.js` is the multiplayer client.
