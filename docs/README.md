@@ -7,6 +7,7 @@ Read [AGENTS.md](../AGENTS.md) first, then the guide for what you change.
 | [casts.md](casts.md) | **Add or change any character, NPC, animal, object, part or ability.** They are records in the database |
 | [games.md](games.md) | Add a game, score, timer, goal or rule |
 | [games-api.md](games-api.md) | Change what others can send to `/api/games`, or ask of `/api/world` |
+| [worlds.md](worlds.md) | Add or change a planet of the World builder, or what a planet can be set to |
 | [things.md](things.md) | Change how objects collide, burn, break, weigh or turn into other things |
 | [characters.md](characters.md) | Change the people of the built-in world |
 | [fauna.md](fauna.md) | Change how a built-in animal is drawn |
