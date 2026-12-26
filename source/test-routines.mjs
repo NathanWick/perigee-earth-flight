@@ -45,6 +45,14 @@ for(const [i,o] of all(now()).entries()){
 }
 assert(walked>5000&&driven>2000&&crossed>200)
 
+// Those who wait for the same light don't all stand on one spot.
+{
+ let pairs=0,close=0
+ for(let t=now();t<now()+600;t+=30){const wait=all(t).slice(0,r.people).filter(o=>o.moving&&!o.speed)
+  wait.forEach((a,i)=>wait.slice(i+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<3){pairs++;if(d<.1)close++}}))}
+ console.log('waiting together',pairs,'on one spot',close);assert(close<=pairs*.05,'a heap at the crossing')
+}
+
 // Whatever happened before, the date decides. A day skipped at once and a day
 // stepped through end in the same places.
 const later=now()+26*3600,direct=all(later)
