@@ -12,7 +12,7 @@ globalThis.decks=(()=>{
  // The solids of a model as boxes. Rings are ornaments, and so is what spins.
  function boxes(def){
   if(cut.has(def))return cut.get(def)
-  const k=def.size??1,list=(def.model?.parts||[]).filter(p=>p.id!==19&&!p.spin).map(p=>{const round=p.id===17?.8:p.id===18?.9:1;return {at:p.at.map(n=>n*k),ax:[p.f,p.r,p.u],half:p.half.map((n,i)=>n*k*(p.id===18&&i===2?1:round))}})
+  const k=def.size??1,list=(def.model?.parts||[]).filter(p=>p.id!==19&&p.id!==22&&!p.spin).flatMap(p=>p.id===21?afloat.shape.slices(p):[p]).map(p=>{const round=p.id===17?.8:p.id===18?.9:1;return {at:p.at.map(n=>n*k),ax:[p.f,p.r,p.u],half:p.half.map((n,i)=>n*k*(p.id===18&&i===2?1:round))}})
   cut.set(def,list);return list
  }
  // Where an upright line through x, y enters and leaves a box.

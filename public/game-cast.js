@@ -123,6 +123,16 @@ const createNarrator=(plan,cast)=>{
    if(!ship)refuse('nothing to go aboard')
    return out
   }
+  // Free on the deck of something, at places of it: right, ahead and up.
+  if(q.on){
+   const of=cast.actors().find(o=>!o.gone&&o.tags.includes(q.on));if(!of)refuse('nothing to stand on')
+   for(let i=0;of&&i<Math.min(n,40);i++){
+    const [dx,dy,dz=0]=steps[i]||[0,0],def=cast.kinds[q.kind],at=[a+dy,r+dx,u+dz+(def.hover||(def.r??.5)*(def.rests??1))],o=piece(q,frames.world(of,at),null,0)
+    if(!o)break
+    o.rest={of,at,loose:true,way:frames.course(of)};o.axes=frames.pose(of).axes.map((_,j)=>j===2?[0,0,1]:o.axes[j]);out.push(actor(o))
+   }
+   return out
+  }
   for(let i=0;i<Math.min(n,40);i++){
    const [dx,dy,dz=0]=steps[i]||[0,0],[e,n]=frame.way(r+dx,a+dy),x=centre[0]+e,y=centre[1]+n
    const p=q.ring?cast.ring({...q,ring:span(q)},centre):[x,y,world.floor(x,y,centre[2]+50)+u+dz+(cast.kinds[q.kind].hover||0)]
@@ -420,8 +430,19 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(!a.berths||a.berthsOf!==a.def){a.berthsOf=a.def;a.berths=globalThis.decks?.berths(a.def,a.def.holds)||[]}
   const q=berthOf(o,a)
   const [x,y]=o.slid||[0,0],[x0,y0]=o.slidOld||[x,y]
-  frames.follow(frames.rest(o,a,[q[0]+x0+(x-x0)*part,q[1]+y0+(y-y0)*part,q[2]+foot(o)],q[3]||0));o.v=[0,0,0]
+  frames.follow(frames.rest(o,a,[q[0]+x0+(x-x0)*part,q[1]+y0+(y-y0)*part,q[2]+foot(o)-(o.hang||0)],q[3]||0));o.v=[0,0,0]
   o.want=o.lies>clock||!(o.scramble>.02)&&o.id%3===0?'rest':'stand'
+ }
+ function winch(o,a){
+  const w=o.winch,d=w.to-(o.hang||0),go=w.speed*STEP
+  o.hang=(o.hang||0)+Math.max(-go,Math.min(go,d))
+  if(o.hang<.01&&w.to<=0)o.hang=0
+  if(Math.abs(d)<=go){o.winch=null;tell('arrived',fact(o,a,{value:'lower'}));return}
+  if(d>0&&o.def.floats!==undefined&&world.sea){
+   const q=world.sea(...o.p);if(!(q[1]>.05)||o.p[2]+afloat.box(o.def).keel+Math.min(20,afloat.draft(o.def,burden(o)))>q[0])return
+   a.held.splice(a.held.indexOf(o),1);Object.assign(o,{holder:null,winch:null,hang:0,v:frames.pace(a,o.p),shy:[a.id,clock+30],asleep:false,body:undefined,rest:undefined})
+   tell('launched',fact(o,a))
+  }
  }
  // On board at a place of its own, or in the hands or on the back of a holder.
  function along(o,a){
@@ -568,6 +589,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    make(o.spawn,{p,v:vel,depth,from,team,by,home:at})
   }
  }
+ const those=(name,f)=>name==='who'||name==='what'?[f.actors?.[name]].filter(a=>a&&!a.gone):actors.filter(a=>!a.gone&&a.tags.includes(name))
  const doing={
   // Something is heard from here, however it came about: a bone that cracks.
   noise(o,f,value){const {who,what}=f.actors||{},at=spot(o.noise,f,who,what),by=o.noise==='what'?what:o.noise==='player'?you:who;if(at)din(at,value(o.loud??20),by||you)},
@@ -577,7 +599,14 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   spawn:(o,f,value)=>spawn(o,f,value),
   harm:(o,f,value)=>harm(f.actors?.[o.harm],typeof o.by==='string'&&o.by[0]!=='$'?f[o.by]:value(o.by??1),f.by,f.actors?.[o.harm==='who'?'what':'who']),
   remove:(o,f)=>{const a=f.actors?.[o.remove];if(a&&!a.guest)a.gone||end(a,f.by,'removed')},
-  take:(o,f,value)=>take(f.actors?.[o.take],f.actors?.[o.for||'who'],o.berth===undefined?undefined:value(o.berth)),
+  // The player, onto the floor of something.
+  board(o){const a=those(o.board)[0];if(a)world.board?.(a,o.at||[0,0,0],o.facing);else refuse('nothing to go aboard')},
+  // A hole below the waterline of whatever floats (flooding.js).
+  leak(o,f,value){for(const a of those(o.leak,f))if(a.body&&!afloat.leak(a,{at:o.at,size:value(o.size??1),long:o.long||0}))refuse('nothing to flood')},
+  // On ropes, from its place on board, so many metres down, or up again. One
+  // that floats is let go when the water carries it.
+  lower(o,f,value){for(const a of those(o.lower,f))if(a.holder?.def.aboard)a.winch={to:(a.hang||0)+value(o.by??60),speed:value(o.speed??.6)}},
+  take:(o,f,value)=>take(f.actors?.[o.take],!o.for||o.for==='who'||o.for==='what'?f.actors?.[o.for||'who']:those(o.for,f)[0],o.berth===undefined?undefined:value(o.berth)),
   drop(o,f){for(const a of ['who','what'].includes(o.drop)?[f.actors?.[o.drop]]:actors.filter(a=>!a.gone&&a.tags.includes(o.drop)))if(a)release(a)},
   deliver(o,f){
    const a=f.actors?.[o.deliver],to=f.actors?.what
@@ -697,6 +726,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const k of ['team','hp','mind'])if(k in to)a[k]=to[k]
   // The same course again starts from its first point.
   if(to.mind)a.trip=null
+  if(to.lit!==undefined)a.lamps=to.lit
   if(to.effects){a.effects=effects.over(a.effects,to.effects);a.asleep=false}
   if(to.learn)learn(a,to.learn)
   if(to.forget)forget(a,to.forget)
@@ -1221,6 +1251,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const helm=a.helm?.until>clock?a.helm:a.aim!==undefined&&a.haste>.05?{way:a.aim,forward:Math.min(1,a.haste/(a.def.steer?.speed??a.def.speed??3))*Math.max(.15,Math.cos(a.aim-(a.body?.yaw??a.aim)))}:null
   if(!(clock<a.loadAt)){a.loadAt=clock+.5;a.load=burden(a)}
   const {news,knock}=afloat.step(a,dt,world,helm)
+  // Told at every twentieth of the hull that has filled, and once it is under.
+  if(a.flood){
+   const n=Math.floor(20*a.flood.share),f=()=>fact(a,null,{value:5*n,lean:Math.round(Math.abs(a.flood.trim)*180/Math.PI)})
+   if(n>(a.filled||0)){a.filled=n;tell('flooding',f())}
+   if(a.flood.sunk&&!a.sunk){a.sunk=true;tell('sunk',f())}
+  }
   if(news)tell(news,fact(a,null,{speed:+Math.hypot(a.v[0],a.v[1]).toFixed(1),depth:+(a.body.wet*Math.min(20,a.body.draft)).toFixed(2)}))
   if(knock>1&&clock>(a.knocked||0)){a.knocked=clock+.5;tell('landed',fact(a,null,{speed:+knock.toFixed(1)}))}
  }
@@ -1459,7 +1495,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     else if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}
     continue
    }
-   if(a.holder){a.old=a.p;along(a,a.holder);continue}
+   if(a.holder){a.old=a.p;if(a.winch)winch(a,a.holder);if(a.holder)along(a,a.holder);continue}
    if(a.age>a.ends){end(a,a.by,'time');continue}
    if(a.def.makes)restock(a)
    if(a.def.grows&&a.age>=value(a.def.grows.after)){become(a,a.def.grows.into);tell('grown',fact(a))}

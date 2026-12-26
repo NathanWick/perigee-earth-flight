@@ -14,15 +14,21 @@ globalThis.hums=(()=>{
   jet:{reach:60,cut:5200,tones:[['sine',2150,.012],['sine',2890,.008]],noise:[['bandpass',700,.6,.22],['lowpass',220,.7,.25]]},
   rocket:{reach:80,cut:2600,tones:[['triangle',31,.09]],noise:[['lowpass',150,.8,.5],['bandpass',520,.5,.2]],beat:[17,.18]},
   motor:{reach:14,cut:1500,tones:[['sawtooth',46,.07],['sawtooth',92.5,.05],['square',23,.035]],noise:[['bandpass',900,1.2,.03]],beat:[23,.35]},
+  // A few strings, far too calm for the hour: a slow waltz of our own. `tune` is
+  // a note for each voice on every beat, in halftones from a, and - holds it.
+  band:{reach:15,cut:2300,tones:[['sawtooth',440,.035],['sawtooth',330,.022],['triangle',110,.07]],noise:[],tune:{beat:.52,voices:[
+   '10 - 14 17 - 15 14 - 12 10 - - 12 - 15 19 - 17 15 - 14 12 - - 14 - 17 22 - 21 19 - 17 15 - - 17 - 15 14 - 12 9 - 12 10 - -',
+   '5 - 5 10 - 10 5 - 5 2 - - 3 - 3 10 - 10 9 - 9 5 - - 5 - 5 14 - 14 10 - 10 10 - - 9 - 9 5 - 5 3 - 3 2 - -',
+   '-14 -7 -7 -14 -7 -7 -17 -10 -10 -17 -10 -10 -21 -14 -14 -21 -14 -14 -19 -12 -12 -19 -12 -12 -14 -7 -7 -10 -5 -5 -21 -14 -14 -21 -14 -14 -19 -12 -12 -14 -7 -7 -19 -12 -12 -14 -7 -7']}},
   steam:{reach:24,cut:700,tones:[['triangle',38,.14],['sine',76,.05]],noise:[['lowpass',170,.8,.16]],beat:[1.25,.55]}
  }
  const running=new Map()
  function start(ac,out,name){
-  const q=made[name],gain=ac.createGain(),air=ac.createBiquadFilter(),body=ac.createGain(),side=ac.createStereoPanner?.(),parts=[],pitch=[]
+  const q=made[name],gain=ac.createGain(),air=ac.createBiquadFilter(),body=ac.createGain(),side=ac.createStereoPanner?.(),parts=[],pitch=[],levels=[]
   gain.gain.value=0;air.type='lowpass';air.frequency.value=q.cut
   body.connect(air).connect(gain);side?gain.connect(side).connect(out):gain.connect(out)
   for(const [type,hz,level] of q.tones){
-   const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz;g.gain.value=level;o.connect(g).connect(body);o.start();parts.push(o);pitch.push([o.frequency,hz])
+   const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=hz;g.gain.value=level;o.connect(g).connect(body);o.start();parts.push(o);pitch.push([o.frequency,hz]);levels.push([g.gain,level])
   }
   for(const [type,hz,sharp,level] of q.noise){
    const b=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();b.buffer=gameSounds.noise(ac);b.loop=true;f.type=type;f.frequency.value=hz;f.Q.value=sharp;g.gain.value=level
@@ -31,7 +37,18 @@ globalThis.hums=(()=>{
   if(q.beat){
    const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=q.beat[0];g.gain.value=.5*q.beat[1];body.gain.value=1-.5*q.beat[1];o.connect(g).connect(body.gain);o.start();parts.push(o);pitch.push([o.frequency,q.beat[0]])
   }
-  return {gain,air,side,parts,pitch}
+  return {gain,air,side,parts,pitch,levels,tune:q.tune&&{beat:q.tune.beat,from:now0(ac),voices:q.tune.voices.map(v=>v.split(' '))}}
+ }
+ const now0=ac=>ac.currentTime||0
+ // The next beat of a tune: each voice goes to its note and swells anew.
+ function play(r,pitch,now){
+  const t=r.tune,n=Math.floor((now-t.from)/t.beat);if(n===t.n)return
+  t.n=n
+  t.voices.forEach((v,i)=>{
+   const note=v[n%v.length];if(note==='-')return
+   const [level,full]=r.levels[i];r.pitch[i][0].setTargetAtTime(220*2**(note/12)*pitch,now,.012)
+   level.cancelScheduledValues?.(now);level.setTargetAtTime(full,now,.04);level.setTargetAtTime(full*.35,now+.2,.5)
+  })
  }
  function stop(k,q,now){
   running.delete(k);q.gain.gain.cancelScheduledValues?.(now);q.gain.gain.setTargetAtTime(0,now,.15)
@@ -54,7 +71,8 @@ globalThis.hums=(()=>{
   for(const {o,q} of loudest){
    const k=o.key+o.name;if(!running.has(k))running.set(k,start(ac,out,o.name))
    const r=running.get(k);r.gain.gain.setTargetAtTime(q.level,now,.25);r.air.frequency.setTargetAtTime(q.cut,now,.2);r.side?.pan.setTargetAtTime(q.pan,now,.12)
-   for(const [p,hz] of r.pitch)p.setTargetAtTime(hz*q.pitch,now,.15)
+   if(r.tune)play(r,q.pitch,now)
+   else for(const [p,hz] of r.pitch)p.setTargetAtTime(hz*q.pitch,now,.15)
   }
  }
  return {step,heard,clear(){for(const [k,q] of [...running])stop(k,q,0)},get names(){return Object.keys(made)},get running(){return running.size}}

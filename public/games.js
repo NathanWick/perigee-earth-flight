@@ -178,15 +178,24 @@ const games=globalThis.games=(()=>{
  }
  // A model is a few plain solids. Their places and axes are worked out once,
  // from the thing's middle: forward, right and up.
+ const solidIds={box:16,ball:17,tube:18,ring:19,hull:21}
  function carve(m){
-  const parts=m.parts.map(q=>{
+  const parts=m.parts.flatMap(q=>{
    const [l,w,h]=Array.isArray(q.size)?q.size:[q.size,q.size,q.size],[a=0,b=0,c=0]=(q.turn||[]).map(n=>n*Math.PI/180)
    // Turned about up first, then tilted nose up, then rolled to the right.
    const f=[Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)],side=[-Math.sin(a),Math.cos(a),0],top=[-Math.cos(a)*Math.sin(b),-Math.sin(a)*Math.sin(b),Math.cos(b)]
    const r=side.map((n,i)=>n*Math.cos(c)-top[i]*Math.sin(c)),u=side.map((n,i)=>n*Math.sin(c)+top[i]*Math.cos(c)),thick=q.thick??.06*l
    const half=q.shape==='tube'||q.shape==='ring'?[l/2,l/2,h/2]:[l/2,w/2,h/2],end=q.top??1
-   return {id:16+gameCheck.solids.indexOf(q.shape),at:q.at||[0,0,0],f,r,u,half,end,spin:(q.spin||0)*Math.PI/180,paint:parseInt(q.color.slice(1),16),style:q.glow?1:0,shine:q.shine??.25,metal:q.metal||0,thick,
+   const own={id:solidIds[q.shape],at:q.at||[0,0,0],f,r,u,half,end,spin:(q.spin||0)*Math.PI/180,paint:parseInt(q.color.slice(1),16),style:q.glow?1:0,shine:q.shine??.25,metal:q.metal||0,thick,
     reach:q.shape==='ring'?l/2+thick:q.shape==='tube'?Math.hypot(l/2*Math.max(1,end),h/2):q.shape==='ball'?Math.max(...half):Math.hypot(...half)}
+   // How far its bow rises, the colour under its line, and the rest in one number.
+   if(q.shape==='hull'){
+    const [fore,aft,rise]=q.ends||[0,0,0],share=n=>Math.round(100*Math.min(.45,n/l)),whole=share(fore)*128+share(aft)*8192+Math.min(31,Math.round(4*rise))*524288
+    Object.assign(own,{end:q.sheer||0,shine:parseInt((q.under||q.color).slice(1),16),metal:Math.round(100*(q.line??0))+whole,ends:[1-.02*share(fore),-1+.02*share(aft),Math.min(31,Math.round(4*rise))/4]})
+   }
+   const w0=q.lights;if(!w0)return [own]
+   // Rows of lit windows are a part of their own: they have no wall behind them.
+   return [own,{...own,id:22,ends:undefined,paint:parseInt(w0.color.slice(1),16),style:q.shape==='hull'?1:0,end:w0.gap??3,shine:w0.rows??1,metal:w0.tall??1,lamp:true}]
   })
   flush(parts)
   return {parts,reach:Math.max(...parts.map(p=>Math.hypot(...p.at)+p.reach))}
@@ -224,13 +233,15 @@ const games=globalThis.games=(()=>{
   // One may lie on another that itself lies on a third.
   for(let i=0;i<6;i++)for(const [top,low] of over)if(top.lift<=low.lift)top.lift=Math.min(6,low.lift+1)
  }
+ // The lamps of a thing, turned down.
+ const dimmed=(c,k)=>[16,8,0].reduce((n,b)=>n|Math.round((c>>b&255)*(.05+.95*k))<<b,0)
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
   const k=a.def.size*(a.grown||1),here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
-   return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:p.paint,style:p.style,
+   return {kind:{id:p.id},p:here.p.map((q,i)=>q+k*at[i]),axes:[out(x),out(y)],size:k*p.reach,paint:lit?0xffffff:a.lamps!==undefined&&(p.lamp||p.style===1)?dimmed(p.paint,a.lamps):p.paint,style:p.style,
     more:[...p.half.map(q=>q*k),p.id===19?p.thick*k:p.end,p.shine,p.metal],lift:p.lift}
   })
  }
@@ -364,12 +375,17 @@ const games=globalThis.games=(()=>{
   if(skyRules.dayLock)skyRules.set(s,'dayLock',false,true)
   skyTime.set(Date.parse(q.date),1,false,true)
  }
+ // On a deck or a floor, at a place of it, looking so far to the right of ahead.
+ function embark(a,at,facing=0){if(!globalThis.decks||!a.body)return;s.yaw=bend(frames.course(a)+facing*Math.PI/180);s.tilt=0;decks.put(s,a,at)}
  // The frame, the opening shots and whose eyes these are.
  function openUp(game,mode){
   const q=mode.cinema||game.cinema,spot=p=>{
    if(Array.isArray(p)){const [e,n]=cast.frame.way(p[0],p[1]),o=cast.frame.o;return [o[0]+e,o[1]+n,p[2]]}
    const a=cast.whereIs(p);return a?Object.assign([a[0],a[1],1],{level:a[2]}):[...cast.frame.o.slice(0,2),1.5]
   }
+  // What floats finds the water before anybody sees it.
+  if(cast&&game.event)cast.advance(.02)
+  if(mode.aboard){const a=cast?.actors.find(a=>a.tags.includes(mode.aboard.on));if(a)embark(a,mode.aboard.at,mode.aboard.facing)}
   if(!globalThis.vantage)return
   if(q)vantage.frame({bars:q.bars!==false,lens:q.lens,light:q.light})
   if(mode.camera){const c=mode.camera,p=spot(c.at||[0,-8,3]);p[2]+=around.floor(p[0],p[1],1e4);vantage.roam({at:p,reach:c.reach??300,high:c.high??150});seated=-1}
@@ -918,6 +934,7 @@ const games=globalThis.games=(()=>{
    const go=()=>{if(!run)return;globalThis.forces?.calm();globalThis.shockwave?.clear();skyTime.set(Date.parse(o.cut),1,false,true);if(p&&!run.mode?.camera){move(...p);s.yaw=Math.atan2(way[0],way[1]);s.tilt=0}}
    globalThis.vantage?.dark?vantage.dark(go,o.title,o.text):go();return true
   },
+  board:embark,
   // The forces of nature (forces.js). `heading` is a compass course.
   strike:(o,[x,y])=>globalThis.forces?.call({...o,heading:o.heading==null?undefined:o.heading*Math.PI/180,clock:(from=>()=>told-from)(told)},x,y),
   // A sky that burns, or goes dark (sky-mood.js).
@@ -1138,8 +1155,23 @@ const games=globalThis.games=(()=>{
   return false
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
+ // What the lamps of a game's things light up, for camp.js: a street light, a
+ // ship's deck, a lantern in a hand.
+ function lights(x,y){
+  const list=[]
+  for(const c of casts())for(const a of c.actors){
+   if(a.gone||!a.def.lamps||a.lamps===0||Math.hypot(a.p[0]-x,a.p[1]-y)>400)continue
+   for(const q of a.def.lamps){const [u,v,z]=frames.world(a,q.slice(0,3).map(n=>n*(a.def.size||1)));if(Math.hypot(u-x,v-y)<70)list.push({x:u,y:v,z:z-1.67,light:q[3]*(a.lamps??1),still:true})}
+  }
+  return list
+ }
+ // Ropes of whatever is let down from its place on board.
+ const ropes=()=>casts().flatMap(c=>c.actors.filter(a=>a.hang>.3&&a.holder&&!a.gone).flatMap(a=>{
+  const {p,axes:[f,r]}=a.shown||a,b=afloat.box(a.def),l=a.hang/2
+  return [b.back*.8,b.front*.8].map(n=>({kind:{id:18},p:p.map((q,i)=>q+f[i]*n+(i===2?l+b.top*.5:0)),axes:[f,r],size:l+1,paint:0xb9a57c,style:0,more:[.03,.03,l,1,.1,0]}))
+ }))
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size?a.def.size*(a.grown||1):a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(ropes(),casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size?a.def.size*(a.grown||1):a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -1510,5 +1542,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,keepLives,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {lights,offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,keepLives,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()
