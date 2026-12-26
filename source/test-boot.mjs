@@ -7,8 +7,9 @@ function run(fetch){
  const elements={}
  const getElementById=id=>id==='preview'?null:elements[id]??={hidden:true,focus(){}}
  let now=0,watch,reload=0,timeout,onError
- const api=load({getElementById},{addEventListener(k,f){if(k==='error')onError=f}},{getItem(){}},{reload:()=>reload++,href:'https://game.local/',origin:'https://game.local'},f=>watch=f,()=>{},{now:()=>now},{error(){}},fetch,f=>timeout=f,()=>{})
- return {api,elements,scriptError(src){const target=new Script();target.src=src;onError({target})},advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
+ const location=globalThis.location={reload:()=>reload++,href:'https://game.local/',origin:'https://game.local'}
+ const api=load({getElementById},{addEventListener(k,f){if(k==='error')onError=f}},{getItem(){}},location,f=>watch=f,()=>{},{now:()=>now},{error(){}},fetch,f=>timeout=f,()=>{})
+ return {api,elements,scriptError(src){const target=new Script();target.src=src;onError({target})},advance(ms){now+=ms;watch()},abort(){timeout()},retry(re){globalThis.location=location;assert.equal(elements.retry.hidden,false);assert.match(elements.stepInfo.textContent,re);elements.retry.onclick();assert.equal(reload,1)}}
 }
 // An ad blocker may stop a script the host added. The game never needs it.
 const scripts=run()
@@ -53,7 +54,13 @@ await http.api.download('earth3d.wasm').catch(http.api.fail)
 http.retry(/earth3d.wasm returned HTTP 503/)
 const stall=run((url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error()))))
 const pending=stall.api.download('hull.bin').catch(stall.api.fail)
+// One wait that ends late is a page that froze, not a download that stalled.
+let gone=false
+pending.then(()=>gone=true)
 stall.abort()
+await new Promise(resolve=>setImmediate(resolve))
+assert(!gone,'A page that froze once must still read its file')
+for(let i=1;i<6;i++)stall.abort()
 await pending
 stall.retry(/hull.bin stalled for 18/)
 const maps=run()
