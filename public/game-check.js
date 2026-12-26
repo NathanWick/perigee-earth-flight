@@ -29,7 +29,7 @@ globalThis.gameCheck=(()=>{
  const strikes=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob','meteor shower','avalanche','mudslide','hurricane','flood','rain','thunderstorm'],
   brief=['tsunami','tornado','earthquake','haboob','hurricane'],skies={clear:1,overcast:2,rain:3,thunderstorm:4}
  // Sounds that a rule can name (game-sounds.js).
- const sounds=['snap','rustle','creak','whisper','breath','knock','growl','sting','shriek','bell','gate','paper']
+ const sounds=['snap','rustle','creak','whisper','breath','knock','growl','sting','shriek','bell','gate','paper','shatter','crash','propeller','siren','tram','cicada','simmer','clink','tick','fire','ring','steps']
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131

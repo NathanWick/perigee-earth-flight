@@ -44,19 +44,31 @@ globalThis.gameSounds=(()=>{
   shriek(k){for(const hz of [698,740,1047,1109,1568])k.tone(hz*.8,hz*1.5,0,1.7,.05,{type:'sawtooth',rise:.03,filter:['bandpass',2100,.7],shake:[31,40]});k.hiss(2600,.8,0,1.6,.18,{rise:.04,to:4300});k.tone(88,28,0,1.8,.5)},
   bell(k){for(const [n,l,d] of [[1,.16,4],[2.01,.1,3],[2.76,.07,2.2],[4.07,.04,1.4],[.5,.1,4.4]])k.tone(174*n,173*n,0,d,l,{rise:.004})},
   gate(k){let t=0;spread(24,i=>{k.tone(240+9*i,210+9*i,t,.09,.09,{type:'sawtooth',filter:['bandpass',1150+18*i,9]});t+=.055});k.tone(130,60,t+.05,.5,.4);k.hiss(1900,3,t+.05,.25,.16)},
-  paper(k){spread(7,i=>k.hiss(between(3600,6500),1,i*.05+between(0,.03),between(.03,.09),between(.06,.15),{type:'highpass',rise:.008}))}
+  paper(k){spread(7,i=>k.hiss(between(3600,6500),1,i*.05+between(0,.03),between(.03,.09),between(.06,.15),{type:'highpass',rise:.008}))},
+  shatter(k){k.hiss(4600,.9,0,.14,.28,{type:'highpass',rise:.004});spread(14,i=>{const t=.02+i*.06+between(0,.04),hz=between(2100,5200);k.tone(hz,hz*.97,t,between(.08,.22),.07*Math.exp(-t*1.6),{rise:.003});k.hiss(between(3400,6200),2,t,.04,.09*Math.exp(-t*1.5),{rise:.003})})},
+  crash(k){k.tone(108,34,0,.7,.34,{rise:.01});k.hiss(1600,1.4,0,.18,.34,{rise:.005,to:520});k.hiss(320,.9,.08,1.3,.28,{rise:.04,to:95});spread(8,i=>{const t=.08+i*.11+between(0,.05);k.hiss(between(900,2100),2.2,t,.07,.18*Math.exp(-t),{rise:.004});k.tone(between(140,260),70,t,.1,.14*Math.exp(-t))})},
+  propeller(k){for(const [hz,l] of [[68,.075],[70.2,.068],[136,.042],[140.8,.038]])k.tone(hz,hz*.97,0,6.2,l,{type:'sawtooth',rise:2.4,filter:['lowpass',250,.8]});k.hiss(360,1.1,0,6,.045,{rise:2.2,to:240})},
+  siren(k){for(const [a,b,l] of [[240,490,.065],[243,496,.05]]){k.tone(a,b,0,2.5,l,{type:'triangle',rise:.8,filter:['lowpass',760,1]});k.tone(b,200,2.45,3.1,l*.85,{type:'triangle',rise:.15,filter:['lowpass',700,1]})}},
+  tram(k){k.hiss(220,1.2,0,2.3,.09,{rise:.6,to:165});for(const t of [.3,.68]){k.tone(988,982,t,.7,.055,{rise:.004});k.tone(2480,2460,t,.32,.022,{rise:.003})}},
+  cicada(k){spread(6,i=>{const t=i*.56+between(0,.06);k.hiss(between(3900,4800),3.6,t,.68,.075,{rise:.22,to:between(3700,4500)});k.hiss(between(5200,6100),4.5,t+.06,.55,.04,{rise:.18})})},
+  simmer(k){k.hiss(2200,1.5,0,2.6,.045,{rise:.5,to:1800});spread(10,i=>{const t=.12+i*.23+between(0,.08),hz=between(240,480);k.tone(hz,hz*1.45,t,.055,.045,{rise:.012})})},
+  clink(k){k.tone(1760,1748,0,.26,.065,{rise:.003});k.tone(3120,3100,0,.14,.03,{rise:.003});k.hiss(920,3,.06,.04,.07,{rise:.003})},
+  tick(k){spread(4,i=>{const t=i*.85,hi=i%2===0;k.hiss(hi?1950:1520,3.2,t,.028,.12,{rise:.002});k.tone(hi?520:430,hi?220:180,t,.028,.055,{rise:.002})})},
+  fire(k){k.hiss(250,.8,0,3.4,.12,{rise:.55,to:190});spread(14,i=>{const t=.08+i*.22+between(0,.12);k.hiss(between(2800,5400),2.6,t,between(.018,.045),between(.05,.13),{rise:.003})})},
+  ring(k){k.tone(2460,2445,0,4.2,.032,{rise:.35});k.tone(2464,2449,.05,3.8,.018,{rise:.4})},
+  steps(k){spread(6,i=>{const t=i*.48+between(0,.03),w=Math.sin(Math.PI*(i+.5)/6);k.tone(between(640,760),260,t,.045,.09*w,{rise:.003});k.hiss(between(1400,2100),2,t+.01,.055,.07*w,{rise:.005})})}
  }
  // The faint ones, a little closer to the rest.
- const nearer={creak:2.4,whisper:2,breath:1.8,rustle:1.4}
+ const nearer={creak:2.4,whisper:2,breath:1.8,rustle:1.4,simmer:1.5,tick:1.5,clink:1.4,steps:1.5,cicada:1.3,fire:1.3}
  // `p` is where it comes from. Farther off it is fainter, duller and to a side.
  function play(name,p){
   if(!made[name]||typeof ac==='undefined'||!ac||typeof fxBus==='undefined'||!fxBus||!audio||paused)return false
   const gain=ac.createGain();let level=1,out=fxBus
   if(p){
-   const [x,y]=alpine.local(s),d=Math.hypot(p[0]-x,p[1]-y);level=1/(1+d/16)
+   const eye=globalThis.vantage?.view,[x,y]=alpine.local(eye||s),yaw=eye?.yaw??s.yaw,d=Math.hypot(p[0]-x,p[1]-y);level=1/(1+d/16)
    if(level<.08)return false
    const air=ac.createBiquadFilter();air.type='lowpass';air.frequency.value=14000/(1+d/14);air.connect(out);out=air
-   if(ac.createStereoPanner&&d>.5){const side=ac.createStereoPanner();side.pan.value=.85*Math.sin(Math.atan2(p[0]-x,p[1]-y)-s.yaw);side.connect(out);out=side}
+   if(ac.createStereoPanner&&d>.5){const side=ac.createStereoPanner();side.pan.value=.85*Math.sin(Math.atan2(p[0]-x,p[1]-y)-yaw);side.connect(out);out=side}
   }
   gain.gain.value=level*(nearer[name]||1);gain.connect(out)
   made[name](kit(ac,gain));return true

@@ -368,7 +368,7 @@ rules:[
 - **`arc:[80,100]`** beside a `ring` keeps a row to a part of the ring, in degrees to the right of ahead. Eight rows with an arc of their own are eight places all around, and never two together.
 - **`field.face:'woods'`** looks for dense, walkable forest within 900 m and starts the game there.
 
-The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate` and `paper`. A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
+The sounds are made in `public/game-sounds.js`, for `sound` and `voice` alike: `snap` (a twig), `rustle`, `creak`, `whisper`, `breath`, `knock`, `growl`, `sting` (strings, when something is suddenly there), `shriek`, `bell`, `gate`, `paper`, `shatter` (breaking glass), `crash` (falling timber), `propeller` (distant high-altitude engines), `siren`, `tram` (rails and streetcar bell), `cicada`, `simmer` (boiling pot), `clink` (bowl and cup), `tick` (wall clock), `fire` (crackling flames), `ring` (stunned ear-ringing) and `steps` (footsteps passing by). A new one needs its name in `sounds` in `game-check.js` too, and a look at `node source/bench-loudness.mjs game`.
 
 What made Mister Withy work, for the next one of its kind:
 
