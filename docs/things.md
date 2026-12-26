@@ -57,7 +57,8 @@ Do not write an aim check for a kind. `public/aiming.js` decides what the player
 - A bush is pulled out whole (`pullUp` in field-items.js, `Pulled` in `source/stand.h`) and is a loose item from then on, with its kind, size and looks. A new kind of plant needs only a site in `brushNear`.
 - Animals of the zoo, the farms and the towns, and the city's dragon, live by the clock alone. `away` in companions.js holds those that somebody took out: they fall, lie a moment and walk back. Whatever is shown with `push(r, -3)` from an object of its own can be lifted without more code.
 - Whoever has legs in a running game is `tossed` (game-cast.js) while off the ground and doesn't think or walk until it lies still.
-- Not yet: what players built out of many pieces, crops, boats and the ship.
+- What players built is one body with everything that is joined to it or touches it (`cluster` in camp.js, up to 600 pieces, `sections` in timber-physics.js). It lands on its lowest courses, and its posts go as deep into the ground as they stood before (`roots`). Each joined group is saved by the same single edit as a tipped wall. Rafts fall back into the water or onto land (`fall` in rafts.js).
+- Not yet: crops, boats of a game and the ship.
 - Now: people, animals and fish (trail.js), zoo and farm animals and the dragon (companions.js), bushes, Titans (giants.js), rooted trees, logs, planks and small free builds and felled trees (camp.js), vehicles and parked cars (buggy.js), loose vehicle parts (pieces.js), stones, rocks, items and dead animals (field-items.js), shop goods (cargo.js), balls and other game pieces (games.js). In shared worlds what is not shared yet stays out of the list.
 - Tests: `node source/test-lodestone.mjs`, `test-houses.mjs`, `test-city-loads.mjs`, `test-moved-stays.mjs`.
 
