@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-Function(file('makings'))()
+Function(file('makings'))();Function(file('elbow-room'))()
 const load=(names,give,env={})=>Function(...Object.keys(env),names.map(file).join('\n').replaceAll('globalThis.','G.')+'\nreturn {'+give+'}')(...Object.values(env))
 const species=['Red deer','Elk','Bison','Red fox']
 const quiet=console.warn

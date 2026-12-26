@@ -159,13 +159,13 @@ globalThis.routines=(()=>{
  // On foot: out of the door, along the pavement, over the crossings with the
  // lights and in at the other door.
  function walk(i,from,to,begin,pace){
-  const q=leg(begin),A=lots[from],B=lots[to],foot=[footAvenue,footStreet],a=post(A,foot),b=post(B,foot),points=[A.door,a]
+  const q=leg(begin),A=lots[from],B=lots[to],mine=.9*dice(i,0,17)-.45,foot=[footAvenue+mine,footStreet+mine],a=post(A,foot),b=post(B,foot),points=[A.door,a]
   const between=(list,u,v)=>{const lo=Math.min(u,v),hi=Math.max(u,v),mid=(lo+hi)/2;let best=0,least=Infinity;for(let k=0;k<=list;k++){const w=list===city.columns?X(k):Y(k),d=w>=lo&&w<=hi?0:Math.min(Math.abs(w-lo),Math.abs(w-hi));if(d+1e-3*Math.abs(w-mid)*dice(i,k,5)<least){least=d+1e-3*Math.abs(w-mid)*dice(i,k,5);best=k}}return best}
   if(A.along!==B.along)points.push(A.along?[b[0],a[1]]:[a[0],b[1]])
   else if(Math.abs(A.along?a[1]-b[1]:a[0]-b[0])>.1){
    const side=dice(i,to,6)<.5?1:-1
-   if(A.along){const x=X(between(city.columns,a[0],b[0]))+side*footAvenue;points.push([x,a[1]],[x,b[1]])}
-   else{const y=Y(between(city.rows,a[1],b[1]))+side*footStreet;points.push([a[0],y],[b[0],y])}
+   if(A.along){const x=X(between(city.columns,a[0],b[0]))+side*foot[0];points.push([x,a[1]],[x,b[1]])}
+   else{const y=Y(between(city.rows,a[1],b[1]))+side*foot[1];points.push([a[0],y],[b[0],y])}
   }
   points.push(b,B.door)
   for(let k=1;k<points.length;k++){
@@ -175,7 +175,9 @@ globalThis.routines=(()=>{
     const line=across?Math.round((y-city.south)/city.pitch[1]):Math.round((x-city.west)/city.pitch[0])
     const n=across?city.columns:city.rows,base=across?X:Y,half=(across?avenue:street)+.5,p=across?x:y,r=across?u:v,way=Math.sign(r-p)
     for(let g=way>0?0:n;g>=0&&g<=n;g+=way||n+1){
-     const start=base(g)-way*half
+     // They wait in a loose group behind the kerb, not all on one spot.
+     let start=base(g)-way*half
+     const back=1.6*dice(i,g,8);if((start-way*back-p)*way>0)start-=way*back
      if((start-p)*way<=0||(r-start)*way<=half)continue
      if(!(across?signals(g,line):signals(line,g)))continue
      go(across?start:x,across?y:start)
@@ -451,7 +453,8 @@ globalThis.routines=(()=>{
    w=waking(i,'delayed');const m=closestMoment(q,o.x,o.y,Math.max(q.begin,t-240));w.late=clock-m.t;t=m.t;p=at(q,t)
    d=m.d
   }
-  if(d<.5&&!p.speed&&at(q,t+1.2,goal).speed===0){o.speed=0;return 0}
+  // Somebody else may already stand on the very spot.
+  if(d<.95&&!p.speed&&at(q,t+1.2,goal).speed===0){o.speed=0;return 0}
   at(q,Math.min(q.end,t+.9+(o.stuck||0)),goal)
   const pace=Math.max(p.speed,item.traits.walk)*(d>.8?1.35:1.04),moved=step(o,goal.x,goal.y,pace,dt)
   if(moved<.05&&p.speed){o.stuck=(o.stuck||0)+dt;if(w)w.late+=dt*.5}

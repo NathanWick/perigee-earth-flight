@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {fixes} from '../worker/fixes.js'
 import {species} from '../worker/species.js'
 const file=n=>read('public/'+n+'.js','utf8')
-Function(file('makings'))()
+Function(file('makings'))();Function(file('elbow-room'))()
 const names=species(file('wild'))
 assert(names.length>130&&names[4]==='Grey wolf'&&names.includes('Bengal tiger'))
 const {check}=globalThis.gameCheck
