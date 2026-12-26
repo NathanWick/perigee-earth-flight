@@ -4129,7 +4129,7 @@ const alpine=(()=>{
   globalThis.collapse?.frame()
   if(climate===5&&s.climate===5&&!s.eventStorm&&!p.mapPose&&wall<=haboobPath.end)stormPassed(5)
   if(climate===6&&s.climate===6&&!s.eventStorm&&!p.mapPose&&age>=twisterPath.life)stormPassed(6)
-  if(!p.noClouds&&climate===6)config[4]=Math.max(.2+.45*force,config[4])
+  if(!p.noClouds&&climate===6)config[4]=Math.max((.2+.45*force)*(s.eventStorm?smooth(.25,1.1,s.eventStorm.wide??1):1),config[4])
   if(climate===5)config[4]=0
   config[131]=+!festive;config[132]=+(climate===1);config[128]=+(!!p.walk&&!(p.crouch>.9));config[129]=p.speed;config[127]=joined?(roomSky.now()/1000)%86400:0;config[25]=count;config[122]=p.mapPose?0:forge.fragments(p)
   config[147]=s.tracking?s.tracking.i+1:0

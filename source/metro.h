@@ -914,8 +914,7 @@ struct Broken {int x,y;B state;bool used;};
 constexpr int brokenSlots=16384,brokenLimit=12000;
 Broken broken[brokenSlots];int brokenCount;U brokenVersion,stamps[columns*rows];
 // What somebody carried off (public/collapse.js), a building or a thing of the
-// street. As in adrift.h it keeps the places it was built at and one shift, and
-// whoever asks about a place asks in its own frame. `items` are the porch of a
+// street, see frames.h. `items` are the porch of a
 // building, or the whole thing. The page counts these numbers after those of the
 // buildings of single members.
 constexpr int cityIds=1<<20,thingIds=1<<21,loadCap=128,loadItems=224;
@@ -923,9 +922,11 @@ struct Load {
  int id,lot,x,y,what;V shift;bool flying;int count;
  float x0,y0,x1,y1,high; // at home, all of it
  Item items[loadItems];
+ frames::Area area()const{return {x0,y0,x1,y1};}
+ bool stands()const{return !flying;}
 };
 Load loads[loadCap];int loadCount;
-Plots<loadCap> loadPlots;bool loadsMoved;U loadSerial;
+frames::Carried<loadCap> loadPlaces;
 Load *loadOf(int id){for(int k=0;k<loadCount;k++)if(loads[k].id==id)return loads+k;return nullptr;}
 bool awayFrom(int x,int y){for(int k=0;k<loadCount;k++)if(loads[k].lot<0&&loads[k].x==x&&loads[k].y==y)return true;return false;}
 int thingsAway(){int n=0;for(int k=0;k<loadCount;k++)n+=loads[k].lot<0;return n;}
@@ -1306,7 +1307,7 @@ void shell(int id){
 }
 API(metroStart) int  metroStartApi(float x,float y,float z){
  west=x-columns*pitchX*.5f;south=y-rows*pitchY*.5f;ground=z;
- total=shellCount=0;ready=false;falls=loadCount=0;loadsMoved=true;++loadSerial;
+ total=shellCount=0;ready=false;falls=loadCount=0;loadPlaces.change();
  for(auto &p:plans)p.count=0;
  for(auto &q:streets)q.count=0;
  for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
@@ -1428,36 +1429,25 @@ float storey(int k,float x,float y,float below,float z){
   return z;
 }
 // Everything that stands here after it was carried off, asked in its own frame.
-template<class F> void loadsAt(float x,float y,F f){
- if(loadsMoved){
-  loadsMoved=false;loadPlots.clear();
-  for(int k=0;k<loadCount;k++){auto &o=loads[k];if(!o.flying)loadPlots.add(k,o.x0+o.shift.x,o.y0+o.shift.y,o.x1+o.shift.x,o.y1+o.shift.y);}
- }
- loadPlots.at(x,y,[&](int k){
-  auto &o=loads[k];const float u=x-o.shift.x,v=y-o.shift.y;
-  if(!o.flying&&u>o.x0&&u<o.x1&&v>o.y0&&v<o.y1)f(o,u,v);
- });
-}
+template<class F> void loadsAt(float x,float y,F f){loadPlaces.at(loads,loadCount,x,y,f);}
 float lowest(int k,float x,float y,float feet,float sky);
 float loadFloor(float x,float y,float below,float z){
- loadsAt(x,y,[&](const Load &o,float u,float v){
-  const float under=below-o.shift.z;float best=-1e9f;
+ return loadPlaces.floor(loads,loadCount,x,y,below,z,[](const Load &o,float u,float v,float under){
+  float best=-1e9f;
   if(o.lot>=0&&lots[o.lot].covers(u,v))best=storey(o.lot,u,v,under,best);
   if(o.lot<0||!lots[o.lot].lost())for(int i=0;i<o.count;i++){auto &q=o.items[i];const float t=q.z+q.hz;if(q.flags&Solid&&t<=under+.0001f&&q.covers(u,v))best=mx(best,t);}
-  z=mx(z,best+o.shift.z);
+  return best;
  });
- return z;
 }
 float loadCeiling(float x,float y,float feet,float sky){
- loadsAt(x,y,[&](const Load &o,float u,float v){
-  const float from=feet-o.shift.z;float best=1e9f;
+ return loadPlaces.ceiling(loads,loadCount,x,y,feet,sky,[](const Load &o,float u,float v,float from){
+  float best=1e9f;
   if(o.lot>=0&&lots[o.lot].covers(u,v))best=lowest(o.lot,u,v,from,best);
   if(o.lot<0||!lots[o.lot].lost())for(int i=0;i<o.count;i++){auto &q=o.items[i];if(q.flags&Solid&&q.z+q.hz>from+.001f&&q.covers(u,v))best=mn(best,q.z-q.hz);}
-  sky=mn(sky,best+o.shift.z);
+  return best;
  });
- return sky;
 }
-bool near(float x,float y){bool yes=false;loadsAt(x,y,[&](const Load&,float,float){yes=true;});return yes;}
+bool near(float x,float y){return loadPlaces.near(loads,loadCount,x,y);}
 float floor(float x,float y,float below,float z){
  if(loadCount)z=loadFloor(x,y,below,z);
  if(!inside(x,y))return z;

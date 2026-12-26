@@ -226,7 +226,7 @@ const games=globalThis.games=(()=>{
  }
  // One row for each solid of a thing, where it is now.
  function solidsOf(a,clock){
-  const k=a.def.size,here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
+  const k=a.def.size*(a.grown||1),here=a.shown||a,[f,r,u]=here.axes,out=v=>[0,1,2].map(i=>f[i]*v[0]+r[i]*v[1]+u[i]*v[2]),lit=a.lit>clock
   return a.def.model.parts.map(p=>{
    const at=out(p.at),t=p.spin*clock,c=Math.cos(t),n=Math.sin(t)
    const x=p.f.map((q,i)=>q*c+p.r[i]*n),y=p.r.map((q,i)=>q*c-p.f[i]*n)
@@ -290,7 +290,7 @@ const games=globalThis.games=(()=>{
   // What changes the land happens in a world of its own, never in a save.
   const planet=game.world?.planet&&book?.worlds?.get(game.world.planet)
   if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||elsewhere(planet)||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode,planet)
-  const plan=narration(game,mode);plan.unseen=!!mode.camera
+  const plan=narration(game,mode);plan.unseen=!!mode.camera||!!(mode.view||game.view)?.on&&(mode.view||game.view).from==='behind'
   if(book?.changes?.length||book?.fixes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
   if(game.event)travelTo(game.event,game.scene?.town)
@@ -381,6 +381,14 @@ const games=globalThis.games=(()=>{
   const [f,w]=o.axes?[o.axes[0],o.axes[1]]:[[...cast.frame.way(0,1),0],[...cast.frame.way(1,0),0]],p=o.p||o
   const up=o.axes?.[2]||[0,0,1],[x,y,z]=[0,1,2].map(i=>p[i]+(f[i]||0)*a+(w[i]||0)*r+up[i]*u);return [x,y,Math.max(around.floor(x,y,p[2])+.25,z)]
  }
+ // Behind something that is not the player: it goes round it as they look,
+ // and farther back when the thing has grown.
+ const chase=view=>()=>{
+  const o=cast?.whereIs(view.on,true);if(!o)return null
+  const p=o.p||o,k=o.grown||1,far=(view.distance??8)*k**.85,c=Math.cos(s.tilt),up=(view.at?.[2]??0)*k
+  const x=p[0]-Math.sin(s.yaw)*c*far,y=p[1]-Math.cos(s.yaw)*c*far;return [x,y,Math.max(around.floor(x,y,1e4)+.4,p[2]+up+Math.sin(s.tilt)*far)]
+ }
+ const afar=view=>!!view&&(view.from==='seat'||!!view.on),lensOf=view=>view?.from==='seat'?seatOn(view.on,view.at):view?.on?chase(view):null
  // The camera goes round the seats of its game, and then flies free again.
  let seated=-1
  function reseat(){
@@ -502,6 +510,8 @@ const games=globalThis.games=(()=>{
   const off=bend(q.yaw-h.yaw),limit=(h.controls.turn||[0,0]).map(n=>n*Math.PI/180)
   return near(off+angle,limit)-off
  }
+ // What the player's own stick asks for, for a thing they play as.
+ let own=[0,0]
  function rein(q,input){
   const c=held()?.controls
   if(q===s)input=handled(input)
@@ -509,6 +519,7 @@ const games=globalThis.games=(()=>{
   if(q===s&&(held()&&run.asking||run&&!run.over&&globalThis.vantage?.opening||run?.mode?.camera))return {...input,side:0,forward:0,look:0,lift:0,vertical:0,boost:false,quick:false,superSprint:false,runBoost:false,fastDive:false}
   if(q!==s)return input
   input=ground(q,input)
+  own=[unit(input.side),unit(input.forward)]
   if(!c||c.roam)return input
   const helm=mine(steered())
   return {...input,side:c.side||helm?input.side:0,forward:c.forward||helm?input.forward:0,lift:q.wings&&mayFly()?input.lift:0,vertical:0,boost:!!c.run&&input.boost,quick:!!c.run&&input.quick,superSprint:!!c.run&&input.superSprint,runBoost:!!c.run&&input.runBoost,fastDive:false}
@@ -597,10 +608,10 @@ const games=globalThis.games=(()=>{
   const h=held()
   if(q!==s||!h)return
   // Whoever looks from somewhere else stays put, whatever the wind does.
-  if(run.mode?.camera||h.view?.from==='seat'){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
+  if(run.mode?.camera||afar(h.view)){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
   else h.still=null
   if(h.view)film(q,h)
-  const locked=h.view?.tilt&&h.view.from!=='seat',t=!locked&&h.controls?.tilt
+  const locked=h.view?.tilt&&!afar(h.view),t=!locked&&h.controls?.tilt
   if(h.controls&&!locked&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
   // A field can't follow a ship. Whoever went aboard is free of it.
   if(aboard())h.sailed=true
@@ -617,7 +628,7 @@ const games=globalThis.games=(()=>{
  // body turns to where it walks instead.
  function film(q,{view}){
   if(!afoot())return
-  if(view.from==='seat')return
+  if(afar(view))return
   q.third=view.from!=='eyes'
   if(q.third)q.walkDistance=view.distance??(view.from==='above'?11:4)
   if(view.tilt)q.tilt=-view.tilt*Math.PI/180
@@ -727,8 +738,8 @@ const games=globalThis.games=(()=>{
    const view=run.own('view')||null
    if(hold.view&&!view){s.third=hold.camera.third;s.walkDistance=hold.camera.far}
    hold.view=view;hold.yaw=s.yaw;globalThis.vantage?.zoom?.(view?.lens)
-   if(!run.mode?.camera&&globalThis.vantage)vantage.sit(view?.from==='seat'?seatOn(view.on,view.at):null)
-   if(view?.from==='seat'&&view.tilt!==undefined&&!run.mode?.camera)s.tilt=-view.tilt*Math.PI/180
+   if(!run.mode?.camera&&globalThis.vantage)vantage.sit(lensOf(view))
+   if(afar(view)&&view.tilt!==undefined&&!run.mode?.camera)s.tilt=-view.tilt*Math.PI/180
   }
   offers=[];screen()?.dress({...run.game.cinema&&{bare:true},...run.own('screen'),use:!hold?.controls||!!hold.controls.use,jump:!hold?.controls||!!hold.controls.jump,walk:!hold?.controls||['side','forward','roam'].some(k=>hold.controls[k])})
  }
@@ -898,6 +909,8 @@ const games=globalThis.games=(()=>{
  const voices=new Map(),sea=[0,0,0,0,0]
  let motion=null
  const around={
+  // What carries besides the things of the game itself: cars and trucks.
+  carriers:()=>typeof buggy==='undefined'?[]:buggy.carriers?.()||[],
   // Some time later: the picture goes dark, and when it opens the sun stands
   // where it stood then and what the disaster left in the air is gone.
   cut(o,p,way){
@@ -1032,6 +1045,7 @@ const games=globalThis.games=(()=>{
    voices.set(a.kind,now);notes.forEach((n,i)=>n&&ring(n,.32,.09*near,i*.16))
   },
   player(){const [x,y]=alpine.local(s);return {p:[x,y,alpine.height(s)+(s.jump||0)+.95],v:[s.east||0,s.north||0,0],yaw:s.yaw,air:s.jump||0,fall:-(s.jv||0),low:(s.crouch||0)>.3}},
+  hand:()=>[...run?.asking||globalThis.vantage?.opening?[0,0]:own,s.yaw],
   rain(){const [x,y]=alpine.local(s);return globalThis.atmosphere?.rain?.(x,y)||0}
  }
  // Things that rules of the open world brought (directors.js). They rest,
@@ -1100,7 +1114,7 @@ const games=globalThis.games=(()=>{
    if(Math.hypot(a.p[0]-x,a.p[1]-y)>range)continue
    // On a ship it leans with the deck (Slope in companions.h), and staggers.
    const {p,axes}=a.shown||a,deck=v=>Math.round(2048*Math.asin(near(v,[-.47,.47])))+1024
-   push({lean:a.holder?.def.aboard?-3-2048*deck(axes[0][2])-deck(axes[1][2]):0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size,x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),
+   push({lean:a.holder?.def.aboard?-3-2048*deck(axes[0][2])-deck(axes[1][2]):0,id:beastId(a),type:a.def.beast,name:a.def.name,scale:a.def.size*(a.grown||1),x:p[0],y:p[1],z:p[2]-a.def.hover,a:Math.atan2(axes[0][1],axes[0][0]),
     phase:a.gait,motion:a.pace,graze:a.graze,doze:a.doze,color:0,resident:true,publicPen:true},-3)
   }
   for(const b of fallen)if(Math.hypot(b.x-x,b.y-y)<range)push({...b,glance:b.side*b.roll,graze:Math.min(1,b.roll*.69)},-5)
@@ -1125,7 +1139,7 @@ const games=globalThis.games=(()=>{
  }
  const looks={rock:8,crate:9,bolt:10,drone:11,camp:12,bell:13,walker:14,lantern:15}
  // The same rows that loose parts use, for the engine to draw.
- const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size??a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
+ const rows3d=()=>(globalThis.townsite?.step(),beamRows()).concat(casts().flatMap(c=>c.actors.filter(a=>(a.def.model||looks[a.def.look])&&!a.holder?.guest&&!a.holder?.def.inside).flatMap(a=>a.def.model?solidsOf(a,c.clock):({kind:{id:looks[a.def.look]},p:(a.shown||a).p,axes:(a.shown||a).axes,size:a.def.size?a.def.size*(a.grown||1):a.r,paint:a.lit>c.clock?0xffffff:a.def.paint||0,style:looks[a.def.look]>12?Math.floor((c.clock*.5+a.seed*.13)*64)%64:a.seed%64}))))
  // What an actor is made of: one that looks like an animal is flesh.
  const madeOf=def=>def.beast===undefined&&def.person===undefined?'stone':'flesh'
  // Every tool asks this, so it says what it met, like all kinds in things.js.
@@ -1137,7 +1151,7 @@ const games=globalThis.games=(()=>{
  // Outlines for things.js: each actor is a ball, as a short upright column.
  // One that floats or is steered has the box of its hull instead.
  const outlines=(x,y,r)=>casts().flatMap(c=>c===cast&&run.over?[]:c.actors).filter(a=>!a.gone&&!a.holder&&a.def.solid!==false&&!a.def.passes&&!a.def.carried&&Math.hypot(a.p[0]-x,a.p[1]-y)<r+a.r).map(a=>(
-  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
+  {kind:'actor',id:a.id,actor:true,tags:a.tags,name:a.def.name,x:a.p[0],y:a.p[1],z:a.p[2]-a.r*.8,h:a.r*1.6,r:a.r*.9,mass:a.def.fixed?Infinity:a.kg,rides:a.rest?.of,velocity:[a.v[0],a.v[1]],strike(nx,ny,j){if(!a.def.fixed){a.v[0]+=nx*j/a.kg;a.v[1]+=ny*j/a.kg;a.asleep=false}},...a.body&&hullOf(a)}))
  const hullOf=a=>{const h=physicalBodies.hull(afloat.outline(a)),low=a.p[2]+a.body.box.keel;return {x:h.x,y:h.y,z:low,h:a.body.box.top-a.body.box.keel,r:a.def.aboard?a.body.W:Math.max(a.body.L,a.body.W),hull:h}}
  // ---- On board and at the helm ------------------------------------------------
  // Everything with floors of its own, for decks.js.

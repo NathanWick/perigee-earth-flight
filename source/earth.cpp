@@ -210,6 +210,7 @@ float reliefBias=0,widthBias=0,frostBias=0,valleyBias=0;
 #include "kinds.h"
 #include "matter.h"
 #include "plots.h"
+#include "frames.h"
 #include "framework.h"
 #include "motorcar.h"
 #include "metro.h"
@@ -4476,7 +4477,7 @@ API(visualPass) int visualPass(int id){
   case 7:{
    const int from=count;
    if(h<=1200){
-    if(params[134]==4||params[134]==6)weather::lightning();
+    if(params[134]==4||params[134]==6&&weather::breadth>.4f)weather::lightning();
     weather::rain();
    }
    winter::flurry();fleeting::add(from,count);break;
