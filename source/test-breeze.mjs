@@ -13,7 +13,7 @@ function world({density=()=>1.225,wind=[13,5],flow=null}={}){
  const alpine={hydro:()=>null,local:()=>[0,0],flow:()=>flow&&{air:flow},height:()=>0}
  const s=q
  g.alpine=alpine
- const parts=Function('globalThis','alpine','airDensity','s','localGravity','motionFx',lib+'\nreturn {breeze:globalThis.breeze,marksman}')(g,alpine,density,s,b=>b===1?1.62:9.81,{steady:false})
+ const parts=Function('globalThis','alpine','airDensity','s','gravityHere','motionFx',lib+'\nreturn {breeze:globalThis.breeze,marksman}')(g,alpine,density,s,()=>s.body===1?1.62:9.81,{steady:false})
  const go=(seconds,rate=60)=>{for(let i=0;i<seconds*rate;i++){q.time+=1/rate;date+=1/rate;parts.breeze.step(q,1/rate)}}
  return {...parts,q,go,thumps,set blow(v){blow=v},set date(v){date=v}}
 }

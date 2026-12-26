@@ -5,6 +5,7 @@
 // docs/casts.md explains the format. Limits, keys and reports work as they do
 // for games (public-games.js).
 import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-body.js'
 import '../public/cast-skills.js'

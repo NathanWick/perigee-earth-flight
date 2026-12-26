@@ -256,9 +256,9 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const a={id:++ids,kind,def,tags:[kind,...def.tags||[]],team:o.team??def.team??'',by:o.by??def.by??'',hp:def.hp??Infinity,life:1,effects:powers[kind],
    p:[...o.p],old:[...o.p],v:[...o.v||[0,0,0]],axes:heading(o.turn||0),w:def.spin?some().map(n=>n*between(def.spin)):[0,0,0],
    r:def.r??.5,kg:heft(def),age:0,ends:between(def.life)||Infinity,depth:o.depth||0,from:o.from??null,held:[],holder:null,gone:false,lift:o.lift||0,
-   home:o.home||[...o.p],mind:def.mind||null,purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
+   home:o.home||[...o.p],mind:def.mind||(def.wants?[{go:'about'}]:null),purse:makings.holder({...def.has},def.room),seed:Math.floor(roll()*1e6)}
   if(def.screen){a.holder=glass;a.push=[0,0];a.set=[def.screen.rest||0,def.screen.rest||0]}
-  if(def.nature)enliven(a)
+  if(def.nature||def.wants)enliven(a)
   if(def.stands&&def.fixed)a.p[2]=world.floor(...a.p)+def.hover
   // Two that arrive at one place take places side by side.
   if(globalThis.elbowRoom&&!def.fixed&&standsApart(a)){
@@ -284,9 +284,10 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   const def=kinds[kind]
   if(!def)throw new Error('No kind '+kind+' in this game')
   const foot=a.p[2]-(a.def.hover||0),torn=a.aloft
-  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||null,asleep:false,aloft:false})
-  if(def.nature)enliven(a);else a.skills=a.wits=undefined
-  a.packages=a.voice=a.drives=undefined
+  Object.assign(a,{kind,def,tags:[kind,...def.tags||[]],hp:def.hp??Infinity,effects:powers[kind],r:def.r??.5,kg:heft(def),body:undefined,age:0,ends:between(def.life)||Infinity,mind:def.mind||(def.wants?[{go:'about'}]:null),asleep:false,aloft:false})
+  a.drives=a.wants=a.senses=undefined
+  if(def.nature||def.wants)enliven(a);else a.skills=a.wits=undefined
+  a.packages=a.voice=undefined
   a.holder=def.screen?glass:a.holder===glass?null:a.holder
   if(def.screen){a.push||=[0,0];a.set||=[0,0]}
   a.p[2]=foot+(def.hover||0)
@@ -538,6 +539,13 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    for(const q of a?.held.splice(0)||[]){q.holder=null;q.gone=true;tell('delivered',fact(q,to,{by:a.by||a.team,team:a.team,friendly:a.team===to?.team}))}
   },
   push(o,f,value){const a=f.actors?.[o.push],n=f.n||[0,0,1];if(a&&!a.guest){const k=value(o.by??1)/a.kg;a.v=a.v.map((q,i)=>q+n[i]*k)}},
+  // What somebody feels, a share from 0 to 1 by any name: cold in a storm,
+  // hope at the sight of a light. Their wants weigh it (weighing.js).
+  feel(o,f,value){
+   for(const a of ['who','what'].includes(o.feel)?[f.actors?.[o.feel]]:actors.filter(a=>a.tags.includes(o.feel)))if(a&&!a.gone){
+    a.feels||={};a.feels[o.what]=Math.max(0,Math.min(1,(a.feels[o.what]||0)+value(o.by??1)));a.asleep=false
+   }
+  },
   // Everything of one sort at once: a night that all crops grow through.
   all(o){for(const a of actors.filter(a=>!a.gone&&a.tags.includes(o.all)))turn(a,o.to)},
   // A new priority above all others, for a while: one thing, all of a sort, or
@@ -647,7 +655,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.packages.push(k.id);if(!a.tags.includes(k.id))a.tags=[...a.tags,k.id]
   for(const q of k.skills)if(a.skills.length<12&&!a.skills.some(o=>o.id===q.id))a.skills.push({...q,ready:clock,of:k.id})
   if(k.effects)a.effects=effects.over(a.effects,k.effects)
-  if(k.nature||k.drives)castMind.gains(a,k,roll)
+  if(k.nature||k.drives||k.feels||k.wants){castMind.gains(a,k,roll);if(!a.mind&&(k.drives||k.wants))a.mind=[{go:'about'}]}
   if(k.voice)a.voice=k.voice
   a.asleep=false
  }
@@ -659,7 +667,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.packages=a.packages.filter(k=>k!==name);a.tags=a.tags.filter(k=>k!==name)
   const k=scene.learn?.(name)
   if(k?.effects)a.effects=effects.over(a.effects,Object.fromEntries(Object.keys(k.effects).map(e=>[e,powers[a.kind]?.[e]||effects.usual[e]])))
-  if(k?.drives)castMind.loses(a,k)
+  if(k)castMind.loses(a,k)
   if(k?.voice)a.voice=undefined
  }
  // What a skill does, in the words of cast-skills.js. Harm, blasts and pushes
@@ -846,7 +854,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(row.go==='on'){keepOn(a,row,dt);return}
    if(row.if==='full'&&!full||row.if==='carrying'&&!a.held.length||row.if==='room'&&full||row.if==='seen'&&!a.seen||row.if==='unseen'&&a.seen)continue
    // `about`: whatever its own drives say.
-   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,all:()=>[you,...actors.filter(o=>!o.force)]}):null
+   const own=row.go==='about'?castMind.wish(a,{clock:()=>clock,roll,find:(a,tag,within)=>nearest(a,{tag,within}),all:()=>[you,...actors.filter(o=>!o.force)]}):null
    if(own?.still){a.want=own.graze?'graze':own.doze?'rest':'stand';if(!steers(a)){a.v[0]*=Math.exp(-4*dt);a.v[1]*=Math.exp(-4*dt)}return}
    const o=row.whom?row.whom.gone?null:row.whom:own?own.to||own.flee:row.seek||row.flee?nearest(a,{tag:row.seek||row.flee,...row}):null,to=o?o.p:own?own.spot:row.go==='home'?a.home:null
    if(!to)continue

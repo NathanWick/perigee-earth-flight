@@ -53,6 +53,7 @@ A capability is a field in a record, the check for that field, and one piece of 
 | Effects given and got | `list` in `public/effects.js` | `effects` in `GET /api/casts/parts` |
 | Abilities (bite, heal, lightning) | `abilities` in `public/cast-skills.js` | `abilities` there |
 | Crafts (swim, carry, gnaw) | `crafts` in the same file | `crafts` there |
+| Shares and wants of its own | `weighing.check` in `public/weighing.js` | `feels`, `wants` in [casts.md](casts.md) |
 | Drives and traits | `drives`, `traits` in `public/cast-check.js` | `drives`, `traits` there |
 | Materials, tools, sorts of things | `public/kinds.js` | `things.materials` |
 | Goods, recipes, yields | `public/makings.js` | `makings.sources` |
@@ -154,13 +155,13 @@ Damage is not a deal. Health that is lost doesn't arrive anywhere, and a blow mu
 
 *Live.* A mind is optional. A thing with `drives` or a `mind` weighs what it wants, anything else is never asked. One rule everywhere: `base + (1 - base) * need ^ rise`, leaned by the individual's nature. An outside wish goes in through `urges.add` or `urge` with a rank.
 
-*Partly:* the rule is written three times: `source/drives.h`, `natures.weigh` for the page and `castMind.weigh` for games. The first two share their numbers, the third leans them differently. Don't add a fourth, and don't give a kind a function of its own to think with.
+*Live.* One rule, `public/weighing.js`, for people, pets, cars, Titans, beavers and characters of games. `source/drives.h` is the same rule for the engine's wild animals. Don't add a third, and don't give a kind a function of its own to think with.
 
-*Planned:* one weighting, with inputs that are open. Characters may choose differently because of it: that is the point (Nathan, 2026-12-26).
+*Live for records:* inputs are open (`feels` and `wants`, [casts.md](casts.md)). Characters may choose differently because of it: that is the point (Nathan, 2026-12-26). *Not yet:* the engine's wild animals and the page's own people take wishes from outside through `urges`, not shares with new names.
 
 - An input is a name and a share from 0 to 1: hunger, fear, distance, or something that only one game knows, such as how full a hold is. Nothing in the rule knows the names.
 - Each of the character's possible choices says which inputs speak for it and against it. The rule makes one priority of them, and the strongest choice wins.
-- Urgency climbs steeply near the limit. At 99 percent thirst an animal walks past what it fears. A plain average would water that down with ten calm inputs, so inputs are never averaged away.
+- Urgency climbs steeply near the limit. At 99 percent thirst an animal walks past what it fears. A plain average would water that down with ten calm inputs, so shares join as `1 - (1 - a)(1 - b)…`, and what speaks against a want loses its say as the need nears 1.
 
 A better mind later replaces the choice between the same options. It gets the needs and the options and returns one of them, and may answer late. Nothing else about the object changes.
 

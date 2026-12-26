@@ -4,6 +4,7 @@
 // version is kept for a while, so one step back is always possible. Saves are
 // never touched. docs/casts.md explains how to use it.
 import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-check.js'
 import '../public/animal-kinds.js'

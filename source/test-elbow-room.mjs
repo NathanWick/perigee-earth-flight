@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-Function(file('makings'))();Function(file('elbow-room'))();Function(file('effects'))()
+Function(file('makings'))();Function(file('elbow-room'))();Function(file('effects'))();Function(file('weighing'))()
 const {createCast,narration,gameRun}=Function(file('game-cast')+file('games').split('// The referee')[0]+'return {createCast,narration,gameRun}')()
 const apart=(a,b)=>Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1])
 const closest=list=>{let d=Infinity;list.forEach((a,i)=>list.slice(i+1).forEach(b=>d=Math.min(d,apart(a,b))));return d}

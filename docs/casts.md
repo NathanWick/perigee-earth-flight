@@ -52,6 +52,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `floats`, `aboard`, `steer`, `holds`, `berths` | It floats with that draft in metres, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
+| `feels`, `wants` | Shares and wishes of its own making, below |
 | `abilities` | `{bite: true}`, or with settings `{bite: {damage: 12}}` |
 | `habits` | Up to four of its own, in the words below |
 | `voice` | Up to eight notes in hertz, 0 is a rest |
@@ -72,7 +73,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 ```
 
 - A record builds on one type (`is`) and takes up to six packages (`with`). They are laid over what it inherits in the order they are named, and what the record itself says wins. A type hands its packages down.
-- A package has `hp`, `speed`, `turn`, `nature`, `drives`, `abilities`, `habits`, `voice` and `effects`, and nothing about shape. Its habits are added to those of the record. All abilities and habits together are at most 12.
+- A package has `hp`, `speed`, `turn`, `nature`, `drives`, `abilities`, `habits`, `voice`, `effects`, `feels` and `wants`, and nothing about shape. Its habits are added to those of the record. All abilities and habits together are at most 12.
 - Its id is a tag of everybody who has it, so a rule can say `when:{who:'medicine'}`.
 - While a game runs, `{change:'who',to:{learn:'medicine'}}` gives one of them the whole package and `forget` takes it away again. That works for anything, also for a rock, and the others of its kind stay as they are.
 - Twenty of a kind are twenty individuals: each draws its nature from the ranges with the seed of the game.
@@ -134,6 +135,25 @@ The built-in animals have their lore in `public/casts/mammals.json`, `birds.json
 ### Deciding
 
 There is one decision model for everybody. The weight of a drive is `base + (1 - base) * need ^ rise`, leaned by the individual's nature, and the heaviest wins. A starving one therefore goes near a hunter. `hours` says how long a need takes to fill up. In a game one such hour passes in a minute. Drives are `safety`, `water`, `food`, `shelter`, `defend`, `company`, `rest`, `look`, `play`, `mate`, `young` and `build`. In games, characters act on `safety`, `defend`, `food`, `company`, `rest`, `look` and `play` so far. `build` belongs to a family that lives at a place (below). The code is `public/cast-mind.js` for games and for families, and `source/minds.h` for the wild.
+
+### Wants of its own: `feels` and `wants`
+
+`drives` are the wishes everybody knows. Anything else that a character should weigh is data too, under any name you like:
+
+```json
+{"id":"lamplighter","name":"Lamplighter","is":"person",
+ "feels":{"cold":{"hours":0.5,"start":0},"hope":0},
+ "wants":{
+  "warm":{"base":0.05,"rise":3,"for":{"cold":1},"against":{"danger":0.8},"go":{"seek":"fire","stop":2},"meets":["cold"]},
+  "follow":{"rise":1,"for":{"hope":1},"go":{"seek":"lamp"}}}}
+```
+
+- `feels` names shares from 0 to 1. A number stays until a rule changes it. `{hours, start}` grows from `start` to full in that many hours, and an hour passes in a minute. A rule of the game changes one with `{feel:'who',what:'cold',by:0.2}`.
+- `wants` names choices, at most 8. `for` says which shares speak for it and how much each counts, `against` which speak against it.
+- Shares can be anything in `feels`, a need of its `drives` that has `hours` (`food`, `rest`, `look`), or one of these: `hurt`, `danger` (how near its hunter is), `crowded`, `alone`, `laden` (how full its hands or hold are). A name that nobody feels counts as 0.
+- Several shares never average. Each closes a part of what is left to 1, so one that is nearly full decides, however calm the others are. What speaks against a want loses its say as the need nears its limit: half thirsty, it stays away from the lion, at 99 percent it walks past it.
+- `go` is one of `{seek:'tag'}`, `{flee:'tag'}`, `{go:'home'}` or `{stay:true}`, with `within`, `stop` in metres and `pace` up to 1. `meets` lists the shares that sink while it is there.
+- The rule is `public/weighing.js`, the same for everybody.
 
 ### How a kind lives in the wild
 

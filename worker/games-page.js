@@ -2,6 +2,7 @@
 // docs/games-api.md with the field reference in docs/games.md, so there is one
 // description of a game for everybody.
 import '../public/effects.js'
+import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/game-list.js'
 import {limits} from './public-games.js'

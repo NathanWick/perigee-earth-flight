@@ -91,12 +91,12 @@ globalThis.castBook=(()=>{
   if(t.screen)return {name:t.name,...own,screen:{...t.screen,...own.screen}}
   // An animal that the engine draws by itself gets its size and feet in games.js.
   if(t.wild){
-   const type=gameCheck.find(species,t.wild),def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,packages:t.packages,voice:t.voice,lore:t.lore,mind:[{go:'about'}],...own,effects:effects.laid(t.effects,own.effects),look:type<0||gameCheck.swims(type)?'crate':t.wild}
+   const type=gameCheck.find(species,t.wild),def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,packages:t.packages,feels:t.feels,wants:t.wants,voice:t.voice,lore:t.lore,mind:[{go:'about'}],...own,effects:effects.laid(t.effects,own.effects),look:type<0||gameCheck.swims(type)?'crate':t.wild}
    for(const k of Object.keys(def))if(def[k]===undefined)delete def[k]
    return def
   }
   const size=(own.size??1)*(t.size??1),shape=t.body&&castBody.measure(t.body)
-  const def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,bounce:.1,fixed:t.fixed,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,packages:t.packages,voice:t.voice,lore:t.lore,floats:t.floats,aboard:t.aboard,steer:t.steer,berths:t.berths,holds:t.holds,...own,effects:effects.laid(t.effects,own.effects),size}
+  const def={name:t.name,hp:t.hp,speed:t.speed,turn:t.turn,bounce:.1,fixed:t.fixed,group:t.group,hunts:t.hunts,nature:t.nature,drives:t.drives,skills:t.skills,packages:t.packages,feels:t.feels,wants:t.wants,voice:t.voice,lore:t.lore,floats:t.floats,aboard:t.aboard,steer:t.steer,berths:t.berths,holds:t.holds,...own,effects:effects.laid(t.effects,own.effects),size}
   def.tags=[...new Set([...t.group?[t.group]:[],...t.type?[t.type]:[],...t.packages||[],...own.tags||[]])]
   if(t.kind==='creature'&&!own.fixed&&!t.fixed)def.mind=own.mind||[{go:'about'}]
   if(shape)Object.assign(def,{kg:own.kg??t.kg??shape.kg*size**3,r:own.r??shape.r*size,hover:own.hover??Math.max(.2,.55*shape.tall*size),beast:beast(book,t)})

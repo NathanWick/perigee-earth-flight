@@ -8,10 +8,10 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds','effects','with']
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','aboard','steer','berths','holds','effects','with','feels','wants']
  // What a package may bring. It is laid over whoever has it, so it says nothing
  // about their shape, their size or what they are called.
- const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects']
+ const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects','feels','wants']
  const forms={package:{fields:packed,shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','group','hunts','kg','hp','nature','drives','life','effects'],needs:['wild'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
@@ -34,7 +34,7 @@ globalThis.castCheck=(()=>{
  const limits={family:8,route:40,things:60,cast:400000,thing:24000,deep:5,abilities:6,habits:4,packages:6,skills:12}
  // What a change to a built-in animal leaves alone: homes, saves and drawings go by it.
  const steady=['reserve','home','roams','form','party','group','apart','habitat','tracks','breathes','names','dimorphism','males','grow','horn','points','sack','udder','shelf','giant','pet']
- const layers=['nature','drives','abilities','lore','life','effects']
+ const layers=['nature','drives','abilities','lore','life','effects','feels','wants']
 
  // How a kind of animal lives in the world: `life`. The engine's own animals
  // are made of it (source/ecology.mjs). A list is one of these words, a pair the
@@ -220,6 +220,7 @@ globalThis.castCheck=(()=>{
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
     else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
    if(t.effects!==undefined)effects.check(t.effects,at+'.effects',bad)
+   weighing.check(t,at,bad)
    if(t.life!==undefined)checkLife(t.life,at+'.life',bad)
    if(t.kind==='change'){
     if(t.is!==undefined)bad(at+'.is','a change stands alone')
@@ -295,7 +296,7 @@ globalThis.castCheck=(()=>{
    out.set(t.id,o)
   }
   return {things:out,places:[...things.values()].filter(t=>t.kind==='place'),learn:name=>{
-   const p=things.get(name);if(p?.kind==='package')return {id:name,package:true,skills:skillsOf(things,p,name+'.'),...Object.fromEntries(['nature','drives','voice','effects'].filter(k=>p[k]).map(k=>[k,p[k]]))}
+   const p=things.get(name);if(p?.kind==='package')return {id:name,package:true,skills:skillsOf(things,p,name+'.'),...Object.fromEntries(['nature','drives','voice','effects','feels','wants'].filter(k=>p[k]).map(k=>[k,p[k]]))}
    const a=ability(things,name);return a?.do&&{id:name,...castSkills.fit(a,{})}
   }}
  }
