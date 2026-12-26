@@ -42,12 +42,13 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `with` | **Packages** laid over the type, such as `["medicine","science"]`, below |
 | `of` | The thing it is a **part** of. Nothing is inherited through this |
 | `abstract` | `true` for a type that never stands in the world itself |
-| `kind` | `creature`, `object`, `part`, `display`, `package`, `ability`, `place` or `change` |
+| `kind` | `creature`, `object`, `part`, `display`, `package`, `ability`, `place`, `world` or `change` |
 | `type`, `categories` | What people look for: one word, and up to eight more. Always fill in at least one of them |
 | `group` | One of thirteen broad groups, such as `grazer` or `hunter` |
 | `hunts` | The groups it eats. Never a species |
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
+| `lasts` | `true`: each of them is remembered from one play to the next, below |
 | `effects` | How strongly it gives an effect and how strongly it gets one, below |
 | `heat`, `degrees`, `mild` | Kilowatts it gives off, how warm it starts, between which degrees it is comfortable ([games.md](games.md), "Warmth") |
 | `floats`, `keel`, `sail`, `motor`, `aboard`, `steer`, `holds`, `berths` | It floats as deep as its weight makes it, has parts that drive and hold it, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
@@ -220,7 +221,7 @@ Built in: `bite`, `defend`, `leap`, `lightning`, `ray`, `roar`, `call`, `heal`, 
 - `if`: `near` (`prey`, `hunter`, `friend`, `patient` for a friend who is hurt, `player`, `anyone`) with `within` and `beyond` in metres, `hurt` (health below this share), `chance`, `alone`.
 - `do`, one to six of: `harm`, `push`, `leap` (m/s), `beam` (a colour, with `jagged` for lightning), `scare` and `gather` (seconds, with `around`), `heal` (itself), `mend` (whoever `near` found), `blast` (metres, with `damage`), `voice`, `learn` and `forget` (an ability or a package), `strike` (a force of nature by its name, with `power`, `life` and `ring`, how far off it may come) and `spawn` (a kind of the game it is in, with `count` 1 to 6). `strike` comes down on whoever `near` found, or on the character itself. A game with such a character opens in a world of its own.
 
-A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends.
+A habit is the same without `settings`. None of this is run as code, and all skills together have a fixed amount of work for each look around, so a script can't freeze the game. A rule of a game can teach an ability with `{change:'who', to:{learn:'lightning'}}`. What was learnt is forgotten when the game ends, unless its kind `lasts`.
 
 **Crafts** are abilities that work on land, water and wood: `swim` (`speed`, `sink`), `gnaw` (`pace`, centimetres of trunk in ten minutes), `carry` (`kg`, `slow`) and `place` (`seconds`). Any animal can have them, with its own numbers, under `abilities` like the others. They have no moment of their own (`every`, `do`): a drive such as `build` puts them to use. They are in `crafts` in `public/cast-skills.js`.
 
@@ -253,6 +254,18 @@ A `body` is a list of rows along the spine and the engine does the rest: skin, l
 - `grow`: horns, plates, spikes, clubs and fans on the body, head or tail, at most 72 in all
 
 See it from every side with `node source/fauna-sheet.mjs --body public/casts/dinosaurs.json#raptor`.
+
+### Characters that stay
+
+`lasts:true` on a creature or an object, or on a kind of a game, makes each of them somebody in particular. The third guard of the last time is the third guard of the next: with the nature it drew, the packages and abilities it learnt or lost, the kind it became, the side it is on and the effects a rule changed about it. Health, place and goods start afresh. Whoever died is somebody new.
+
+It belongs to the game and to the player's world: `perigee.known` in the save, checked by `public/remember.js` like every other entry. It holds names and numbers only, and a name that is gone by then is passed over. A draft, a look at a cast and a game in a world of its own keep nobody.
+
+**Build 480 only reads this.** Pages from before it refuse a save with an entry they don't know when it comes from online or from a file. So `writes` in `remember.js` is turned on in a later release.
+
+## A world
+
+`{id:'isles', name:'Wet isles', about:'…', kind:'world', is:'earth', world:{land:.1, rain:2, sea:1.2}}` is a planet. It has no body and stands in no scene. A game of the same cast plays on it with `world:{planet:'isles'}`. The settings and their limits: [worlds.md](worlds.md).
 
 ## The tables
 

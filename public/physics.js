@@ -182,7 +182,7 @@ function airDensity(q){
  const k=kind(q.body),h=Math.max(0,q.h)
  if(!k){
   const t=h*.0001,i=Math.min(14,Math.floor(t))
-  return Math.exp(mix(airTable[i],airTable[i+1],t-i))*(1-smooth(150000,160000,h))
+  return Math.exp(mix(airTable[i],airTable[i+1],t-i))*(1-smooth(150000,160000,h))*(globalThis.builtWorld?.air??1)
  }
  const density=k===11?1.225:k===2?.02:k===4?2.4:k===10||k===12||k===13?.68:0
  return density*Math.exp(-h/(k===2?11100:8200))*(1-smooth(130000,160000,h))

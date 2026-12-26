@@ -8,7 +8,7 @@
 // of parts: {size, low, half, round}, how much water one keeps out in cubic
 // metres, the height of its middle and half its height. Kilograms and metres.
 globalThis.buoyancy=(()=>{
- const WATER=1000
+ const WATER=1000*(globalThis.builtWorld?.sea??1)
  // A box that keeps out `sealed` of its room, from its lowest point up.
  const box=(length,width,tall,sealed=1)=>[{size:length*width*tall*sealed,mid:tall/2,half:tall/2}]
  const room=parts=>{let n=0;for(const p of parts)n+=p.size;return n}

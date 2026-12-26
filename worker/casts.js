@@ -10,6 +10,7 @@ import '../public/game-check.js'
 import '../public/cast-body.js'
 import '../public/cast-skills.js'
 import '../public/cast-check.js'
+import '../public/built-world.js'
 import {everybody,standing} from './everybody.js'
 import {cors,reply,no,token,plain,hash,newId,line,wordsIn,visitor} from './public-games.js'
 const hour=3600000,page=24,code=/^[a-z0-9]{2,24}$/
@@ -45,7 +46,7 @@ export async function casts(req,env,schema,own={},now=Date.now(),animals=[],rehe
  const [id='',act='',...rest]=url.pathname.replace(/^\/api\/casts\/?/,'').replace(/\/$/,'').split('/')
  const help={guide:origin+'/casts/guide.md'}
  if(rest.length)return no(404,'There is nothing at this address.',help)
- if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,screen:gameCheck.display,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,effects:effects.list,packages:castCheck.packed,fixtures:castCheck.fixtures,lore:castCheck.lore,life:castCheck.life,steady:castCheck.steady,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
+ if(method==='GET'&&id==='parts'&&!act)return reply({types:castCheck.roots,kinds:castCheck.kinds,screen:gameCheck.display,groups:castCheck.groups,traits:castCheck.traits,drives:castCheck.drives,effects:effects.list,packages:castCheck.packed,fixtures:castCheck.fixtures,worlds:planetMaker.dials,trees:Object.keys(planetMaker.kinds),lore:castCheck.lore,life:castCheck.life,steady:castCheck.steady,abilities:castSkills.abilities,crafts:castSkills.crafts,verbs:castSkills.verbs,near:castSkills.near,body:castBody.spec,bodyLimits:castBody.limits,limits:{...castCheck.limits,castsPerHour:limits.perHour,castsPerDay:limits.perDay}})
  if(method==='GET'&&id==='examples'&&!act)return reply({casts:Object.values(own).map(t=>JSON.parse(t))})
  let msg={}
  if(method!=='GET'){

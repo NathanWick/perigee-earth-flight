@@ -7,6 +7,7 @@ import '../public/effects.js'
 import '../public/weighing.js'
 import '../public/game-check.js'
 import '../public/cast-check.js'
+import '../public/built-world.js'
 import '../public/animal-kinds.js'
 import {reply,no,hash} from './public-games.js'
 const {castCheck,animalKinds}=globalThis

@@ -286,7 +286,8 @@ const games=globalThis.games=(()=>{
   }
   stop()
   // What changes the land happens in a world of its own, never in a save.
-  if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||globalThis.builtWorld||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode)
+  const planet=game.world?.planet&&book?.worlds?.get(game.world.planet)
+  if(globalThis.gameCheck?.ownWorld(game,book)&&(!globalThis.ownWorld||elsewhere(planet)||landOf(game)!==(globalThis.blankLand||0))||globalThis.blankLand&&!landOf(game))return moveOut(game,mode,planet)
   const plan=narration(game,mode);plan.unseen=!!mode.camera
   if(book?.changes?.length||book?.fixes?.length){castBook.alter(book);alters=true}
   if((plan.controls||game.sections||game.acts||mode.acts)&&!afoot()){notify('Stand on the ground first');return false}
@@ -296,6 +297,7 @@ const games=globalThis.games=(()=>{
   if(landOf(game))goTo(blankMiddle,0)
   settleIn(plan,game,mode,from)
   const scene=(game.scene||game.narrator||mode.narrator)&&cased(game.scene||{},book);fallen=[]
+  if(scene&&globalThis.remember&&Object.values(scene.kinds||{}).some(d=>d.lasts))scene.known=remember.of(lastingName(game))
   if(scene)cast=createCast(scene,around,heard,Math.random()*4294967296,plan)
   run=gameRun(game,mode,cast?{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock}:{});home=world();warned=run.left>90?60:10
   ears=run.signals.map(name=>signals.on(name,fact=>{heard(name,cast?cast.outside(fact):fact);cast?.settle()}))
@@ -318,7 +320,14 @@ const games=globalThis.games=(()=>{
   signals.report('game',()=>({name:game.name}))
   display();draw();return true
  }
+ // Characters that stay (remember.js) belong to the game they are in. A draft or
+ // a look at a cast has nobody who stays.
+ const lastingName=game=>gameList.some(g=>g.id===game.id)?game.id:globalThis.gamePortal?.idOf(game.id)||''
+ function keepLives(){const name=run&&cast?.lives&&lastingName(run.game);if(name)globalThis.remember?.keep(name,cast.lives())}
  // Which empty land a game asks for, 0 for the Earth.
+ // Whether this is not the planet it asks for, or one that is kept: a game
+ // never touches those.
+ const elsewhere=planet=>{const here=globalThis.builtWorld;return here?!planet||planetMaker.idOf(here)!==planetMaker.idOf(planet)||!!globalThis.worldVault?.lasting:!!planet}
  const landOf=game=>globalThis.gameCheck?globalThis.gameCheck.blanks.indexOf(game.world?.blank)+1:0
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
@@ -326,11 +335,11 @@ const games=globalThis.games=(()=>{
   const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
  }
  // The game goes along to the temporary world, whoever made it.
- function moveOut(game,mode){
+ function moveOut(game,mode,planet){
   try{sessionStorage.setItem('nmc.ownGame',JSON.stringify({game,mode:mode?.id,by:makers.get(game.id)||'',alone:!gameList.some(g=>g.id===game.id)}))}catch{}
   const id=globalThis.gamePortal?.idOf(game.id)||game.id
   notify('Opening a world of its own for this game')
-  const to='/?world=own'+(landOf(game)?'&blank='+game.world.blank:'')+'&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):'')
+  const to='/?world=own'+(landOf(game)?'&blank='+game.world.blank:'')+(planet?'&planet='+encodeURIComponent(planetMaker.pack(planet)):'')+'&game='+encodeURIComponent(id)+(mode?'&as='+encodeURIComponent(mode.id):'')
   if(globalThis.gamePortal?.leave)gamePortal.leave(to);else page().location.assign(to)
   return true
  }
@@ -1170,7 +1179,7 @@ const games=globalThis.games=(()=>{
   draw()
  }
  function stop(){
-  deafen();clearInterval(timer);timer=0;
+  keepLives();deafen();clearInterval(timer);timer=0;
   if(run&&(roused||run.game.wild||run.game.charisma!=null||run.game.world?.animals===false||landOf(run.game)))globalThis.wildRules?.reset()
   if(alters){alters=false;castBook.alter(null)}
   roused=false;unset()
@@ -1453,5 +1462,5 @@ const games=globalThis.games=(()=>{
   ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
- return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
+ return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,keepLives,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}
 })()

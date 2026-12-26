@@ -341,6 +341,8 @@ world:{weather:false,animals:false}
 
 `world:{grass:{tall:.5,thick:.6}}` says how tall and how thick the grass stands, as shares of the usual. These two numbers are the default, so in a game the grass is short and thin and nothing hides in it. `tall` goes up to 2 and `thick` up to 1. `{tall:1,thick:1}` keeps the wild grass and `{thick:0}` takes it away.
 
+`world:{planet:'isles'}` plays on another planet: the record of kind `world` called `isles` in the cast the game names ([worlds.md](worlds.md)). Its size, pull, air, sea, climate and woods hold for everything in the game. The game begins at the landing place of that planet, or at its `place`. It opens in a world of its own that is never saved and cannot have `blank` or `event`.
+
 `world:{blank:'grass'}` starts the game on an empty land in place of the Earth: level ground as far as anyone can see, with no rivers, roads, houses, trees, ore, wild animals or Titans, and calm weather until the game calls some. Everything that is there is what the game puts there.
 
 | `blank` | The land |

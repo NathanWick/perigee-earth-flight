@@ -18,3 +18,8 @@
 #menu #builderFly{background:#1d7f9e;border-color:#7cdcf9a6;color:#fff}
 #builderNote{font:14px/1.5 Inter;color:#a9c7d9;min-height:21px;margin:12px 0 0}
 @media(max-width:560px){#builderTop{grid-template-columns:1fr}#builderGlobe{width:min(100%,190px);margin:auto}}
+#builderKept{margin:0 0 16px}
+#builderKept h3{font:15px Space,Inter;color:#e1f1f8;margin:0 0 8px}
+#builderVisited{display:grid;gap:6px}
+#builderVisited .saveSlot button:last-child{width:auto;min-width:42px}
+#builderVisited .saveSlot button:last-child:not([disabled]):focus{font-size:15px;padding:0 10px}

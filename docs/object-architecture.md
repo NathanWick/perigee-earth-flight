@@ -209,7 +209,7 @@ A better mind later replaces the choice between the same options. It gets the ne
 
 ## Roadmap
 
-Every step must leave old saves, games and speeds as they were. Steps 1 to 8 are built; what 6 has left is under "Relations and frames".
+Every step must leave old saves, games and speeds as they were. Steps 1 to 10 are built; what 6 has left is under "Relations and frames".
 
 | # | Step | Why now | Risk |
 | --- | --- | --- | --- |
@@ -221,7 +221,7 @@ Every step must leave old saves, games and speeds as they were. Steps 1 to 8 are
 | 6 | One frame for decks, carried buildings, held things and the screen | Anything on or in anything | High: a fault shakes the picture. Move one at a time and delete the old code each time |
 | 7 | Floating: one calculation from mass and buoyancy for boats, vehicles and loose parts. Keel, sail and motor are parts with numbers of their own | No typed-in draft, no second solver | Medium. Today's cars may handle a little differently in water |
 | 8 | Warmth as a quantity that is given and got | Fires that warm, ice that melts beside them | Medium. Far or slow things take large steps, even ones none |
-| 9 | Records of kind `world` in casts, then the sea and the air as objects | One format for the World builder's planets, below | Low for the kind. Keeping worlds changes saves: ask first |
-| 10 | What an individual has learnt or become, kept over a reload | Lasting characters | Saves: ask first |
+| 9 | Records of kind `world` in casts, with their own sea and air | One format for the World builder's planets and for games on them, below | Built. Planets are kept on a shelf apart from the saves |
+| 10 | What an individual has learnt or become, kept over a reload (`lasts`, `public/remember.js`) | Lasting characters | Built and read. Writing starts in a later release, so that no older page refuses a save |
 
-**Worlds**, as agreed with the World builder: `{id, name, about, kind:'world', is:'earth', world:{…}}`. It says only what differs from the world it builds on. Every setting is one number or word from one table with `{lo, hi, def, name, note}`, which the check, the sliders and the engine all read. *Planned* as a kind in `castCheck`; the first World builder keeps such records in a list of the page.
+**Worlds**, as agreed with the World builder: `{id, name, about, kind:'world', is:'earth', world:{…}}`. It says only what differs from the world it builds on. Every setting is one number or word from one table with `{lo, hi, def, name, note}`, which the check, the sliders and the engine all read. *Live:* a kind in `castCheck`, and a game plays on one with `world:{planet:'id'}`. Its sea and its air are properties of it (`sea`, `air`): everything that floats, blows about or falls reads them through `buoyancy` and `airDensity`. How to keep and add them: [worlds.md](worlds.md).

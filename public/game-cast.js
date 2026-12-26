@@ -266,6 +266,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    if(at[0]!==x||at[1]!==y){a.p=[...at,z+world.floor(...at,z+1)-world.floor(x,y,z+1)];a.old=[...a.p]}
   }
   actors.push(a);made++;peak=Math.max(peak,actors.length)
+  if(def.lasts)comeBack(a)
   return a
  }
  // Things of the screen: a stick, a button, a meter. They are actors like all
@@ -657,6 +658,36 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   a.whole??=a.hp;a.skills||=[]
   if(k.package)return pack(a,k)
   if(!a.skills.some(q=>q.id===name)&&a.skills.length<12)a.skills.push({...k,ready:clock})
+ }
+ // One of a kind that `lasts` is somebody in particular: the third guard is
+ // the same guard next time (remember.js). `lasting` finds them by that name.
+ const lasting=new Map()
+ function comeBack(a){
+  // Whoever takes the place of a dead one is somebody new.
+  let n=1;while(lasting.get(a.kind+'.'+n)?.gone===false)n++
+  const known=!lasting.has(a.kind+'.'+n)&&scene.known?.[a.kind+'.'+n];lasting.set(a.kind+'.'+n,a);a.began={kind:a.kind,team:a.team}
+  if(!known)return
+  turn(a,{...known.kind&&kinds[known.kind]&&{kind:known.kind},...known.team!==undefined&&{team:known.team},...known.effects&&{effects:known.effects}})
+  for(const k of known.learn||[])learn(a,k)
+  for(const k of known.lost||[])forget(a,k)
+  if(a.nature)for(const [k,v] of Object.entries(known.nature||{}))if(k in a.nature)a.nature[k]=v
+ }
+ // What each of them is like now, only as far as it is its own. Null for the dead.
+ function lives(){
+  const out={},round=n=>Math.round(n*1000)/1000
+  for(const [name,a] of lasting){
+   if(a.gone){out[name]=null;continue}
+   const own=a.def.skills||[],q={},usual=powers[a.kind]
+   if(a.kind!==a.began.kind)q.kind=a.kind
+   if(a.team!==a.began.team)q.team=a.team
+   const learnt=[...(a.packages||[]).filter(k=>!a.def.packages?.includes(k)),...(a.skills||[]).filter(k=>!k.of&&!own.some(o=>o.id===k.id)).map(k=>k.id)],lost=own.filter(k=>!a.skills?.some(o=>o.id===k.id)).map(k=>k.id)
+   if(learnt.length)q.learn=learnt
+   if(lost.length)q.lost=lost
+   if(a.nature&&Object.keys(a.nature).length)q.nature=Object.fromEntries(Object.entries(a.nature).map(([k,v])=>[k,round(v)]))
+   for(const k of Object.keys(a.effects||{}))for(const way of effects.list[k]?.ways||[])if(a.effects[k][way]!==usual[k][way])((q.effects||={})[k]||={})[way]=a.effects[k][way]
+   out[name]=q
+  }
+  return out
  }
  // A whole package: what it can do, wants and is like, and how it takes part in
  // effects. It becomes theirs alone, whatever they are. A rock may get one.
@@ -1405,6 +1436,6 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
  // Things that are on their way count too, so a wave is never called twice.
  const kin=(kind,tag)=>kind===tag||!!kinds[kind]?.tags?.includes(tag)
  const count=tag=>actors.reduce((n,a)=>n+(!a.gone&&a.tags.includes(tag)),0)+later.reduce((n,q)=>n+(q.go?0:!q.plan?narrator.brings(q.name,k=>kin(k,tag)):kin(q.plan.o.spawn,tag)?q.plan.n:0),0)
- return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
+ return {legs,begin,field,frame,kinds,control,whereIs,within,about,leave(){for(const a of called())a.force.stop();narrator.leave()},narrator,advance,step,act,ray,reach,shot,outside,leads,count,named,lives,owns:k=>you.purse.count(k),settle,make,you,get actors(){return actors},get beams(){return beams},skills,get clock(){return clock},
   get stats(){return {actors:actors.length,peak,made,pairs,waiting:later.length,events:events.length,refused:{...refused}}}}
 }

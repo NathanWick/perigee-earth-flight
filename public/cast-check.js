@@ -8,11 +8,11 @@ globalThis.castCheck=(()=>{
  const named=/^[a-z][A-Za-z0-9]{0,23}$/,word=/^[a-z][a-z0-9 -]{0,23}$/,hex=/^#[0-9a-f]{6}$/i
  // What sort of record it is says which fields it has, which it must have and
  // whether it has a shape. One without a shape never stands in the world.
- const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','nature','drives','abilities','habits','voice','wild','life','lore','floats','keel','sail','motor','aboard','steer','berths','holds','heat','degrees','mild','effects','with','feels','wants']
+ const common=['id','name','about','kind','type','categories','is','of','abstract'],bodily=['group','hunts','body','model','size','kg','hp','speed','turn','hover','fixed','lasts','nature','drives','abilities','habits','voice','wild','life','lore','floats','keel','sail','motor','aboard','steer','berths','holds','heat','degrees','mild','effects','with','feels','wants']
  // What a package may bring. It is laid over whoever has it, so it says nothing
  // about their shape, their size or what they are called.
  const packed=['hp','speed','turn','nature','drives','abilities','habits','voice','effects','feels','wants']
- const forms={package:{fields:packed,shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','thing','group','hunts','kg','hp','nature','drives','life','effects'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
+ const forms={package:{fields:packed,shape:false},world:{fields:['world'],needs:['world'],shape:false},place:{fields:['at','land','family'],needs:['at','family'],shape:false},change:{fields:['wild','thing','group','hunts','kg','hp','nature','drives','life','effects'],shape:false},creature:{fields:bodily,shape:true},object:{fields:bodily,shape:true},part:{fields:bodily,shape:true},display:{fields:['screen'],shape:false,screen:true},ability:{fields:['settings','every','if','do'],needs:['every','do'],shape:false}}
  const kinds=Object.keys(forms),formOf=k=>has(forms,k)?forms[k]:forms.object
  // Broad on purpose: who eats whom goes by these, never by species.
  const groups={giant:'Elephant, giraffe and larger',bigGrazer:'Horse, bison, cattle',grazer:'Deer, sheep, goat, pig',small:'Hare, hedgehog, raccoon',bird:'Anything with feathers',reptile:'Lizards, snakes, turtles, frogs',bug:'Insects and spiders',fish:'Fish and sharks',shellfish:'Crabs, octopus and squid',jelly:'Jellyfish',seaBeast:'Seals, dolphins, whales',hunter:'Wolves, foxes, bears, cats, dogs',person:'People'}
@@ -98,6 +98,12 @@ globalThis.castCheck=(()=>{
  // So a package adds to what is inherited, and what the record says still wins.
  function levels(things,chain){
   return chain.flatMap(t=>[...(Array.isArray(t?.with)?t.with:[]).map(id=>things.get(id)).filter(p=>p?.kind==='package'),t])
+ }
+ // A world with the settings of the worlds it starts from, or null.
+ function planetOf(things,t){
+  const chain=[];let q=t
+  while(q?.kind==='world'&&!chain.includes(q)){chain.unshift(q);if((q.is??'earth')==='earth')return {name:t.name,world:Object.assign({},...chain.map(w=>w.world))};q=things.get(q.is)}
+  return null
  }
  function joined(chain,o){
   const out={},packages=[],habits=[]
@@ -195,6 +201,12 @@ globalThis.castCheck=(()=>{
     })
     return
    }
+   if(t.kind==='world'){
+    // A planet: the Earth, or another world, with other settings (docs/worlds.md).
+    const from=planetOf(things,t)
+    if(!from)bad(at+'.is','must be earth, or another world that leads back to it')
+    return planetMaker.check(t.world,at+'.world',bad)
+   }
    if(t.kind==='package'){
     if(t.is!==undefined)bad(at+'.is','a package stands alone')
     if(!packed.some(k=>t[k]!==undefined))bad(at,'brings nothing. It may have '+packed.join(', '))
@@ -205,7 +217,7 @@ globalThis.castCheck=(()=>{
    }
    const {why}=above(things,t)
    if(why)return bad(at+'.is',why)
-   if(['ability','place','change','package'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
+   if(['ability','place','change','package','world'].includes(things.get(t.is)?.kind))return bad(at+'.is','that is not a type')
    const all=whole(things,t)
    if(things.has(t.is)&&(things.get(t.is).kind==='display')!==(t.kind==='display'))return bad(at+'.is','a thing of the screen builds on another one, and nothing else does')
    if(t.kind==='display'){
@@ -218,7 +230,7 @@ globalThis.castCheck=(()=>{
    num(t.size,.05,12,at+'.size');num(t.kg,.01,1e6,at+'.kg');num(t.hp,1,1e5,at+'.hp');num(t.speed,0,40,at+'.speed');num(t.turn,.1,60,at+'.turn');num(t.hover,0,60,at+'.hover')
    const vessel=gameCheck.vessel(bad);for(const k of Object.keys(vessel))if(t[k]!==undefined)vessel[k](t[k],at+'.'+k)
    gameCheck.vesselFits(all,!!all.model,bad,at)
-   if(t.fixed!==undefined&&typeof t.fixed!=='boolean')bad(at+'.fixed','must be true or false')
+   for(const k of ['fixed','lasts'])if(t[k]!==undefined&&typeof t[k]!=='boolean')bad(at+'.'+k,'must be true or false')
    if(t.nature!==undefined){if(!plain(t.nature))bad(at+'.nature','must be an object');else for(const [k,v] of Object.entries(t.nature)){
     if(!traits.includes(k))bad(at+'.nature','unknown trait '+k+'. Known: '+traits.join(', '))
     else if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||v[0]<0||v[1]>1||v[0]>v[1])bad(at+'.nature.'+k,'must be [lowest, highest], from 0 to 1')}}
@@ -283,7 +295,7 @@ globalThis.castCheck=(()=>{
  function missing(cast){
   const things=index(cast),out=[]
   if(Array.isArray(cast?.things))cast.things.forEach((t,i)=>{
-   if(!plain(t)||t.abstract||t.kind==='ability'||t.kind==='package')return
+   if(!plain(t)||t.abstract||['ability','package','world'].includes(t.kind))return
    const all=whole(things,t)
    if(all.kind==='creature')for(const k of Object.keys(lore))if(k!=='latin'&&!all.lore?.[k])out.push('cast.things['+i+'].lore.'+k+': is missing. Every creature tells players about itself, in its own record or its type')
   })
@@ -304,7 +316,7 @@ globalThis.castCheck=(()=>{
    o.skills=skillsOf(things,o)
    out.set(t.id,o)
   }
-  return {things:out,places:[...things.values()].filter(t=>t.kind==='place'),learn:name=>{
+  return {things:out,worlds:new Map([...things.values()].filter(t=>t.kind==='world'&&!t.abstract).map(t=>[t.id,planetMaker.clean(planetOf(things,t))])),places:[...things.values()].filter(t=>t.kind==='place'),learn:name=>{
    const p=things.get(name);if(p?.kind==='package')return {id:name,package:true,skills:skillsOf(things,p,name+'.'),...Object.fromEntries(['nature','drives','voice','effects','feels','wants'].filter(k=>p[k]).map(k=>[k,p[k]]))}
    const a=ability(things,name);return a?.do&&{id:name,...castSkills.fit(a,{})}
   }}
