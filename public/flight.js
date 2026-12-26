@@ -1044,6 +1044,9 @@ function reportFrame(source,elapsed){
 function tick(t,early=false){
  // Loaded ahead for a trip. The page in view still flies.
  if(globalThis.voyage?.waiting){lastTime=t;return}
+ // The Effects Studio plays time in ticks of its own, some of them unseen.
+ const studio=globalThis.effectStudio?.active&&effectStudio
+ if(studio&&studio.takes(t))return
  if(globalThis.godMode?.active){
   // Keep input bounded without losing hydraulic time on a slow draw.
   const elapsed=Math.max(0,(t-lastTime)*.001);lastTime=t
@@ -1062,7 +1065,7 @@ function tick(t,early=false){
  const workStart=performance.now()
  if(typeof costScope!=='undefined'&&costScope.on)costScope.begin(workStart)
  const gamepad=pad.poll(t);pad.display()
- let dt=Math.max(0,(t-lastTime)/1000);lastTime=t
+ let dt=studio?studio.seconds:Math.max(0,(t-lastTime)/1000);lastTime=t
  // Map controls and the travel camera stay live. Never integrate the
  // avatar, weather or hydraulics while selecting a destination.
  // Once the trip starts, water follows the same play clock as flight.
@@ -1104,10 +1107,11 @@ function tick(t,early=false){
   const whole=dt
   if(s.walk&&!s.trip)dt=Math.min(.20,dt)
   const beyond=whole-dt
-  dt=glide.take(dt)
+  if(!studio)dt=glide.take(dt)
   const waterSeconds=dt+beyond
   let climbing=s.launch,was=s.landed,travel=s.trip,ctrl=navInput()
   pad.mixInput(ctrl,gamepad)
+  if(studio)ctrl=studio.hands(ctrl)
   globalThis.shipCabin?.sync()
   if(globalThis.shipCabin?.active){ctrl=shipCabin.step(ctrl,dt);flightTap=null}
   else courseInput(s,ctrl,dt)
@@ -1147,7 +1151,8 @@ function tick(t,early=false){
   // Flight compression is already reflected in the integrated world
   // step. Retain any wall time excluded by the walking safety clamp.
   const clockStep=worldStep+Math.max(0,waterSeconds-fullStep)
-  alpine.flowStep?.(clockStep,s)
+  if(studio)eventAtlas.charge('water',()=>alpine.flowStep?.(clockStep,s))
+  else alpine.flowStep?.(clockStep,s)
   if(globalThis.garden)garden.update(fullStep,clockStep,accelerated)
   else if(typeof skyTime!=='undefined')skyTime.update(clockStep,accelerated)
   globalThis.plumbing?.step?.(fullStep)
@@ -1175,7 +1180,7 @@ function tick(t,early=false){
    trailSound('touchdown',.91+.19*smooth(0,15,s.contactSpeed||0))
   }
   alpine.footprints?.(s,fullStep)
-  const source=draw()
+  const source=studio?studio.picture():draw()
   globalThis.voyage?.step(s,frame)
   globalThis.dropPod?.remember()
   if(typeof costScope!=='undefined'&&costScope.on)costScope.end(workStart)
@@ -2094,6 +2099,10 @@ window.onkeydown=e=>{
  if(paused&&e.target?.dataset?.saveId&&['KeyX','Delete'].includes(e.code)){
   if(!e.repeat)worlds.askDelete(e.target.dataset.saveId)
   e.preventDefault();return
+ }
+ if(started&&!paused&&!panel&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&globalThis.effectStudio?.active){
+  const took=effectStudio.key(e)
+  if(took){if(took===true)e.preventDefault();return}
  }
  if(started&&!paused&&!panel&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&globalThis.games?.key?.(e.code,e.repeat)){e.preventDefault();return}
  if(started&&!paused&&!panel&&!e.metaKey&&globalThis.games?.mutes(e.code)){e.preventDefault();return}

@@ -247,4 +247,26 @@ console.log('Crack, rolling roar, debris, spray and dulled hearing passed')
  assert(bursts>=10,'most sites are open')
 }
 console.log('Ground shudder, shock and soft setting passed')
-
+{
+ // Smoke low over the ground must not come and go as the eye climbs. Work
+ // through what the volume passes do for a thin sheet of dust on flat land: a
+ // running total at four depths, then the share of it in front of the ground.
+ const text=js('blast'),cuts=text.match(/SLICES=vec3\(([^)]+)\)/)[1].split(',').map(Number)
+ // The two shader lines this copies.
+ assert(text.includes('to=min(i==3?1.:SLICES[i],texture(stop,min(uv*used,used-.5*texel)).r)'),'the last slice ends at the scene')
+ assert.equal(text.match(/i<steps&&t<end&&left>\.012/g).length,2,'and so does the march, on land and at sea')
+ const seen=(eye,slope,stops)=>{
+  // Dust 40 m deep, the volume reaches 120 m under the ground.
+  const reach=(eye+120)/slope,ground=eye/slope/reach,top=(eye-40)/slope/reach,floor=stops?ground:1
+  const upTo=t=>1-Math.exp(-1.2/slope*Math.max(0,Math.min(t,floor,ground+.5*(ground-top))-top)/(ground-top))
+  const i=cuts.findIndex(v=>ground<v),k=i<0?3:i,from=k?cuts[k-1]:0,to=Math.min(k===3?1:cuts[k],floor)
+  return upTo(from)+(upTo(to)-upTo(from))*(ground-from)/(to-from)
+ }
+ const heights=Array.from({length:120},(_,i)=>60+8*i),full=slope=>1-Math.exp(-1.2/slope)
+ for(const slope of [.3,.6,.95]){
+  const off=stops=>Math.max(...heights.map(h=>Math.abs(seen(h,slope,stops)-full(slope))))
+  assert(off(true)<1e-6,'all of the dust, from every height')
+  assert(off(false)>.15,'cut at fixed depths alone it faded by '+off(false).toFixed(2))
+ }
+}
+console.log('Low smoke from every height passed')

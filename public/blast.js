@@ -3,11 +3,13 @@
 // blasts exist and how old they are (worldEvents.blasts). Lengths are metres
 // around the eye.
 //
-// Three passes share a copy of the finished scene and its depth:
+// Four passes share a copy of the finished scene and its depth:
 //  scene  Relights every visible surface, darkens the picture while the eye is
 //         dazzled, bends the view through the shock front and raises its dust.
+//  stop   Notes in a small picture how far the eye sees along each ray.
 //  march  Gathers fireball, cap, stem, dust and ejecta along each view ray in a
-//         small picture that keeps running totals at four depths.
+//         picture of the same size that keeps running totals at four depths,
+//         and ends where the ray meets the scene.
 //  lay    Blends those totals over the scene by the distance of each pixel.
 globalThis.blastModel=(()=>{
  const sat=v=>Math.min(1,Math.max(0,v)),ramp=(a,b,v)=>{const t=sat((v-a)/(b-a));return t*t*(3-2*t)}
@@ -354,7 +356,7 @@ globalThis.blastModel=(()=>{
 // `bare` is for the globe, which has no depth to share. It draws the cloud
 // alone and works out from the curve of the ground what hides it.
 globalThis.blastPass=(gl,small,bare=false)=>{
- const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,FLASH=15,GROUND=PHOTO,RING=48,MAX=4
+ const NOISE=12,DEPTH=12,LAYERS=14,PHOTO=10,FLASH=15,GROUND=PHOTO,STOP=LAYERS,RING=48,MAX=4
  const {shape,ramp}=blastModel
  const full='void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}'
  const common=`
@@ -370,6 +372,18 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   uniform vec4 body;     // height of the cap, its radius, how far it has rolled into a ring, lowest ground
   uniform vec4 foot;     // dust radius, dust height, size, bound
   uniform vec2 lean;     // drift of the cap with the wind
+  uniform vec2 globe;    // radius of the round ground and what the eye sees of it, 0 for flat land
+  // How far along a ray something solid stands, by the depth picture in which
+  // the scene stores .05 over its distance and the sky nothing.
+  float solid(vec3 ray,float away,float near){
+   float t=near>0.?.05/near*away:1e9;
+   if(globe.x>0.){
+    // The near side of the round ground, from an eye globe.y above it.
+    float b=dot(ray,vec3(base.xy,base.z-globe.x)),d=b*b-globe.y;
+    if(d>0.&&b>0.)t=globe.y/(b+sqrt(d));
+   }
+   return t;
+  }
   const vec3 SLICES=vec3(.22,.45,.7);
   vec2 span(vec3 eye,vec3 ray){
    float a=max(dot(ray.xy,ray.xy),1e-7),b=dot(eye.xy,ray.xy),c=dot(eye.xy,eye.xy)-foot.w*foot.w,d=b*b-a*c;
@@ -380,6 +394,24 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    return vec2(max(max((-b-d)/a,min(u,v)),0.),min((-b+d)/a,max(u,v)));
   }`
  const sources={
+  // How much of its way through the volume each ray of the small picture has to
+  // go: as far as the farthest thing seen in the pixels it will be spread over.
+  stop:['out vec2 uv;'+full,common+volume+`
+  in vec2 uv;uniform highp sampler2D depth;uniform vec2 pitch;out vec4 pixel;
+  void main(){
+   pixel=vec4(1.);
+   vec3 look=vec3((uv*2.-1.)*lens,1.),ray=axes*normalize(look);
+   vec2 range=span(-base,ray),size=vec2(textureSize(depth,0));
+   if(range.y<=range.x)return;
+   // The lay pass reads farther around a pixel close to the cloud.
+   float wide=length(base.xy)<1.25*foot.w?1.25:.75,far=0.;
+   for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){
+    vec2 at=clamp(uv+vec2(x,y)*wide*pitch,vec2(0.),vec2(.9999));
+    vec3 there=vec3((at*2.-1.)*lens,1.);float away=length(there);
+    far=max(far,solid(axes*there/away,away,texelFetch(depth,ivec2(at*size),0).r));
+   }
+   pixel=vec4(clamp((far-range.x)/(range.y-range.x),0.,1.));
+  }`],
   march:['out vec2 uv;'+full,common+volume+`
   in vec2 uv;
   layout(location=0) out vec4 one;
@@ -387,6 +419,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   layout(location=2) out vec4 three;
   layout(location=3) out vec4 four;
   uniform sampler3D noise;
+  uniform sampler2D stop;
   uniform vec3 sun,ambient,dust,haze;
   uniform vec4 fire;     // heat, light on the dust, age over its whole life, opacity
   uniform vec4 curtain;  // strength, reach, height, crater radius
@@ -446,7 +479,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    one=two=three=four=vec4(0.);
    vec2 range=span(eye,ray);
    if(range.y<=range.x)discard;
-   float H=body.x,R=body.y,turn=body.z,S=foot.z,reach=range.y-range.x;
+   float H=body.x,R=body.y,turn=body.z,S=foot.z,reach=range.y-range.x,end=range.x+reach*texelFetch(stop,ivec2(gl_FragCoord.xy),0).r;
    float ringR=.47*R*turn,tube=R-ringR,squash=1.+.34*turn+.35*fire.z*turn;
    float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    vec3 light=normalize(vec3(sun.xy,max(sun.z,.1)));
@@ -454,7 +487,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    float t=range.x,left=1.,border=range.x+SLICES.x*reach;
    int slot=0;
    vec3 sum=vec3(0.);
-   for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
+   for(float i=0.;i<steps&&t<end&&left>.012;i++){
     vec3 p=eye+ray*t;float ridge=0.;
     if(blows>0)p=unshoved(p,ridge);
     float k=clamp(p.z/max(H,1.),0.,1.3);
@@ -501,6 +534,9 @@ globalThis.blastPass=(gl,small,bare=false)=>{
      near=min(near,veil);
     }
     float grain=max(.035*R,.028*S)+min(.006*t,.06*R);
+    // Seen from above the dust is a thin sheet. Take several looks at it on the
+    // way down, or half of the rays step right over it.
+    if(skirt<min(cap,stem))grain=min(grain,max(.35*deep,4.)/max(abs(ray.z),.2));
     // Shoved smoke has steeper sides than the plain shape.
     if(blows>0)near*=near>0.?.35:1.;
     if(heap>0.&&near>0.)near*=.6;
@@ -512,6 +548,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     float stride=near>rim+grain?near-rim:grain*(1.+2.2*smoothstep(0.,.5*tube,-near));
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
+    if(t+stride>end){stride=max(end-t,.05);last=false;}
     float at=t+stride*jitter;
     p=eye+ray*at;
     if(blows>0)p=unshoved(p,ridge);
@@ -639,6 +676,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   layout(location=2) out vec4 three;
   layout(location=3) out vec4 four;
   uniform sampler3D noise;
+  uniform sampler2D stop;
   uniform vec3 sun,ambient,haze;
   uniform vec4 column;   // height, radius, how much still stands, light from below
   uniform vec4 crown;    // height, radius, how much is left, seconds since the burst
@@ -652,7 +690,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    one=two=three=four=vec4(0.);
    vec2 range=span(eye,ray);
    if(range.y<=range.x)discard;
-   float reach=range.y-range.x,time=crown.w;
+   float reach=range.y-range.x,time=crown.w,end=range.x+reach*texelFetch(stop,ivec2(gl_FragCoord.xy),0).r;
    float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    vec3 light=normalize(vec3(sun.xy,max(sun.z,.12)));
    float day=smoothstep(-.12,.12,sun.z);
@@ -660,7 +698,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    int slot=0;
    vec3 sum=vec3(0.);
    float tube=.50*crown.y,ringR=.52*crown.y;
-   for(float i=0.;i<steps&&t<range.y&&left>.012;i++){
+   for(float i=0.;i<steps&&t<end&&left>.012;i++){
     vec3 p=eye+ray*t;
     vec2 q=p.xy-lean*clamp(p.z/2000.,0.,1.2);
     float rho=length(q),k=p.z/max(column.x,1.);
@@ -683,6 +721,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     float stride=near>rim+grain?near-rim:grain*(1.+2.4*smoothstep(0.,.3*column.y+60.,-near));
     bool last=t+stride>=border;
     if(last)stride=max(border-t,.05);
+    if(t+stride>end){stride=max(end-t,.05);last=false;}
     float at=t+stride*jitter;
     p=eye+ray*at;
     if(near<rim+grain&&p.z>-12.){
@@ -749,7 +788,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    if(slot<1)one=four;
   }`],
   lay:['out vec2 uv;'+full,common+volume+`
-  in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform vec2 texel,used;uniform vec2 globe;out vec4 pixel;
+  in vec2 uv;uniform sampler2DArray layers;uniform highp sampler2D depth;uniform sampler2D stop;uniform vec2 texel,used;out vec4 pixel;
   // The start of each ray is shifted in a pattern that repeats every three
   // pixels of the small picture. In or close to a cloud that picture is spread
   // over the whole view and the pattern would show as a weave, so there the
@@ -768,20 +807,17 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    vec2 range=span(-base,axes*look/away);
    if(range.y<=range.x)discard;
    within=1.-smoothstep(1.,1.25,length(base.xy)/foot.w);
-   // The scene stores .05 over its distance. The sky stores nothing.
-   float reach=range.y-range.x,t=near>0.?.05/near*away-range.x:1e9;
-   if(globe.x>0.){
-    // The near side of the round ground, from an eye globe.y above it.
-    float b=dot(axes*look/away,vec3(base.xy,base.z-globe.x)),d=b*b-globe.y;
-    if(d>0.&&b>0.)t=globe.y/(b+sqrt(d))-range.x;
-   }
+   float reach=range.y-range.x,t=solid(axes*look/away,away,near)-range.x;
    if(t<=0.)discard;
    if(t>=reach)pixel=total(3.);
    else{
     t/=reach;
     int i=t<SLICES.x?0:t<SLICES.y?1:t<SLICES.z?2:3;
-    float from=i==0?0.:SLICES[i-1],to=i==3?1.:SLICES[i];
-    pixel=mix(i==0?vec4(0.):total(float(i-1)),total(float(i)),clamp((t-from)/(to-from),0.,1.));
+    // The last total ends at the scene, not at the end of its slice. Smoke low
+    // over the ground is therefore all there, wherever the slices happen to
+    // fall as the eye climbs or turns.
+    float from=i==0?0.:SLICES[i-1],to=min(i==3?1.:SLICES[i],texture(stop,min(uv*used,used-.5*texel)).r);
+    pixel=mix(i==0?vec4(0.):total(float(i-1)),total(float(i)),clamp((t-from)/max(to-from,1e-4),0.,1.));
    }
    if(pixel.a<.003)discard;
    pixel.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.*pixel.a;
@@ -1089,7 +1125,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
  }
  // A smoothed canvas can only be copied into its own format. Phones have no
  // alpha there.
- let layers,fb,W=0,H=0,copy,photo,deep,sw=0,sh=0
+ let layers,fb,halt,halted,W=0,H=0,copy,photo,deep,sw=0,sh=0
  function resize(w,h){
   if(w===W&&h===H)return
   W=w;H=h
@@ -1102,6 +1138,13 @@ globalThis.blastPass=(gl,small,bare=false)=>{
   const all=[0,1,2,3].map(i=>gl.COLOR_ATTACHMENT0+i)
   all.forEach((a,i)=>gl.framebufferTextureLayer(gl.FRAMEBUFFER,a,layers,0,i))
   gl.drawBuffers(all)
+  if(halt)gl.deleteTexture(halt)
+  halted??=gl.createFramebuffer();halt=gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0+STOP);gl.bindTexture(gl.TEXTURE_2D,halt)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGB10_A2,w,h)
+  plain(gl.TEXTURE_2D,STOP,halt,gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,null)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,halted)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,halt,0)
  }
  function snapshot(w,h,target,colour){
   if(w!==sw||h!==sh){
@@ -1237,6 +1280,7 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    }
    const place=at=>{
     gl.uniform3fv(at.base,b.at)
+    if(at.globe)gl.uniform2f(at.globe,view.globe||0,view.globe?b.at[0]**2+b.at[1]**2+b.at[2]*(b.at[2]-2*view.globe):0)
     if(b.sea){gl.uniform4f(at.body,b.top,0,0,-6);gl.uniform4f(at.foot,1,1,20,b.wide)}
     else{
      gl.uniform4f(at.body,b.rise,Math.max(1,b.cap),b.turn,b.low)
@@ -1244,12 +1288,16 @@ globalThis.blastPass=(gl,small,bare=false)=>{
     }
     if(at.lean)gl.uniform2fv(at.lean,b.lean)
    }
-   bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(NOISE,gl.TEXTURE_3D,noise)
-   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,cw,ch);gl.disable(gl.BLEND)
-   gl.enable(gl.SCISSOR_TEST);clip(cw,ch,2)
+   bind(LAYERS,gl.TEXTURE_2D_ARRAY,null);bind(STOP,gl.TEXTURE_2D,null);bind(DEPTH,gl.TEXTURE_2D,deep)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,halted);gl.viewport(0,0,cw,ch);gl.disable(gl.BLEND)
+   gl.enable(gl.SCISSOR_TEST);clip(cw,ch,3)
+   let at=use(set.stop);place(at);gl.uniform1i(at.depth,DEPTH);gl.uniform2f(at.pitch,1/cw,1/ch)
+   gl.drawArrays(gl.TRIANGLES,0,3)
+   bind(DEPTH,gl.TEXTURE_2D,null);bind(STOP,gl.TEXTURE_2D,halt);bind(NOISE,gl.TEXTURE_3D,noise)
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);clip(cw,ch,2)
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.clearColor(0,0,0,1)
-   let at=use(b.sea?set.sea:set.march);place(at)
-   gl.uniform1i(at.noise,NOISE);gl.uniform3fv(at.sun,sun);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.haze,view.haze)
+   at=use(b.sea?set.sea:set.march);place(at)
+   gl.uniform1i(at.noise,NOISE);gl.uniform1i(at.stop,STOP);gl.uniform3fv(at.sun,sun);gl.uniform3fv(at.ambient,ambient);gl.uniform3fv(at.haze,view.haze)
    gl.uniform1f(at.steps,lite?b.sea?46:34:72)
    if(b.sea){
     gl.uniform4f(at.column,Math.max(1,b.height),Math.max(1,b.column),b.stand,(view.soft?.5:1.4)*Math.exp(-b.t/.35))
@@ -1283,9 +1331,10 @@ globalThis.blastPass=(gl,small,bare=false)=>{
    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w,h)
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);clip(w,h,4)
    at=use(set.lay);place(at)
+   // The smoke is gathered, so the land under it makes room for the stops.
+   bind(STOP,gl.TEXTURE_2D,null);bind(GROUND,gl.TEXTURE_2D,halt)
    bind(NOISE,gl.TEXTURE_3D,null);bind(DEPTH,gl.TEXTURE_2D,deep);bind(LAYERS,gl.TEXTURE_2D_ARRAY,layers)
-   gl.uniform1i(at.layers,LAYERS);gl.uniform1i(at.depth,DEPTH)
-   gl.uniform2f(at.globe,view.globe||0,view.globe?b.at[0]**2+b.at[1]**2+b.at[2]*(b.at[2]-2*view.globe):0)
+   gl.uniform1i(at.layers,LAYERS);gl.uniform1i(at.depth,DEPTH);gl.uniform1i(at.stop,GROUND)
    gl.uniform2f(at.texel,1/W,1/H);gl.uniform2f(at.used,cw/W,ch/H)
    gl.drawArrays(gl.TRIANGLES,0,3)
    bind(DEPTH,gl.TEXTURE_2D,null)
