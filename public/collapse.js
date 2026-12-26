@@ -175,7 +175,7 @@ globalThis.collapse=(()=>{
  // A thing of the street that was carried off has no second place to lie. It is
  // cleared away for good, where it was.
  function scrap(b){
-  const f=new Int32Array(city().mesh.memory.buffer,city().mesh.thingPlace(b.house),2),[x,y]=alpine.local(s)
+  const f=new Int32Array(city().mesh.memory.buffer,city().mesh.houseHome(b.house),2),[x,y]=alpine.local(s)
   if(!forge.smash(f[0],f[1],4))return false
   if(typeof trailSound==='function')trailSound(b.kind.crash,.95+.1*Math.random(),Math.hypot(b.x-x,b.y-y))
   for(let i=0;i<9;i++)puff(s.time+random(0,.12),b.x+random(-.5,.5)*b.w,b.y+random(-.5,.5)*b.d,b.low+random(.1,.5),random(-1,1),random(-1,1),random(.1,.7),.25,.9,random(1.2,2.6),.05,b.low)
@@ -379,19 +379,21 @@ globalThis.collapse=(()=>{
   const wall=front(from,dir,near)
   if(wall){
    const c=city(),q=c.describe(wall.lot)
-   row({...q,low:c.grade,kind:tower(wall.lot)},wall.point,'house/'+m.cityHouse(wall.lot),()=>inside({...q,low:c.grade})?null:m.houseLift(m.cityHouse(wall.lot))?raise(m.cityHouse(wall.lot)):null)
+   row({...q,low:c.grade,kind:tower(wall.lot)},wall.point,'house/'+m.cityHouse(wall.lot),()=>inside({...q,low:c.grade})?null:m.houseLift(m.cityHouse(wall.lot))?raise(m.cityHouse(wall.lot)):full())
   }
   // What stands on the pavement. Parked cars belong to the vehicles.
   const t=touch(from,dir,wall?.d??near)
   if(t&&t.thing.state<0&&kindOf(t.thing).id!=='car'){
    const q=t.thing,k=kindOf(q)
-   row({x:q.cx,y:q.cy,w:2*q.hx,d:2*q.hy,low:q.low,height:q.high-q.low,kind:k,kg:k.heft},t.point,'t'+q.x+','+q.y,()=>{const id=m.thingLift(q.x,q.y);return id?raise(id):null})
+   row({x:q.cx,y:q.cy,w:2*q.hx,d:2*q.hy,low:q.low,height:q.high-q.low,kind:k,kg:k.heft},t.point,'t'+q.x+','+q.y,()=>{const id=m.thingLift(q.x,q.y);return id?raise(id):full()})
   }
   return list
  }
+ const full=()=>{notify('This world can’t keep any more moved things')}
  function raise(id){
   const m=city().mesh,b=house(id)
-  if(!b||inside(b)||!air.has(id)&&!m.houseLift(id))return
+  if(!b||inside(b))return
+  if(!air.has(id)&&!m.houseLift(id))return full()
   if(!air.has(id))air.set(id,{at:b.shift.slice(),vel:[0,0,0],held:s.time,off:[b.x-b.shift[0],b.y-b.shift[1],b.low-b.shift[2]+b.height/2]})
   const a=air.get(id)
   const wide=Math.hypot(b.w,b.d)>8
@@ -443,7 +445,9 @@ globalThis.collapse=(()=>{
  }
  function land(id,a,blow=0){
   const m=city().mesh
-  air.delete(id);m.houseSet(id)
+  air.delete(id)
+  // It stays there, also after a reload.
+  if(!forge.put?.(id,a.at))m.houseSet(id)
   const b=house(id);if(!b)return
   if(blow)thud(b,blow)
   // What stood there lies flat, as under a Titan's foot, and grows back.

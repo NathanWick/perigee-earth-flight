@@ -21,6 +21,7 @@ House houses[limit];
 struct Entry {const Timber *q;int next;} entry[most];
 const Timber *list[most];
 int size,entries,listed;
+Plots<limit> plots;bool moved;U serial; // where they stand, looked up by place
 House *find(int id){
  if(!id||!lots[id].moved)return nullptr;
  for(int k=0;k<size;k++)if(houses[k].id==id)return houses+k;
@@ -43,6 +44,7 @@ void put(House &o,const Timber *q){
   }
 }
 void index(){
+ moved=true;++serial;
  entries=listed=0;
  for(int k=0;k<size;k++){
   auto &o=houses[k];o.first=listed;memset(o.head,0,sizeof o.head);
@@ -57,25 +59,26 @@ void index(){
 }
 // Is it standing somewhere, so that it can be touched?
 bool stands(const House &o){return o.id&&!o.flying&&!lots[o.id].fallen();}
+template<class F> void over(float x,float y,F f){
+ if(moved){
+  moved=false;plots.clear();
+  for(int k=0;k<size;k++)if(auto &o=houses[k];o.id&&!o.flying){auto &b=lots[o.id];plots.add(k,b.west-1+o.shift.x,b.south-1+o.shift.y,b.east+1+o.shift.x,b.north+1+o.shift.y);}
+ }
+ plots.at(x,y,[&](int k){
+  auto &o=houses[k];const auto &b=lots[o.id];const float u=x-o.shift.x,v=y-o.shift.y;
+  if(u>b.west-1&&u<b.east+1&&v>b.south-1&&v<b.north+1&&stands(o))f(o,u,v);
+ });
+}
 template<class F> void each(float x,float y,F f){
- for(int k=0;k<size;k++){
-  auto &o=houses[k];if(!o.id)continue;
-  const auto &b=lots[o.id];const float u=x-o.shift.x,v=y-o.shift.y;
-  if(u<b.west-1||u>b.east+1||v<b.south-1||v>b.north+1||!stands(o))continue;
+ over(x,y,[&](const House &o,float u,float v){
+  const auto &b=lots[o.id];
   for(int i=o.head[slot(u-b.west)+span*slot(v-b.south)];i;i=entry[i].next){
    const Timber &q=*entry[i].q;float lo,hi;
    if(!gone(q)&&q.section(u,v,lo,hi))f(o,q,lo+o.shift.z,hi+o.shift.z);
   }
- }
+ });
 }
-bool near(float x,float y){
- for(int k=0;k<size;k++){
-  auto &o=houses[k];if(!o.id)continue;
-  const auto &b=lots[o.id];const float u=x-o.shift.x,v=y-o.shift.y;
-  if(u>b.west-1&&u<b.east+1&&v>b.south-1&&v<b.north+1&&stands(o))return true;
- }
- return false;
-}
+bool near(float x,float y){bool yes=false;if(size)over(x,y,[&](const House&,float,float){yes=true;});return yes;}
 float floor(float x,float y,float below,float ground){
  if(size)each(x,y,[&](const House&,const Timber&,float,float b){if(b<=below+.0001f)ground=mx(ground,b);});
  return ground;
