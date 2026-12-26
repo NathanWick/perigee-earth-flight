@@ -1231,14 +1231,14 @@ ${typeof regolith==='undefined'?'':regolith.shader}
   float columnWeight=smoothstep(3500.,20000.,state.x);
   float air=1.-exp(-(min(150000.,column)*.000012+distanceM*.000031*exp(-state.x/2200.))*(1.-columnWeight));
   float horizontal=length(local.xy);
-  float q=horizontal*(.000067+.00058*weather.y);
+  float valleyMix=1.-smoothstep(200.,900.,state.x);
+  float q=horizontal*(.000067+.00058*weather.y*(.25+.75*valleyMix));
   float veil=airLayer*.000041*horizontal*smoothstep(240.,1900.,horizontal)*(1.-smoothstep(180.,3100.,state.x));
   float valley=1.-(1.-smoothstep(5500.,9000.,horizontal))/((1.+q+q*q)*(1.+veil));
   // High clear air reveals distant ridges. Only approach the surface
   // visibility limit once low in the valley, independently of mesh detail.
   // The globe is in view behind the ground from 450 m up. It starts as hazy as
   // the land in front of it and clears slowly, so no height has a pale band.
-  float valleyMix=1.-smoothstep(500.,2000.,state.x);
   air=mix(air,valley,valleyMix*airLayer);
   vec2 flow=(coord*R+vec2(-16.,-5.)*cloudTime+sun.xy*3750./(max(.18,sun.z)*vec2(max(.12,cos(coord.y)),1.)))/96000.;
   float cover=textureLod(vapor,flow,max(1.,log2(max(1.,mapScale*100000.)))).r+weather.x;
@@ -1338,9 +1338,9 @@ ${typeof regolith==='undefined'?'':regolith.shader}
    float low=airLayer*(1.-smoothstep(6000.,30000.,state.x));
    if(low>0.){
     float reach=min(1.,distanceM/sqrt(12742000.*max(1.,state.x)));
-    float thick=(1.-smoothstep(500.,2000.,state.x))*smoothstep(4000.,16000.,distanceM);
+    float thick=(1.-smoothstep(200.,900.,state.x))*smoothstep(4000.,16000.,distanceM);
     vec3 air=vec3(.80,.875,.925)*mix(vec3(1.),vec3(.7,.7,.72),weather.y)*mix(vec3(.14,.21,.36),vec3(1.),day);
-    base=mix(base,air,low*max(.94*thick,.9*smoothstep(.12,.8,reach)));
+    base=mix(base,air,low*max(.94*thick,.8*smoothstep(.2,.95,reach)));
    }
   }
   float scatter=exp(-facing*3.35)*(1.-fine)*step(.5,world.x);
