@@ -326,7 +326,8 @@ const games=globalThis.games=(()=>{
  // Onto the ground at a latitude and longitude.
  function goTo([lat,lon],yaw){
   setGeo(s,lat*Math.PI/180,lon*Math.PI/180,yaw,0)
-  const [x,y]=alpine.local(s);Object.assign(s,{feet:alpine.hydro().terrainLevel(x,y),tilt:0,v:0,east:0,north:0,jump:0,jv:0})
+  // The land is only known exactly a moment later, so the first step finds the ground.
+  Object.assign(s,{feet:undefined,tilt:0,v:0,east:0,north:0,jump:0,jv:0})
  }
  // The game goes along to the temporary world, whoever made it.
  function moveOut(game,mode){
