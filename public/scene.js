@@ -1785,6 +1785,10 @@ async function buildRenderer(gl,fixedResolution=false){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+ // Clear from the start. A sheet the browser can't hand over would otherwise
+ // read as solid black, over the whole planet.
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+ const sheets=[]
  gl.useProgram(life.prog);gl.uniform1i(gl.getUniformLocation(life.prog,'life'),6)
  let effects=null
  let scale=1,last=0,cost=16,index=0,stalls=0,priorLevel=-1
@@ -1801,6 +1805,7 @@ async function buildRenderer(gl,fixedResolution=false){
  }
  function render(p,w,h,showHull){
   const now=performance.now(),elapsed=now-last,level=earthBoot.state.level
+  sheets.length=0
   // A slow GPU can miss every old 160 ms cutoff. Count sustained misses
   // while flying, excluding tab switches. Keep HUD and star chart native.
   if(level!==priorLevel){scale=1;index=stalls=0;cost=16;priorLevel=level}
@@ -1966,6 +1971,9 @@ async function buildRenderer(gl,fixedResolution=false){
   const backdrop=behind||typeof alpine!=='undefined'&&alpine.openSky?.(p)&&alpine.weight(p)===1
   const animals=p.body===0||backdrop?null:habitat.draw(p,width,height)
   function composite(canvas,inverse=0,close=false){
+   const lost=!!canvas.getContext?.('2d')?.isContextLost?.()
+   sheets.push(canvas.width+'×'+canvas.height+(lost?' lost':''))
+   if(lost||!canvas.width||!canvas.height||!Number.isFinite(inverse))return
    if(!inverse)gl.disable(gl.DEPTH_TEST)
    gl.depthMask(false);gl.depthFunc(gl.LEQUAL)
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -2017,5 +2025,11 @@ async function buildRenderer(gl,fixedResolution=false){
  Object.defineProperty(render,'pending',{get:()=>moonPending})
  // How finely a slow computer can afford to draw.
  Object.defineProperty(render,'scale',{get:()=>scale,set(v){scale=v;index=stalls=0}})
+ // What the last picture was made from, for a note about a wrong one. Asking
+ // for errors waits for the graphics card, so only a note may do it.
+ render.report=p=>{
+  const fix=v=>Array.from(v||[],n=>Number.isFinite(n)?+n.toFixed(3):String(n))
+  return {size:gl.canvas.width+'×'+gl.canvas.height,weather:fix(p.weather),sun:fix(p.sun),sheets:sheets.slice(),error:gl.getError(),lost:gl.isContextLost()}
+ }
  return render
 }
