@@ -278,7 +278,7 @@ const games=globalThis.games=(()=>{
   apply();dawn(1e4);cast?.begin(run);openUp(game,mode)
   if(game.equip!=null&&trail.selected!==game.equip){if(hold)hold.tool=trail.selected;hold&&(hold.busy=true);trail.select(game.equip);hold&&(hold.busy=false)}
   floats=[];hit=blow=null;leads=[];goal=best.get(game.id)||0;beeped=6
-  last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;chime(660,880)
+  last={id:game.id,mode:mode.id};tell(game.intro,'',9000);said.first=true;if(!game.cinema)chime(660,880)
   carry(run.open(),{});cast?.settle()
   then=performance.now();ticked=0;if(!timer)timer=setInterval(step,200)
   signals.report('game',()=>({name:game.name}))
@@ -356,7 +356,7 @@ const games=globalThis.games=(()=>{
    // One note, or a short tune with rests.
    if(typeof o.sound==='string'){globalThis.gameSounds?.play(o.sound);continue}
    if(o.sound){[o.sound].flat().forEach((n,i)=>n&&ring(n,.16,.06,i*.12));continue}
-   tell(o.text,o.tone);chime(o.tone==='bad'?220:o.tone==='good'?880:520)
+   tell(o.text,o.tone);if(!run.game.cinema)chime(o.tone==='bad'?220:o.tone==='good'?880:520)
   }
   if(run?.over)finish()
  }
@@ -548,8 +548,8 @@ const games=globalThis.games=(()=>{
   if(run.mode?.camera||h.view?.from==='seat'){h.still??=[q.lat,q.lon,q.jump||0];setGeo(q,h.still[0],h.still[1],q.yaw,0);q.v=q.east=q.north=q.jv=0;q.jump=h.still[2]}
   else h.still=null
   if(h.view)film(q,h)
-  const t=!h.view?.tilt&&h.controls?.tilt
-  if(h.controls&&!h.view?.tilt&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
+  const locked=h.view?.tilt&&h.view.from!=='seat',t=!locked&&h.controls?.tilt
+  if(h.controls&&!locked&&t!==true){const [a,b]=t||[0,0];q.tilt=near(q.tilt,[-b*Math.PI/180,-a*Math.PI/180])}
   // A field can't follow a ship. Whoever went aboard is free of it.
   if(aboard())h.sailed=true
   if(!h.field||!cast||h.sailed)return
@@ -565,7 +565,7 @@ const games=globalThis.games=(()=>{
  // body turns to where it walks instead.
  function film(q,{view}){
   if(!afoot())return
-  if(view.from==='seat'){if(view.tilt)q.tilt=-view.tilt*Math.PI/180;return}
+  if(view.from==='seat')return
   q.third=view.from!=='eyes'
   if(q.third)q.walkDistance=view.distance??(view.from==='above'?11:4)
   if(view.tilt)q.tilt=-view.tilt*Math.PI/180
@@ -623,11 +623,12 @@ const games=globalThis.games=(()=>{
  // ---- The hands ------------------------------------------------------------
  // An act may show the real tool at work. It only looks like it: what comes of
  // it is up to the rules.
- let gesture=null
+ let gesture=null,taste=null
  const wieldings={hoe:c=>{c[248]=15;c[250]=-1},seeds:(c,q)=>{c[248]=15;c[250]=q.seed},tin:c=>{c[248]=3;c[250]=1},pick:null}
  function gesturing(a,o){
   if(o?.p){const [x,y]=alpine.local(s);if(hold?.view?.from==='above'&&Math.hypot(o.p[0]-x,o.p[1]-y)>.3)hold.facing=Math.atan2(o.p[0]-x,o.p[1]-y)}
   if(!a.tool)return
+  if(a.tool==='eat'||a.tool==='sip'){taste={kind:a.tool,born:performance.now(),ms:a.tool==='eat'?2200:1850};return}
   if(a.tool==='pick'){gesture=null;if(o?.p){const p=[...o.p];globalThis.fieldcraft?.reachTo?.([p[0],p[1],p[2]+.3])}return}
   gesture={tool:a.tool,start:s.time,at:o?.p?[...o.p]:null,seed:Math.max(0,typeof cropList==='undefined'?0:cropList.findIndex(q=>q[0]===a.seed))}
  }
@@ -1090,8 +1091,11 @@ const games=globalThis.games=(()=>{
  const loose=(line,far)=>!cast||run?.over?[]:cast.actors.filter(a=>!a.gone&&!a.holder&&!a.guest&&!a.def.fixed&&!a.mind&&a.def.weight&&a.def.beast===undefined&&things.beside(line,far,...a.p,a.r)).map(a=>(
   {key:a,name:a.def.name||'Thing',kg:a.kg,ball:[...a.p,a.r*.9],foot:a.p[2]-a.r,hold:()=>({kind:'actor',meets:true,alive:()=>!a.gone&&!a.holder&&!!cast?.actors.includes(a),
    at:()=>[...a.p],velocity:()=>[...a.v],pull:()=>physicalBodies.gravity()*a.def.weight,push(d){a.asleep=false;a.v=a.v.map((n,i)=>n+d[i])}})}))
- function tell(text,tone='',ms=5000){said={text,tone,until:performance.now()+ms}}
- function tell(text,tone='',ms=5000){if(run?.game.cinema)globalThis.vantage?.say(text,tone,ms);said={text,tone,until:performance.now()+ms}}
+ function tell(text,tone='',ms=5000){
+  const hold=run?.game.cinema&&text?Math.max(ms,Math.min(9000,2800+text.length*52)):ms
+  if(run?.game.cinema)globalThis.vantage?.say(text,tone,hold)
+  said={text,tone,until:performance.now()+hold}
+ }
  function deafen(){for(const off of ears)off();ears=[]}
  function finish(){
   // Whoever wins on board stays there. A world of its own has no place to go
@@ -1101,7 +1105,7 @@ const games=globalThis.games=(()=>{
   if(Number.isFinite(score))best.set(run.game.id,Math.max(best.get(run.game.id)??-Infinity,score))
   // What became of it all stays until the player has read it.
   shut=globalThis.ownWorld?Infinity:performance.now()+20000
-  chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
+  if(!run.game.cinema)chime(...run.over.tone==='good'?[660,880,1175]:[520,390])
   draw()
  }
  function stop(){
@@ -1122,7 +1126,7 @@ const games=globalThis.games=(()=>{
   if(pulled!=null)physicalBodies.pull=pulled
   pulled=null
   if(cleared&&typeof skyRules!=='undefined')skyRules.set(s,'calm',false,true)
-  shownHour=null;gesture=null;sprigs=[]
+  shownHour=null;gesture=null;taste=null;sprigs=[]
   if(typeof characters!=='undefined')characters.dressUp?.(0)
   // The light, the clear head and the holiday come back at once.
   skyTimeOf()?.stage?.(null);if(typeof skyRules!=='undefined')skyRules.show?.(null)
@@ -1300,6 +1304,7 @@ const games=globalThis.games=(()=>{
  // Points, hits and blows of the last moment.
  function feel(spot,turnTo,now){
   globalThis.nerves?.draw(ctx,W,H,dpr)
+  if(taste)drawTaste(now)
   floats=floats.filter(f=>now-f.born<f.ms)
   for(const f of floats){
    const k=(now-f.born)/f.ms,at=f.at?.length>2&&spot(f.at,1.2)||[W/2,f.big?H*(f.low?.31:.25):H*.42],size=(f.big?26:17+5*Math.min(3,(f.times||1)-1))*dpr*(1+.5*Math.max(0,1-k*8))
@@ -1332,6 +1337,59 @@ const games=globalThis.games=(()=>{
     const a=turnTo(blow.at)-Math.PI/2;ctx.strokeStyle='rgba(255,110,90,'+(1-k)+')';ctx.lineWidth=7*dpr;ctx.lineCap='round';ctx.beginPath();ctx.arc(W/2,H/2,.2*Math.min(W,H),a-.4,a+.4);ctx.stroke()
    }
   }
+ }
+ // First-person animated eating and sipping foreground illustration (`tool:'eat'|'sip'`).
+ function drawTaste(now){
+  const k=(now-taste.born)/taste.ms
+  if(k>=1){taste=null;return}
+  const ease=t=>t<0?0:t>1?1:t*t*(3-2*t)
+  const rise=ease(k/.24)*(1-ease((k-.74)/.26)),u=Math.min(W,H)*.0019
+  ctx.save()
+  if(taste.kind==='eat'){
+   // Ceramic noodle bowl rising from lower-left with broth, steam, and red chopsticks lifting noodles.
+   const bx=W*.44,by=H*(1.14-.32*rise),bw=152*u,bh=92*u,bite=Math.sin(Math.PI*ease((k-.16)/.62))
+   // Soft steam wisps
+   for(let i=0;i<3;i++){
+    const st=(k*2.4+i*.33)%1,sx=bx+(i-1)*36*u+Math.sin(st*6+i)*14*u,sy=by-30*u-st*110*u
+    ctx.strokeStyle='rgba(246,238,220,'+(0.28*rise*(1-st)*Math.sin(st*Math.PI))+')';ctx.lineWidth=6*u;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(sx,sy+24*u);ctx.quadraticCurveTo(sx+12*u,sy+10*u,sx-8*u,sy-16*u);ctx.stroke()
+   }
+   // Bowl body
+   const bg=ctx.createLinearGradient(bx-bw,by,bx+bw,by+bh);bg.addColorStop(0,'#e6dcc4');bg.addColorStop(.55,'#cbbda0');bg.addColorStop(1,'#8d7c63')
+   ctx.fillStyle=bg;ctx.beginPath();ctx.ellipse(bx,by,bw,bh,0,0,Math.PI);ctx.closePath();ctx.fill()
+   ctx.strokeStyle='#3f5c78';ctx.lineWidth=4*u;ctx.beginPath();ctx.ellipse(bx,by+12*u,bw*.96,bh*.62,0,.12,Math.PI-.12);ctx.stroke()
+   // Rim & warm broth
+   ctx.fillStyle='#ede4ce';ctx.beginPath();ctx.ellipse(bx,by,bw,bh*.34,0,0,Math.PI*2);ctx.fill()
+   const soup=ctx.createRadialGradient(bx-20*u,by-4*u,10*u,bx,by,bw*.9);soup.addColorStop(0,'#c88e4b');soup.addColorStop(1,'#7d4f22')
+   ctx.fillStyle=soup;ctx.beginPath();ctx.ellipse(bx,by+2*u,bw*.88,bh*.26,0,0,Math.PI*2);ctx.fill()
+   // Green onion flecks on broth
+   ctx.fillStyle='#638542'
+   for(const [ox,oy] of [[-42,-3],[26,6],[-8,9],[54,-5]]){ctx.beginPath();ctx.ellipse(bx+ox*u,by+oy*u,10*u,4*u,.3,0,Math.PI*2);ctx.fill()}
+   // Lifted noodles & red lacquer chopsticks rising smoothly toward viewer
+   const ny=by-10*u-bite*118*u,nx=bx+16*u+bite*12*u
+   if(bite>.03){
+    ctx.strokeStyle='#ecd8a2';ctx.lineWidth=4.5*u;ctx.lineCap='round'
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(nx+i*7*u,ny);ctx.quadraticCurveTo(nx+i*10*u+Math.sin(k*14+i)*6*u,ny+42*u,bx+i*11*u,by+2*u);ctx.stroke()}
+   }
+   const tipX=nx-18*u,tipY=ny+2*u,buttX=W*.78,buttY=H*.92-bite*95*u
+   ctx.strokeStyle='#8f2b21';ctx.lineWidth=7.5*u;ctx.lineCap='round'
+   ctx.beginPath();ctx.moveTo(tipX,tipY);ctx.lineTo(buttX,buttY);ctx.stroke()
+   ctx.beginPath();ctx.moveTo(tipX+8*u,tipY-11*u);ctx.lineTo(buttX+10*u,buttY-26*u);ctx.stroke()
+  }else{
+   // Celadon stoneware teacup rising and tilting for a warm sip of barley tea.
+   const sip=Math.sin(Math.PI*ease((k-.22)/.52)),cx=W*.54,cy=H*(1.12-.36*rise)-sip*56*u,cw=68*u,ch=98*u
+   ctx.translate(cx,cy);ctx.rotate(-.24*sip)
+   for(let i=0;i<2;i++){
+    const st=(k*2.1+i*.48)%1,sx=(i-.5)*26*u+Math.sin(st*5+i)*9*u,sy=-ch*.5-st*75*u
+    ctx.strokeStyle='rgba(246,238,220,'+(0.25*rise*(1-st)*Math.sin(st*Math.PI))+')';ctx.lineWidth=5*u;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(sx,sy+18*u);ctx.quadraticCurveTo(sx+9*u,sy+4*u,sx-6*u,sy-14*u);ctx.stroke()
+   }
+   const cg=ctx.createLinearGradient(-cw,0,cw,0);cg.addColorStop(0,'#4f6e64');cg.addColorStop(.42,'#709487');cg.addColorStop(1,'#3a524a')
+   ctx.fillStyle=cg;ctx.beginPath();ctx.moveTo(-cw,-ch*.35);ctx.lineTo(-cw*.84,ch*.52);ctx.ellipse(0,ch*.52,cw*.84,cw*.24,0,Math.PI,0,true);ctx.lineTo(cw,-ch*.35);ctx.closePath();ctx.fill()
+   ctx.fillStyle='#89ab9e';ctx.beginPath();ctx.ellipse(0,-ch*.35,cw,cw*.28,0,0,Math.PI*2);ctx.fill()
+   ctx.fillStyle='#8a6732';ctx.beginPath();ctx.ellipse(0,-ch*.33,cw*.86,cw*.21,0,0,Math.PI*2);ctx.fill()
+  }
+  ctx.restore()
  }
  const button=$('openGames');if(button)button.onclick=()=>{menu(false);open()}
  return {offKey,wield,plantOut,plants:sprouts,get centred(){return held()?.view?.from==='above'},get mayFly(){return mayFly()},around,ring,cased,host,dismiss,drop,open,settings,replay,start,stop,before,why,art,step,frame,people,reseat,madeOf,allows,swing,rein,pen,mutes,bars,key,pad:padded,primary,perform,hands,get pointer(){return freeHand()},get smokers(){return casts().flatMap(c=>c.actors.filter(a=>a.def.smokes&&!a.gone&&!a.holder))},get laws(){return laws},get offers(){return offers.map(q=>({id:q.a.id,name:q.name,on:q.o?.kind}))},answer:i=>screen()?.choose(i),get penned(){return penned()},marks,get leads(){return leads},outlines,ships,hosts,seats,reins,get aboard(){return aboard()},loose,aimed,shot,slash,bring,populate,find,get made(){return made},get rows(){return rows3d()},get cast(){return cast},get trace(){return run?.trace||[]},list:gameList,get active(){return run&&{id:run.game.id,mode:run.mode?.id,vars:{...run.vars},left:run.left,over:run.over,section:run.part,asking:run.asking}}}

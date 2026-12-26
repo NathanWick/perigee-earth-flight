@@ -39,16 +39,16 @@ for(const [k,list] of Object.entries({cut:gameCheck.person.cut,hat:gameCheck.per
 // when the record says that it does.
 const steps=5
 function play(as,{storm=true,help,after,game=tristate,wind}={}){
- const mode=game.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],plan=narration(game,mode),scene=copy(game.scene)
+ const mode=game.modes.find(m=>m.id===as),player={p:[0,0,1],v:[0,0,0],yaw:0},heard=[],struck=[],voiced=[],plan=narration(game,mode),scene=copy(game.scene)
  plan.unseen=!!mode.camera
  // What games.js makes of a person or an animal: legs that carry it.
  for(const d of Object.values(scene.kinds))if(Object.hasOwn(scene.people,d.look))Object.assign(d,{person:1,hover:.9,r:.36,kg:60});else if(species.includes(d.look))Object.assign(d,{beast:1,hover:.5,kg:d.tags.includes('stock')?400:15})
  const blow=()=>storm&&run.vars.t>=108&&run.vars.t<128?[60,20,14]:null
- const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,strike(o,p){struck.push({...o});return {at:p,r:300,begun:true,over:false,stop(){}}},wind:wind||blow,cut:(o,p)=>{struck.push(o);if(p)player.p=[...p,1];return true}}
+ const world={floor:()=>0,gravity:()=>9.81,player:()=>player,walk:()=>0,sound:(name,p)=>voiced.push(name),strike(o,p){struck.push({...o});return {at:p,r:300,begun:true,over:false,stop(){}}},wind:wind||blow,cut:(o,p)=>{struck.push(o);if(p)player.p=[...p,1];return true}}
  let run;const cast=createCast(scene,world,(name,f)=>{heard.push([name,f]);run.hear(name,f)},7,plan)
  run=gameRun(game,mode,{act:cast.act,count:cast.count,owns:cast.owns,now:()=>cast.clock});cast.begin(run)
  const until=t=>{while(run.vars.t<t&&!run.over)for(let i=0;i<60/steps;i++){for(let j=0;j<steps;j++)cast.step();run.hear('beat',{seconds:steps/60});after?.(steps/60);help?.({run,cast,player})}}
- return {run,cast,player,heard,struck,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
+ return {run,cast,player,heard,struck,voiced,until,one:k=>cast.actors.find(a=>a.kind===k&&!a.gone)}
 }
 const said=t=>t.heard.filter(h=>h[0]==='lifted').map(h=>h[1].who).flat()
 // Without the player it still goes the way it went: Walter fetches Ada.
@@ -108,7 +108,7 @@ const august={...JSON.parse(own.aug61945),id:'aug61945'}
 {
  const wrong=change=>{const g=copy(august);change(g);return gameCheck.check(g,species).join('\n')}
  assert.match(wrong(g=>{delete g.scene.town}),/needs a town/);assert.match(wrong(g=>{g.scene.kinds.old.pose='stand'}),/pose/)
- assert.match(wrong(g=>{g.scene.town.rivers.push(...Array(30).fill(g.scene.town.rivers[0]))}),/town/);assert.match(wrong(g=>{delete g.event}),/event/)
+ assert.match(wrong(g=>{g.scene.town.rivers.push(...Array(30).fill([[-9,9,9],[9,9,9]]))}),/town/);assert.match(wrong(g=>{delete g.event;g.scene.models.wreck.parts.length=1;g.scene.models.counter.parts.length=1}),/event/)
  assert.match(wrong(g=>{g.modes[0].rules.flatMap(r=>r.do||[]).find(d=>d.tint).tint='white'}),/#83f6c4/)
  const sit=(as,help)=>{
   shockwave.clear();let lit=0
@@ -119,14 +119,46 @@ const august={...JSON.parse(own.aug61945),id:'aug61945'}
    shockwave.step({walk:false},dt)
   }});t.lit=()=>lit;return t
  }
- const t=sit('walk');t.until(62);assert.equal(t.lit(),0);assert.equal(t.cast.actors.filter(a=>a.kind==='pane'&&!a.gone).length,7);assert(t.one('old').def.pose==='eat')
- t.until(68);assert(Math.abs(t.lit()-64)<=1,'the light comes when the story says so');assert(t.one('olddown')&&!t.one('old'),'they get down');assert(t.one('pane'),'the glass still stands in the silence')
- t.until(73);assert(!t.one('pane')&&!t.one('front')&&!t.one('roof')&&t.one('shard')&&t.one('beam'),'the wave takes the front of the shop')
+ const t=sit('walk'),startPasser=[...t.one('passer').p]
+ t.until(20);assert(Math.hypot(t.one('passer').p[0]-startPasser[0],t.one('passer').p[1]-startPasser[1])>5,'street passers-by walk past the shop')
+ assert(t.one('student')&&t.one('old').def.pose==='eat'&&t.voiced.includes('cicada')&&t.voiced.includes('tram'),'morning street life, eating pose and sounds play')
+ t.run.hear('act',t.cast.about(t.one('bowl'),{value:'eat'}));t.run.hear('act',t.cast.about(t.one('tea'),{value:'sip'}));t.run.hear('act',t.cast.about(t.one('cook'),{value:'talk'}))
+ assert(!t.run.asking,'talking happens in-world without a modal menu');assert.deepEqual([t.run.vars.ate,t.run.vars.tea],[1,1],'morning actions work in the shop')
+ t.until(48);assert(t.one('bomber')&&t.one('oldup')&&t.one('clerkup')&&t.one('cookup'),'plane appears and people walk out to the street')
+ t.until(52);assert(t.one('chute')&&t.run.vars.warned===1,'falling object spotted and shelter warning sounds')
+ t.until(62);assert.equal(t.lit(),0);assert.equal(t.cast.actors.filter(a=>a.kind==='pane'&&!a.gone).length,7)
+ t.until(68);assert(Math.abs(t.lit()-64)<=1,'the light comes when the story says so');assert(t.one('olddown')&&!t.one('oldup'),'those still outside drop');assert(t.one('singed')&&!t.one('noren'),'heat singes the doorway before the wave');assert(t.one('pane'),'the glass still stands in the silence')
+ t.until(73);assert(!t.one('pane')&&!t.one('front')&&!t.one('roof')&&t.one('shard')&&t.one('beam'),'the wave takes the front of the shop');assert(t.voiced.includes('shatter')&&t.voiced.includes('crash'),'breaking glass and timber are heard')
+ // The front can go in the same step as its glass, so nothing that breaks may be where a sound comes from.
+ assert(august.rules.flatMap(r=>r.do||[]).filter(o=>['shatter','crash'].includes(o.voice)).every(o=>['shell','what','who'].includes(o.at)),'what breaks is heard from the shop, which still stands')
+ for(const [k,p] of Object.entries(august.scene.people))assert(p.trim&&p.lining,k+' would wear the yellow trim of a flight suit')
  assert(!said(t).some(k=>['cookdown','olddown','clerkdown','player'].includes(k)),'nobody is thrown about')
- t.until(82);assert(t.one('wreck')&&!t.one('shell')&&!t.one('bowl'));t.until(240);assert.equal(t.run.vars.up,0);assert.match(t.run.over.text,/^You walked out/)
+ t.until(82);assert(t.one('wreck')&&!t.one('shell')&&!t.one('bowl')&&t.one('ember')&&t.one('refugee'));t.until(240);assert.equal(t.run.vars.up,0);assert.match(t.run.over.text,/^You walked out/)
  const did=new Set(),b=sit('walk',({run,cast,player})=>{if(run.vars.t<86)return;const a=cast.actors.find(a=>!a.gone&&a.def.tags?.includes('down')&&!did.has(a.id));if(!a)return;did.add(a.id);player.p=[...a.p];run.hear('act',cast.about(a,{value:'lift'}));cast.settle()})
  b.until(240);assert.equal(b.run.vars.up,3,'three people are helped up');assert.match(b.run.over.text,/three others/);assert(!b.one('olddown')&&b.one('oldup'),'they stand again')
- const w=sit('watch');w.until(240);assert.match(w.run.over.text,/140,000/)
+ const goneToRiver=new Set(),r=sit('walk',({run,cast,player})=>{
+  if(run.vars.t<86)return
+  const a=cast.actors.find(a=>!a.gone&&a.def.tags?.includes('down')&&!goneToRiver.has(a.id))
+  if(a){goneToRiver.add(a.id);player.p=[...a.p];run.hear('act',cast.about(a,{value:'lift'}));cast.settle();return}
+  if(run.vars.up===3&&!run.vars.river){const q=cast.whereIs('quay');if(q)player.p=[...q]}
+ })
+ r.until(240);assert.deepEqual([r.run.vars.up,r.run.vars.river],[3,1],'reaching the Enko River together');assert.match(r.run.over.text,/reached the Enko River together/)
+ // Racing to the air-raid shelter during the 14-second warning saves the player and anyone called along.
+ let called=new Set(),entered=false
+ const sh=sit('walk',({run,cast,player})=>{
+  if(run.vars.t>=51&&run.vars.t<62){
+   const o=cast.actors.find(a=>!a.gone&&a.def.tags?.includes('out')&&!called.has(a.id))
+   if(o){called.add(o.id);player.p=[...o.p];run.hear('act',cast.about(o,{value:'call'}));cast.settle();return}
+   if(!entered){const s=cast.actors.find(a=>a.kind==='shelter');if(s){entered=true;player.p=[...s.p];run.hear('act',cast.about(s,{value:'enter'}));cast.settle()}}
+  }
+  if(run.vars.t>=84&&!run.vars.river){const q=cast.whereIs('quay');if(q)player.p=[...q]}
+ })
+ sh.until(68);assert.equal(sh.run.vars.inShelter,1,'player reached the air-raid shelter');assert.equal(sh.run.part,'below')
+ sh.until(240);assert(sh.run.vars.sheltered>=1,'called survivors made it into the shelter');assert.equal(sh.run.vars.river,1);assert.match(sh.run.over.text,/air-raid shelter in time, and walked out to the Enko River/)
+ const w=sit('watch');w.until(60);assert(w.one('chute')&&!w.run.vars.warned&&!w.run.vars.sheltered,'who only watches sees it as it was: no alarm, nobody runs')
+ w.until(240);assert.match(w.run.over.text,/140,000/)
+ // Only a real event may take more room than a shared game.
+ const big=copy(august);big.name='x'.repeat(61000);assert.match(gameCheck.check(big,species).join(),/60,000/);delete big.event;big.name='x'.repeat(41000);assert.match(gameCheck.check(big,species).join(),/40,000/)
 }
 
 // ---- The tables and the API -----------------------------------------------

@@ -29,7 +29,7 @@ globalThis.gameCheck=(()=>{
  const strikes=['meteor','nuclear burst','volcano','fire','tsunami','tornado','earthquake','haboob','meteor shower','avalanche','mudslide','hurricane','flood','rain','thunderstorm'],
   brief=['tsunami','tornado','earthquake','haboob','hurricane'],skies={clear:1,overcast:2,rain:3,thunderstorm:4}
  // Sounds that a rule can name (game-sounds.js).
- const sounds=['snap','rustle','creak','whisper','breath','knock','growl','sting','shriek','bell','gate','paper']
+ const sounds=['snap','rustle','creak','whisper','breath','knock','growl','sting','shriek','bell','gate','paper','shatter','crash','propeller','siren','tram','cicada','simmer','clink','tick','fire','ring','steps']
  // Fish and whales need water, which actors don't know yet.
  const swims=t=>t===12||t===24||t>=27&&t<=58||t===77||t>=140
  const flies=t=>t===10||t===11||t>=21&&t<=23||t>=79&&t<=86||t>=126&&t<=131
@@ -130,7 +130,10 @@ globalThis.gameCheck=(()=>{
   if(!plain(game))return ['game: must be one object']
   let size=0
   try{size=JSON.stringify(game).length}catch{return ['game: must be plain data']}
-  if(size>40000)return ['game: larger than 40,000 characters']
+  // What really happened ships with the game and may take more room. A visitor
+  // can't share a game with an event, so theirs stay small.
+  const room=plain(game.event)?60000:40000
+  if(size>room)return ['game: larger than '+(room/1000)+',000 characters']
   const scene=plain(game.scene)?game.scene:{},kinds=plain(scene.kinds)?scene.kinds:{},modes=Array.isArray(game.modes)?game.modes:[]
   const vars=new Set([game.vars,...modes.map(m=>m?.set),scene.tally,scene.mine].flatMap(o=>plain(o)?Object.keys(o):[]))
   const tags=new Set(['player',...Array.isArray(scene.player?.tags)?scene.player.tags:[],...Object.entries(kinds).flatMap(([k,d])=>[k,...Array.isArray(d?.tags)?d.tags:[]])])
@@ -256,7 +259,7 @@ globalThis.gameCheck=(()=>{
   const row=(v,at)=>{if(!Array.isArray(v)||v.length!==2)return bad(at,'must be [label, text]');text(24)(v[0],at+'[0]');text(60,true)(v[1],at+'[1]')}
   const show=list(row,5,1),end=list(shape({if:iff},['if']),8),results=list(shape({if:iff,title:text(40),text:text(160,true),tone:one(['good','bad',''])},['title','text']),10,1)
   // ---- What a section sets: buttons, the screen, the camera and the laws.
-  const tools=['hoe','seeds','tin','pick'],crop=one(greens)
+  const tools=['hoe','seeds','tin','pick','eat','sip'],crop=one(greens)
   const acts=list(shape({id:name,name:text(30,true),near:(v,at)=>[v].flat().forEach(q=>tag(q,at)),within:num(.2,60),when,if:iff,wait:num(0,600),tool:one(tools),seed:crop},['id','name']),16)
   const paint=(v,at)=>{if(typeof v!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v))bad(at,'must look like #83f6c4')}
   const screen=shape({bare:flag,quiet:num(0,60),world:list(one(['map','tools','readouts']),3),card:flag,color:paint,paper:paint,ink:paint,bars:list(shape({name:text(20,true),value:num(-many,many,true),most:num(.01,many,true),color:paint},['name','value','most']),4)})

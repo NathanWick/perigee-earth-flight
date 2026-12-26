@@ -1345,7 +1345,7 @@ globalThis.worldEvents=(()=>{
  // the front again. This offset is applied to the camera only.
  function kick(p){
   const q=event
-  if(!q||q.kickAt==null&&q.tremorAt==null||still()||!p.walk)return
+  if(!q||q.kickAt==null&&q.tremorAt==null||still()||!p.walk&&!p.vantage)return
   let pitch=0,roll=0
   const age=at=>at==null?9:(q.time-at)/q.speed
   const hit=age(q.kickAt),low=age(q.tremorAt)

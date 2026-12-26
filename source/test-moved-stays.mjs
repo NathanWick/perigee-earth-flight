@@ -77,9 +77,9 @@ assert(houses.every(b=>Math.hypot(...collapse.house(b.house).shift)===0));assert
 
 // Hurled at the wall of a taller tower it breaks up there, and its rubble comes down to the street.
 {
- const q=lots[2666],id=m.cityHouse(q.lot),high=lots.find(b=>b.levels>30&&b.height>q.height+60&&m.metroLotAt(b.x-b.w/2-q.w/2-9,b.y)<0);assert(high)
- const dx=high.x-high.w/2-q.w/2-9-q.x,dy=high.y-q.y;at(high.x-90,high.y,0,city.grade)
- assert(m.houseLift(id));m.houseMove(id,dx,dy,70);m.houseSet(id)
+ const q=home,id=m.cityHouse(q.lot),gap=b=>[2,6,12].every(d=>[-q.d/2,0,q.d/2].every(v=>m.metroLotAt(b.x-b.w/2-d,b.y+v)<0)),high=lots.find(b=>b.height>60&&gap(b));assert(high)
+ const dx=high.x-high.w/2-q.w/2-6-q.x,dy=high.y-q.y;at(high.x-90,high.y,0,city.grade)
+ assert(m.houseLift(id));m.houseMove(id,dx,dy,35);m.houseSet(id)
  const b=collapse.house(id),far=[[-1,0],[0,-1],[0,1],[1,0]].map(([u,v])=>({x:b.x-u*(b.w/2+8),y:b.y-v*(b.d/2+8),z:b.low+b.height/2,u,v,w:0})).map(l=>collapse.loose(l,26).find(o=>o.key==='house/'+id)).find(Boolean),body=far.hold()
  collapse.frame();for(let i=0;i<8;i++){s.time+=1/30;const w=body.velocity();body.push([60-w[0],-w[1],2-w[2]]);collapse.frame()}
  for(let i=0;i<30*9;i++){s.time+=1/30;collapse.frame()}

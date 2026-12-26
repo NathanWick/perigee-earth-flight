@@ -357,8 +357,8 @@ globalThis.rocks=(()=>{
    order.forEach((k,i)=>fresh.set(raw.subarray(k*16,k*16+16),i*16))
    q.stamp=lastStamp
    if(old?.length===fresh.length&&old.every((v,k)=>v===fresh[k]))return false
-   const data=fresh;q.low=1e9;q.high=-1e9
-   for(let k=0;k<data.length;k+=16){q.low=Math.min(q.low,data[k+2]);q.high=Math.max(q.high,data[k+2]+data[k+4])}
+   const data=fresh;q.low=1e9;q.high=-1e9;q.radius=0
+   for(let k=0;k<data.length;k+=16){q.low=Math.min(q.low,data[k+2]);q.high=Math.max(q.high,data[k+2]+data[k+4]);q.radius=Math.max(q.radius,data[k+3])}
    drop(q);q.array=q.buffer=null;q.data=data;q.count=n;stamp++
    if(n){q.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)}
    return true
@@ -369,16 +369,17 @@ globalThis.rocks=(()=>{
    shape()
    const began=performance.now(),now=m.boulderStamp(),moved=!home||Math.hypot(x-home[0],y-home[1])>10||home[2]!==far
    if(moved){
-    home=[x,y,far];const keep=new Set
+    home=[x,y,far]
     for(let layer=0;layer<3;layer++){
      const side=spans_[layer],reach=depth[layer]*(layer<2?far:1)+side*.35
      for(let j=Math.floor((y-reach)/side);j<=Math.floor((y+reach)/side);j++)for(let i=Math.floor((x-reach)/side);i<=Math.floor((x+reach)/side);i++){
-      const key=layer+','+i+','+j,q=squares.get(key)||{layer,i,j,west:i*side,south:j*side,wide:side,stamp:null,count:0}
-      if(nearest(q,x,y)>reach)continue
-      keep.add(key);squares.set(key,q)
+      const west=i*side,south=j*side
+      if(Math.max(west-x,0,x-west-side)**2+Math.max(south-y,0,y-south-side)**2>reach*reach)continue
+      const key=layer+','+i+','+j
+      if(!squares.has(key))squares.set(key,{layer,i,j,west,south,wide:side,stamp:null,count:0})
      }
     }
-    for(const [key,q] of squares)if(!keep.has(key)&&nearest(q,x,y)>depth[q.layer]*far+2*q.wide){drop(q);squares.delete(key)}
+    for(const [key,q] of squares)if(nearest(q,x,y)>depth[q.layer]*far+2*q.wide){drop(q);squares.delete(key)}
    }
    if(now!==lastStamp||moved){
     lastStamp=now;wanted.length=0
@@ -425,6 +426,10 @@ globalThis.rocks=(()=>{
    for(const q of squares.values()){
     if(!q.count)continue
     q.near=nearest(q,x,y);if(q.near>depth[q.layer]*(q.layer<2?far:1))continue
+    // Bound the largest projected rock before walking the sites or sending
+    // the square to the GPU. The vertex shader fades to zero at .55 pixels.
+    const gap=Math.max(0,z-q.high,q.low-z)
+    if(q.radius*K<.54*gap)continue
     if(!seen(q.west+q.wide/2-x,q.south+q.wide/2-y,(q.low+q.high)/2-z,Math.hypot(q.wide*.71+2,(q.high-q.low)/2+2)))continue
     // How many of them can still be seen from here.
     let lo=0,hi=q.count;while(lo<hi){const k=lo+hi>>1;if(q.data[k*16+13]*far>q.near)lo=k+1;else hi=k}
