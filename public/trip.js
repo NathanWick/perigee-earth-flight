@@ -124,14 +124,14 @@ function shoppingTrip(place,products,cargo,saved,signal){
   if(lost)return action(null,lost+' destroyed','Undo the impact or load an earlier save')
   const door=place.door
   const cart=cargo.cart||place.carts
-  const board=()=>action(truck||place.driveway,'Get in the Cybertruck',truck?'E  ·  Enter truck':'Vehicles  ·  Cybertruck')
+  const board=()=>action(truck||place.driveway,'Get in the Cybertruck',truck?'Y  ·  Enter truck':'Vehicles  ·  Cybertruck')
   if(stage==='done')return action(null,safe()?'You win!':'Trip complete',safe()?'Clean delivery':'Delivery without a clean run')
   if(stage==='out'||stage==='back'){
    if(!driving)return board()
    const home=stage==='back',park=home?place.driveway:place.bay
    return action(park,home?'Drive home':'Drive to Walmart',close(actor,park,45)?'Brake and park':'W  ·  Drive      S  ·  Brake')
   }
-  if(driving)return action(truck,'Park and get out','E  ·  Exit truck')
+  if(driving)return action(truck,'Park and get out','Y  ·  Exit truck')
   if(stage==='pack')return action(truck,'Pack the shopping box',!actor.bedOpen?'F  ·  Open truck bed':has('box')?'F  ·  Carry box':'F  ·  Move items to box')
   if(stage==='carry'){
    if(!cargo.box?.held)return action(cargo.box,'Pick up the box','F  ·  Carry box')

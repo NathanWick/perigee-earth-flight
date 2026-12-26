@@ -22,6 +22,14 @@ const near=(v,want,why)=>assert(Math.abs(v-want)<.05,why+' '+v)
 const tap=(ms=90)=>{down('ShiftLeft');go(ms/1000);up('ShiftLeft')}
 down('KeyW')
 near(go(1),11,'runs at once')
+// Q and E step sideways at the same pace, without turning, and undo each other.
+up('KeyW');go(1)
+for(const [k,side] of [['KeyQ',-1],['KeyE',1]]){
+ const yaw=s.yaw;down(k);near(go(1),11,k+' runs');assert.equal(input().side,side);assert(Math.sign(s.east*Math.cos(yaw)-s.north*Math.sin(yaw))===side,k);assert.equal(s.yaw,yaw)
+ down(side<0?'KeyA':'KeyD');assert.equal(input().side,side,'never doubled');up('KeyA');up('KeyD');up(k);go(1)
+}
+down('KeyQ');down('KeyE');assert.equal(input().side,0);up('KeyQ');up('KeyE')
+down('KeyW');go(1)
 // The sprint only comes with a held Shift, whatever was chosen for it.
 for(const [pick,fast] of [[0,16],[2,22]]){
  choice=pick;near(go(1),11,'ordinary run with sprint '+pick)

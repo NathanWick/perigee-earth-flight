@@ -178,7 +178,7 @@ globalThis.toolWheel=(()=>{
    else if(k==='ArrowLeft'||k==='ArrowRight'){stop(e);point(((at<0?0:at)+(k==='ArrowLeft'?-1:1)+places.length)%places.length)}
    else if(k==='ArrowUp'||k==='ArrowDown'){stop(e);turn(k==='ArrowUp'?-1:1)}
    // Walking goes on. Nothing else reaches the game.
-   else if(!/^(Key[WASD]|Shift.*)$/.test(k))stop(e)
+   else if(!/^(Key[WASDQE]|Shift.*)$/.test(k))stop(e)
    return
   }
   if(e.code!=='KeyU'||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return

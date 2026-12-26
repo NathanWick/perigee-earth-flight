@@ -86,7 +86,7 @@ globalThis.tripGuide=(()=>{
  function fly(where){
   if(!shipTrips.go(s,where))return
   openPanel('')
-  notify(globalThis.shipCabin?.active?'On the way · Enjoy the view':'On the way · '+(pads()?pad.legend('Y'):'E')+' to get up and look around')
+  notify(globalThis.shipCabin?.active?'On the way · Enjoy the view':'On the way · '+(pads()?pad.legend('Y'):'Y')+' to get up and look around')
  }
  const minutes=t=>{const m=Math.ceil(t/60);return m>1?m+' minutes':'1 minute'}
  const sights=[
@@ -146,7 +146,7 @@ globalThis.tripGuide=(()=>{
  function key(code){
   if(!s.walk){
    // At the helm the same key gets up, as it sits back down in the cabin.
-   if(code==='KeyE'&&shipTrips.active&&!shipCabin.active){shipCabin.toggle();return true}
+   if(code==='KeyY'&&shipTrips.active&&!shipCabin.active){shipCabin.toggle();return true}
    return code==='KeyG'&&press()
   }
   return code==='KeyG'&&!s.rover?.leveler&&!(typeof fieldcraft!=='undefined'&&fieldcraft.canMove&&!s.rover)&&press()
@@ -172,7 +172,7 @@ globalThis.tripGuide=(()=>{
    const up=globalThis.shipCabin?.active,touch=typeof mobileDisplay!=='undefined'&&mobileDisplay&&!pads(),near=below()
    write(show('left'),shipTrips.time()>20?minutes(shipTrips.time()):'Almost there')
    write(show('see'),near&&near!==t.name?'Near '+near:up?'Look around · The ship flies itself':'The ship flies itself')
-   write(show('keys'),(pads()?pad.legend('Y'):'E')+(up?'  Helm':'  Get up')+'    '+(pads()?pad.legend('→'):'G')+'  Stop')
+   write(show('keys'),(pads()?pad.legend('Y'):'Y')+(up?'  Helm':'  Get up')+'    '+(pads()?pad.legend('→'):'G')+'  Stop')
    card.querySelector('small').hidden=touch;card.querySelector('button').hidden=!touch
    return
   }

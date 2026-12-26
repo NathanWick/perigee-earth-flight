@@ -25,7 +25,7 @@ function reservePoint(i){
 }
 function visitReserve(i){
  if(s.homing||s.trip){notify('Finish the current flight first');return}
- arriveEarth(reservePoint(i),reserves[i][0]+' · Q for field guide')
+ arriveEarth(reservePoint(i),reserves[i][0]+' · ` for field guide')
 }
 function arriveEarth(q,message){
  // Fast travel leaves any vehicle and its cargo where the driver stepped out.

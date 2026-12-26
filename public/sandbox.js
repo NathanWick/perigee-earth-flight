@@ -504,7 +504,7 @@ if(typeof document!=='undefined')globalThis.fieldStation=(()=>{
    if(!e.repeat)resetOne()
    return
   }
-  if(experiment?.cycle&&e.shiftKey&&e.code==='KeyE'&&!paused&&!panel&&started){
+  if(experiment?.cycle&&e.shiftKey&&e.code==='KeyY'&&!paused&&!panel&&started){
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)cycle()
    return

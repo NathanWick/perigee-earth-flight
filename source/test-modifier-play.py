@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     wheel=page.locator('#padWheel')
     def choose(label):
         wheel.get_by_text(label,exact=True).first.click(timeout=3500)
-    page.keyboard.press('q')
+    page.keyboard.press('Backquote')
     assert wheel.is_visible(),(errors,page.evaluate("fieldcraft.modifiers()?.title"))
     choose('Plane')
     choose('2 planks')
@@ -46,9 +46,9 @@ with sync_playwright() as pw:
     if len(sys.argv)>2:
         page.screenshot(path=Path(sys.argv[2])/'saw-wheel.png')
     page.keyboard.press('Escape')
-    page.keyboard.down('q')
+    page.keyboard.down('Backquote')
     wheel.get_by_text('+45°',exact=True).first.hover(timeout=3500)
-    page.keyboard.up('q')
+    page.keyboard.up('Backquote')
     assert not wheel.is_visible()
     page.evaluate('aimAtWood(-1,.25)')
     assert page.evaluate("fieldcraft.target.wood.pose[13]")>=10
@@ -69,7 +69,7 @@ with sync_playwright() as pw:
     assert wheel.is_visible() and wheel.get_attribute('data-page')=='modify'
     page.evaluate('buttons();buttons(1);buttons()')
     assert not wheel.is_visible()
-    page.keyboard.press('q')
+    page.keyboard.press('Backquote')
     choose('Adze')
     choose('Dugout')
     page.evaluate('aimAtWood(8,.35)')

@@ -7715,7 +7715,7 @@ const fieldcraft=(()=>{
    actions=button('KeyF',(gamepad?'':'F · ')+'Pick up','lift')
   }else if(sawActive()){
    title=tree?.saw?.bench?'Cutting table':'Saw'
-   html='<strong>'+title+'</strong>'+row(button('blade-next',(gamepad?pad.legend('R3'):'Q')+' · '+sawModes[sawMode],'saw'))
+   html='<strong>'+title+'</strong>'+row(button('blade-next',(gamepad?pad.legend('R3'):'`')+' · '+sawModes[sawMode],'saw'))
    if(scoped)html=scopeButtons()+html
    if(scoped&&(sawMode||settings[0]))html+=row(button('straight','Straight cut','saw'))
    if(sawMode!==4)html+=row(button('blade-less','−')+'<span>'+sawLabel()+'</span>'+button('blade-more','+'),'bladeSetting')
@@ -7880,7 +7880,7 @@ const fieldcraft=(()=>{
    }else if(active){
     if(!marked&&!focus.loose&&!focus.board&&!focus.stock&&!shop.rackState(focus)){
      if(shop.workable(focus)||joinedCut(focus))actions+=button('saw','Saw','saw')
-     actions+=button('modify',(gamepad?'':'Q · ')+'More tools','log')
+     actions+=button('modify',(gamepad?'':'` · ')+'More tools','log')
     }
     if(!marked&&shop.canMill(focus))actions+=button('KeyG',(gamepad?'':'G · ')+'Woodshop')
     if(focus.group&&!marked)html=scopeButtons()+html
