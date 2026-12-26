@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-Function(file('makings'))();Function(file('elbow-room'))();Function(file('frames'))();Function(file('effects'))();Function(file('weighing'))()
+Function(file('makings'))();Function(file('elbow-room'))();Function(file('frames'))();Function(file('warmth'))();Function(file('effects'))();Function(file('weighing'))()
 const {createCast,narration,gameRun,gameList}=Function(file('game-cast')+file('game-list')+file('games').split('// The referee')[0]+'return {createCast,narration,gameRun,gameList}')()
 // A flat world and one game on it.
 function stage(game,mode,o={}){

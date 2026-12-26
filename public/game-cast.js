@@ -540,6 +540,12 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
    for(const q of a?.held.splice(0)||[]){q.holder=null;q.gone=true;tell('delivered',fact(q,to,{by:a.by||a.team,team:a.team,friendly:a.team===to?.team}))}
   },
   push(o,f,value){const a=f.actors?.[o.push],n=f.n||[0,0,1];if(a&&!a.guest){const k=value(o.by??1)/a.kg;a.v=a.v.map((q,i)=>q+n[i]*k)}},
+  // Degrees all at once: a spell, a bucket of water.
+  warm(o,f,value){
+   for(const a of ['who','what'].includes(o.warm)?[f.actors?.[o.warm]]:actors.filter(a=>a.tags.includes(o.warm)))if(a&&!a.gone&&a.effects.heat.gets){
+    a.degrees=(a.degrees??a.def.degrees??air(a).degrees)+value(o.by??10)*a.effects.heat.gets;a.warmAt=0;spells=true
+   }
+  },
   // What somebody feels, a share from 0 to 1 by any name: cold in a storm,
   // hope at the sight of a light. Their wants weigh it (weighing.js).
   feel(o,f,value){
@@ -1173,6 +1179,52 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   for(const [t,a,b] of hits)contact(a,b,t)
   touching=now
  }
+ // ---- Warmth (warmth.js) ----------------------------------------------------
+ // Only those are looked at for whom it changes something: a kind that `turns`,
+ // that starts at `degrees` of its own, that wants something of being cold or
+ // hot, or anybody alive when the rules listen for that. A game without any of
+ // it does nothing here.
+ const minds=d=>!!(d.turns||d.degrees!==undefined||d.mild||Object.values(d.wants||{}).some(q=>q&&[q.for,q.against].some(m=>m&&('cold' in m||'hot' in m))))
+ const burns=d=>!!d.heat||d.degrees!==undefined
+ let warmed=0,spells=Object.values(kinds).some(d=>minds(d)),lamps=[]
+ const listens=()=>hears.has('cold')||hears.has('hot')||hears.has('mild')
+ const air=a=>world.air?.(a.p)||{degrees:15,wet:false}
+ function heats(){
+  const told=listens()
+  if(!spells&&!told)return
+  if(clock>=warmed){
+   warmed=clock+.5;lamps=[]
+   for(const o of actors)if(!o.gone&&!o.def.screen){
+    const kw=((o.def.heat?.power||0)+(o.degrees!==undefined&&Math.abs(o.degrees-(o.airs??o.degrees))>30?warmth.glow(o.degrees,o.airs,o.r):0))*o.effects.heat.gives
+    if(kw)lamps.push([o,o.p,kw,warmth.reach(kw)])
+   }
+   for(const [x,y,z,kw] of world.fires?.(you.p)||[])lamps.push([null,[x,y,z],kw,warmth.reach(kw)])
+  }
+  for(const a of told?[you,...actors]:actors)if(!(clock<a.warmAt)&&!a.gone&&!a.def.screen&&!a.force&&(a.degrees!==undefined||minds(a.def)||told&&(a===you||legs(a))))warms(a)
+ }
+ function warms(a){
+  const here=air(a),dt=clock-(a.warmed??clock);a.warmed=clock;a.airs=here.degrees
+  let to=here.degrees
+  for(const [o,p,kw,far] of lamps)if(o!==a){
+   const d=Math.hypot(p[0]-a.p[0],p[1]-a.p[1],p[2]-a.p[2])
+   if(d<far+a.r)to+=warmth.rise(kw,d-a.r-(o?.r||0)*.5)*(here.wet?.03:1)
+  }
+  const now=a.degrees??a.def.degrees??to,slow=warmth.lag(a.kg,a.r,here.wet)/a.effects.heat.gets
+  let next=warmth.ease(now,to,dt,slow)
+  // Ice stays at its point until it has taken what melting needs.
+  for(const q of a.def.turns||[]){
+   const at=q.above??q.below,up=q.above!==undefined
+   if(up?next<at:next>at){if(a.takes)a.takes=Math.max(0,a.takes-Math.abs(next-now)*warmth.HOLDS*a.kg);continue}
+   a.takes=(a.takes||0)+Math.abs(to-at)*(1-Math.exp(-dt/slow))*warmth.HOLDS*a.kg
+   if(a.takes<(q.takes||0)*1000*a.kg||(up?to<=at&&now<=at&&q.takes:to>=at&&now>=at&&q.takes)){next=at;break}
+   a.takes=0;a.degrees=next;become(a,q.into);tell('turned',fact(a,null,{degrees:Math.round(next)}));break
+  }
+  a.degrees=next
+  const [lo,hi]=a.def.mild||warmth.mild,how=next<lo-(a.felt==='cold'?0:1)?'cold':next>hi+(a.felt==='hot'?0:1)?'hot':'mild'
+  if(how!==(a.felt||'mild')&&(a===you||legs(a)||a.def.mild))tell(how,fact(a,null,{degrees:Math.round(next)}))
+  a.felt=how
+  a.warmAt=clock+warmth.wait(next,to,slow,Math.hypot(a.p[0]-you.p[0],a.p[1]-you.p[1])>120)
+ }
  // One thing that breaks doesn't end the game for everybody. It goes back to
  // where it was and tries again a second later. Without `broke` it is an error.
  function mend(a,e){
@@ -1192,6 +1244,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   if(watched&&world.view&&clock>=gazed){gazed=clock+.25;gaze()}
   carriers=actors.filter(a=>a.def.aboard&&!a.gone&&!a.holder&&!a.aloft)
   for(const a of carriers)if(!sails(a))stand(a)
+  heats()
   for(const a of actors){
    if(a.gone)continue
    a.age+=STEP

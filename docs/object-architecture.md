@@ -116,7 +116,7 @@ Which way each effect goes today, and the words that already do it:
 | Contact | Always told | `solid`, `fixed`, `passes`, `ghost` | Live for actors |
 | Wind and currents | `flow::at`, `forces` | `grip`, weight | Live ([things.md](things.md), "Flows") |
 | Water carrying it | Any water | `floats`, `keel`, `sail`, `motor`; `sealed` in the specs of vehicles and loose parts | Live. `buoyancy` in `public/bodies.js` works out from mass and volume how deep a raft, a car, a jet ski, a ship or a tyre lies. Moving in water is still two loops, `afloat.step` for hulls and `immerse` for what tumbles |
-| Heat and fire | `fuel` of a kind | `burns` of its material | Partly. Fire spreads, warmth is not a quantity |
+| Heat and fire | `heat.power`, or `degrees` of its own, times `effects.heat.gives`. Real fires | `effects.heat.gets`, `turns`, `mild` | Live for the things of games (`public/warmth.js`). Fire spreads by `burns` of a material. *Planned:* the same for the ground, snow and ponds beside a fire |
 | Goods | `has`, `makes` | `room` | Live, through `makings.deal` |
 | Being noticed | `sight` | What a mind may `seek` or `flee` | Partly |
 
@@ -209,7 +209,7 @@ A better mind later replaces the choice between the same options. It gets the ne
 
 ## Roadmap
 
-Every step must leave old saves, games and speeds as they were. Steps 1 to 7 are built; what 6 has left is under "Relations and frames".
+Every step must leave old saves, games and speeds as they were. Steps 1 to 8 are built; what 6 has left is under "Relations and frames".
 
 | # | Step | Why now | Risk |
 | --- | --- | --- | --- |

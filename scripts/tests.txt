@@ -396,6 +396,7 @@ test-walk-camera.mjs | 3
 test-walk-forest.mjs | 6
 test-walk-home.mjs | 13
 test-wall-clearance.mjs | 1
+test-warmth.mjs | 1
 test-water-chip.mjs | 3
 test-water-clock.mjs | 1 | water
 test-water-gauge.mjs | 2 | water

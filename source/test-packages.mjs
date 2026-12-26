@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
-for(const n of ['makings','elbow-room','frames','effects','game-check','cast-body','cast-skills','cast-check','weighing','cast-mind'])Function(file(n))()
+for(const n of ['makings','elbow-room','frames','warmth','effects','game-check','cast-body','cast-skills','cast-check','weighing','cast-mind'])Function(file(n))()
 const {castCheck,effects}=globalThis,createCast=Function(file('game-cast')+'\nreturn createCast')()
 const model={parts:[{shape:'box',size:1,color:'#808080'}]}
 const village={name:'Village',things:[

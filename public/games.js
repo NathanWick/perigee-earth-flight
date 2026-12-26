@@ -931,6 +931,21 @@ const games=globalThis.games=(()=>{
   },
   // The wind that raises the waves under a hull.
   weather:(x,y,z)=>laws?.world==='none'?null:globalThis.breeze?.at(s,x,y,z),
+  // How warm the air or the water is there. A game may say it for all of it.
+  air([x,y,z]){
+   const wet=laws?.world!=='none'&&(alpine.hydro().waterDepth?.(x,y)||0)>.4&&z<alpine.hydro().terrainLevel(x,y)+.2
+   return {degrees:laws?.degrees??(laws?.world==='none'?15:globalThis.worldClimate?.at(x,y,z,.7,skyTime.utc).temperature??15),wet}
+  },
+  // Real fires near the player, gathered on squares of 8 m: [x, y, z, kW].
+  fires([x,y]){
+   const near=new Map()
+   if(laws?.world!=='none')for(const f of globalThis.wildfire?.fires||[])for(const c of f.live){
+    if(Math.abs(c.x-x)>150||Math.abs(c.y-y)>150)continue
+    const k=Math.floor(c.x/8)+','+Math.floor(c.y/8),q=near.get(k)
+    if(q)q[3]+=60;else near.set(k,[c.x,c.y,c.z??around.floor(c.x,c.y,1e4),60])
+   }
+   return near.values()
+  },
   // The player's weight on whatever they stand on or steer.
   rider:a=>globalThis.decks?.on===a||steered()===a?80:0,
   // What a hull touches. Whatever is far lighter gives way.

@@ -1860,6 +1860,7 @@ Regenerate the catchments only from the original 262,067-segment survey in `a4f8
 - Packages: records of `kind:'package'`, laid over a type by `with` and learnt at run time by `pack` in `game-cast.js`.
 - `public/weighing.js`: how pressing a need is and which wish wins. `lift` is steep near the limit. `drives.h` has the same rule for the engine's animals, so change both.
 - `public/frames.js`: the one rule for whatever sits on or in something else.
+- `public/warmth.js` and `heats` in `game-cast.js`: degrees of a thing. Exact for any length of step, so it is looked at every quarter second to four seconds, far away eight times as rarely, and never if nothing about it depends on warmth.
 - `buoyancy` in `bodies.js`: how deep anything lies in water, from mass and volume.
 
 ## Boats in games

@@ -142,6 +142,8 @@ mind:[{turn:'back',step:2.5},{match:'glim',within:6.5},{go:'on',speed:'$pace'}]
 | `dealt`, `refused` | A `deal` went through, or not. `value` is its name. `gave` and `got` say in words what `who` gave and got, `coins` what `who` gained. `why` is `short`, `full` or `nothing`, and `good` names what was missing or did not fit |
 | `edge` | One reached the edge of the narrator's field |
 | `grown` | A kind with `grows` turned into the next |
+| `turned` | A kind with `turns` got warm or cold enough to become another: `degrees` |
+| `cold`, `hot`, `mild` | Somebody alive, the player too, left the degrees they like (`mild` on a kind, 8 to 32 if left out) or is back in them: `degrees` |
 | `blast` | An explosion went off. `value` is its size |
 | `gaze` | The player sees `what`, a kind with `sight`. `outcome` is `began`, `holds` (four times a second) or `ended`, `metres` how far away it is |
 | `afloat`, `aground` | Something with `floats` was lifted off the ground by water, or came to rest on it again |
@@ -161,7 +163,7 @@ Physics reports `touch` too: `who:'vehicle'` or `who:'part'` (a loose wheel or d
 
 `who` did it, `what` it was done to. Both match a kind or a tag. A touch fits whichever way round the rule names the two. Also there: `friendly` (same team), `team`, `otherTeam`, `by` (who gets the credit), `damage`, `worth`, `free` (`what` can be picked up), `room` (`who` can carry more), `carrying`. A round from the real rifle is `who:'round'`, with `scene.round` as its damage. The sword is `who:'blade'`, with `scene.blade`.
 
-**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
+**What a rule can do.** `{spawn:'mid',count,at,spread,speed,keep,after}`, `{harm:'what',by}`, `{remove:'who'}`, `{take:'what'}`, `{drop:'who'}`, `{deliver:'who'}`, `{push:'what',by}`, `{warm:'what',by}` in degrees, `{setup:'rack',after}`, `{change:'who',to:{kind,team,hp,mind,effects,learn,forget}}`, `{feel:'who',what:'cold',by:0.2}` (a share from 0 to 1 that its `wants` weigh, [casts.md](casts.md)), `{all:'tag',to:{…}}` (the same for everything of a sort), `{bring:'ghost',at,ring,hidden,away,after}`, `{look:'who',up}`, `{voice:'snap',at,ring,after}`, `{urge:'wolf',to:{seek:'camp'},for:60}`, `{blast:'who',size,harm,push,spares,after}` and `{strike:'tornado',at,power,after}` ("Forces of nature"). `at` is `who`, `what`, `here`, `home`, `player` or a named place. `keep` hands on `motion`, `team` and `credit`. `aim` is `ray`, `player`, `near` (straight at the player's end of the field) or `ahead` (away from it). `any:'raider'` lets one of a crowd do it.
 
 **Characters of a cast.** With `cast:'ID'` on the game, a kind's `look` can be the id of anyone in that cast: `{name:'Raptor',look:'raptor'}`. It brings its shape, health, speed, nature and abilities, and `{go:'about'}` in `mind` lets it live by its own needs, which is what it does when the kind has no `mind`. `{change:'who',to:{learn:'medicine'}}` gives one of them an ability or a whole package of the cast. How to write a cast: [casts.md](casts.md).
 
@@ -211,6 +213,23 @@ narrator:{setup:{start:[
 - An animal of the game with `floats` swims to where it wants to go and drifts with the stream. One without stays on the bottom.
 - `afloat` and `aground` tell when something with a draft leaves the ground and comes to rest on it again. `wet` and `dry` tell about the water itself.
 - To wash something away, start a flood or a tsunami upstream of it, by a rule. Look for a gorge with a river: between steep walls the water stays high. To carry a ship a long way, give the tsunami a `life` of some minutes and a `reach` from where it starts to well past the goal: `{strike:'tsunami',at:'upstream',power:5,life:240,reach:700}`.
+
+## Warmth
+
+Any thing of a game can give warmth and get it, and change by it. Nothing is worked out for a game that uses none of these words, and next to nothing for what is as warm as its surroundings.
+
+```js
+kinds:{fire:{name:'Fire',look:'camp',fixed:true,heat:{power:40}},
+ ice:{name:'Ice',look:'crate',kg:30,degrees:-10,turns:[{above:0,into:'puddle',takes:334}]},
+ puddle:{name:'Puddle',look:'crate',kg:30,turns:[{below:0,into:'ice',takes:334}]}}
+```
+
+- `heat:{power:40}` is what it gives off, in kilowatts. A campfire has about 40, a burning house thousands. Below 0 it cools what is near. Twice as far away is a quarter as warm.
+- `degrees` is how warm it is when it appears, in degrees Celsius. A stone of 900 warms what lies near it until it has cooled. Left out, it is as warm as the air.
+- `turns` changes it into another kind `above` or `below` some degrees. `takes` is what that needs in kilojoules a kilogram: 334 for ice, so it stands at 0 degrees until all of it has melted. Left out, it turns at once.
+- How fast it warms follows from `kg` and `r`: a cup is quick, a boulder slow, and water takes heat thirty times as fast as air. An hour of the world passes in a minute of the game. `effects:{heat:{gives,gets}}` turns either way up or down: with `gets:0` it keeps its warmth for good.
+- The air has the degrees of the place and the season, 6.5 less for each kilometre up. `physics.degrees` says it for the whole game. Burning trees and houses of the real world warm the things of a game too.
+- `mild:[8,32]` is where somebody is comfortable. Outside it they feel `cold` or `hot`, shares their `wants` can weigh ([casts.md](casts.md)): `wants:{warm:{for:{cold:1},go:{seek:'fire',stop:2}}}`. `{warm:'who',by:20}` in a rule adds degrees at once.
 
 ## Sections, buttons and a screen of its own
 

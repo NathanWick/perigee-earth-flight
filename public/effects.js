@@ -8,7 +8,8 @@ globalThis.effects=(()=>{
  // `ways` names the directions that something acts on: only those can be set.
  const list={
   damage:{ways:['gives','gets'],lo:0,hi:100,note:'Health lost to a blow. At 0 none is lost and no `hurt` is told. The contact is still told as `touch`, and still pushes'},
-  gravity:{ways:['gets'],lo:-5,hi:5,note:'How strongly it falls, times its `weight` and the gravity of the place. At 0 it drifts, below 0 it rises. How heavy it is in a collision stays the same'}}
+  gravity:{ways:['gets'],lo:-5,hi:5,note:'How strongly it falls, times its `weight` and the gravity of the place. At 0 it drifts, below 0 it rises. How heavy it is in a collision stays the same'},
+  heat:{ways:['gives','gets'],lo:0,hi:100,note:'Warmth it gives off, times the kilowatts of its `heat`, and how fast it takes on the warmth around it. At 0 it stays as warm as it is'}}
  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
  const amount=v=>v===true?1:v===false?0:v
  const both=Object.freeze({gives:1,gets:1}),usual=Object.freeze(Object.fromEntries(Object.keys(list).map(k=>[k,both])))

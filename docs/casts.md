@@ -49,6 +49,7 @@ A cast that ships with the game is a file in `public/casts/`, named in `ownCasts
 | `body` or `model` | Its shape. A creature with a gait has a `body`, anything else a `model` |
 | `size`, `kg`, `hp`, `speed`, `turn`, `hover`, `fixed` | Metres, kilograms, seconds |
 | `effects` | How strongly it gives an effect and how strongly it gets one, below |
+| `heat`, `degrees`, `mild` | Kilowatts it gives off, how warm it starts, between which degrees it is comfortable ([games.md](games.md), "Warmth") |
 | `floats`, `keel`, `sail`, `motor`, `aboard`, `steer`, `holds`, `berths` | It floats as deep as its weight makes it, has parts that drive and hold it, has floors to walk on, can be steered, carries others. The same words as in a game ([games.md](games.md), "Boats, and whatever else floats") |
 | `nature` | For each trait the range `[lowest, highest]`, 0 to 1. Every individual draws its own values. .5 changes nothing |
 | `drives` | For each drive `{base, rise, hours}`, below |
@@ -151,7 +152,7 @@ There is one decision model for everybody. The weight of a drive is `base + (1 -
 
 - `feels` names shares from 0 to 1. A number stays until a rule changes it. `{hours, start}` grows from `start` to full in that many hours, and an hour passes in a minute. A rule of the game changes one with `{feel:'who',what:'cold',by:0.2}`.
 - `wants` names choices, at most 8. `for` says which shares speak for it and how much each counts, `against` which speak against it.
-- Shares can be anything in `feels`, a need of its `drives` that has `hours` (`food`, `rest`, `look`), or one of these: `hurt`, `danger` (how near its hunter is), `crowded`, `alone`, `laden` (how full its hands or hold are). A name that nobody feels counts as 0.
+- Shares can be anything in `feels`, a need of its `drives` that has `hours` (`food`, `rest`, `look`), or one of these: `hurt`, `danger` (how near its hunter is), `crowded`, `alone`, `laden` (how full its hands or hold are), `cold` and `hot` (how far outside its `mild` degrees it is, thirty degrees count as all of it). A name that nobody feels counts as 0.
 - Several shares never average. Each closes a part of what is left to 1, so one that is nearly full decides, however calm the others are. What speaks against a want loses its say as the need nears its limit: half thirsty, it stays away from the lion, at 99 percent it walks past it.
 - `go` is one of `{seek:'tag'}`, `{flee:'tag'}`, `{go:'home'}` or `{stay:true}`, with `within`, `stop` in metres and `pace` up to 1. `meets` lists the shares that sink while it is there.
 - The rule is `public/weighing.js`, the same for everybody.

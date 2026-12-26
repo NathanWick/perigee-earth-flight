@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 import {species as listed} from '../worker/species.js'
 const file=n=>read('public/'+n+'.js','utf8'),species=listed(file('wild'))
-Function(file('makings'))();Function(file('elbow-room'))();Function(file('frames'))()
+Function(file('makings'))();Function(file('elbow-room'))();Function(file('frames'))();Function(file('warmth'))()
 for(const n of ['effects','weighing','game-check','game-list'])Function(file(n))()
 const {gameList,gameCheck}=globalThis,named=id=>JSON.parse(JSON.stringify(gameList.find(g=>g.id===id)))
 const gameRun=Function(file('games').split('// The referee')[0]+'return gameRun')()

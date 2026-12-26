@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync as read} from 'node:fs'
 const file=n=>read('public/'+n+'.js','utf8')
 Object.assign(globalThis,{s:{body:0},gravityHere:()=>9.81,mix:(a,b,t)=>a+(b-a)*t})
-;(0,eval)(['makings','elbow-room','frames','effects','weighing','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
+;(0,eval)(['makings','elbow-room','frames','warmth','effects','weighing','game-check','bodies','afloat','decks'].map(file).join('\n')+';globalThis.physicalBodies=physicalBodies')
 const {frames}=globalThis,createCast=Function(file('game-cast')+'\nreturn createCast')(),near=(a,b,e,why)=>assert(Math.abs(a-b)<e,(why||'')+' '+a+' is not '+b)
 const apart=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]))
 

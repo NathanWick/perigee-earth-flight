@@ -19,7 +19,9 @@ globalThis.castMind=(()=>{
   danger:(a,s)=>s.hunter?1-s.hunter.d/28:0,
   crowded:(a,s)=>s.anyone?1-s.anyone.d/20:0,
   alone:(a,s)=>s.friend?near01(s.friend.d/35):1,
-  laden:a=>a.def.holds?a.held.length/a.def.holds:0}
+  laden:a=>a.def.holds?a.held.length/a.def.holds:0,
+  cold:a=>a.degrees===undefined?0:warmth.cold(a.degrees,a.def.mild),
+  hot:a=>a.degrees===undefined?0:warmth.hot(a.degrees,a.def.mild)}
  const share=(a,k,s)=>a.feels?.[k]??a.needs[k]??facts[k]?.(a,s)??0
  // What drives it: as its kind, unless it got something of its own.
  const driven=a=>a.drives||a.def.drives||{},wanted=a=>a.wants||a.def.wants
