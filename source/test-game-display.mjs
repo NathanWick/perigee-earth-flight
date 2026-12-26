@@ -7,7 +7,7 @@ import '../public/cast-body.js'
 import '../public/cast-skills.js'
 import '../public/cast-check.js'
 const root=new URL('../public/',import.meta.url),file=n=>read(new URL(n+'.js',root),'utf8'),species=names(file('wild'))
-for(const n of ['makings','game-list','cast-mind'])(0,eval)(file(n).replace(/^const gameList/m,'globalThis.gameList'))
+for(const n of ['makings','elbow-room','game-list','cast-mind'])(0,eval)(file(n).replace(/^const gameList/m,'globalThis.gameList'))
 const {gameCheck,gameList,castCheck}=globalThis,copy=o=>JSON.parse(JSON.stringify(o))
 const cannon=gameList.find(g=>g.id==='cannon')
 const game={id:'t',name:'Test',note:'',intro:'',solo:true,minutes:5,vars:{score:0,power:20,lives:2},modes:[{id:'a',name:'A',note:''}],show:[['S','{score}']],results:[{title:'Over',text:''}],

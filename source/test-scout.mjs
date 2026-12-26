@@ -7,6 +7,7 @@ import {createScout,local,geo,apart,searches,png} from '../public/scout-core.js'
 import {surveys} from './scout-atlas.mjs'
 import {registerHooks} from 'node:module'
 import '../public/makings.js'
+import '../public/elbow-room.js'
 import '../public/game-check.js'
 // The server gets its wasm file as a compiled module, so do the same here.
 registerHooks({load:(url,context,next)=>url.endsWith('scout.wasm')?{format:'module',shortCircuit:true,source:`import {readFileSync} from 'node:fs';export default new WebAssembly.Module(readFileSync(${JSON.stringify(new URL(url).pathname)}))`}:next(url,context)})

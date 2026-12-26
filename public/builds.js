@@ -115,7 +115,7 @@ globalThis.builds=(()=>{
      {name:'Take it down',note:'Copies people placed stay',art:line('M6 6l12 12M18 6 6 18'),choose:act(async()=>{try{await call('/'+b.id,'DELETE');notify(b.name+' is no longer shared')}catch(e){notify(e.message)}})}
     ]}])):null},
    {name:'New builds',art:house,note:recent.length?'By everyone':'Nothing here yet',disabled:!recent.length,examples:[],children:recent.length?recent.map(b=>choice(b)):null},
-   {name:'All builds',note:'Opens the builds page',art:line('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),choose:act(()=>open('/resources','_blank','noopener'))}
+   {name:'All builds',note:'Opens the builds page',art:line('M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'),choose:act(()=>pad.using?gamePortal.site('/resources'):open('/resources','_blank','noopener'))}
   ]})
  }
  async function openDial(){menu(false);notify('Looking up shared builds…');await load();show()}

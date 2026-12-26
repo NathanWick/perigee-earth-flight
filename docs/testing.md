@@ -38,6 +38,10 @@ In a disposable world, place a Roost ladder on flat ground. Approach from the lo
 
 `node source/test-phone-play.mjs http://127.0.0.1:3000 [screenshot directory]` plays with real touches on an upright and a sideways phone: looking, walking, running, the tool tray, empty hands and chopping. It needs Playwright and a running game.
 
+## The website with a controller
+
+`node source/test-site-pad-play.mjs http://127.0.0.1:3000 [folder] [pages|use|game]` uses a simulated controller only. It walks the D-pad over every page until each link, button and field has been lit, types, picks from a list, plays a film, turns photos, moves the map, and goes into a game and back. With a real controller, open `/homepage`, press any button, and repeat from the couch in the browser you play in. Check that the trailer starts with sound.
+
 ## Inside the ship
 
 `node source/test-ship-interior.mjs` looks through every window, walks into all the furniture with the camera behind, carries speed through the cabin and back to the helm, and checks the slow drift far up. In the game, climb past 200 km, let go, press Shift + I and walk to the front glass. The Earth should slide past. Press V for each view, then E: the speed should not change until you thrust. Repeat on the ground, at night, on the Moon and at phone size.

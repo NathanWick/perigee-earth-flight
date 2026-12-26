@@ -965,6 +965,7 @@ const trail=(()=>{
   const d=distance(o,x,y)
   if(online()||d>90){o.follows=false;notify(o.name+' turned back');return null}
   o.mode='With you'
+  if(globalThis.elbowRoom?.waits(o,d-2.1)){o.speed=0;return 0}
   return walkActor(o,x,y,d>6?Math.max(traitsOf(o).run,5.2):Math.max(traitsOf(o).walk,2.4),dt,2.1)
  }
  // Somebody or a game asked for this, see urges.js. How much it matters
@@ -1053,6 +1054,7 @@ const trail=(()=>{
  let holding=null,lastWide=false,lastBeamMode=-1,lastPad=false,beam=null
  function stopBeam(source,released=true){
   globalThis.fishing?.release(source,released&&!paused&&!panel)
+  globalThis.lodestone?.release(source)
   // A cancelled trigger (disconnect, blur or menu) is never a tap.
   if(source&&released&&holding?.source===source&&holding.hand===1&&holding.armed&&!paused&&!panel){
    holding.released??=hands
@@ -1261,8 +1263,8 @@ const trail=(()=>{
    return ['Bind','Select','RT','Click','Join','A','Enter','Mode','↓','G',pair?'Bind all':'Snap ends','↑','V','Undo','X','Backspace','Finish','B','Esc']
   }
   if(state.hand===18)return lodestone.holding?
-   ['Lodestone · '+lodestone.held.name,'Hurl','RT',use,'Let go','LT','Right-click','Nearer / farther','↓ / ↑','[ / ] or wheel']:
-   ['Lodestone','Grab from afar','RT',use]
+   ['Lodestone · '+lodestone.held.name,'Let go','Release RT',lodestone.gripped?'Release '+use:use,'Hurl','LT','Right-click','Nearer / farther','↓ / ↑','[ / ] or wheel']:
+   ['Lodestone','Grab and carry','Hold RT','Hold '+use]
   if(state.hand===14)return ['Diagnostics','Scan','Aim','Aim','Put away','RT','Shift + P']
   if(state.hand===20)return ['Event viewer','Next event','RT',use,'Put away','Hold LB, then B','Shift + O']
   if(state.hand===16)return viewfinder()?
@@ -1293,7 +1295,7 @@ const trail=(()=>{
   else if(state.hand===20){use.textContent='Next';toolHint('')}
   else if(state.hand===14){use.textContent='Stow';toolHint('Diagnostics · Aim at wildlife, water, clouds or land')}
   else if(state.hand===16){use.textContent=viewfinder()?'Photo':'Next';toolHint('')}
-  else if(state.hand===18){use.textContent=lodestone.holding?'Hurl':'Grab';toolHint(lodestone.hint())}
+  else if(state.hand===18){use.textContent=lodestone.holding?'Let go':'Grab';toolHint(lodestone.hint())}
   else if(state.hand===6){readAt=-1;shovelHint()}
   else if(state.hand===3){
    const using=typeof pad!=='undefined'&&pad.using
@@ -1644,10 +1646,30 @@ const trail=(()=>{
    'Hunt a wild '+species[g.type].toLowerCase()+' with your sword or Longshot.'
   return {id:'ranger.'+goal,name:g.title,goal:task,target}
  }
+ // Residents keep out of each other, and make way for the people of a game.
+ function sidle(o,x,y){
+  const low=m.footing(x,y,o.z+.53),z=Math.max(low,m.rockTread?.(x,y,low)??low)
+  if(Math.abs(z-o.z)>=.54||m.ceiling(x,y,z)<=z+1.82||m.solidStep?.(o.x,o.y,x,y,z,.25))return false
+  o.x=x;o.y=y;o.z=z;return true
+ }
+ let players=[]
+ function makeRoom(dt){
+  if(!globalThis.elbowRoom||!(dt>0))return
+  const list=[]
+  for(const o of actors){
+   if(o.windHeight||down.get(o.id)>clock)continue
+   const v=o.speed||0,a=o.facing||0
+   // Beyond 120 m nobody is followed step by step, so there they stay put.
+   list.push({who:o,x:o.x,y:o.y,z:o.z,r:.33*(o.tall||1),kg:things.mass('person',o),vx:v*Math.cos(a),vy:v*Math.sin(a),fixed:guards.get(o.id)!==o})
+  }
+  if(list.length)for(const o of players)if(o.gait>=0)list.push({who:o,x:o.x,y:o.y,z:o.z,r:.33,kg:75,vx:0,vy:0,fixed:true})
+  elbowRoom.part(list,dt,sidle)
+ }
  // Leave the rangers and sentinels in place while a film visits the village.
  // People of a game walk, stand and fall like everybody else.
  function troupe(x,y,count){
-  for(const o of globalThis.games?.people(x,y)||[]){
+  players=globalThis.games?.people(x,y)||[]
+  for(const o of players){
    if(count>=64)break
    if(actorKeys)actorKeys[count]=0
    if(phases)phases[count]=o.phase
@@ -2397,7 +2419,7 @@ const trail=(()=>{
   if(state.hand===14&&handActive()){if(!repeat)select(14);return true}
   if(state.hand===16&&handActive()){if(!repeat)pocketPhone.use();return true}
   if(state.hand===20&&handActive()){if(!repeat)eventViewer.step();return true}
-  if(beaming())return repeat||lodestone.trigger()
+  if(beaming())return repeat||(lodestone.holding?lodestone.letGo():lodestone.tap())
   if(rodOut())return true
   if(globalThis.garden?.walking){garden.work();return true}
   if(!enabled())return false
@@ -2471,7 +2493,7 @@ const trail=(()=>{
  function press(source='pointer'){
   if(globalThis.games&&!games.allows('use'))return !!games.primary?.()
   if([14,16,20].includes(state.hand)&&handActive())return action()
-  if(beaming())return lodestone.trigger()
+  if(beaming())return lodestone.press(source)
   if(rodOut())return !s.swim&&!s.wings&&!!globalThis.fishing?.press(source)
   if(globalThis.garden?.walking){garden.press(source);return true}
   if(globalThis.fieldItems?.primary?.())return true
@@ -2487,7 +2509,12 @@ const trail=(()=>{
    holding={owner:s,source,hand:state.hand,...(state.hand===1?{start:hands,armed:true,yaw:s.yaw,tilt:s.tilt}:{})}
   return used
  }
- for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,()=>{
+ // Lifting the thumb that walks must not end what another finger holds down.
+ let finger=null
+ use.addEventListener?.('pointerdown',e=>{finger=e.pointerId})
+ for(const event of ['pointerup','pointercancel','blur'])globalThis.addEventListener?.(event,e=>{
+  if(event!=='blur'&&finger!=null&&e?.pointerId!==finger)return
+  finger=null
   stopBeam(event==='blur'?null:'pointer',event==='pointerup')
   if(typeof fieldcraft!=='undefined')fieldcraft.releaseAxe?.('pointer')
  })
@@ -2669,7 +2696,7 @@ const trail=(()=>{
    if(state.hand===6&&spade===1)checkDam(x,y,wide)
    wield()
    if(state.hand===5)toolHint(fieldcraft.rockHint)
-   if(state.hand===18){toolHint(lodestone.hint());const word=lodestone.holding?'Hurl':'Grab';if(use.textContent!==word)use.textContent=word}
+   if(state.hand===18){toolHint(lodestone.hint());const word=lodestone.holding?'Let go':'Grab';if(use.textContent!==word)use.textContent=word}
    if(state.hand===19){
     globalThis.fishing?.frame(m,c,!s.swim&&!s.wings&&!panel)
     toolHint(globalThis.fishing?.hint()||'')
@@ -2677,6 +2704,7 @@ const trail=(()=>{
    }
    if(state.hand)$('chop').hidden=true
   }
+  makeRoom(dt)
   let count=0,rangerSlot=-1;actors=[]
   actorKeys?.fill(0)
   const crowd=globalThis.routines?.crowd(x,y,(a,b)=>m.footing(a,b,m.terrainLevel(a,b)+.5),dt,occupied)||[],gone=new Set(strangers)

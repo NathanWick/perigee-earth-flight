@@ -8,7 +8,7 @@ m.prepare();m.bake();m.seedVillage()
 const c=new Float32Array(m.memory.buffer,m.config(),256),data=new Map(),els={}
 const stub=()=>({children:[],dataset:{},setAttribute(){},after(){},append(b){this.children.push(b);if(b)els[b.id]=b},querySelector(q){return this[q]??=stub()},showModal(){},close(){},style:{},firstChild:{style:{}},lastChild:{}})
 const $=id=>els[id]??=stub()
-const lib=['physics','universe','wild','lives','natures','decide','kinds','things','herd','session','characters','jobs','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
+const lib=['physics','universe','wild','lives','natures','decide','kinds','things','herd','session','characters','jobs','elbow-room','trail'].map(n=>read('public/'+n+'.js','utf8')).join('\n')
  .replace('return {flush:save,attach','return {flush:save,state,actors:()=>actors,guards,wounds,down,hurt,personKey,converse,locate,attach')
 const reserveData=read('public/reserves.js','utf8').split('function reservePoint')[0]
 Function('m','c','$','document','localStorage','assert','read',reserveData+lib+`
@@ -57,6 +57,14 @@ $('walkAlong').onclick()
 const start=[X,Y];for(let i=1;i<=40;i++)play(mix(start[0],3,i/40),mix(start[1],-25,i/40),.5)
 play(X,Y,4);assert(gap(who('ann'),{x:X,y:Y})<4,'Ann kept up: '+gap(who('ann'),{x:X,y:Y}))
 who('ann').follows=false;const led=gap(who('ann'),characters.find('ann'));play(X,Y,12);assert(gap(who('ann'),characters.find('ann'))<led-4,'Ann heads home')
+// Three asked along at once stop side by side, not all on one spot.
+{
+ const pals=['ann','bo','cy'].map(who);for(const o of pals){o.follows=true;[o.x,o.y]=[X,Y-7];o.z=m.footing(o.x,o.y,m.terrainLevel(o.x,o.y)+1.5)}
+ play(X,Y,1);assert(Math.min(gap(pals[0],pals[1]),gap(pals[1],pals[2]),gap(pals[0],pals[2]))>.5,'still one heap')
+ play(X,Y,9);const near=Math.min(gap(pals[0],pals[1]),gap(pals[1],pals[2]),gap(pals[0],pals[2]));assert(near>.5,'stand in each other: '+near)
+ for(const o of pals){assert(gap(o,{x:X,y:Y})<4.5);o.follows=false}
+ play(X,Y,12)
+}
 // A blow: one runs, the fighter hits back until their nerve goes.
 play(0,8,1)
 const ann=who('ann'),before=gap(ann,{x:X,y:Y});let bo=who('bo')

@@ -99,6 +99,15 @@
 - The face `doll` (number 12, `person::DollFace`) is drawn by `dollFace` in `source/person.h`. `guests` in `source/person-player.h` must stay `constinit`: without it every call from the page empties the list, and nobody wears a costume.
 - `urge` puts a priority into an actor's own list (`game-cast.js`) or into a real animal's through `wildRules.rally`. When the engine has one list for every NPC, only that verb changes, not the format.
 
+## A controller on the website
+
+- `public/home/pad.js` and `pad.css` make `/homepage`, `/games`, `/simulations`, `/resources` and `/games/scout` work with a controller. The script moves the browser's own focus and presses what has it, so a page needs no code for it. A new page loads both files and gets a line in `pages` there.
+- Buttons follow the game's menus: A chooses, B goes back, Start opens the world, LB and RB change the page, LT and RT go from heading to heading, the right stick scrolls. The line at the bottom (`hint`) names what works right now. A mouse or a key hides it all.
+- A text field opens an on-screen keyboard, a select opens a list, a slider or the map is held with A and let go with B. Links to other sites, to plain text and with `?agent=` are passed over (`lost`), because nothing there leads back with a controller.
+- A browser shows a controller to a new page only after a button is pressed there. `nmc.sitePad` in sessionStorage says that the last page was used with one, so the buttons show at once, and which button opened the page, so it can't act twice.
+- Website in the Start menu (`gamePortal.site`) finishes every save as Refresh does, then opens the last page (`nmc.sitePage`) in the same tab. With a controller nothing opens a new tab, since a controller can't close one. The choice that started a game is lit again on return (`nmc.siteAt`).
+- Test: `node source/test-site-pad-play.mjs http://127.0.0.1:3000 [folder for pictures]`.
+
 ## Shared builds
 
 A player shares a house as a link and somebody else places it in another world. Nothing about saves or rooms is new: a placed build is a run of the ordinary workbench edits (op 234, action 4, then 29 for cut ends and 24 for joints), so older pages read it too.
@@ -276,6 +285,7 @@ These skins are still built on the processor; `source/test-body-chip.mjs` allows
 ## The Lodestone · a gravity beam
 
 - `public/lodestone.js` owns it: tool 18 on the belt, Shift + 3. It takes hold of a loose thing up to 26 m away and 9 t heavy, carries it and hurls it. It knows no kinds, see "Held from afar" in docs/things.md.
+- It holds for as long as the button stays down: `press(source)` takes hold, `release(source)` lets go (from `stopBeam` in trail.js, which every trigger, key, pointer and lost focus already reports to). LT, a right-click or Enter hurls what is held. A tap on the view and Enter have no letting go, so `tap()` grabs and the next one hurls.
 - Carrying is a damped spring. `things.heave` sets its pace, so a stone snaps along and a truck swings. A wall or a load in the way makes it strain for 1.6 s, then it lets go.
 - A hurl leaves at `launchSpeed(kg)` towards the place under the crosshair, high enough to make up for the fall. What it meets is hit by `things.strike` and by the `hurled` row in kinds.js.
 - Like the phone and the garden tools, hand 18 is borrowed: the save keeps the tool that was out before. What was moved is saved by its owner in the edits it always had, once it lies still.
