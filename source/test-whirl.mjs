@@ -52,6 +52,10 @@ const me={name:'Me',look:'rock',r:1,kg:10,speed:4,solid:false,mind:[{steer:'play
  near(led.at(-1)[1],of('me').p[1],.2);near(led.at(-1)[2].wide,.1,.001);c.act([{grow:'me',to:3}],{});go(3);near(led.at(-1)[2].wide,.3,.001)
  c.act([{remove:'who'}],{actors:{who:of('me')}});go(.2);assert(!c.actors.some(a=>a.force&&!a.gone),'it ends with what it follows')
 }
+// ---- A tall animal that is put somewhere in a ring stands on its feet.
+{
+ const {c,go,of}=stage({kinds:{cow:{name:'Cow',look:'x',beast:1,hover:1.4,r:.9,speed:3}}},[{kind:'cow',ring:[5,9]}],{world:{floor:()=>40,walk:(foot,x,y)=>Math.abs(foot[2]-40)>.8?null:40}});c.begin(plain);go(1);near(of('cow').p[2],41.4)
+}
 // ---- Little Twister: small things first, a barn only later, and a way to lose.
 const twister=()=>JSON.parse(JSON.stringify(gameList.find(g=>g.id==='twister')))
 assert.deepEqual(gameCheck.check(twister(),species),[])

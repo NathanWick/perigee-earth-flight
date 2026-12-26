@@ -1023,6 +1023,8 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
   return carriers.length&&(a.rest||z!==null)?footing(a,x,y,foot[2],z):z
  }
  function stride(a,dt){
+  // Whoever is new begins on its feet, however tall it is.
+  if(a.age<.05&&!a.rest)a.p[2]=Math.max(a.p[2],world.floor(a.p[0],a.p[1],a.p[2])+(a.def.hover||0))
   // A leap keeps the way it set out on, faster than legs, and comes down again.
   const leap=a.leap&&(clock-a.leap.from)/a.leap.length
   if(leap>=1)a.leap=null
@@ -1049,7 +1051,7 @@ const createCast=(scene,world,emit,seed=1,plan={setup:{start:scene.place||[]}})=
     a.p=[x,y,z+(a.def.hover||0)+a.air];done=true;break
    }
    if(!done){a.v[0]=a.v[1]=0;a.blocked=true}
-  }else a.p[2]=onto(a,foot,foot[0],foot[1])+(a.def.hover||0)+a.air
+  }else a.p[2]=(onto(a,foot,foot[0],foot[1])??foot[2])+(a.def.hover||0)+a.air
   if(carriers.length||a.rest){onto(a,[a.p[0],a.p[1],a.p[2]-(a.def.hover||0)-a.air],a.p[0],a.p[1]);settleOn(a,(a.def.hover||0)+a.air)}
   a.v[2]=0;facing(a,dt)
  }
