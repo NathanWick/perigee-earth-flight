@@ -1,18 +1,10 @@
 #include "fittings-view.h"
 namespace framewood {
-// Returns whether every piece in sight found room in the buffer.
-bool draw(){
- const bool map=surveyView&&!shadowPass;
- const float reach=mx(mx(3600,1.25f*detailTop),1750*rangeScale);
- if(!total||h>(map?reach:1750*rangeScale))return true;
- float old=fade;
- const float damp=ages::shown()?1-dryland(X,Y):0;
- // Large assemblies share a vertex budget with other batches. Submit all
- // roof courses before the fine spindles so a turn cannot cut a roof in half.
- for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
-  auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held||q.style==6)continue;
+// One member. `i` moves on past the ones it could be drawn together with. A
+// loose one is a copy that stands elsewhere (adrift-view.h).
+void plank(const Timber &q,int &i,bool loose,bool map,float reach,float damp){
   float d2=dot(eye-q.center,eye-q.center);
-  if(!shadowPass&&!timberPart::owns(i,d2,18*root(detailScale)))continue;
+  if(!loose&&!shadowPass&&!timberPart::owns(i,d2,18*root(detailScale)))return;
   // Distant elevated decks need their load-bearing posts beneath the
   // roof. Keep long planks as one broad face and omit only fine trim.
   bool support=(q.style==2&&q.length>5&&q.w>=.2f)||(q.style==1&&q.w>.25f);
@@ -23,9 +15,9 @@ bool draw(){
   else if(q.style==7)limit=shadowPass?0:20;
   else if(i>=parkEnd&&q.style==2&&!shadowPass)limit=q.w<.06f?60:95;
   bool broad=map&&(q.style==3||support);
-  if(d2>sq(broad?reach:shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))continue;
+  if(d2>sq(broad?reach:shadowPass?limit:limit*rangeScale)||(!shadowPass&&!visible(q.center,q.length*.5f+q.w+.2f))||obscuresShip(q.center))return;
   float d=root(d2);space(q.a,0,1,d);
-  if(q.style==7){fittings::glint(q);continue;}
+  if(q.style==7){fittings::glint(q);return;}
   // Rooms are swept and doors oiled. Everything outside greys with the years.
   ages::Wearing coat(q.tint?ages::Painted:ages::Timber,i*9871,damp,q.style==5||q.style==6?regions::day:0);
   V a=q.a,b=q.b;
@@ -38,7 +30,7 @@ bool draw(){
    V side=norm(cross(q.axis,eye-q.center))*q.w;
    V col=grove::heartwood(q.bark);
    surface(a-side,b-side,b+side,col);surface(a-side,b+side,a+side,col);
-   continue;
+   return;
   }
   bool near=d<18*root(detailScale)&&!shadowPass;
   float k=.89f+.19f*rand1(i*9871);
@@ -54,7 +46,7 @@ bool draw(){
     // footprint ends the run, so no proxy spans an edited opening.
     if(broad&&d>650){
      V shift={};
-     while(i+1<total){
+     while(!loose&&i+1<total){
       auto &next=parts[i+1];
       if(next.style!=q.style||next.lot!=q.lot||next.tint!=q.tint||next.bark!=q.bark||
          next.w!=q.w||next.t!=q.t||i+1==held||next.lost())break;
@@ -68,11 +60,11 @@ bool draw(){
     }
     V w=v*sign,across=u*sign;
     surface(a+w-across,b+w-across,b+w+across,col);
-    surface(a+w-across,b+w+across,a+w+across,col);continue;
+    surface(a+w-across,b+w+across,a+w+across,col);return;
    }
    if(near&&!q.tint&&(i<parkEnd||!parkEnd||d<7)){
     float p[16]={};p[6]=q.w;p[7]=float(q.bark);p[9]=q.side.x;p[10]=q.side.y;p[11]=q.side.z;p[12]=q.t;
-    grove::sawnBoard(a,b,p);continue;
+    grove::sawnBoard(a,b,p);return;
    }
    auto panel=[&](V c,V e,V f,V tint){
     if(!shadowPass&&dot(eye-c,c-q.center)<-guard*root(dot(c-q.center,c-q.center)))return;
@@ -94,6 +86,19 @@ bool draw(){
    int sides=shadowPass?casters::active&&d>26?6:10:pixels>=5?16:pixels>=2?12:8;
    grove::timber(a,b,q.w,q.style==4?0xd69a54:q.bark,0,sides,pixels>=3);
   }
+}
+// Returns whether every piece in sight found room in the buffer.
+bool draw(){
+ const bool map=surveyView&&!shadowPass;
+ const float reach=mx(mx(3600,1.25f*detailTop),1750*rangeScale);
+ if(!total||h>(map?reach:1750*rangeScale))return true;
+ float old=fade;
+ const float damp=ages::shown()?1-dryland(X,Y):0;
+ // Large assemblies share a vertex budget with other batches. Submit all
+ // roof courses before the fine spindles so a turn cannot cut a roof in half.
+ for(int pass=0;pass<2;pass++)for(int i=0;i<total&&(shadowPass||count<CAP-74000);i++){
+  auto &q=parts[i];if(casters::skips(i)||(q.style==3)!=(pass==0)||q.lost()||i==held||q.style==6)continue;
+  plank(q,i,false,map,reach,damp);
  }
  fade=old;
  return shadowPass||count<CAP-74000;

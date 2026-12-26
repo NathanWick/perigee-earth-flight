@@ -1,5 +1,5 @@
 // The Lodestone: a beam that takes hold of anything from a distance, a stone,
-// a rooted tree, somebody or a Titan, carries it in front of the player and
+// a rooted tree, a house, somebody or a Titan, carries it in front of the player and
 // hurls it. It knows no kinds. things.js
 // lists what can be lifted along the line of sight, and every kind gives its own
 // body to pull at, so weight, fall, contacts and saves stay with the owner.
@@ -37,10 +37,10 @@ globalThis.lodestone=(()=>{
  }
  function grab(){
   look()
-  if(!target){say(typeof room!=='undefined'&&room?'Nothing in reach · With others it holds vehicles, felled trees and loose parts':'Nothing in reach · Aim at a tree, a rock, a vehicle or somebody');return true}
+  if(!target){say(typeof room!=='undefined'&&room?'Nothing in reach · With others it holds vehicles, felled trees and loose parts':'Nothing in reach · Aim at a tree, a rock, a vehicle, a house or somebody');return true}
   const o=target,kg=o.kg
   const [x,y,z]=whole(o),line=aiming.line(),body=o.hold()
-  if(!body){say(o.name+' won\'t come loose');return true}
+  if(!body){say(o.why||o.name+' won\'t come loose');return true}
   // Catching what is still on its way ends that flight.
   const i=flying.findIndex(f=>f.key===o.key);if(i>=0)flying.splice(i,1)
   const r=extent(o),gap=Math.hypot(x-line.x,y-line.y,z-line.z)-r
