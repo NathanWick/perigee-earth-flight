@@ -56,10 +56,14 @@ const storage=()=>{const all=new Map();return {getItem:k=>all.get(k)??null,setIt
 const page={crypto:webcrypto,localStorage:storage(),sessionStorage:storage()}
 const v=openWorldVault(page);await v.open();v.setItem('perigee.scenes','{}')
 const before=v.portable(await v.commit({}));assert(!before.includes('perigee.known'),'an old world has no such entry')
-v.setItem(remember.key,text);const file=v.portable(await v.commit({}))
+// Keeping adds this one entry and touches nothing else. A game without anybody
+// who stays leaves a save as it was.
+globalThis.worldVault=v;const was={...v.snapshot()}
+remember.keep('village',{});assert.deepEqual({...v.snapshot()},was)
+remember.keep('village',after);assert.deepEqual({...v.snapshot()},{...was,[remember.key]:text})
+const file=v.portable(await v.commit({}))
 assert.equal(v.unpack(file).entries[remember.key],text);assert.equal(v.unpack(file).entries['perigee.scenes'],'{}')
 v.setItem(remember.key,'{"a":{"b.1":{"run":"alert(1)"}}}');assert.throws(()=>v.unpack(v.portable({...v.current,entries:v.snapshot()})))
-// This release only reads. Turning it on is a release of its own.
-globalThis.worldVault=v;v.setItem(remember.key,text);remember.keep('village',{'villager.1':null});assert.equal(v.getItem(remember.key),remember.writes?remember.join(text,'village',{'villager.1':null}):text)
-assert.deepEqual(remember.of('village'),kept);assert.deepEqual(remember.of('nobody'),{})
+v.setItem(remember.key,text);assert.deepEqual(remember.of('village'),kept);assert.deepEqual(remember.of('nobody'),{})
+remember.keep('village',{'villager.1':null});assert.equal(v.getItem(remember.key),remember.join(text,'village',{'villager.1':null}))
 console.log('Remembering passed')

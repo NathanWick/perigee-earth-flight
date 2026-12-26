@@ -261,7 +261,7 @@ See it from every side with `node source/fauna-sheet.mjs --body public/casts/din
 
 It belongs to the game and to the player's world: `perigee.known` in the save, checked by `public/remember.js` like every other entry. It holds names and numbers only, and a name that is gone by then is passed over. A draft, a look at a cast and a game in a world of its own keep nobody.
 
-**Build 480 only reads this.** Pages from before it refuse a save with an entry they don't know when it comes from online or from a file. So `writes` in `remember.js` is turned on in a later release.
+It is written when the game ends or closes, and when the page is left in the middle of a game. A save gets the entry only once somebody who stays has played, so all other saves are as before. Build 480 was the first to read it and build 491 the first to write it, because older pages refuse a save with an entry they don't know.
 
 ## A world
 

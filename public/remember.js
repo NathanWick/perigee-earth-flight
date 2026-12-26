@@ -8,9 +8,6 @@
 // abilities, kinds and traits, and never holds code. A name that is gone by the
 // next time is passed over. Loads before world-vault.js reads a save from a file.
 globalThis.remember=(()=>{
- // Pages from before build 480 refuse a save with this entry online and in
- // files. So that build only reads it. A later release turns this on.
- const writes=false
  const key='perigee.known',limits={games:40,each:60,learnt:12,size:120000}
  const plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o),share=n=>Number.isFinite(n)&&n>=0&&n<=1
  const id=/^[A-Za-z][A-Za-z0-9_-]{0,39}$/,who=/^[A-Za-z][A-Za-z0-9_-]{0,39}\.\d{1,3}$/,named=v=>typeof v==='string'&&id.test(v)
@@ -37,9 +34,9 @@ globalThis.remember=(()=>{
   return out.length<=limits.size?out:text||'{}'
  }
  function keep(game,all){
-  if(!writes||!Object.keys(all).length)return
+  if(!Object.keys(all).length)return
   const old=globalThis.worldVault?.getItem(key),now=join(old,game,all)
   if(now!==(old||'{}'))worldVault.setItem(key,now)
  }
- return {key,limits,writes,valid,of,join,keep}
+ return {key,limits,valid,of,join,keep}
 })()

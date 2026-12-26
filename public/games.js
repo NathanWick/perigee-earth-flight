@@ -341,6 +341,9 @@ const games=globalThis.games=(()=>{
  // a look at a cast has nobody who stays.
  const lastingName=game=>gameList.some(g=>g.id===game.id)?game.id:globalThis.gamePortal?.idOf(game.id)||''
  function keepLives(){const name=run&&cast?.lives&&lastingName(run.game);if(name)globalThis.remember?.keep(name,cast.lives())}
+ // Before worlds.js saves on the way out, so a reload in the middle of a game
+ // keeps them too.
+ globalThis.addEventListener?.('pagehide',keepLives,true)
  // Which empty land a game asks for, 0 for the Earth.
  // Whether this is not the planet it asks for, or one that is kept: a game
  // never touches those.
