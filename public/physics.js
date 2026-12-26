@@ -1206,8 +1206,10 @@ function view(s){
  const turn=independent?s.yaw-truck.heading:0
  const grade=independent?truck.pitch*Math.cos(turn)+truck.roll*Math.sin(turn):truck?.toppled?0:truck?.pitch
  const bank=independent?truck.roll*Math.cos(turn)-truck.pitch*Math.sin(turn):0
- const pitch=s.cameraPitch??(s.trip?.suit?routePitch(s.trip):truck?(s.third?s.tilt-(independent?.86:.54)*Math.atan(grade):s.tilt-.18-Math.atan(grade)):s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
- const roll=s.cameraRoll??(independent?Math.atan2(bank,Math.hypot(1,grade))*(s.third?.23:1):-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h))
+ // On the deck of a ship the view leans with it (decks.js).
+ const deck=globalThis.decks?.lean(s)
+ const pitch=s.cameraPitch??(s.trip?.suit?routePitch(s.trip):truck?(s.third?s.tilt-(independent?.86:.54)*Math.atan(grade):s.tilt-.18-Math.atan(grade)):deck?Math.max(-1.44,Math.min(1.54,s.tilt-deck[0])):s.walk?Math.max(-1.44,Math.min(1.54,s.tilt)):s.trip?routePitch(s.trip):(s.look||0)+Math.min(1.565,mix(.095,.54,high)+s.pitch*mix(s.launch?.29:.53,.57,high)*smooth(12,450,h)))
+ const roll=s.cameraRoll??(independent?Math.atan2(bank,Math.hypot(1,grade))*(s.third?.23:1):deck?deck[1]:-.105*high*(1-smooth(START,5500000,h))-.26*s.bank*smooth(25000,100000,h))
  const yaw=s.yaw+(s.third||s.riding?.gaze?s.riding?.orbit||0:0),cy=Math.cos(yaw),sy=Math.sin(yaw),ca=Math.cos(pitch),sa=Math.sin(pitch)
  const right=[cy,-sy,0],up=[sy*sa,cy*sa,ca],front=[sy*ca,cy*ca,-sa]
  const basis=[add(mul(right,Math.cos(roll)),up,Math.sin(roll)),add(mul(up,Math.cos(roll)),right,-Math.sin(roll)),front]
