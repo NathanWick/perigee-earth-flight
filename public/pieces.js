@@ -5,7 +5,7 @@
 // sleeps. Pieces last for the session and are never saved.
 // Metres, kilograms, seconds. Axes are chart east, chart north and up.
 const pieces=(()=>{
- const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=512,row=20,step=1/60
+ const limit=(n,a,b)=>Math.max(a,Math.min(n,b)),most=48,shown=512,row=22,step=1/60
  const list=[]
  // What only the parts of a game's model have (source/pieces.h).
  const none=[0,0,0,0,0,0]
@@ -167,6 +167,8 @@ const pieces=(()=>{
  }
  // Places in the chart. The camera moves after this runs, so nothing here may
  // be measured from it, or the pieces would swing round with the view.
+ // Far from the village a 32-bit number only holds every quarter, half or second
+ // metre, so the last two numbers of a row give what the place leaves out.
  function draw(m,x,y){
   if(!m.pieceRows)return
   if(!buffer||buffer.buffer!==m.memory.buffer)buffer=new Float32Array(m.memory.buffer,m.pieceRows(),1+row*shown)
@@ -174,7 +176,11 @@ const pieces=(()=>{
   const seen=q=>q.more?Math.max(260,420*Math.max(q.more[0],q.more[1],q.more[2]))**2:260**2
   const near=[...list.filter(q=>q.kind.id),...globalThis.games?.rows||[]].map(q=>[(q.p[0]-x)**2+(q.p[1]-y)**2,q]).filter(a=>a[0]<seen(a[1])).sort((a,b)=>a[0]-b[0]).slice(0,shown)
   buffer[0]=near.length
-  near.forEach(([,q],i)=>buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style,...q.more||none],1+row*i))
+  near.forEach(([,q],i)=>{
+   const at=1+row*i
+   buffer.fill(0,at,at+row);buffer.set([q.kind.id,...q.p,...q.axes[0],...q.axes[1],q.size,q.paint,q.style,...q.more||none],at)
+   buffer[at+19]=q.p[0]-Math.fround(q.p[0]);buffer[at+20]=q.p[1]-Math.fround(q.p[1]);buffer[at+21]=q.lift||0
+  })
  }
  // Limbs that lie about or still fall, one solid shape for each bone.
  function solids(x,y,r){

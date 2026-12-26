@@ -97,5 +97,27 @@ assert(read('public/rain-chip.js','utf8').includes('254./255.')&&read('public/up
 const alpine=read('public/alpine.js','utf8')
 assert(read('source/storms.h','utf8').includes('|0x3f000000')&&alpine.includes('receiveSun*255.-63.'),'so do the engine and the page')
 assert(!/page\.live\.fb:null/.test(alpine))
+// The tilted axes no longer stand square, so turned over they don't lead back
+// to the land. Paving 300 m away was looked up 20 cm off and came and went.
+{
+ const body=alpine.slice(alpine.indexOf('  const outward='),alpine.indexOf('  // The last step of a frame.'))
+ const config=new Float32Array(20),up=.36,flat=Math.sqrt(1-up*up),spin=[Math.cos(1.1),Math.sin(1.1)]
+ const axes=[spin[0],-spin[1],0,up*spin[1],up*spin[0],flat,flat*spin[1],flat*spin[0],-up]
+ let by=[.5,-.45]
+ const {lookAside,outward}=Function('config','upscaler','stage','sight','chartScale',body+';return {lookAside,outward}')(config,{nudge:()=>by},{},null,()=>1)
+ // As in the shaders: transpose(axes)*place, then back*point.
+ const through=p=>{
+  const v=[0,1,2].map(k=>p[0]*config[7+3*k]+p[1]*config[8+3*k]+p[2]*config[9+3*k])
+  return [0,1,2].map(i=>outward[i]*v[0]+outward[3+i]*v[1]+outward[6+i]*v[2])
+ }
+ for(by of [[.5,-.45],[-.4,.3],null]){
+  config.set(axes,7);lookAside({fov:1.2},1236,696)
+  assert.equal(by!==null,axes.some((n,i)=>Math.abs(config[7+i]-n)>1e-5))
+  for(const p of [[280,-90,-240],[-3,2,-1.6],[2600,900,-300]]){
+   const q=through(p);assert(Math.hypot(...q.map((n,i)=>n-p[i]))<1e-6*Math.hypot(...p),p+' comes back as '+q)
+  }
+ }
+ for(const f of ['alpine','blast','collapse','haboob','hurricane','twister','enhanced'])assert(!/\baxes\*/.test(read(`public/${f}.js`,'utf8')),f+'.js goes back to the land with `back`')
+}
 assert.equal(alpine.match(/conclude\(\)/g).length,3)
 console.log('Upscaling: choice, gathered frames, memory, fallback and targets hold')

@@ -118,3 +118,23 @@ Run `node source/test-cave-stream.mjs`.
 Only about 130 of up to 340 burning cells get smoke and glow. `haze()` took every second or third one from a list sorted by distance, so one flame more or less, or one step by the player, handed the smoke to other cells: up to 90% of the glow changed place in a single frame. The solid flames were cut off the same way, at 260. A far fire is also only looked at every few seconds, and new flames appeared at full strength.
 
 In `public/wildfire.js` every cell now has its own fixed `turn`, spread evenly over the ground, which decides whether it stands for its neighbours. `show()` lets brightness and smoke follow the fire smoothly, `choose()` hands solid flames over gradually, and smoke colors blend. Never pick what to draw by its position in a sorted list. Run `node source/test-far-fires.mjs`.
+
+## GAMES-01 · Parts of a boat pop in and out
+
+**Fixed · Player report from a game, December 26, 2026**
+
+On the deck of an ark near x 3,589 km, y -7,795 km, pillars, rails and stripes jumped by themselves while the ship rocked. A 32-bit float there holds only every quarter metre in x and every half metre in y, and the engine got the place of each of the 485 parts as one, so each snapped at another moment.
+
+- Everything a game or a player places now comes with the rest that the float left out: parts of games, parked vehicles, plants of a game and friends in a shared world. A new list of things with places needs the same (`Placed`, columns 19 and 20 in `pieces.h`, `parkedTails` in `buggy.h`). Never pass a planet coordinate as one float.
+- Shadows of built things south or west of home stayed behind, because a negative float turned into an unsigned number is 0 in WebAssembly. Go through `int` first.
+- Two sides of a model in exactly the same plane took turns. `flush` in `games.js` finds them when a model is made and gives the smaller one a `lift`, which `coachwork.h` turns into a hair of depth.
+
+Run `node source/test-far-parts.mjs`.
+
+## CITY-01 · Paving, paths and roads flicker
+
+**Fixed · Player report, December 26, 2026**
+
+With smart upscaling on, whole patches of paving, paths and road in the city switched on and off while the player stood still. Upscaling tilts the view by less than a pixel, another way each frame. Its three axes are then no longer square to each other, but the shaders still turned a point of the picture back into a place in the world with `axes*point`, which is only right for square axes. The ground 300 m away came out about 20 cm off, enough to fail the test for lying on the paving. The error grows with distance and with a smaller picture. It also went into every mesh that is kept, so land and trees moved a little at each refresh.
+
+`lookAside` in `alpine.js` now also works out `outward`, the true way back, and every shader gets it as `back`. Towards the screen use `point*axes`, back into the world `back*point`, never `axes*point`. Standing in the park, up to 73,000 of 922,000 pixels changed clearly from one frame to the next. Now about 600 do. Run `node source/test-upscale.mjs`.
