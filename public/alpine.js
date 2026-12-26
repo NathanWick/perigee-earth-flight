@@ -1619,8 +1619,8 @@ const alpine=(()=>{
    if(stonesNow&&stones.drawHeld(stonesNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
   }
   const ruinDust=cityView&&globalThis.collapse?.attach(gl,attach)
-  function drawDust(){
-   if(ruinDust?.(cityFrameNow)){gl.useProgram(program);gl.bindVertexArray(vao)}
+  function drawDust(p,x,y,w,h){
+   if(globalThis.collapse?.puffs.length&&ruinDust?.(cityFrameNow||cityScene(p,x,y,w,h))){gl.useProgram(program);gl.bindVertexArray(vao)}
   }
   function drawCity(){
    if(!cityFrameNow)return
@@ -2505,7 +2505,7 @@ const alpine=(()=>{
     drawClouds(p,w,h)
     drawRain(p,w,h)
     drawMist(layer,p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
-    drawDust()
+    drawDust(p,x,y,w,h)
     drawStorm(p,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     drawBlasts(p,x,y,overhead.active?overhead.width:w,overhead.active?overhead.height:h)
     if(overhead.active)finishPage()
@@ -2554,7 +2554,7 @@ const alpine=(()=>{
    drawClouds(p,w,h)
    drawRain(p,w,h)
    drawMist(layer,p,w,h)
-   drawDust()
+   drawDust(p,x,y,w,h)
    drawStorm(p,w,h)
    drawBlasts(p,x,y,w,h)
    finishLook(p,w,h)

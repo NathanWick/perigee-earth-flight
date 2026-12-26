@@ -221,7 +221,7 @@ globalThis.treeline=(()=>{
  // whether the next level keeps it. As a tree shrinks on the screen the parts
  // that the next level lacks shrink away and the others grow to take their
  // place, so the exchange itself changes nothing.
- const STRIDE=36,TRUNK=64,LEAF=128
+ const STRIDE=36,TRUNK=64,LEAF=128,TORN=32
  // How much larger the leaves of each level are, and how many of them it has.
  const spreads=q=>q.form==='palm'||q.form==='fern'?[1,1,1]:q.form==='shrub'?[1,1.24,1.62]:[1,1.38,2.15]
  const shares=q=>q.form==='palm'?[1,1,.62,0]:q.form==='fern'?[1,1,1,0]:q.form==='shrub'?[1,.60,.33,0]:[1,.46,.165,0]
@@ -267,6 +267,19 @@ globalThis.treeline=(()=>{
   const flare={id:q.bark|TRUNK,flare:(a,j)=>{const z=line[j][2],k=sat(1-z/.05);return q.form==='palm'||q.form==='cactus'?1:1+k*k*(.22+.42*Math.pow(.5+.5*Math.cos(5*a),2))}}
   if(q.form==='cactus'){line.push([[0,0,top+.012],.013,top+.012],[[0,0,top+.017],.001,top+.017])}
   if(r0)tube(line.map(v=>v[0]),line.map(v=>v[1]),sides,0,0,0,flare,line.map(v=>mix(.62,1,ease(-.02,.06,v[2]))*mix(1,.62,ease(.9,.2,inside(v[0])))),q.form==='cactus'?3:3,q.form==='cactus'?9:11)
+  // Below the soil the trunk ends in torn wood and the stubs of its roots. They
+  // show once something has knocked the tree over.
+  if(r0&&q.form!=='cactus'){
+   const sides=[10,7,5][level],reach=q.form==='palm'?1:1.5,id=q.bark|TRUNK|TORN,ring=[]
+   for(let i=0;i<sides;i++){const a=i*TAU/sides,x=Math.cos(a),y=Math.sin(a);ring.push(out.vertex([x*r0*reach,y*r0*reach,-.074],[x*.5,y*.5,-.86],.9,x,y,0,.37,0,id))}
+   const tip=out.vertex([0,0,-.092],[0,0,-1],.8,0,0,0,.37,0,id)
+   for(let i=0;i<sides;i++)out.tri(ring[i],tip,ring[(i+1)%sides])
+   if(level<2&&q.form!=='palm')for(let k=0;k<5;k++){
+    // The five folds in the foot of the trunk (flare) run on as roots.
+    const a=k*TAU/5+.3*Math.sin(k*7.1),long=1.5+.8*Math.abs(Math.sin(k*3.7)),x=Math.sin(a),y=-Math.cos(a)
+    tube([[x*r0*.9,y*r0*.9,-.062],[x*r0*(1+long*.55),y*r0*(1+long*.55),-.088],[x*r0*(1+long),y*r0*(1+long),-.088-r0*long*.8]],[r0*.46,r0*.27,r0*.05],level?4:6,0,0,0,q.bark|TRUNK,[.9,.85,.8],1,11)
+   }
+  }
   const branches=out.indices
   for(const l of limbs){
    const missing=k=>k===2&&(l.level>1||q.form==='conifer')||k===1&&(l.level>2||q.form==='conifer'&&l.rank>.6)
@@ -587,7 +600,7 @@ globalThis.treeline=(()=>{
    t=clamp((t-.5*fract(siteB.w*7.))/(1.1+.035*siteA.w),0.,1.);return t*t*(.8+.2*t);
   }
   // The slope of its trunk: against the land at rest, steeper on the way down.
-  float slant(float fell){float v=slot(),e=((v-2.*floor(v*.5))/1.9-.5)*1.2;return fell<1.?tan(mix(1.5,atan(e),fell)):e;}
+  float slant(float fell){float v=slot(),e=((v-2.*floor(v*.5))/1.9-.5)*3.;return fell<1.?tan(mix(1.5,atan(e),fell)):e;}
   vec3 laid(vec3 v,vec2 d,float e){float l=inversesqrt(1.+e*e),a=dot(v.xy,d);return vec3(v.xy+d*(a*(e*l-1.)+v.z*l),v.z*e*l-a*l);}
   float gust(vec2 at){return .82+.18*sin(wind.w*1.3+at.x*.021+at.y*.017+siteB.w)*sin(wind.w*.47+at.y*.031);}
   // The whole trunk leans with the wind, more towards the top. It holds that
@@ -817,6 +830,10 @@ globalThis.treeline=(()=>{
      // Leaves right in front of the eyes give way.
      keep=min(min(keep,c.a-.42),min(smoothstep(.35,1.5,length(ray))-w,edge-(id<3.?.03+.09*w:.09+.17*w)));
      col=c.rgb;through=bare_(id)?.3:.75;
+    }else if((mat_&32u)!=0u){
+     // Splintered wood in the middle, earth and bark around it.
+     float r=length(uv_),ragged=sin(atan(uv_.y,uv_.x)*9.+3.*sin(uv_.x*7.))*.07;
+     col=mix(mix(vec3(.60,.42,.25),vec3(.74,.55,.34),.5+.5*sin(r*34.+uv_.x*5.)),vec3(.20,.145,.10)*(.85+.3*sin(uv_.x*23.)*sin(uv_.y*19.)),smoothstep(.52,.66,r+ragged));
     }else col=barkInk(uv_,dFdx(uv_),dFdy(uv_),id,bark_,n,vec3(0.,0.,1.));
     if(keep<=0.)discard;
     if(rimInk.a>0.){pixel=rimInk;return;}

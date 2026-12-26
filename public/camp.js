@@ -1450,7 +1450,11 @@ const fieldcraft=(()=>{
    const p=aloft.get(t.key)?.pose||trunkPose(t)
    if(near(p))list.push({key:t,name:'Felled tree',kg:treeWeight(t),bone:[...p.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(p[2],p[5])-t.r,hold:()=>loft(t)})
   }
-  return scope()?list:list.concat(rooted(line,far))
+  if(scope())return list
+  const mid=far/2
+  for(const t of strewn(line.x+line.u*mid,line.y+line.v*mid,mid+22))
+   if(near(t.pose))list.push({key:'strewn/'+t.key,name:'Fallen tree',kg:treeWeight(t),bone:[...t.pose.slice(0,6),t.r+.15,t.r+.15],foot:Math.min(t.pose[2],t.pose[5])-t.r,hold:()=>loft(claim(t))})
+  return list.concat(rooted(line,far))
  }
  // Trees that still stand come out of the ground, roots and all. For the
  // journal that is a tree felled at its foot and a stump cleared, so a world
@@ -1467,6 +1471,44 @@ const fieldcraft=(()=>{
    return {key:'tree/'+t.key,name:'Tree',kg:woodDensity*Math.PI*trunkRadius(t.h)**2*t.h*.6,bone:[b[0],b[1],b[2],b[0]+(b[3]-b[0])*k,b[1]+(b[4]-b[1])*k,b[2]+t.h*.9,b[6]+.06,.12],foot:o.foot,open:true,
     mid:[t.x,t.y,o.foot+low,low],low,hold:()=>uproot(t)}
   })
+ }
+ // Trees that a blast, a Titan or a slide knocked over. The land remembers the
+ // event, not each tree, so the engine names those near a place. The first
+ // blow or lift makes one a felled tree of its own (claim).
+ const wild=new Map()
+ let wildSpot
+ function strewn(x,y,reach){
+  if(!m?.strewnNear||(s.body||0)!==(globalThis.groundId||0))return []
+  const spot=[Math.round(x),Math.round(y),reach,m.treeRoom?.(),Math.floor(s.time*3)].join()
+  if(wildSpot?.spot===spot)return wildSpot.list
+  const at=m.strewnNear(x,y,reach),v=new Float32Array(m.memory.buffer,at,577),list=[]
+  if(wild.size>400)wild.clear()
+  for(let k=0;k<v[0];k++){
+   const [a,b,z,h,lo,hi,dx,dy,slope]=v.subarray(1+9*k,10+9*k),key=point(a,b)
+   if(fallen.has(key))continue
+   let t=wild.get(key)
+   if(!t||t.h!==h){
+    t={wild:true,key,x:a,y:b,rootX:a,rootY:b,h,cut:ROOT,lo,hi,angle:Math.atan2(dy,dx),bark:m.logBark(a,b,h,lo,hi),r:trunkRadius(h),stage:0}
+    wild.set(key,t)
+   }
+   const len=h-ROOT,run=len/Math.hypot(1,slope),low=z+.7*t.r
+   t.pose=[a,b,low,a+dx*run,b+dy*run,low+slope*run,t.r,t.bark,0,a,b,h,lo,hi]
+   list.push(t)
+  }
+  wildSpot={spot,list}
+  return list
+ }
+ // For the journal this is a tree felled at its foot and a stump cleared, as
+ // when one is pulled up, so saves hold nothing new.
+ function claim(t){
+  if(!t?.wild)return t
+  if(!fellWhole(t,ROOT,undefined,s.time))return
+  const log=fallen.get(t.key);if(!log)return
+  landing.delete(t.key);wild.delete(t.key);wildSpot=null
+  pulling=true;try{forge.campEdit(t.x,t.y,0,53)}finally{pulling=false}
+  if(focus===t)focus=log
+  dirty=true
+  return log
  }
  const trunkRadius=h=>h===20.46?.62:Math.min(.31,Math.max(.08,h*.019))
  let pulling=false
@@ -1565,6 +1607,7 @@ const fieldcraft=(()=>{
   return true
  }
  function trunkPose(t){
+  if(t.wild)return t.pose
   // Queries for supports and guides must not replace a valid source
   // pose. Pruning invalidates rev, as does a change of the terrain.
   if(t.pose&&t.rev===m.worldRevision())return t.pose
@@ -1578,10 +1621,11 @@ const fieldcraft=(()=>{
   let lift=0
   for(let j=1;j<20;j++)lift=Math.max(lift,at(span*j/20)-z-dz*j/20)
   // Leave the original stripped pose intact for old cut journals.
-  // Until then each branch tier props up the trunk. Find a rigid angle
+  // Until then the branches under it prop up the trunk a little: most of them
+  // break or fold under the weight. Find a rigid angle
   // above the shoulder of the slope, keeping the true length throughout.
   if(t.stage<3){
-   const crown=t.h*.11*(1-t.stage*.31)
+   const crown=t.h*.045*(1-t.stage*.31)
    const support=(d,f)=>{
     const w=crown*smooth(.14,.62,f)*smooth(1.12,.78,f)
     const x=t.x+dx*d,y=t.y+dy*d
@@ -1699,6 +1743,9 @@ const fieldcraft=(()=>{
  }
  function workWood(t,stage){
   if(!t||t.stage>=4||stage!==t.stage+1&&!(stage===5&&t.stage===3))return
+  const lay=t.wild&&t.pose
+  t=claim(t);if(!t)return
+  if(lay)t.pose=lay // it eases from where it lay
   const a=Math.floor(t.rootX),b=Math.floor(t.rootY)
   if(!forge.campEdit(a,b,stage,62))return
   if(!scope())rewardWood(a,b,stage)
@@ -1717,16 +1764,25 @@ const fieldcraft=(()=>{
  // keeps the original until it is set down, so leaving the game, travelling
  // or losing the tree to a blast can never duplicate or delete it.
  let haul=null,hands
+ // The ground takes the blow: dust along the trunk, and a jolt close by.
+ function thump(t,p){
+  const [x,y]=alpine.local(s),far=Math.hypot((p[0]+p[3])/2-x,(p[1]+p[4])/2-y)
+  if(far<140)globalThis.collapse?.thump?.(p,t.h,q=>m.terrainLevel(...q),q=>m.waterDepth?.(...q)>.02)
+  const force=Math.min(.45,t.h/40)*Math.max(0,1-far/(8+1.6*t.h))
+  if(force>.05&&s.walk&&!globalThis.worldEvents?.soft)globalThis.instruments?.quake?.(force)
+ }
  const treeWeight=t=>woodDensity*Math.PI*t.r*t.r*(t.h-t.cut)*.6
- const haulable=t=>!!t&&t.stage<3&&!aloft.has(t.key)&&fallen.get(t.key)===t&&!landing.has(t.key)&&!t.release&&!t.board
+ const haulable=t=>!!t?.wild||!!t&&t.stage<3&&!aloft.has(t.key)&&fallen.get(t.key)===t&&!landing.has(t.key)&&!t.release&&!t.board
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  function liftTree(t){
   if(!haulable(t)||haul||carrying()||marked||sitting||s.swim||!eligible()||panel||paused||globalThis.cargo?.carrying||globalThis.fieldItems?.busy||globalThis.fieldItems?.holding)return false
+  const from=trunkPose(t).slice()
+  t=claim(t);if(!t)return false
   if(!axeOut())trail.select(0)
   // Hold the bare foot of the trunk, clear of the branches. A top
   // that pointed back through the player swings to the nearer side.
   const turn=Math.max(-tau/4,Math.min(tau/4,wrap(tau/4-s.yaw-t.angle)))
-  haul={t,turn,to:turn,kg:treeWeight(t),drag:things.drag(.5),along:Math.min((t.h-t.cut)*.07,.8),from:trunkPose(t).slice(),start:s.time,last:s.time}
+  haul={t,turn,to:turn,kg:treeWeight(t),drag:things.drag(.5),along:Math.min((t.h-t.cut)*.07,.8),from,start:s.time,last:s.time}
   releaseAxe();swing=tree=focus=null
   if(audio)trailSound('plank',.7)
   notify('Picked up the whole tree · '+(pad.using?pad.legend('RT Set down · X Turn · B Let go'):'Click or tap to set down · X to turn'))
@@ -5638,6 +5694,28 @@ const fieldcraft=(()=>{
   }
   else postLock=hoverPosts=postOffer=craftGrip=courseChoice=null
   let selected=-1
+  function reachTree(t,p,row){
+   // The bare butt first, then the leafy volume with the branches resting
+   // below a tall trunk. It shrinks with each pruning pass. Only the part in
+   // reach counts, never the upright stump's cell.
+   if(Math.min(p[0],p[3])>x+axeReach||Math.max(p[0],p[3])<x-axeReach||
+      Math.min(p[1],p[4])>y+axeReach||Math.max(p[1],p[4])<y-axeReach)return
+   for(const [from,to,size] of [[0,8,t.r],[8,24,Math.max(t.r,t.h*.12*(1-t.stage*.31))]]){
+    let first,last,at,f=-2
+    for(let i=from;i<=to;i++){
+     const v=[0,1,2].map(k=>p[k]+(p[k+3]-p[k])*i/24),dx=v[0]-x,dy=v[1]-y,d=Math.hypot(dx,dy)
+     if(d>axeReach||Math.abs(v[2]-c[21])>axeReach+.75)continue
+     first??=v;last=v
+     const facing=(dx*q.sy+dy*q.cy)/Math.max(.3,d)
+     if(facing>f){f=facing;at=v}
+    }
+    if(!first)continue
+    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.hypot(at[0]-x,at[1]-y),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
+    if(!aim||aim.cost>=best)continue
+    best=aim.cost;focus=t;crown=row
+    tree={wood:t,key,x:at[0],y:at[1],d:aim.range,f:1,aim,stage:t.stage,hits:t.stage,need:3}
+   }
+  }
   function measureStem(t,p){
    if(picking&&n<stemLimit&&Math.abs(x-p[0])<28&&Math.abs(y-p[1])<28){
     binder.targets.push({t,q:t.board?shop.pose(t):t.placed?p:p.slice(0,9)})
@@ -5755,6 +5833,7 @@ const fieldcraft=(()=>{
    }
    if(end!=null){
     dirty=true
+    if(!t.landed&&s.time-end<1){t.landed=true;thump(t,p)}
     const f=Math.max(0,1-(s.time-end)/.38)
     if(f>0){
      // Continue rotating off the hinge, settling as one rigid piece.
@@ -5773,28 +5852,11 @@ const fieldcraft=(()=>{
    p[8]=t.stage;if(t.stage===3){measureStem(t,p);draw(p,t);continue}
    const row=n
    draw(p)
-   if(!(use||passive)||b)continue
-   // The bare butt first, then the leafy volume with the branches resting
-   // below a tall trunk. It shrinks with each pruning pass. Only the part in
-   // reach counts, never the upright stump's cell.
-   if(Math.min(p[0],p[3])>x+axeReach||Math.max(p[0],p[3])<x-axeReach||
-      Math.min(p[1],p[4])>y+axeReach||Math.max(p[1],p[4])<y-axeReach)continue
-   for(const [from,to,size] of [[0,8,t.r],[8,24,Math.max(t.r,t.h*.12*(1-t.stage*.31))]]){
-    let first,last,at,f=-2
-    for(let i=from;i<=to;i++){
-     const v=[0,1,2].map(k=>p[k]+(p[k+3]-p[k])*i/24),dx=v[0]-x,dy=v[1]-y,d=Math.hypot(dx,dy)
-     if(d>axeReach||Math.abs(v[2]-c[21])>axeReach+.75)continue
-     first??=v;last=v
-     const facing=(dx*q.sy+dy*q.cy)/Math.max(.3,d)
-     if(facing>f){f=facing;at=v}
-    }
-    if(!first)continue
-    const key='log'+t.key,aim=aiming.judge(q,{bone:[...first,...last,size,size],at,range:Math.hypot(at[0]-x,at[1]-y),foot:m.terrainLevel(at[0],at[1]),facing:from?.6:null},held===key)
-    if(!aim||aim.cost>=best)continue
-    best=aim.cost;focus=t;crown=row
-    tree={wood:t,key,x:at[0],y:at[1],d:aim.range,f:1,aim,stage:t.stage,hits:t.stage,need:3}
-   }
+   if((use||passive)&&!b)reachTree(t,p,row)
   }
+  // The same for trees that lie where something knocked them over. They are
+  // drawn with the forest.
+  if((use||passive)&&!b&&!marked)for(const t of strewn(x,y,axeReach+22))reachTree(t,t.pose,-1)
   if((use||picking||passive)&&!b&&m.stockNearby&&n<stemLimit){
    const list=new Int32Array(m.memory.buffer,m.stockNearby(x,y,c[21]+(s.jump||0)+1.72-(s.crouch||0),+(removing()||lighting())),384)
    for(let j=1;j<=list[0];j++){

@@ -45,30 +45,37 @@ void lay(Site &s,Fir t,U id,float z,const history::Fate &f){
  if(b>a)turn=PI*.5f-turn;
  if(f.dx<0)turn=PI-turn;
  s.turn=f.dy<0?-turn:turn;
- const float far=.7f*t.h,slope=mx(-.6f,mn(.6f,(terrainZ(t.x+f.dx*far,t.y+f.dy*far)-z)/far));
+ const auto bed=restOf(t.x,t.y,f.dx,f.dy,t.h);
  const float own=pace(id);
  s.leaf=withering(s.leaf,id,f.laid*own);
  if(s.leafy>0)s.leafy*=1-sm(8,17,f.laid*own);
- s.z-=.09f*t.h*sm(.55f,1,f.laid/f.lies);
- s.snow=4+2*float(fl(15*s.snow+.5f))+1.9f*(slope/1.2f+.5f);
+ s.z+=bed.z-z-.09f*t.h*sm(.55f,1,f.laid/f.lies);
+ s.snow=4+2*float(fl(15*s.snow+.5f))+1.9f*(bed.slope/3+.5f);
  if(f.laid<1&&weather::struck(t.x,t.y)<6)s.snow+=64;
 }
 // A tree that came down lies with its top the way `turn` points. The slope of
 // its trunk travels in the slot of the snow, which then starts at 4: two for
-// each fifteenth of snow, and the slope from -0.6 to 0.6 in between. 64 more
+// each fifteenth of snow, and the slope from -1.5 to 1.5 in between. 64 more
 // say that it is about to fall.
 Site describe(Fir t,U id,float z,int kind,float reach,const history::Fate *fallen=nullptr){
  // Broken by a blast: it stands there and turns brown before it is bare.
- const float broken=fallen?-1:history::tree(t.x,t.y,id).withered*pace(id);
- const bool gone=fallen?fallen->charred:dead(id,t.x,t.y)&&(broken<0||broken>=30);
+ const history::Fate own=fallen?history::Fate{}:history::tree(t.x,t.y,id);
+ const float broken=fallen?-1:own.withered*pace(id);
+ // One that was picked up or cut where it lay stays as brown or black as it was.
+ const bool down=own.laid>=0,ashen=down&&own.charred;
+ const bool gone=fallen?fallen->charred:ashen||dead(id,t.x,t.y)&&(broken<0||broken>=30);
  const float full=fallen?1:succession::treeScale(id,t.x,t.y);
- const bool burnt=fallen?fallen->charred:history::charred(t.x,t.y);
+ const bool burnt=fallen?fallen->charred:ashen||history::charred(t.x,t.y);
  Site s;
  s.z=z;s.h=t.h;s.turn=turn(id);s.kind=kind;
  s.width=variation::spread(id);s.girth=grove::girth(t.x,t.y,t.h);s.reach=reach;
  s.leaf=treeLeaf(kind,id,t.x,t.y,z);
  s.snow=winterCover(t.x,t.y,z);
  s.leafy=gone||weather::bare(t.x,t.y)?-1-(burnt):succession::leafing(kind,id,t.x,t.y,z);
+ if(down){
+  const float days=own.laid*pace(id);
+  s.leaf=withering(s.leaf,id,days);if(s.leafy>0)s.leafy*=1-sm(8,17,days);
+ }
  // Snow on the ground finds the leaves already down.
  if(s.leafy>0&&s.leafy<=1&&!evergreen(kind))s.leafy*=1-.86f*s.snow;
  const V wood=bark(kind,t.h,id,gone?fallen?0:succession::deadFor(id,t.x,t.y):-1,burnt);
@@ -92,6 +99,26 @@ bool pressed(Fir &t,U id,float z,history::Fate &f,bool tended=false){
  if(f.laid<0||modified(fl(t.x),fl(t.y))||(hollows::near(t.x,t.y)&&rockCover(t.x,t.y)<=0))return false;
  if(!tended)t.h*=succession::fallenScale(id,f)/succession::treeScale(id,t.x,t.y);
  return !woodland::blocked(t,z);
+}
+// Trees that lie about since something knocked them over, for the page to
+// choose from (public/camp.js). Rows of 9: place, height of the foot, height of
+// the tree, two halves of its id, which way it fell, and its slope.
+constexpr int strewnRows=64;
+float strewnList[1+strewnRows*9];
+API(strewnNear) float* strewnNear(float x,float y,float reach){
+ int n=0;
+ if(!history::quiet())woodland::every(x,y,reach,[&](Fir t,U id){
+  if(ab(t.x-x)>reach||ab(t.y-y)>reach)return false;
+  history::Fate f;const float z=terrainZ(t.x,t.y);
+  // One that the blast has yet to reach still stands.
+  if(!pressed(t,id,z,f)||t.h<1.5f||weather::struck(t.x,t.y)<3)return false;
+  const auto bed=restOf(t.x,t.y,f.dx,f.dy,t.h);
+  float *v=strewnList+1+9*n++;
+  v[0]=t.x;v[1]=t.y;v[2]=bed.z;v[3]=t.h;v[4]=id&65535;v[5]=id>>16;v[6]=f.dx;v[7]=f.dy;v[8]=bed.slope;
+  return n>=strewnRows;
+ });
+ strewnList[0]=n;
+ return strewnList;
 }
 // Bushes and ferns are kinds of their own, after the 16 trees. Their sites are
 // the ones that a walker wades through and a blade clears (woodland::patchAt),
