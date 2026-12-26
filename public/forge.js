@@ -17,10 +17,6 @@ const forge=(()=>{
  let today=Math.floor(globalThis.worldVault?.current?.runtime?.garden?.days||0),laid=0
  let made=(()=>{try{return new Map(JSON.parse(globalThis.worldVault?.getItem(madeKey))?.marks)}catch{return new Map()}})()
  const saveMade=()=>globalThis.worldVault?.setItem(madeKey,JSON.stringify({marks:[...made]}))
- // Something that was carried off and put down (238, public/collapse.js). Pages
- // since build 467 lay such an edit; writing it is for a later build, so that
- // nobody's open page meets one it can't read.
- const writesMoves=()=>!!globalThis.keepsMoves,movesKept=()=>writesMoves()||[log,rendered].some(l=>l.some(e=>e[4]===238))
  const isTimber=op=>op[4]===60||op[4]===61||op[4]===63||op[4]>=232&&op[4]<=234
  // What stood before dates were kept counts as new on the day of the update.
  const oldest=log.find(e=>e.length===5)
@@ -142,7 +138,7 @@ const forge=(()=>{
   let snapshot=0
   if(rendered.length>list.length||rendered.some((e,i)=>e[0]!==list[i][0])){
    snapshot=m.snapshotFlow?.()||0
-   if(movesKept())m.movesHome?.()
+   m.movesHome?.()
    m.resetWorld();seed();rendered=[]
    globalThis.fieldStation?.restoreBed(m)
    if(typeof fieldcraft!=='undefined')fieldcraft.clear()
@@ -164,7 +160,7 @@ const forge=(()=>{
  }
  let attached=false
  function restart(){
-  if(movesKept())m.movesHome?.()
+  m.movesHome?.()
   m.resetWorld();rendered=[];seed()
   if(typeof fieldcraft!=='undefined')fieldcraft.clear()
  }
@@ -996,7 +992,7 @@ const forge=(()=>{
  // a thing of a street or 0 for a building, and how far away it stands, in
  // millimetres. The last one counts, and undo goes back to the one before.
  function put(id,at){
-  const p=writesMoves()&&!shared&&m?.carryTo&&m.houseHome(id)
+  const p=!shared&&m?.carryTo&&m.houseHome(id)
   if(!p)return false
   const [x,y,thing]=new Int32Array(m.memory.buffer,p,3)
   submit([uuid(),x,y,[thing,...at.map(n=>Math.round(n*1000))],238])
